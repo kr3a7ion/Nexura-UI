@@ -11,6 +11,8 @@ export type LoginAccount = {
   kind: LoginKind;
   /** Set on accounts made with a temporary password; cleared when the person chooses their own. */
   mustChange?: boolean;
+  /** Set when HR marks the person as left; the account can no longer sign in. */
+  closed?: boolean;
 };
 
 // Mock only. Every account lives on the hotel server, so sign-in works offline. "cloud" marks owner and platform accounts, which use their own sign-in address.

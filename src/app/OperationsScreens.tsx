@@ -36,7 +36,7 @@ import {
 
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, Av } from "./UIKit";
 import { DateInput } from "./DateInput";
-import { hkRooms, updateRoom, ATTENDANTS } from "./mock/housekeeping";
+import { hkRooms, updateRoom, hkAttendants } from "./mock/housekeeping";
 import { inHouseGuests, gridBookings, reservations, bookedOn } from "./mock/frontOffice";
 import { ROOM_TYPES, replaceRoomTypes } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
@@ -101,7 +101,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
         </div>
         <label className="flex items-center gap-1.5 text-sm" style={{ color: MUTED }}>Attendant
           <select aria-label="Filter" value={attFilter} onChange={e => setAttFilter(e.target.value)} className="text-sm h-9 px-2 rounded-lg border bg-white outline-none" style={{ borderColor: BORDER, color: TEXT }}>
-            {["All", ...ATTENDANTS].map(a => <option key={a}>{a}</option>)}
+            {["All", ...hkAttendants()].map(a => <option key={a}>{a}</option>)}
           </select>
         </label>
         {selected.length > 0 ? (

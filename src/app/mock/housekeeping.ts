@@ -3,6 +3,8 @@
 // shortcut: in-memory only; the hotel server replaces these functions when Housekeeping is wired.
 // Who is leaving, staying or arriving comes from mock/frontOffice.ts,
 // so a room never says "stayover" on one screen and "departure" on another.
+import { staffAll } from "./staff";
+import { isInToday } from "./attendance";
 import { STAYS, ARRIVALS, leavesToday } from "./frontOffice";
 import { EMPTY_HOTEL } from "../constants";
 import { ROOMS as PROPERTY_ROOMS } from "./property";
@@ -16,7 +18,10 @@ export type HKRoom = {
   guestState: "Departure" | "Arrival" | "Stayover" | "Vacant";
 };
 
-export const ATTENDANTS = ["Fatima Musa", "Amaka Osei", "Ngozi Ike"];
+/** Housekeeping's attendants on HR's staff list (supervisors inspect; they don't take rooms). */
+export const hkAttendants = () => staffAll().filter(s => s.dept === "Housekeeping" && (s.level ?? "Staff") === "Staff" && s.status !== "Left").map(s => s.name);
+/** Attendants HR's attendance shows as in today: the only ones who can be given rooms. */
+export const attendantsToday = () => hkAttendants().filter(isInToday);
 
 // Housekeeping's own facts per room; guestState is filled in from Front Office below.
 type HKFacts = Pick<HKRoom, "hkSt" | "attendant" | "priority" | "since" | "awaitingInspection" | "note">;
@@ -56,6 +61,13 @@ export const roomsFor = (attendant: string) => hkRooms().filter(r => r.attendant
 // Status changes made on the board, My Tasks or an inspection.
 export const updateRoom = (id: string, patch: Partial<Pick<HKRoom, "hkSt" | "attendant" | "awaitingInspection" | "note" | "priority">>) => {
   if (PROPERTY_ROOMS.some(r => r.id === id)) Object.assign(factsOf(id), patch);
+};
+
+/** Gives a room to an attendant who is in today, or takes it off them (null). */
+export const assignRoom = (id: string, attendant: string | null): string | null => {
+  if (attendant && !isInToday(attendant)) return `${attendant} is not in today. HR's attendance shows who is.`;
+  updateRoom(id, { attendant });
+  return null;
 };
 
 // Inspections: the twelve checks a supervisor makes; a room passes with at least 10.

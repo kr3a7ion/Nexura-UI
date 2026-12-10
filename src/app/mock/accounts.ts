@@ -27,6 +27,7 @@ export function signIn(username: string, password: string, kind: LoginKind, now 
     FAILS.set(key, fails >= MAX_ATTEMPTS ? { fails: 0, until: now + LOCK_MS } : { fails, until: 0 });
     return { ok: false, reason: "Wrong username or password" };
   }
+  if (account.closed) return { ok: false, reason: "This account is closed" };
   if (account.kind !== kind) return { ok: false, reason: kind === "staff" ? "Owners sign in at the owner address" : "Staff sign in at the hotel terminal" };
   FAILS.delete(key);
   return { ok: true, account, mustChange: !!account.mustChange };
@@ -73,7 +74,7 @@ const taken = (username: string) => !!find(username) || RESERVED.has(norm(userna
 /** A manager approving at someone else's screen. Reads the live accounts, so new managers and changed passwords count. */
 export const isManagerLogin = (username: string, password: string) => {
   const a = find(username);
-  return !!a && a.role === "MGT" && a.password === password && !a.mustChange;
+  return !!a && a.role === "MGT" && a.password === password && !a.mustChange && !a.closed;
 };
 
 export function createAccount(by: { name: string; role: string }, input: { name: string; username: string; role: string }): { reason: string } | { username: string; temporaryPassword: string } {
@@ -90,6 +91,31 @@ export function createAccount(by: { name: string; role: string }, input: { name:
   ACCOUNTS.push({ username, password, name, role: input.role, roleName: role[0], destination: "hms", branches: 1, kind: "staff", mustChange: true });
   hireStaff({ name, role: role[0], dept: role[1], level: input.role === "MGT" ? "Manager" : "Staff" });
   return { username, temporaryPassword: password };
+}
+
+/** A person's staff sign-in, if they have one. */
+export const accountOf = (name: string) => ACCOUNTS.find(a => a.name === name && a.kind === "staff");
+const openManagers = () => ACCOUNTS.filter(a => a.kind === "staff" && a.role === "MGT" && !a.closed);
+/** Would closing or moving this account leave the hotel with no manager? */
+export const isLastManager = (username: string) => { const m = openManagers(); return m.length === 1 && m[0].username === norm(username); };
+const canManagePeople = (by: { name: string; role: string }) => by.role === "MGT" || staffRecord(by.name)?.dept === "HR";
+
+/** Stops an account signing in (HR marked the person as left). */
+export const closeAccount = (username: string) => { const a = find(username); if (a) a.closed = true; };
+
+/** HR or a manager moves someone to another sign-in role. It takes effect at their next sign-in. */
+export function setAccountRole(by: { name: string; role: string }, username: string, role: string): string | null {
+  if (!canManagePeople(by)) return "Only HR or a manager can change roles.";
+  const a = find(username);
+  if (!a || a.kind !== "staff") return "There is no staff account with that username.";
+  if (a.name === by.name) return "Nobody changes their own role.";
+  if (a.closed) return "That account is closed.";
+  const next = ROLES[role];
+  if (!next) return "Choose a role.";
+  if ([role, a.role].some(r => r === "MGT" || r === "IT") && by.role !== "MGT") return "Only a manager can give the manager or IT role.";
+  if (role !== "MGT" && isLastManager(a.username)) return "The hotel needs at least one manager account.";
+  Object.assign(a, { role, roleName: next[0] });
+  return null;
 }
 
 /** Owner account made by first-run setup; the owner chose the password, so no change is forced. */

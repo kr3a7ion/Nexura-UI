@@ -33,7 +33,7 @@ import {
   DINING_RES, ANNOUNCE_DATA, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA,
 stampNow, ORANGE_INK, TEAL_INK, WARNING_INK, fmtDate, BUSINESS_DATE } from "./constants";
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
-import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, ATTENDANTS as HK_ATTENDANTS } from "./mock/housekeeping";
+import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, hkAttendants, attendantsToday, assignRoom } from "./mock/housekeeping";
 import { STAYS } from "./mock/frontOffice";
 import { ReportFaultDialog } from "./FaultScreens";
 // HK-04 Inspection Log
@@ -56,7 +56,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
     setRoom(null);
   };
   const resultColors = (ok: boolean) => ok ? { bg: "#DCFCE7", text: "#166534" } : { bg: "#FEE2E2", text: "#991B1B" };
-  const attScores = HK_ATTENDANTS.map(name => {
+  const attScores = hkAttendants().map(name => {
     const mine = logs.filter(l => l.attendant === name);
     const avg = mine.length ? Math.round(mine.reduce((s, l) => s + (CHECKLIST.length - l.failed.length) / CHECKLIST.length * 100, 0) / mine.length) : 0;
     return { name, avg, count: mine.length, fails: mine.filter(l => !passed(l)).length };
@@ -183,7 +183,7 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
   const [showIssue, setShowIssue] = useState(false);
   const [issueItem, setIssueItem] = useState("");
   const [issueQty, setIssueQty] = useState("1");
-  const [issueAtt, setIssueAtt] = useState("Fatima Musa");
+  const [issueAtt, setIssueAtt] = useState(attendantsToday()[0] ?? "");
   const ITEMS = [
     { name: "Bath Towels", cat: "Linen", floor: "All", current: 45, par: 80, reorder: 30, unit: "pcs", soiled: 8, lost: 1 },
     { name: "Hand Towels", cat: "Linen", floor: "All", current: 60, par: 80, reorder: 30, unit: "pcs", soiled: 5, lost: 0 },
@@ -264,7 +264,7 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
               <div><label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Item</label><select aria-label="Item" value={issueItem} onChange={e => setIssueItem(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }}><option value="">Select item…</option>{ITEMS.map(i => <option key={i.name}>{i.name}</option>)}</select></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Quantity</label><input aria-label="Quantity" type="number" min="1" value={issueQty} onChange={e => setIssueQty(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }} /></div>
-                <div><label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Attendant</label><select aria-label="Attendant" value={issueAtt} onChange={e => setIssueAtt(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }}>{HK_ATTENDANTS.map(a=><option key={a}>{a}</option>)}</select></div>
+                <div><label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Attendant</label><select aria-label="Attendant" value={issueAtt} onChange={e => setIssueAtt(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }}>{attendantsToday().map(a=><option key={a}>{a}</option>)}</select></div>
               </div>
             </div>
             <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowIssue(false)} /><button disabled={!issueItem} onClick={() => { add({ type: "success", title: `${issueQty}× ${issueItem} issued to ${issueAtt}` }); setShowIssue(false); setIssueItem(""); setIssueQty("1"); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: PRIMARY }}>Issue</button></div>
@@ -277,7 +277,8 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
 
 // HK-08 Housekeeping Schedule
 export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const ATTENDANTS = HK_ATTENDANTS;
+  // Only attendants HR shows as in today can be given rooms.
+  const ATTENDANTS = attendantsToday();
   // Same rooms and attendants as the board.
   const board = hkRooms();
   const ROOMS = board.map(r => r.id);
@@ -301,7 +302,7 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
   const MAX_LOAD = 6;
   return (
     <div>
-      <PageHeader title="Housekeeping Schedule" sub="Who cleans which room this shift. Changes reach the board and My Tasks when you publish." actions={<><BtnO label="Balance workload" icon={RefreshCw} onClick={autoBalance} /><BtnP label={published ? "Published" : "Publish schedule"} icon={published ? CheckCircle2 : Send} onClick={() => { setPublished(true); Object.entries(assignments).forEach(([id, who]) => updateRoom(id, { attendant: who || null })); add({ type: "success", title: "Schedule published", body: "Field devices notified" }); }} /></>} />
+      <PageHeader title="Housekeeping Schedule" sub="Who cleans which room this shift. Changes reach the board and My Tasks when you publish." actions={<><BtnO label="Balance workload" icon={RefreshCw} onClick={autoBalance} /><BtnP label={published ? "Published" : "Publish schedule"} icon={published ? CheckCircle2 : Send} onClick={() => { const refused = Object.entries(assignments).map(([id, who]) => assignRoom(id, who || null)).filter(Boolean); if (refused.length) { add({ type: "error", title: refused[0]!, body: refused.length > 1 ? `${refused.length - 1} more room${refused.length === 2 ? "" : "s"} not given.` : undefined }); return; } setPublished(true); add({ type: "success", title: "Schedule published", body: "Field devices notified" }); }} /></>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Rooms scheduled" value={String(ROOMS.filter(r=>assignments[r]).length)} sub={`of ${ROOMS.length} total`} icon={CalendarDays} accent={PRIMARY} />
         <StatCard label="Unassigned" value={String(ROOMS.filter(r=>!assignments[r]).length)} sub="Need assignment" icon={AlertTriangle} accent={WARNING} />
