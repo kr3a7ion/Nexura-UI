@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { PRIMARY, TEAL, ERROR, SUCCESS, BORDER, TEXT, MUTED, SUBTLE } from "./constants";
-import { AuthFrame } from "./AuthFrame";
+import { AuthFrame, NEXURA_DEEP, greeting } from "./AuthFrame";
 import { type LoginAccount, type LoginKind } from "./mock/staffLogin";
 import { changePassword, lockedUntil, signIn, triesLeft } from "./mock/accounts";
 
@@ -22,14 +22,14 @@ function PasswordField({ id, label, value, onChange, invalid, autoFocus, autoCom
 }
 
 function SubmitButton({ children, disabled }: { children: ReactNode; disabled?: boolean }) {
-  return <button type="submit" disabled={disabled} className="h-[50px] w-full rounded-[10px] text-[15px] font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1BA39C] disabled:cursor-not-allowed disabled:bg-[#E2E8F0] disabled:text-[#94A3B8] disabled:hover:opacity-100" style={disabled ? undefined : { backgroundColor: PRIMARY }}>{children}</button>;
+  return <button type="submit" disabled={disabled} className="h-12 w-full rounded-[10px] px-8 text-[15px] font-semibold text-white sm:w-auto transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1BA39C] disabled:cursor-not-allowed disabled:bg-[#E2E8F0] disabled:text-[#94A3B8] disabled:hover:opacity-100" style={disabled ? undefined : { backgroundColor: NEXURA_DEEP }}>{children}</button>;
 }
 
 const Note = ({ children }: { children: ReactNode }) => <p className="text-[13px]" style={{ color: MUTED }}>{children}</p>;
 const ErrorText = ({ children }: { children: ReactNode }) => <p role="alert" className="text-sm font-medium leading-relaxed" style={{ color: ERROR }}>{children}</p>;
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-export function LoginScreen({ kind, onLogin, onOpenFieldApp }: { kind: LoginKind; onLogin: (account: LoginAccount, mustChange: boolean) => void; onOpenFieldApp?: () => void }) {
+export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (account: LoginAccount, mustChange: boolean) => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -58,14 +58,15 @@ export function LoginScreen({ kind, onLogin, onOpenFieldApp }: { kind: LoginKind
   };
 
   return (
-    <AuthLayout kind={kind} title="Sign in" sub={kind === "staff" ? "Use the username and password your manager gave you." : "For hotel owners and Nexura platform admins."}
-      extra={onOpenFieldApp && <button type="button" onClick={onOpenFieldApp} className="text-[13px] font-medium underline-offset-4 hover:underline" style={{ color: MUTED }}>Field app</button>}>
+    <AuthLayout kind={kind} title={kind === "staff" ? `${greeting()}. Sign in.` : "Owner sign-in"} sub={kind === "staff" ? "Use the username and password your manager gave you." : "For hotel owners and Nexura platform admins."}>
       <form onSubmit={submit} noValidate className="space-y-[18px]">
+        <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="login-username" className="mb-2 block text-[13px] font-medium" style={{ color: TEXT }}>Username</label>
-          <input aria-label="Username" id="login-username" value={username} onChange={e => { setUsername(e.target.value); setError(""); }} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus className="h-12 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3.5 text-[15px] outline-none focus:border-[#1BA39C] focus:ring-1 focus:ring-[#1BA39C]" style={{ color: TEXT }} />
+          <input aria-label="Username" id="login-username" value={username} onChange={e => { setUsername(e.target.value); setError(""); }} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus className="h-12 w-full rounded-[10px] border border-[#C9D6D4] bg-white px-3.5 text-[15px] outline-none focus:border-[#1BA39C] focus:ring-1 focus:ring-[#1BA39C]" style={{ color: TEXT }} />
         </div>
         <PasswordField id="login-password" label="Password" value={password} onChange={v => { setPassword(v); setError(""); }} invalid={!!error && !!username.trim()} />
+        </div>
         {locked
           ? <ErrorText>Too many wrong tries. This username is locked for 15 minutes. Try again at {clock(until)}, or {helper}.</ErrorText>
           : error && <ErrorText>{error}</ErrorText>}

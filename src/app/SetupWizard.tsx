@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, Plus, Trash } from "@phosphor-icons/react";
-import { AuthChrome } from "./AuthFrame";
+import { AuthChrome, NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import { Field, controlClass, controlStyle } from "./ui";
 import { BORDER, ERROR, MUTED, PRIMARY, TEAL, TEAL_INK, TEXT, display } from "./constants";
 import { CORE_DEPARTMENTS, DEPARTMENTS } from "./suite/departments";
@@ -56,14 +56,16 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
 
   return (
     <AuthChrome kind="staff" label="New hotel setup">
-      <nav aria-label="Setup steps" className="w-60 shrink-0 border-r bg-white px-4 py-6" style={{ borderColor: BORDER }}>
-        <h2 className="mb-4 px-3 text-[15px] font-semibold" style={{ color: TEXT, fontFamily: display }}>Set up your hotel</h2>
-        <ol className="space-y-1">
+      <div className="flex flex-wrap items-start gap-x-14 gap-y-8 px-6 pb-16 pt-6 sm:px-14 sm:pt-9">
+      <nav aria-label="Setup steps" className="w-60 shrink-0">
+        <h1 className="m-0 text-[30px] font-bold leading-tight" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.02em" }}>Set up your hotel</h1>
+        <p className="mt-2 text-sm" style={{ color: NEXURA_INK }}>Five steps, all on this hotel's own server.</p>
+        <ol className="mt-6 space-y-1">
           {STEPS.map((name, i) => {
             const n = i + 1, done = n < step, current = n === step;
             return (
-              <li key={name} aria-current={current ? "step" : undefined} className="flex h-10 items-center gap-3 rounded-[10px] px-3 text-sm" style={{ backgroundColor: current ? "#F0FDFA" : undefined, color: current ? TEAL_INK : done ? TEXT : MUTED, fontWeight: current ? 600 : 500 }}>
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[12px]" style={done ? { backgroundColor: TEAL, borderColor: TEAL, color: "white" } : { borderColor: current ? TEAL : BORDER }}>
+              <li key={name} aria-current={current ? "step" : undefined} className="flex h-10 items-center gap-3 text-sm" style={{ color: current ? NEXURA_DEEP : done ? TEXT : NEXURA_INK, fontWeight: current ? 700 : 500 }}>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-semibold" style={done ? { backgroundColor: TEAL, borderColor: TEAL, color: "white" } : current ? { backgroundColor: NEXURA_DEEP, borderColor: NEXURA_DEEP, color: "white" } : { borderColor: "#C9D6D4", backgroundColor: "white" }}>
                   {done ? <Check size={13} weight="bold" /> : n}
                 </span>
                 {name}
@@ -73,12 +75,10 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
         </ol>
       </nav>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex-1 overflow-auto px-10 py-8">
-          <div className="max-w-[640px]">
-            <p className="text-[13px] font-medium" style={{ color: MUTED }}>Step {step} of 5</p>
-            <h1 className="mt-1 text-2xl font-semibold" style={{ color: TEXT, fontFamily: display }}>{["Who owns this hotel", "About the property", "Room types and rooms", "Departments and shifts", "First staff accounts"][step - 1]}</h1>
-            <p className="mt-1 text-sm" style={{ color: MUTED }}>{[
+      <section aria-label={`Step ${step} of 5`} className="min-w-0 max-w-[680px] flex-1 basis-[420px] rounded-2xl border bg-white p-6 sm:p-8" style={{ borderColor: "#D7E3E1" }}>
+            <p className="text-[13px] font-semibold" style={{ color: TEAL_INK }}>Step {step} of 5</p>
+            <h2 className="mt-1 text-[22px] font-bold" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.01em" }}>{["Who owns this hotel", "About the property", "Room types and rooms", "Departments and shifts", "First staff accounts"][step - 1]}</h2>
+            <p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{[
               "The owner signs in as the hotel manager and can add everyone else.",
               "Shown on bills and reports. You can change these later in Properties & Settings.",
               "One row per room type. List its room numbers separated by commas.",
@@ -176,18 +176,17 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
 
               {error && <p role="alert" className="text-sm font-medium" style={{ color: ERROR }}>{error}</p>}
             </div>
-          </div>
-        </div>
 
-        <div className="flex h-16 shrink-0 items-center justify-between border-t bg-white px-10" style={{ borderColor: BORDER }}>
-          <button type="button" onClick={() => { setError(""); setStep(step - 1); }} disabled={step === 1} className="h-10 rounded-[10px] border px-4 text-sm font-medium disabled:opacity-40" style={{ borderColor: BORDER, color: TEXT }}>Back</button>
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-5" style={{ borderColor: "#D7E3E1" }}>
+          <button type="button" onClick={() => { setError(""); setStep(step - 1); }} disabled={step === 1} className="h-11 rounded-[10px] border px-5 text-sm font-medium disabled:opacity-40" style={{ borderColor: "#C9D6D4", color: TEXT }}>Back</button>
           <div className="flex items-center gap-3">
-            {step === 5 && made.length === 0 && <span className="text-[13px]" style={{ color: MUTED }}>You can add staff later</span>}
-            <button type="button" onClick={next} className="h-10 rounded-[10px] px-5 text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY }}>
+            {step === 5 && made.length === 0 && <span className="text-[13px]" style={{ color: NEXURA_INK }}>You can add staff later</span>}
+            <button type="button" onClick={next} className="h-11 rounded-[10px] px-6 text-sm font-semibold text-white" style={{ backgroundColor: NEXURA_DEEP }}>
               {step === 5 ? (made.length ? "Finish setup" : "Skip for now and finish setup") : `Continue to ${STEPS[step].toLowerCase()}`}
             </button>
           </div>
         </div>
+      </section>
       </div>
     </AuthChrome>
   );
