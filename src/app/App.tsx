@@ -9,6 +9,7 @@ import type { StoreName } from "./mock/stores";
 import { Products, Suppliers, PurchaseOrdersScreen } from "./PurchasingScreens";
 import { AskStoreHouseDialog, DepartmentStoreRequests, StoreRequests } from "./RequisitionScreens";
 import { StaffAccounts } from "./StaffAccountsScreen";
+import { AttendanceTimeline, StaffScreen } from "./HRScreens";
 import { SetupWizard } from "./SetupWizard";
 import { isSetUp, startFresh } from "./mock/hotelSetup";
 import { VehicleRequests } from "./VehicleRequestScreens";
@@ -99,7 +100,7 @@ import {
   InvoiceReceipts, AccountsPayable, RevenueReports, TaxConfiguration, AccountingExport, CreditNotes,
   ComplaintManagement, ComplaintDashboard,
   StockDashboard, StockTransactions,
-  StaffDirectory, StaffProfileDetail, RolesPermissions, AttendanceScreen,
+  StaffProfileDetail, RolesPermissions,
   ShiftScheduler, PayrollSummary, LeaveManagement,
   BranchOverview, BranchComparison, CentralSyncStatus, PrintSettings,
   OccupancyReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports,
@@ -235,10 +236,10 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "stock-transactions") return <StockTransactions add={add} />;
   if (screen === "purchase-orders") return <PurchaseOrdersScreen add={add} staffName={staffName} role={role} />;
   // HR
-  if (screen === "staff-directory") return <StaffDirectory add={add} nav={nav} />;
+  if (screen === "staff-directory") return <StaffScreen add={add} staffName={staffName} role={role} />;
   if (screen === "staff-profile") return <StaffProfileDetail add={add} />;
   if (screen === "roles-permissions") return <RolesPermissions add={add} />;
-  if (screen === "attendance") return <AttendanceScreen add={add} />;
+  if (screen === "attendance") return <AttendanceTimeline add={add} staffName={staffName} role={role} />;
   if (screen === "leave-management") return <LeaveManagement add={add} staffName={staffName} />;
   if (screen === "shift-scheduler") return <ShiftScheduler add={add} />;
   if (screen === "payroll") return <PayrollSummary add={add} />;
