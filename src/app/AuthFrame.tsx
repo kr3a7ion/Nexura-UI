@@ -35,9 +35,11 @@ export function AuthChrome({ kind, label, children, status }: { kind: LoginKind;
   const online = useOnline();
   return (
     <div className="relative flex h-screen flex-col overflow-hidden bg-white" style={{ fontFamily: sans, color: TEXT }}>
-      {/* The name. Decorative: screen readers get "Nexura" from the mark. */}
-      <p aria-hidden="true" className="pointer-events-none absolute -left-3 m-0 select-none whitespace-nowrap font-extrabold leading-none"
-        style={{ fontFamily: display, fontSize: "clamp(96px, 26vw, 360px)", letterSpacing: "-0.06em", color: TEAL, bottom: "-0.24em" }}>{BRAND.name}</p>
+      {/* The name, with two faint echoes rising behind it. Decorative: screen readers get "Nexura" from the mark. */}
+      {[{ rise: 0.44, opacity: 0.05 }, { rise: 0.22, opacity: 0.11 }, { rise: 0, opacity: 1 }].map(({ rise, opacity }) => (
+        <p key={rise} aria-hidden="true" className="pointer-events-none absolute -left-3 m-0 select-none whitespace-nowrap font-extrabold leading-none"
+          style={{ fontFamily: display, fontSize: "clamp(96px, 26vw, 360px)", letterSpacing: "-0.06em", color: TEAL, opacity, bottom: `${rise - 0.24}em` }}>{BRAND.name}</p>
+      ))}
       <header className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 px-6 py-6 sm:px-14 sm:py-8">
         <span className="flex items-center gap-2.5 text-sm" style={{ color: NEXURA_INK }}><Mark />{label ?? (kind === "staff" ? BRAND.product : "Owner sign-in")}</span>
         <span className="flex items-center gap-4 text-[13px]" style={{ color: NEXURA_INK }}>
