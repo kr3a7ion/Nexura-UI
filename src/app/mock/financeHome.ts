@@ -38,5 +38,5 @@ export const FINANCE_EXCEPTIONS: FinanceException[] = [
   { id: "FNX-01", title: "Night audit not started after cutoff", detail: "The Abuja audit has not started 16 minutes after the configured cutoff.", severity: "Critical", screen: "night-audit", screenLabel: "Night Audit" },
   { id: "FNX-02", title: "Folio void awaiting approval", detail: "₦74,500 Room 507 charge reversal is waiting for manager approval.", severity: "Warning", screen: "folio-void", screenLabel: "Folio Void & Reversal" },
   { id: "FNX-03", title: "Refund pending", detail: "Lagos refund RF-2608-018 for ₦186,500 has waited 27 hours.", severity: "Warning", screen: "refund-processing", screenLabel: "Refund Processing" },
-  { id: "FNX-04", title: "Unreconciled cash drawer", detail: "Palm Restaurant till is ₦8,500 short against the POS close.", severity: "Critical", screen: "cash-drawer", screenLabel: "Cash Drawer" },
+  { id: "FNX-04", title: "Unreconciled cash drawer", detail: "Palm Restaurant till is ₦8,500 short against the POS close.", severity: "Critical", screen: "cash-drawer", screenLabel: "Takings" },
 ];

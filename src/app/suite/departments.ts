@@ -99,7 +99,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Serve", screen: "room-service" },
       { label: "Pay or charge to room", screen: "room-charges" },
     ],
-    screens: [group("Service", [["POS Terminal", "pos-terminal"], ["Kitchen Display", "kitchen-display"], ["Table Management", "table-management"], ["Dining Reservations", "dining-reservations"], ["Room Service Orders", "room-service"], ["Store requests", "my-store-requests"]]), group("Management", [["Menu Management", "menu-management"], ["Guest Room Charges", "room-charges"], ["Cash Drawer", "cash-drawer"]])],
+    screens: [group("Service", [["POS Terminal", "pos-terminal"], ["Kitchen Display", "kitchen-display"], ["Table Management", "table-management"], ["Dining Reservations", "dining-reservations"], ["Room Service Orders", "room-service"], ["Store requests", "my-store-requests"]]), group("Management", [["Menu", "menu-management"], ["Room charges", "room-charges"], ["Takings", "cash-drawer"]])],
   },
   {
     id: "finance", name: "Finance", icon: CurrencyDollar, accent: "#047857",

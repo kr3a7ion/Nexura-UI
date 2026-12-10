@@ -17,7 +17,7 @@ export type OrderLine = { n: number; itemId: string; qty: number; note?: string;
 export type PayMethod = "Cash" | "Card" | "Transfer";
 export type Order = {
   id: string; table?: string; room?: string; covers: number; openedBy: string; at: Date; lines: OrderLine[];
-  status: "Open" | "Paid" | "Charged to room"; method?: PayMethod; stayId?: string; guest?: string; closedBy?: string; closedAt?: Date;
+  status: "Open" | "Paid" | "Charged to room"; method?: PayMethod; amount?: number; stayId?: string; guest?: string; closedBy?: string; closedAt?: Date;
   compBill?: { reason: string; approval: Approval; done: boolean };
 };
 
@@ -170,9 +170,10 @@ const close = (o: Order, by: string, patch: Partial<Order>): string | null => {
   for (const l of o.lines) { const s = menuItem(l.itemId)?.stock; if (!s) continue; const k = `${s.store}|${s.sku}`; const t = take.get(k) ?? { store: s.store, sku: s.sku, qty: 0 }; t.qty += l.qty * s.qty; take.set(k, t); }
   // Check every store first, so a shortfall leaves the bill open and nothing sold.
   for (const t of take.values()) if (t.qty > onHand(t.store, t.sku)) return `The ${t.store} has only ${onHand(t.store, t.sku)} ${item(t.sku)?.unit ?? ""} of ${item(t.sku)?.name ?? t.sku}; count the store`;
+  const amount = orderTotals(o.id).total;
   o.status = patch.status!; // releases the bill's holds before selling
   for (const t of take.values()) sellFromStore(t.store, t.sku, t.qty, by, o.id);
-  Object.assign(o, patch, { closedBy: by, closedAt: now() });
+  Object.assign(o, patch, { amount, closedBy: by, closedAt: now() });
   return null;
 };
 
