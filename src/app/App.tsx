@@ -1,5 +1,7 @@
 // Lean shell: sidebar, header, notification panel, Router, App root.
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
+import { CityLedger, NightAuditScreen, PaymentsToday } from "./FinanceScreens";
+import { businessDay } from "./mock/day";
 import { KitchenBoard, MenuSetup, PosTerminal, RoomChargesToday, RoomServiceOrders, TakingsToday } from "./RestaurantScreens";
 import { seedDemoBills } from "./mock/restaurant";
 import { EMPTY_HOTEL } from "./constants";
@@ -93,7 +95,7 @@ import {
   TableManagement,
   DiningReservations,
   InternalChat, GuestMessaging, Announcements, ShiftHandover,
-  InvoiceReceipts, AccountsPayable, DailySummary, RevenueReports, NightAudit, TaxConfiguration, RefundProcessing, FolioVoidReversal, AccountingExport, CreditNotes,
+  InvoiceReceipts, AccountsPayable, RevenueReports, TaxConfiguration, RefundProcessing, FolioVoidReversal, AccountingExport, CreditNotes,
   ComplaintManagement, ComplaintDashboard,
   StockDashboard, StockTransactions,
   StaffDirectory, StaffProfileDetail, RolesPermissions, AttendanceScreen,
@@ -214,14 +216,15 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "complaint-management") return <ComplaintManagement add={add} />;
   if (screen === "complaint-dashboard") return <ComplaintDashboard />;
   // Finance — Batch 11
-  if (screen === "night-audit") return <NightAudit add={add} />;
+  if (screen === "night-audit") return <NightAuditScreen add={add} nav={nav} staffName={staffName} role={role} />;
+  if (screen === "city-ledger") return <CityLedger add={add} staffName={staffName} role={role} />;
   if (screen === "tax-config") return <TaxConfiguration add={add} />;
   if (screen === "refund-processing") return <RefundProcessing add={add} />;
   if (screen === "folio-void") return <FolioVoidReversal add={add} />;
   // Finance
   if (screen === "invoices") return <InvoiceReceipts add={add} />;
   if (screen === "accounts-payable") return <AccountsPayable add={add} />;
-  if (screen === "daily-summary") return <DailySummary add={add} />;
+  if (screen === "daily-summary") return <PaymentsToday />;
   if (screen === "rp-revenue" || screen === "revenue-reports") return <RevenueReports add={add} />;
   if (screen === "accounting-export") return <AccountingExport add={add} />;
   if (screen === "credit-notes") return <CreditNotes add={add} />;
@@ -634,6 +637,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
             </div>
 
             <div className="flex flex-shrink-0 items-center gap-2">
+              <span className="hidden whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold lg:block" style={{ borderColor: BORDER, color: TEXT }} title="The hotel's business day; the night audit moves it on">Business day {businessDay().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</span>
               <button onClick={() => { setOffline(previous => !previous); add({ type: offline ? "success" : "warning", title: offline ? "Back online — syncing…" : "Simulating offline mode" }); }} className="hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold sm:flex" style={{ backgroundColor: loadState === "error" ? "#FEF2F2" : offline ? "#FEF3C7" : "#ECFDF5", borderColor: loadState === "error" ? "#FECACA" : offline ? "#FDE68A" : "#A7F3D0", color: loadState === "error" ? "#B91C1C" : offline ? "#92400E" : "#047857" }}><span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: loadState === "error" ? ERROR : offline ? WARNING : SUCCESS }} />{loadState === "error" ? "Server not reachable" : offline ? "Working offline" : "All changes synced"}</button>
               <button aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} onClick={() => { setNotifOpen(previous => !previous); setUserMenuOpen(false); }} className="relative flex h-9 w-9 items-center justify-center rounded-xl border" style={{ borderColor: BORDER }}><Bell size={16} style={{ color: MUTED }} weight="bold" />{unread > 0 && <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: ERROR }}>{unread}</span>}</button>
               <div className="relative"><button onClick={() => { setUserMenuOpen(previous => !previous); setNotifOpen(false); setAppSwitcherOpen(false); }} className="flex items-center gap-2 rounded-xl border px-2 py-1" style={{ borderColor: BORDER }}><div className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: PRIMARY }}>{initials}</div><CaretDown size={11} style={{ color: SUBTLE }} /></button>{userMenuOpen && <div className="absolute right-0 top-full mt-2 w-56 overflow-hidden rounded-xl border bg-white shadow-xl" style={{ borderColor: BORDER }}><div className="border-b px-4 py-3" style={{ borderColor: BORDER }}><div className="text-xs font-semibold" style={{ color: TEXT }}>{staffName}</div><div className="mt-0.5 text-xs" style={{ color: MUTED }}>{roleLabels[role]}</div></div><button onClick={() => nav("my-preferences", "My Preferences")} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><User size={13} />My profile</button><button onClick={() => setShowSessionExpired(true)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Lock size={13} />Auth demo</button><button onClick={() => { setIncidentOpen(true); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><FirstAidKit size={13} />Report an incident</button><button onClick={() => { setAskOpen(true); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Package size={13} />Ask the store house</button><button onClick={() => { nav("vehicle-requests", "Vehicle Requests"); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Car size={13} />Vehicle requests</button>{levelDepartments(role, staffName).length > 0 && <button onClick={() => { nav("department-levels", "Department Team"); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Users size={13} />Department team</button>}<button onClick={onLogout} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: ERROR }}><SignOut size={13} />Sign out</button></div>}</div>
