@@ -26,7 +26,7 @@
 
 ## Review Focus
 
-1. **Managers and noise.** A manager can read every department thread. Only messages to them by name, or to Management, count as unread for them. Otherwise the count is always high and means nothing.
+1. **Managers and noise.** A manager can read every department thread. Only messages to them by name count as unread for them. Otherwise the count is always high and means nothing.
 2. **A message to Front Office.** It is unread for every Front Office person, separately. Chioma opening it doesn't mark it read for Amina.
 3. **A person who left.** Their old messages stay, under their name with "(left)". They can't be messaged, and they can't send.
 4. **Empty or very long text.** Empty is refused: "Write a message first." The limit is 2,000 characters: "Keep a message under 2,000 characters."
@@ -99,10 +99,10 @@
 - Create: `src/app/CommsScreens.tsx`
 - Modify: `src/app/suite/home/communicationsHome.tsx`, `src/app/mock/communicationsHome.ts` (`commsToday()` replaces `COMMUNICATIONS_KPIS`, `GUEST_CARE_QUEUE` and `COMMUNICATIONS_EXCEPTIONS`), `src/app/App.tsx`, `src/app/suite/departments.ts`
 
-**Screens**, laid out from the concept Gideon picks on the Communications canvas:
-- **Inbox:** notices and messages together, with threads, the conversation, and a box to write in. Enter sends and Shift+Enter starts a new line. `/` searches, `N` starts a new message, and `Esc` closes.
+**Screens.** Gideon picked two concepts from the Communications canvas (https://claude.ai/artifact/PM1agbGCXMVwNjRi8YL6qj). Each one is used for a different screen:
+- **Communications home (concept C, department rooms):** a strip of alerts for me at the top, then a card for each thread I can see (departments and people) with its last message, an unread count, and a box to reply on the card. A "New message" button sits beside them.
+- **Inbox (concept A, three panes):** notices and messages together, with threads, the conversation, and a box to write in. Enter sends and Shift+Enter starts a new line. `/` searches, `N` starts a new message, and `Esc` closes.
 - **Announcements:** post (managers), the list, and seen-by.
-- **Communications home:** unread for me, threads with something new, and announcements not yet seen.
 
 Menu: Home, Inbox, Announcements, Store requests.
 
@@ -118,7 +118,8 @@ Menu: Home, Inbox, Announcements, Store requests.
 - [ ] Run tsc, vitest, the build, all journeys and the sweep.
 - [ ] Get a separate review of the branch. Fix what it finds, in a follow-up PR.
 
-## Open questions (Gideon)
+## Decisions (Gideon, 10 Dec)
 
-1. **Guest messaging, Complaints and Front Office's shift handover** are fixed data, with a "Lagos" branch, emoji and made-up counts. The plan hides them from the menu until a later pass. The other choice is to build guest messages into the same inbox now. The guest portal already has a chat that could post to Front Office's thread. That adds a task.
-2. **Managers' unread count:** only messages to them by name or to Management count, as in Review Focus 1. Is that right?
+1. Guest messaging, Complaints and Front Office's shift handover are hidden from the menu until a later pass. Their routes stay.
+2. For a manager, only messages to them by name count as unread. They can still read every department thread.
+3. The Communications home uses concept C, and the Inbox uses concept A.
