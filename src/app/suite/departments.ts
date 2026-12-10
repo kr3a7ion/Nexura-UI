@@ -125,14 +125,9 @@ export const DEPARTMENTS: Department[] = [
   },
   {
     id: "hr", name: "HR & Staff", icon: Users, accent: "#BE185D",
-    roles: ["MGT"], home: "dept-hr", flow: [
-      { label: "Onboard", screen: "staff-directory" },
-      { label: "Assign role", screen: "roles-permissions" },
-      { label: "Schedule", screen: "shift-scheduler" },
-      { label: "Attendance", screen: "attendance" },
-      { label: "Payroll", screen: "payroll" },
-    ],
-    screens: [group("People", [["Staff Directory", "staff-directory"], ["Staff accounts", "user-management"], ["Roles & Permissions", "roles-permissions"], ["Department Team", "department-levels"], ["Attendance", "attendance"], ["Shift Scheduler", "shift-scheduler"], ["Leave Management", "leave-management"], ["Payroll Summary", "payroll"], ["Store requests", "my-store-requests"]])],
+    // Shift scheduler, Payroll and Roles & Permissions stay off the menu until they run on the data (plan, decision 1).
+    roles: ["MGT"], home: "dept-hr", flow: [],
+    screens: [group("People", [["Staff", "staff-directory"], ["Attendance", "attendance"], ["Staff accounts", "user-management"], ["Leave", "leave-management"], ["Department team", "department-levels"], ["Store requests", "my-store-requests"]])],
   },
   {
     id: "communications", name: "Communications", icon: Chat, accent: "#2563EB",

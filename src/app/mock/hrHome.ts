@@ -1,43 +1,32 @@
-export type RosterItem = {
-  id: string;
-  name: string;
-  branch: "Abuja" | "Lagos";
-  department: string;
-  role: string;
-  shift: string;
-  clockIn: string;
-  status: "On time" | "Late" | "Absent" | "Not started";
-};
+// HR home (PRD E3, B5): today's roll call by department and what needs doing, read from the staff list,
+// attendance, leave, sign-ins and staff keys. Nothing here is a fixed number.
+import { accountsAll } from "./accounts";
+import { attendanceToday, type AttendanceState } from "./attendance";
+import { businessDay } from "./day";
+import { leaves } from "./leave";
+import { dayKey } from "./roster";
+import { staffAll } from "./staff";
+import { staffKeys } from "./staffKeys";
 
-export type HrException = {
-  id: string;
-  title: string;
-  detail: string;
-  severity: "Critical" | "Warning" | "Info";
-  screen: "attendance" | "shift-scheduler" | "staff-directory" | "payroll";
-  screenLabel: string;
-};
+const IN: AttendanceState[] = ["In", "Late"];
 
-export const HR_KPIS = [
-  { label: "Staff on shift now", value: "68", sub: "Abuja 42 · Lagos 26", delta: "91% staffed", deltaPositive: true },
-  { label: "Absent today", value: "4", sub: "2 notified · 2 no-show", delta: "+1 vs avg", deltaPositive: false },
-  { label: "Pending leave requests", value: "7", sub: "3 require action today", delta: "2 urgent", deltaPositive: false },
-  { label: "Payroll cycle status", value: "Review", sub: "August payroll · 84% complete", delta: "5 days left", deltaPositive: true },
-] as const;
-
-export const TODAY_ROSTER: RosterItem[] = [
-  { id: "STF-014", name: "Chioma Nwosu", branch: "Abuja", department: "Front Office", role: "Front Desk Agent", shift: "07:00–15:00", clockIn: "06:52", status: "On time" },
-  { id: "STF-022", name: "Fatima Musa", branch: "Abuja", department: "Housekeeping", role: "Room Attendant", shift: "07:00–15:00", clockIn: "07:18", status: "Late" },
-  { id: "STF-008", name: "Emeka Obi", branch: "Abuja", department: "Maintenance", role: "Engineer", shift: "08:00–16:00", clockIn: "07:56", status: "On time" },
-  { id: "STF-019", name: "Biodun Adeyemi", branch: "Abuja", department: "Restaurant", role: "Waiter", shift: "10:00–18:00", clockIn: "09:48", status: "On time" },
-  { id: "STF-031", name: "Kemi Balogun", branch: "Lagos", department: "Restaurant", role: "Outlet Supervisor", shift: "10:00–18:00", clockIn: "—", status: "Absent" },
-  { id: "STF-027", name: "Ifeoma Nwankwo", branch: "Lagos", department: "Housekeeping", role: "Floor Supervisor", shift: "15:00–23:00", clockIn: "—", status: "Not started" },
-  { id: "STF-011", name: "Ngozi Eze", branch: "Abuja", department: "Finance", role: "Accountant", shift: "08:00–17:00", clockIn: "08:03", status: "On time" },
-];
-
-export const HR_EXCEPTIONS: HrException[] = [
-  { id: "HRX-01", title: "Late clock-ins", detail: "Four Abuja staff arrived more than 15 minutes after shift start.", severity: "Warning", screen: "attendance", screenLabel: "Attendance" },
-  { id: "HRX-02", title: "Unfilled shift", detail: "Lagos night auditor shift from 23:00 has no assigned staff member.", severity: "Critical", screen: "shift-scheduler", screenLabel: "Shift Scheduler" },
-  { id: "HRX-03", title: "Expiring contract", detail: "Chuka Nwosu’s engineering contract expires in 12 days.", severity: "Info", screen: "staff-directory", screenLabel: "Staff Directory" },
-  { id: "HRX-04", title: "Overtime above limit", detail: "Restaurant team is 18 hours above limit; estimated overtime is ₦82,500.", severity: "Warning", screen: "payroll", screenLabel: "Payroll Summary" },
-];
+export function hrToday() {
+  const rows = attendanceToday();
+  const count = (s: AttendanceState) => rows.filter(r => r.state === s).length;
+  const expected = rows.filter(r => r.state !== "Off" && r.state !== "On leave");
+  const depts = [...new Set(rows.map(r => r.dept))].sort();
+  const month = dayKey(businessDay()).slice(0, 7);
+  return {
+    in: rows.filter(r => IN.includes(r.state)).length,
+    expected: expected.length,
+    late: count("Late"), absent: count("Absent"), onLeave: count("On leave"), notInYet: count("Not in yet"),
+    groups: depts.map(dept => {
+      const people = rows.filter(r => r.dept === dept && r.state !== "Off");
+      return { dept, in: people.filter(p => IN.includes(p.state)).length, total: people.length, people: people.map(p => ({ name: p.name, state: p.state })) };
+    }).filter(g => g.total > 0),
+    leaveWaiting: leaves().filter(l => l.status === "Requested").length,
+    firstSignIn: accountsAll().filter(a => a.kind === "staff" && a.mustChange && !a.closed).length,
+    keysToRecover: staffKeys().filter(k => k.status === "Stopped").length,
+    leftThisMonth: staffAll().filter(s => s.status === "Left" && s.leftOn?.startsWith(month)).length,
+  };
+}

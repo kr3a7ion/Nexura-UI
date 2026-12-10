@@ -65,6 +65,9 @@ const ROLES: Record<string, [roleName: string, dept: string]> = {
   SEC: ["Security", "Security"], IT: ["IT Administrator", "IT"], FLT: ["Fleet", "Fleet"], DRV: ["Driver", "Fleet"],
 };
 
+/** The sign-in roles, for pickers: code and the name people see. */
+export const roleOptions = () => Object.entries(ROLES).map(([code, [name]]) => ({ code, name }));
+
 /** Holds a username for an account still being set up (the owner, during first-run setup). */
 export const reserveUsername = (username: string) => { RESERVED.add(norm(username)); };
 export const releaseUsername = (username: string) => { RESERVED.delete(norm(username)); };

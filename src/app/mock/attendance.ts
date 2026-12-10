@@ -30,6 +30,7 @@ const onStaff = (r: StaffRecord) => r.status === "Active" || r.status === "On Le
 
 export const stateOf = (name: string): AttendanceState => {
   if (onLeave(name)) return "On leave";
+  if (staffRecord(name)?.status === "Inactive") return "Off";
   const m = markOf(name), shift = shiftTimes(staffRecord(name));
   if (m?.inAt) return shift && minutes(m.inAt) > shift.start + LATE_AFTER_MIN ? "Late" : "In";
   if (m?.absent) return "Absent";
