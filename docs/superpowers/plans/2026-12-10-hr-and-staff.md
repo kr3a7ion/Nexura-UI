@@ -136,10 +136,10 @@
 **Interfaces:**
 - `hrToday()`: how many are in out of those expected, late, absent, on leave, leave requests waiting, accounts waiting for first sign-in, and people who left this month. Each count links to its screen.
 
-**Screens**, laid out from the HR concept Gideon picks on the design canvas:
-- **HR home:** today's attendance as the working picture (B5), plus what needs doing.
+**Screens.** Gideon picked two concepts from the HR canvas (https://claude.ai/artifact/MhvSLWoGDhvDvzmAHr3yV7). Each one is used for a different screen, so nothing shows twice:
+- **HR home (concept A, roll call by department):** a card per department lists each person with a state pill (In, Late, Absent, On leave, Not in yet). The heading reads "N of M in today", and a "Needs doing" list sits on the side.
+- **Attendance (concept B, today's shifts on a timeline):** one bar per person from 06:00 to midnight. It shows time worked, a late start, absent and still to come, with a line for now. Clicking a row opens a side panel with Clock in, Clock out and Mark absent.
 - **Staff:** the list with the record in a side panel (`SplitView`). The panel holds edit, change role and Mark as left (which asks for a date and a reason).
-- **Attendance:** today's board with Clock in, Clock out and Mark absent. No PIN.
 - **Staff accounts:** gets "Change role".
 
 Menu, in sentence case: Home, Staff, Attendance, Staff accounts, Leave, Department team, Store requests.
@@ -159,8 +159,8 @@ Menu, in sentence case: Home, Staff, Attendance, Staff accounts, Leave, Departme
 - [ ] Run tsc, vitest, the build, all journeys and the sweep.
 - [ ] Get a separate review of the branch. Fix what it finds, in a follow-up PR.
 
-## Open questions (Gideon)
+## Decisions (Gideon, 10 Dec)
 
-1. **Shift scheduler and Payroll** still show fixed, made-up numbers. The plan hides both from the menu until they run on the data, the same way the empty Store House screens were removed in #85. Payroll is money, so it needs Finance's rules first.
-2. **Roles & Permissions** shows a fixed table of role counts. The plan hides it until E8 (Properties & Settings), which owns role access.
-3. **Who marks attendance:** HR and managers, plus each department's supervisors for their own people. Staff don't clock themselves in on the web suite. A clock-in terminal or the Field app can come later.
+1. Shift scheduler, Payroll and Roles & Permissions are hidden from the menu until they run on the data. Their routes stay, so a link still opens them.
+2. HR, managers, and supervisors (for their own department's people) mark attendance. Staff don't clock themselves in on the web suite.
+3. The HR home uses concept A, and Attendance uses concept B.
