@@ -13,7 +13,7 @@ import { now } from "./maintenance";
 export type MenuItem = { id: string; name: string; cat: string; price: number; available: boolean; stock?: { store: StoreName; sku: string; qty: number } };
 export type Table = { id: string; seats: number; x: number; y: number };
 export type LineState = "New" | "Sent" | "Ready" | "Served" | "Voided" | "Comped";
-export type OrderLine = { n: number; itemId: string; qty: number; note?: string; state: LineState; startedAt?: Date; reason?: string; pending?: Approval };
+export type OrderLine = { n: number; itemId: string; qty: number; note?: string; state: LineState; sentAt?: Date; startedAt?: Date; reason?: string; pending?: Approval };
 export type PayMethod = "Cash" | "Card" | "Transfer";
 export type Order = {
   id: string; table?: string; room?: string; covers: number; openedBy: string; at: Date; lines: OrderLine[];
@@ -83,15 +83,28 @@ export function removeLine(orderId: string, n: number, _by: string): string | nu
   o.lines.splice(o.lines.indexOf(l), 1); return null;
 }
 
+/** Change how many of an item not yet sent; 0 removes it. More is checked against the store like a new line. */
+export function setLineQty(orderId: string, n: number, qty: number, by: string): string | null {
+  const o = openOne(orderId); if (typeof o === "string") return o;
+  const l = lineOf(o, n); if (!l) return "There is no such item on the bill";
+  if (l.state !== "New") return "This item is with the kitchen; void it instead";
+  if (qty === 0) return removeLine(orderId, n, by);
+  if (!(Number.isInteger(qty) && qty > 0)) return "Enter how many";
+  const s = menuItem(l.itemId)?.stock;
+  if (s && qty > l.qty) { const free = available(s.store, s.sku); if ((qty - l.qty) * s.qty > free) return `Only ${Math.floor(free / s.qty) + l.qty} left in the ${s.store}`; }
+  l.qty = qty; return null;
+}
+
 export function sendToKitchen(orderId: string, _by: string): string | null {
   const o = openOne(orderId); if (typeof o === "string") return o;
   const fresh = o.lines.filter(l => l.state === "New");
   if (!fresh.length) return "Nothing new to send";
-  fresh.forEach(l => { l.state = "Sent"; }); return null;
+  const at = now();
+  fresh.forEach(l => { l.state = "Sent"; l.sentAt = at; }); return null;
 }
 
 export type Ticket = { orderId: string; where: string; line: OrderLine; item: MenuItem; at: Date };
-export const kitchenTickets = (): Ticket[] => ORDERS.flatMap(o => o.lines.filter(l => l.state === "Sent" || l.state === "Ready").map(l => ({ orderId: o.id, where: where(o), line: l, item: menuItem(l.itemId)!, at: o.at })));
+export const kitchenTickets = (): Ticket[] => ORDERS.flatMap(o => o.lines.filter(l => l.state === "Sent" || l.state === "Ready").map(l => ({ orderId: o.id, where: where(o), line: l, item: menuItem(l.itemId)!, at: l.sentAt ?? o.at })));
 
 /** Kitchen board moves: New (sent, not started), Cooking (started), Ready, Served. */
 export function moveTicket(orderId: string, n: number, to: "New" | "Cooking" | "Ready" | "Served", by: string): string | null {

@@ -1,5 +1,8 @@
 // Lean shell: sidebar, header, notification panel, Router, App root.
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
+import { KitchenBoard, PosTerminal } from "./RestaurantScreens";
+import { seedDemoBills } from "./mock/restaurant";
+import { EMPTY_HOTEL } from "./constants";
 import type { StoreName } from "./mock/stores";
 import { Products, Suppliers, PurchaseOrdersScreen } from "./PurchasingScreens";
 import { AskStoreHouseDialog, DepartmentStoreRequests, StoreRequests } from "./RequisitionScreens";
@@ -87,7 +90,7 @@ import {
   HKBoard, HKMyTasks, InspectionLog, LinenSupplies, HousekeepingSchedule,
   LostFound, DNDLog,
   WorkOrders, WorkOrderDetail, MaintenanceRoster, MaintenanceHandover, Permits, MaintenanceSetup, AssetRegister, PlannedWork, VendorContacts,
-  POSTerminal, KitchenDisplay, TableManagement, MenuManagement,
+  TableManagement, MenuManagement,
   DiningReservations, RoomServiceOrders, GuestRoomCharges, CashDrawerReconciliation,
   InternalChat, GuestMessaging, Announcements, ShiftHandover,
   InvoiceReceipts, AccountsPayable, DailySummary, RevenueReports, NightAudit, TaxConfiguration, RefundProcessing, FolioVoidReversal, AccountingExport, CreditNotes,
@@ -195,8 +198,8 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "preventive-schedule") return <PlannedWork add={add} nav={nav} />;
   if (screen === "vendor-contacts") return <VendorContacts add={add} />;
   // Restaurant
-  if (screen === "pos-terminal") return <POSTerminal add={add} nav={nav} />;
-  if (screen === "kitchen-display") return <KitchenDisplay />;
+  if (screen === "pos-terminal") return <PosTerminal key={navParam} add={add} staffName={staffName} role={role} initialTable={navParam || undefined} />;
+  if (screen === "kitchen-display") return <KitchenBoard add={add} staffName={staffName} />;
   if (screen === "table-management") return <TableManagement add={add} nav={nav} />;
   if (screen === "menu-management") return <MenuManagement add={add} />;
   if (screen === "dining-reservations") return <DiningReservations add={add} />;
@@ -298,6 +301,9 @@ class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () =>
 }
 
 // ─── App Root — manages auth layer routing ────────────────────────────────────
+// Demo: a couple of tables with bills going (not on a new hotel).
+if (!EMPTY_HOTEL) seedDemoBills();
+
 // A new hotel server shows first-run setup. #fresh clears the demo hotel so setup can be tried.
 if (window.location.hash === "#fresh") { startFresh(); window.history.replaceState(null, "", window.location.pathname); }
 
