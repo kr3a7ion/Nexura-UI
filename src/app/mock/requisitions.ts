@@ -1,7 +1,7 @@
 // Requisitions: a department asks the store house for items for one of its own stores; the store house issues them
 // (stock moves from the store house to that store on the ledger) or turns the request down with a reason. Either way the
 // asker is told. A request issues whole or not at all, and only once.
-import { STORES, STORE_DEPT, type Line, type StoreName, available, canKeep, item, storeHouseStaff, transfer } from "./stores";
+import { STORES, STORE_DEPT, type Line, type StoreName, available, canKeep, item, storeHouseStaff, transfer, registerItemUse } from "./stores";
 import { staffRecord } from "./staff";
 import { notify } from "./notify";
 import { now } from "./maintenance";
@@ -31,9 +31,11 @@ export function askForStock(by: string, role: string, store: StoreName, lines: L
   if (lines.length === 0) return "Add at least one item";
   if (lines.some(l => !item(l.sku))) return "Choose an item for every line";
   if (lines.some(l => !whole(l.qty))) return "Enter how many of each item";
-  const r: Requisition = { id: `RQS-${String(++seq).padStart(4, "0")}`, store, lines: lines.map(l => ({ ...l })), note: note?.trim() || undefined, askedBy: by, at: now(), status: "Waiting" };
+  // The same item twice becomes one line, so the store house checks and issues the whole amount at once.
+  const merged = [...lines.reduce((m, l) => m.set(l.sku, (m.get(l.sku) ?? 0) + l.qty), new Map<string, number>())].map(([sku, qty]) => ({ sku, qty }));
+  const r: Requisition = { id: `RQS-${String(++seq).padStart(4, "0")}`, store, lines: merged, note: note?.trim() || undefined, askedBy: by, at: now(), status: "Waiting" };
   LIST.push(r);
-  notify("store.requested", { title: `${store} asks for ${lines.length} ${lines.length === 1 ? "item" : "items"}`, body: `${r.id} from ${by}: ${lines.map(label).join(", ")}.`, by, link: { screen: "store-requests", label: "Requests" } });
+  notify("store.requested", { title: `${store} asks for ${merged.length} ${merged.length === 1 ? "item" : "items"}`, body: `${r.id} from ${by}: ${merged.map(label).join(", ")}.`, by, link: { screen: "store-requests", label: "Requests" } });
   return r;
 }
 
@@ -63,6 +65,8 @@ export function turnDownRequisition(id: string, by: string, role: string, reason
   notify("store.declined", { title: `${r.id} turned down`, body: `${by}: ${r.reason}`, people: [r.askedBy], by });
   return null;
 }
+
+registerItemUse(sku => { const r = LIST.find(x => x.status === "Waiting" && x.lines.some(l => l.sku === sku)); return r ? `on request ${r.id}` : null; });
 
 // Demo: one request waiting on the store house.
 if (!EMPTY_HOTEL) askForStock("Amaka Osei", "HK", "Housekeeping supplies", [{ sku: "AMN-001", qty: 60 }, { sku: "AMN-002", qty: 60 }], "Weekend arrivals");

@@ -209,6 +209,10 @@ export const setKeepers = (by: string, role: string, store: StoreName, names: st
   if (store === "Store house") return "The store house's own staff keep it.";
   KEEPERS[store] = [...new Set(names)]; return null;
 };
+/** A count change by a store's keeper. shortcut: no approval for losses yet; comes with Finance's write-off rules. */
+export const adjustAs = (by: string, role: string, store: StoreName, sku: string, qty: number, reason: string): Movement | string =>
+  canKeep(by, role, store) ? adjust(store, sku, qty, reason, by) : "Only this store's keepers change its count";
+
 // ── Who may move stock (PRD D3, D4, D6): keepers receive into their store and return from it; only the store house
 // sends stock out to a department. Each goes through the ledger primitives above.
 export const receiveInto = (by: string, role: string, store: StoreName, sku: string, qty: number, unitCost: number, supplier: string, note?: string): Movement | string => {
@@ -252,10 +256,15 @@ export const editItem = (sku: string, x: ItemInput): string | null => {
   const r = checkItem(x, sku); if (r) return r;
   Object.assign(it, tidy(x), { min: { ...it.min, [x.store ?? "Maintenance store"]: x.min } }); return null;
 };
+// Other records that name an item (open purchase orders, waiting requests, the menu) say so, and the item stays.
+const ITEM_USES: ((sku: string) => string | null)[] = [];
+export const registerItemUse = (fn: (sku: string) => string | null) => { ITEM_USES.push(fn); };
+
 /** Only an item with nothing on any shelf and nothing held can go. One with history is retired, so old movements keep their name. */
 export const removeItem = (sku: string): string | null => {
   const it = item(sku); if (!it || it.retired) return "That item is no longer in the store.";
   if (STORES.some(st => onHand(st, sku)) || held(sku)) return `${it.name} still has stock or is held for a job. Count it out or issue it first.`;
+  for (const use of ITEM_USES) { const where = use(sku); if (where) return `${it.name} is ${where}; receive or cancel it first.`; }
   if (LEDGER.some(m => m.sku === sku)) it.retired = true; else ITEMS.splice(ITEMS.indexOf(it), 1);
   return null;
 };
@@ -274,7 +283,8 @@ export const startCount = (store: StoreName, by: string): Count | string => {
 export const recordCount = (sku: string, qty: number): string | null => {
   if (!COUNT) return "No count is open.";
   if (!(qty >= 0) || !Number.isFinite(qty)) return "Enter what is on the shelf, or leave it blank if you did not count it.";
-  COUNT.counted[sku] = { shelf: qty, expected: available(COUNT.store, sku) }; return null;
+  // What should be on the shelf: the books less what jobs hold (taken off the shelf). Open restaurant bills are still on it.
+  COUNT.counted[sku] = { shelf: qty, expected: onHand(COUNT.store, sku) - (COUNT.store === "Maintenance store" ? held(sku) : 0) }; return null;
 };
 /** Items not counted are left as they are. */
 export const countDifferences = () => !COUNT ? [] : Object.entries(COUNT.counted).map(([sku, c]) => ({ sku, expected: c.expected, shelf: c.shelf, diff: c.shelf - c.expected }));

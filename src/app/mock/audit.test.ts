@@ -31,7 +31,7 @@ describe("Phase 1 audit fixes", () => {
     const stay = STAYS.find(s => s.room === "205")!;
     const a = requestApproval({ kind: "Discount", dept: "Front Office", ref: stay.id, title: "Late", detail: "₦9,000 off", reason: "Noise", requestedBy: "Chioma Nwosu", apply: () => addDiscount(stay.id, 9000) });
     checkOut(stay.id);
-    expect(decide(a.id, true, "Adaeze Okonkwo", "MGT")).toMatch(/checked out/);
+    expect(decide(a.id, true, "Adaeze Okonkwo", "MGT")).toMatch(/could no longer be done/);
     expect(a.status).toBe("Declined");
   });
 

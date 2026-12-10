@@ -2,7 +2,7 @@
 // on the one item list; receiving it receives every line into the store house at the order's prices. An order over the
 // supervisor's limit waits for approval first, as every other purchase does.
 import { SUPPLIERS_DATA } from "../constants";
-import { item, receive, storeHouseStaff } from "./stores";
+import { item, receive, registerItemUse, storeHouseStaff } from "./stores";
 import { requestApproval, type Approval } from "./approvals";
 import { money } from "./setup";
 import { now } from "./maintenance";
@@ -51,6 +51,8 @@ export function raisePO(by: string, role: string, supplier: string, lines: POLin
   return view(p);
 }
 
+registerItemUse(sku => { const p = LIST.find(x => x.state !== "Received" && status(x) !== "Declined" && x.lines.some(l => l.sku === sku)); return p ? `on ${p.id}` : null; });
+
 export function receivePO(id: string, by: string, role: string): string | null {
   const p = LIST.find(x => x.id === id);
   if (!p) return "There is no such order";
@@ -59,6 +61,7 @@ export function receivePO(id: string, by: string, role: string): string | null {
   if (s === "Received") return "This order is already received";
   if (s === "Waiting for approval") return "This order is waiting for approval";
   if (s === "Declined") return "This order was declined";
+  if (p.lines.some(l => !item(l.sku))) return "An item on this order is no longer in the store; cancel the order";
   for (const l of p.lines) { const r = receive("Store house", l.sku, l.qty, l.unitCost, by, p.id); if (typeof r === "string") return r; r.supplier = p.supplier; }
   Object.assign(p, { state: "Received", receivedBy: by, receivedAt: now() });
   return null;

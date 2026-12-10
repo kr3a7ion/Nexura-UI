@@ -4,7 +4,7 @@
 // their store when the bill closes, and an open bill holds them so two bills never promise the same bottle.
 import { MENU_ITEMS, TABLE_LAYOUT } from "../constants";
 import { STAYS, DESK_LIMIT, postCharge } from "./frontOffice";
-import { item, onHand, sellFromStore, setBillHolds, available, type StoreName } from "./stores";
+import { item, onHand, registerItemUse, sellFromStore, setBillHolds, available, type StoreName } from "./stores";
 import { requestApproval, type Approval } from "./approvals";
 import { leadsOf } from "./staff";
 import { notify } from "./notify";
@@ -13,7 +13,7 @@ import { now } from "./maintenance";
 export type MenuItem = { id: string; name: string; cat: string; price: number; available: boolean; stock?: { store: StoreName; sku: string; qty: number } };
 export type Table = { id: string; seats: number; x: number; y: number };
 export type LineState = "New" | "Sent" | "Ready" | "Served" | "Voided" | "Comped";
-export type OrderLine = { n: number; itemId: string; qty: number; note?: string; state: LineState; sentAt?: Date; startedAt?: Date; reason?: string; pending?: Approval };
+export type OrderLine = { n: number; itemId: string; qty: number; price: number; note?: string; state: LineState; sentAt?: Date; startedAt?: Date; reason?: string; pending?: Approval };
 export type PayMethod = "Cash" | "Card" | "Transfer";
 export type Order = {
   id: string; table?: string; room?: string; covers: number; openedBy: string; at: Date; lines: OrderLine[];
@@ -44,6 +44,8 @@ export const orderOnTable = (id: string) => openOrders().find(o => o.table === i
 setBillHolds((store, sku) => openOrders().reduce((n, o) => n + o.lines.reduce((m, l) => {
   const s = menuItem(l.itemId)?.stock; return s && s.store === store && s.sku === sku ? m + l.qty * s.qty : m; }, 0), 0));
 
+registerItemUse(sku => { const m = MENU.find(x => x.stock?.sku === sku); return m ? `sold on the menu as ${m.name}` : null; });
+
 const isLead = (by: string, role: string) => role === "MGT" || leadsOf("Restaurant").includes(by);
 
 export function setMenuItem(by: string, role: string, id: string, patch: Partial<Pick<MenuItem, "price" | "available">>): string | null {
@@ -71,8 +73,12 @@ export function addLine(orderId: string, itemId: string, qty: number, by: string
   const m = menuItem(itemId); if (!m) return "Choose an item";
   if (!m.available) return `${m.name} is not available`;
   if (!(Number.isInteger(qty) && qty > 0)) return "Enter how many";
+  if (o.compBill && o.compBill.approval.status !== "Declined") return GIVEN_FREE;
   if (m.stock) { const free = available(m.stock.store, m.stock.sku); if (qty * m.stock.qty > free) return `Only ${Math.floor(free / m.stock.qty)} left in the ${m.stock.store}`; }
-  o.lines.push({ n: (o.lines.at(-1)?.n ?? 0) + 1, itemId, qty, note: note?.trim() || undefined, state: "New" });
+  // Tapping an item again adds to its line while it is still new, so a void is judged on the whole amount.
+  const same = !note?.trim() && o.lines.find(l => l.itemId === itemId && l.state === "New" && !l.note);
+  if (same) { same.qty += qty; return null; }
+  o.lines.push({ n: (o.lines.at(-1)?.n ?? 0) + 1, itemId, qty, price: m.price, note: note?.trim() || undefined, state: "New" });
   return null;
 }
 
@@ -89,6 +95,7 @@ export function setLineQty(orderId: string, n: number, qty: number, by: string):
   const l = lineOf(o, n); if (!l) return "There is no such item on the bill";
   if (l.state !== "New") return "This item is with the kitchen; void it instead";
   if (qty === 0) return removeLine(orderId, n, by);
+  if (qty > l.qty && o.compBill && o.compBill.approval.status !== "Declined") return GIVEN_FREE;
   if (!(Number.isInteger(qty) && qty > 0)) return "Enter how many";
   const s = menuItem(l.itemId)?.stock;
   if (s && qty > l.qty) { const free = available(s.store, s.sku); if ((qty - l.qty) * s.qty > free) return `Only ${Math.floor(free / s.qty) + l.qty} left in the ${s.store}`; }
@@ -117,7 +124,8 @@ export function moveTicket(orderId: string, n: number, to: "New" | "Cooking" | "
   return null;
 }
 
-const lineValue = (l: OrderLine) => Math.round(l.qty * menuItem(l.itemId)!.price * 1.075);
+const lineValue = (l: OrderLine) => Math.round(l.qty * l.price * 1.075);
+const GIVEN_FREE = "This bill is being given free; open a new bill for anything else";
 const sentLine = (orderId: string, n: number, reason: string, why: string): { o: Order; l: OrderLine } | string => {
   const o = openOne(orderId); if (typeof o === "string") return o;
   const l = lineOf(o, n); if (!l) return "There is no such item on the bill";
@@ -131,7 +139,9 @@ const sentLine = (orderId: string, n: number, reason: string, why: string): { o:
 export function voidLine(orderId: string, n: number, by: string, reason: string): "Voided" | "Asked" | string {
   const r = sentLine(orderId, n, reason, "Say why the item is voided"); if (typeof r === "string") return r;
   const { o, l } = r, name = menuItem(l.itemId)!.name;
-  if (lineValue(l) <= DESK_LIMIT) { Object.assign(l, { state: "Voided", reason: reason.trim() }); return "Voided"; }
+  // Voids on one bill add up, so a large void is not split into small ones under the limit.
+  const voided = o.lines.filter(x => x.state === "Voided").reduce((t, x) => t + lineValue(x), 0);
+  if (voided + lineValue(l) <= DESK_LIMIT) { Object.assign(l, { state: "Voided", reason: reason.trim() }); return "Voided"; }
   l.pending = requestApproval({ kind: "Void", dept: "Restaurant & POS", ref: `${o.id}/${n}`, title: `${l.qty} × ${name}, ${where(o)}`, detail: `₦${lineValue(l).toLocaleString()} off the bill`,
     reason: reason.trim(), requestedBy: by, apply: () => { if (o.status !== "Open") return false; Object.assign(l, { state: "Voided", reason: reason.trim() }); return true; } });
   return "Asked";
@@ -157,7 +167,7 @@ export function compBill(orderId: string, by: string, reason: string): "Asked" |
 
 export function orderTotals(orderId: string) {
   const o = order(orderId); if (!o || o.compBill?.done) return { subtotal: 0, vat: 0, total: 0 };
-  const subtotal = o.lines.filter(l => l.state !== "Voided" && l.state !== "Comped").reduce((n, l) => n + l.qty * menuItem(l.itemId)!.price, 0);
+  const subtotal = o.lines.filter(l => l.state !== "Voided" && l.state !== "Comped").reduce((n, l) => n + l.qty * l.price, 0);
   const vat = Math.round(subtotal * 0.075);
   return { subtotal, vat, total: subtotal + vat };
 }
@@ -188,6 +198,7 @@ export function chargeToRoom(orderId: string, room: string, confirmGuest: string
   const o = openOne(orderId); if (typeof o === "string") return o;
   if (waitingApproval(o)) return "A comp on this bill is waiting for approval";
   if (!o.lines.length) return "The bill is empty";
+  if (o.room && room.trim() !== o.room) return `This bill is for room ${o.room}`;
   const stay = STAYS.find(s => s.room === room.trim());
   if (!stay) return `Nobody is staying in room ${room.trim()}`;
   if (stay.guest.trim().toLowerCase() !== confirmGuest.trim().toLowerCase()) return `The name does not match the guest in room ${stay.room}`;

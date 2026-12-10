@@ -51,9 +51,9 @@ export const decide = (id: string, approve: boolean, by: string, role: Role, not
   if (!a || a.status !== "Waiting") return "This request has already been decided.";
   if (!canApprove(role, a.dept, by)) return "You cannot approve this department's requests.";
   if (a.requestedBy === by) return "Someone else must approve your own request.";
-  // Approving after the guest has checked out would change a closed bill, so it is declined instead.
+  // Approving something that can no longer be done (the guest left, the bill closed, the balance was paid) declines it instead.
   const tooLate = approve && !a.apply(by);
-  if (tooLate) { approve = false; note = "The guest checked out before this was approved; settle it at Finance."; }
+  if (tooLate) { approve = false; note = "This could no longer be done when it was approved, so it was declined. Settle it at Finance."; }
   Object.assign(a, { status: approve ? "Approved" : "Declined", decidedBy: by, note });
   notify("approval.decided", { title: `${a.kind} ${approve ? "approved" : "declined"}: ${a.title}`, body: approve ? `${by} approved ${a.detail}.` : `${by}: ${note}`, people: [a.requestedBy] });
   return tooLate ? note : null;

@@ -16,7 +16,7 @@ import { storesICanAskFor } from "./mock/requisitions";
 import { suppliers } from "./mock/purchasing";
 
 const OTHER = "__other";
-import { STORES, STORE_DEPT, canKeep, storeHouseStaff, keepersOf, setKeepers, items, item, onHand, held, available, ledger, receive, adjust, transfer, takeForJob, returnFromJob, takenFor, openCount, startCount, recordCount, countDifferences, postCount, cancelCount, type StoreName, type Line, receiveInto, returnToStoreHouse, sendToDepartment, lowStock } from "./mock/stores";
+import { STORES, STORE_DEPT, canKeep, storeHouseStaff, keepersOf, setKeepers, items, item, onHand, held, available, ledger, receive, adjust, transfer, takeForJob, returnFromJob, takenFor, openCount, startCount, recordCount, countDifferences, postCount, cancelCount, type StoreName, type Line, receiveInto, returnToStoreHouse, sendToDepartment, lowStock, adjustAs } from "./mock/stores";
 
 type Add = (t: Omit<Toast, "id">) => void;
 const td = "px-3 py-2.5 text-sm whitespace-nowrap";
@@ -53,7 +53,7 @@ function StoreView({ add, staffName, role, stores = [...STORES], initial }: { ad
   return <div>
     <PageHeader title={stores.length > 1 ? "Stores" : store} sub="Laid out as the shelves are. A job takes items from the maintenance store; they leave the books only when a supervisor confirms them at verification."
       actions={(manager || canAsk) && <div className="flex flex-wrap gap-2">{canAsk && !count && <BtnO label="Ask the store house" onClick={() => setAsking([])} />}{manager && <>{count ? <><BtnO label="Cancel the count" onClick={() => { cancelCount(); redraw(n => n + 1); }} /><BtnP label="Post the count" onClick={posted} /></>
-        : <BtnO label="Start a stock count" onClick={() => { const r = startCount(store, staffName); if (typeof r === "string") add({ type: "error", title: r }); redraw(n => n + 1); }} />}{(store === "Store house" ? house : store !== "Maintenance store") && <BtnO label={store === "Store house" ? "Send to a department" : "Return to the store house"} onClick={() => setDialog("transfer")} />}<BtnO label="Adjust a count" onClick={() => setDialog("adjust")} /><BtnP label="Receive stock" onClick={() => setDialog("receive")} /></>}</div>} />
+        : <BtnO label="Start a stock count" onClick={() => { const r = startCount(store, staffName); if (typeof r === "string") add({ type: "error", title: r }); redraw(n => n + 1); }} />}{(store === "Store house" ? house : true) && <BtnO label={store === "Store house" ? "Send to a department" : "Return to the store house"} onClick={() => setDialog("transfer")} />}<BtnO label="Adjust a count" onClick={() => setDialog("adjust")} /><BtnP label="Receive stock" onClick={() => setDialog("receive")} /></>}</div>} />
     <div className="flex items-start gap-5">
     {stores.length > 1 && <nav aria-label="Stores" className="w-56 shrink-0 overflow-hidden rounded-2xl border bg-white py-2" style={{ borderColor: BORDER }}>
       {stores.map(s => { const low = lowStock().filter(l => l.store === s).length, on = s === store;
@@ -107,7 +107,7 @@ function StoreView({ add, staffName, role, stores = [...STORES], initial }: { ad
     {dialog === "receive" && <MoveDialog title="Receive stock" store={store} onClose={() => setDialog(null)} cost
       supplier onSave={(sku, qty, extra) => done("Stock received", receiveInto(staffName, role, store, sku, qty, Number(extra.cost), extra.supplier, extra.note))} />}
     {dialog === "adjust" && <MoveDialog title="Adjust a count" store={store} onClose={() => setDialog(null)} signed
-      onSave={(sku, qty, extra) => done("Count adjusted", adjust(store, sku, qty, extra.note, staffName))} />}
+      onSave={(sku, qty, extra) => done("Count adjusted", adjustAs(staffName, role, store, sku, qty, extra.note))} />}
     {dialog === "transfer" && <MoveDialog title={store === "Store house" ? "Send stock to a department" : "Return stock to the store house"} store={store} onClose={() => setDialog(null)}
       to={store === "Store house" ? STORES.filter(s => s !== "Store house") : ["Store house"]}
       onSave={(sku, qty, extra) => done(`${qty} moved to ${extra.to}`, store === "Store house" ? sendToDepartment(staffName, role, extra.to as StoreName, sku, qty, extra.note) : returnToStoreHouse(staffName, role, store, sku, qty, extra.note))} />}

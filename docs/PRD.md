@@ -198,6 +198,9 @@ Each department is planned in detail when it is next. It is done when:
 3. Does C3 also let the owner bring in rooms and staff from a spreadsheet, or only type them in? Assumed type-in only for now.
 4. Which reference apps does Gideon like most? Each department's redo PR shows its references, so he can steer before the next one.
 
+5. E1 says each sale takes stock off the restaurant, bar or kitchen store. Today only items sold as they are (bottled water, beer) do; cooked dishes take nothing, because recipes are not modelled. The kitchen's ingredients move through store requests and counts. Recipes are a later decision.
+6. Stock lost on a count or an adjustment goes on the books without approval. It should probably follow the write-off rule (A2). This is to be decided with Finance.
+
 ## Evaluation rubric
 
 | Criterion | High quality | Acceptable | Failing |

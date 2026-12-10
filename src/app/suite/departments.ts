@@ -93,13 +93,13 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "restaurant-pos", name: "Restaurant & POS", icon: ForkKnife, accent: "#C2410C",
     roles: ["MGT", "RT"], home: "dept-restaurant-pos", flow: [
-      { label: "Seat", screen: "table-management" },
+      { label: "Seat", screen: "pos-terminal" },
       { label: "Order", screen: "pos-terminal" },
       { label: "Kitchen", screen: "kitchen-display" },
       { label: "Serve", screen: "room-service" },
       { label: "Pay or charge to room", screen: "room-charges" },
     ],
-    screens: [group("Service", [["POS Terminal", "pos-terminal"], ["Kitchen Display", "kitchen-display"], ["Table Management", "table-management"], ["Dining Reservations", "dining-reservations"], ["Room Service Orders", "room-service"], ["Store requests", "my-store-requests"]]), group("Management", [["Menu", "menu-management"], ["Room charges", "room-charges"], ["Takings", "cash-drawer"]])],
+    screens: [group("Service", [["POS Terminal", "pos-terminal"], ["Kitchen Display", "kitchen-display"], ["Dining Reservations", "dining-reservations"], ["Room Service Orders", "room-service"], ["Store requests", "my-store-requests"]]), group("Management", [["Menu", "menu-management"], ["Room charges", "room-charges"], ["Takings", "cash-drawer"]])],
   },
   {
     id: "finance", name: "Finance", icon: CurrencyDollar, accent: "#047857",
@@ -115,13 +115,13 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "inventory", name: "Store House", icon: Package, accent: "#B45309",
     roles: ["MGT", "STH", "FIN"], home: "dept-inventory", flow: [
-      { label: "Low stock", screen: "stock-dashboard" },
+      { label: "Low stock", screen: "products" },
       { label: "Purchase order", screen: "purchase-orders" },
       { label: "Receive", screen: "purchase-orders" },
-      { label: "Stock in", screen: "stock-transactions" },
-      { label: "Issue to department", screen: "stock-transactions" },
+      { label: "Stock in", screen: "inv-stores" },
+      { label: "Issue to department", screen: "store-requests" },
     ],
-    screens: [group("Stock & Procurement", [["Stock Dashboard", "stock-dashboard"], ["Requests", "store-requests"], ["Products", "products"], ["Suppliers", "suppliers"], ["Stock Transactions", "stock-transactions"], ["Purchase Orders", "purchase-orders"], ["Stores", "inv-stores"], ["Power & Diesel", "generator-diesel"]])],
+    screens: [group("Stock & Procurement", [["Requests", "store-requests"], ["Products", "products"], ["Suppliers", "suppliers"], ["Purchase Orders", "purchase-orders"], ["Stores", "inv-stores"], ["Power & Diesel", "generator-diesel"]])],
   },
   {
     id: "hr", name: "HR & Staff", icon: Users, accent: "#BE185D",

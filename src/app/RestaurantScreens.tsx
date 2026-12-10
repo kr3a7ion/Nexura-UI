@@ -122,7 +122,7 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
           {live.lines.map(l => { const struck = l.state === "Voided" || l.state === "Comped";
             return <li key={l.n} className="py-2.5" style={{ borderTop: `1px solid ${BORDER}` }}>
               <div className="flex items-baseline justify-between gap-2 text-sm"><span style={{ color: TEXT, textDecoration: struck ? "line-through" : undefined }}>{lineLabel(l)}</span>
-                <span style={{ color: struck ? MUTED : TEXT }}>{naira(l.qty * (menuItem(l.itemId)?.price ?? 0))}</span></div>
+                <span style={{ color: struck ? MUTED : TEXT }}>{naira(l.qty * l.price)}</span></div>
               <div className="mt-1 flex items-center justify-between gap-2">
                 <span className="text-[12px] font-medium" style={{ color: stateColor(l) }}>{stateText(l)}</span>
                 {l.state === "New" ? <span className="flex items-center gap-1">
@@ -236,7 +236,7 @@ const Pair = ({ k, v, color }: { k: string; v: React.ReactNode; color?: string }
   <div className="flex justify-between gap-3 py-1.5 text-sm" style={{ borderTop: `1px solid ${BORDER}` }}><span style={{ color: MUTED }}>{k}</span><span style={{ color: color ?? TEXT }}>{v}</span></div>;
 const Panel = ({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) =>
   <div className="p-5"><h2 className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>{title}</h2>{sub && <p className="mt-0.5 text-sm" style={{ color: MUTED }}>{sub}</p>}<div className="mt-4">{children}</div></div>;
-const linesOf = (o: Order) => o.lines.map(l => <Pair key={l.n} k={lineLabel(l)} v={l.state === "Voided" || l.state === "Comped" ? l.state : naira(l.qty * (menuItem(l.itemId)?.price ?? 0))} color={l.state === "Voided" || l.state === "Comped" ? MUTED : undefined} />);
+const linesOf = (o: Order) => o.lines.map(l => <Pair key={l.n} k={lineLabel(l)} v={l.state === "Voided" || l.state === "Comped" ? l.state : naira(l.qty * l.price)} color={l.state === "Voided" || l.state === "Comped" ? MUTED : undefined} />);
 
 export function MenuSetup({ add, staffName, role }: { add: Add; staffName: string; role: string }) {
   const [, redraw] = useState(0);
