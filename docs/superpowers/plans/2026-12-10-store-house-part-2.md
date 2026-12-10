@@ -13,7 +13,11 @@
 - Two shared screen pieces are added to `ui.tsx`, for every later department redo:
   - `SplitView`: a list with a detail panel beside it.
   - `useShortcuts`: the `/`, `N` and `Esc` keys.
-- Anyone asks the store house for stock from the account menu, the same way incidents are reported. The Store House works the requests from its own screen.
+- Anyone can ask the store house for stock from three places:
+  1. The account menu.
+  2. A "Store requests" screen in every department's menu, showing that department's requests.
+  3. The Stores screen: "Ask the store house" on a department store, and "Ask for more" on a low-stock row, already filled in with that item.
+- The Store House works the requests from its own Requests screen.
 
 **Tech stack:** React, Vite, Tailwind (Figma Make), vitest, `ui.tsx` pieces. No new packages.
 
@@ -100,10 +104,14 @@
 
 **Files:**
 - Modify: `src/app/ui.tsx`. Add `SplitView` and `useShortcuts`.
-- Create: `src/app/RequisitionScreens.tsx`, holding `StoreRequests` (the Store House screen) and `AskStoreHouseDialog`.
+- Create: `src/app/RequisitionScreens.tsx`, holding:
+  - `StoreRequests`: the Store House screen.
+  - `DepartmentStoreRequests`: every other department's screen.
+  - `AskStoreHouseDialog`.
 - Modify:
   - `src/app/App.tsx`: the route `store-requests`, and the account-menu item "Ask the store house" next to "Report an incident".
-  - `src/app/suite/departments.ts`: "Requests" under Store House.
+  - `src/app/suite/departments.ts`: "Requests" under Store House, and "Store requests" in the first group of every other department.
+  - `src/app/StoreScreens.tsx`: "Ask the store house" for a department store, and "Ask for more" on low rows.
   - `src/app/constants.ts`: the `Screen` union.
 - Create: `/tmp/fo/requests.py`, a journey.
 
@@ -118,13 +126,19 @@
   - The toolbar has a search box, a status `Segmented` control ("Waiting", "Issued", "Turned down", "All"; default "Waiting") and a count.
   - The columns are Request, Store, Asked by, Lines and Status.
   - The detail panel lists each line with "In the store house: N". It has "Issue stock" as the main button and "Turn down" as the secondary one, which opens a reason field.
-- `AskStoreHouseDialog({ onClose, add, staffName, role })`:
+- `DepartmentStoreRequests({ add, staffName, role })`:
+  - Lists the requests for the stores the person can ask for, newest first.
+  - The columns are Request, Store, Lines, Asked by, Status and Reason.
+  - The main button is "Ask the store house".
+- `AskStoreHouseDialog({ onClose, add, staffName, role, store?, lines? })`:
+  - `store` and `lines` fill the form in advance; "Ask for more" uses them.
   - A store picker (`storesICanAskFor`), the `LinesEditor` from StoreScreens, and a note.
   - The button is "Send request".
   - Below the form is "Your requests", the last 5 with their status.
 
 - [ ] **Step 1: Journey `/tmp/fo/requests.py`.** Each step is followed by what it checks.
   - As `fatima.musa`, open the account menu, choose "Ask the store house", add a line, and click "Send request" → the toast says "Request sent to the store house".
+  - As `fatima.musa`, open Housekeeping, then Store requests → the request shows "Waiting", with an "Ask the store house" button.
   - Sign out, then sign in as `halima.bako` → Store House, then Requests → the row shows "Waiting".
   - Click the row, then "Issue stock" → the row shows "Issued".
   - Press `/` → focus moves to the search box. Press `Esc` → the panel closes.
