@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { accountStatus, changePassword, createAccount, signIn } from "./accounts";
+
+const MANAGER = { name: "Adaeze Okonkwo", role: "MGT" };
+
+describe("sign-in", () => {
+  it("signs in ignoring case and spaces", () => {
+    expect(signIn(" Halima.Bako ", "demo123", "staff").ok).toBe(true);
+  });
+
+  it("locks a username after five wrong tries", () => {
+    const t = 1_000_000;
+    for (let i = 0; i < 5; i++) signIn("halima.bako", "x", "staff", t);
+    expect(signIn("halima.bako", "demo123", "staff", t)).toEqual({ ok: false, reason: "This username is locked for 15 minutes" });
+    expect(signIn(" HALIMA.BAKO", "demo123", "staff", t).ok).toBe(false);
+    expect(signIn("halima.bako", "demo123", "staff", t + 15 * 60 * 1000).ok).toBe(true);
+  });
+
+  it("a locked username does not lock others", () => {
+    const t = 2_000_000;
+    for (let i = 0; i < 5; i++) signIn("fatima.musa", "x", "staff", t);
+    expect(signIn("emeka.obi", "demo123", "staff", t).ok).toBe(true);
+  });
+
+  it("wrong password and unknown username give the same reason", () => {
+    expect(signIn("emeka.obi", "nope", "staff")).toEqual({ ok: false, reason: "Wrong username or password" });
+    expect(signIn("nobody.here", "nope", "staff")).toEqual({ ok: false, reason: "Wrong username or password" });
+  });
+
+  it("wrong kind is refused", () => {
+    expect(signIn("musa.ibrahim", "demo123", "staff")).toEqual({ ok: false, reason: "Owners sign in at the owner address" });
+  });
+});
+
+describe("staff accounts", () => {
+  let temp = "";
+
+  it("only HR, IT or a manager can create accounts", () => {
+    expect(createAccount({ name: "Fatima Musa", role: "HK" }, { name: "X", username: "x.y", role: "HK" })).toEqual({ reason: "Only HR, IT or a manager can create accounts" });
+    expect(createAccount(MANAGER, { name: " ", username: "", role: "HK" })).toEqual({ reason: "Enter a name and username" });
+  });
+
+  it("new account must change password", () => {
+    const made = createAccount(MANAGER, { name: "Test User", username: "test.user", role: "HK" });
+    if ("reason" in made) throw new Error(made.reason);
+    temp = made.temporaryPassword;
+    expect(temp).toHaveLength(10);
+    expect(accountStatus("test.user")).toBe("Waiting for first sign-in");
+    const result = signIn("test.user", temp, "staff");
+    expect(result.ok && result.mustChange).toBe(true);
+  });
+
+  it("temporary password cannot be reused", () => {
+    expect(changePassword("test.user", temp, temp)).toBe("Choose a password different from the temporary one");
+  });
+
+  it("changing password activates the account", () => {
+    expect(changePassword("test.user", temp, "newpass123")).toBeNull();
+    expect(accountStatus("test.user")).toBe("Active");
+    const result = signIn("test.user", "newpass123", "staff");
+    expect(result.ok && result.mustChange).toBe(false);
+  });
+
+  it("duplicate username refused", () => {
+    expect(createAccount(MANAGER, { name: "Halima Two", username: " Halima.Bako", role: "STH" })).toEqual({ reason: "That username is taken" });
+  });
+});
