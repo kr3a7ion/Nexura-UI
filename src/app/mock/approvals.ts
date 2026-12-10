@@ -58,3 +58,6 @@ export const decide = (id: string, approve: boolean, by: string, role: Role, not
   notify("approval.decided", { title: `${a.kind} ${approve ? "approved" : "declined"}: ${a.title}`, body: approve ? `${by} approved ${a.detail}.` : `${by}: ${note}`, people: [a.requestedBy] });
   return tooLate ? note : null;
 };
+
+/** Every request of the given kinds, newest first, decided or not. */
+export const approvalsOf = (kinds: ApprovalKind[]) => LIST.filter(a => kinds.includes(a.kind));
