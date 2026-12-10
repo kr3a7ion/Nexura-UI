@@ -22,12 +22,12 @@ import { lazy, Suspense } from "react";
 import {
   SquaresFour, CalendarDots, Key, Bed, Wrench,
   ForkKnife, Chat, CurrencyDollar, Package, Users,
-  Buildings, ChartBar, GearSix, CaretLeft, CaretRight,
+  Buildings, ChartBar, GearSix, CaretRight,
   Bell, SignOut, User, CaretDown, Warning, Plus,
   DotsThree, ArrowRight, House, Stack, XCircle, Lock, Globe,
   ClipboardText, CalendarCheck, Star, WarningCircle, FileText, CreditCard, Truck,
   Shield, Cpu, Pulse, ArrowClockwise, Hash, Phone, PencilSimple, Eye, Trash,
-  DownloadSimple, PaperPlaneRight, List as MenuIcon, Question, CheckCircle, MagnifyingGlass, WifiSlash, Clock,
+  DownloadSimple, PaperPlaneRight, Question, CheckCircle, MagnifyingGlass, WifiSlash, Clock,
   TrendUp, TrendDown, UserCheck, Car, Flag,
   FirstAidKit,
 } from "@phosphor-icons/react";
@@ -36,7 +36,7 @@ import {
 import {
   type Role, type Screen, type Toast, type ToastType,
   uid, fmtN,
-  mono, sans, display, NAV_BG, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, BG,
+  mono, sans, display, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, BG,
   BRANCHES, DEMO_STATE, TEAL_INK,
 } from "./constants";
 import { LoginScreen, ForceChangePasswordScreen, LockScreen, ChooseHotelScreen } from "./AuthScreens";
@@ -46,7 +46,8 @@ import OrgPortal from "./OrgPortalScreens";
 import { PrintTemplates } from "./PrintTemplates";
 import { FieldApp } from "./FieldApp";
 import { GuestPortal } from "./GuestPortal";
-import { BrandLockup } from "./brand/Brand";
+import { Sidebar } from "./suite/Sidebar";
+import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import FrontOfficeHome from "./suite/home/front-officeHome";
 import AccessSecurityHome from "./suite/home/access-securityHome";
 import HousekeepingHome from "./suite/home/housekeepingHome";
@@ -451,7 +452,6 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const opens = (s: string) => canOpen(staffName, role, s) && (s !== "mx-setup" || canSetUp(staffName, role)) && (s !== "door-history" || canSeeDoorHistory(role));
   const [currentDepartmentId, setCurrentDepartmentId] = useState<DepartmentId>(initialDepartments[0]?.id ?? "front-office");
   const [pinned, setPinned] = useState<DepartmentId[]>(initialDepartments.slice(0, 2).map(department => department.id));
-  const [appSwitcherOpen, setAppSwitcherOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [incidentOpen, setIncidentOpen] = useState(false);
   const [askOpen, setAskOpen] = useState(false);
@@ -507,7 +507,6 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
     setNavParam(param);
     setNotifOpen(false);
     setUserMenuOpen(false);
-    setAppSwitcherOpen(false);
     setCommandOpen(false);
   };
 
@@ -558,88 +557,25 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
 
   return (
     <div className="flex h-screen overflow-hidden" style={{ fontFamily: sans, backgroundColor: BG, WebkitFontSmoothing: "antialiased" }}>
-      <aside className="relative z-20 flex h-full flex-shrink-0 flex-col overflow-hidden transition-all duration-200" style={{ width: collapsed ? 64 : 256, backgroundColor: NAV_BG, borderRight: "1px solid rgba(255,255,255,0.07)" }}>
-        <div className="flex h-16 flex-shrink-0 items-center gap-3 border-b border-white/10 px-4">
-          <div className="min-w-0 flex-1 overflow-hidden"><BrandLockup size={32} tone="dark" /></div>
-          {!collapsed && <button aria-label="Previous" onClick={() => setCollapsed(true)} className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg text-white/40 hover:bg-white/10"><CaretLeft size={13} weight="bold" /></button>}
-        </div>
-
-        <nav className="flex-1 overflow-y-auto py-3" style={{ scrollbarWidth: "none" }}>
-          <button onClick={() => nav("suite-home", "Suite Home")} className="group relative flex min-h-10 w-full items-center gap-3 px-[18px] text-left" style={{ backgroundColor: screen === "suite-home" ? "rgba(255,255,255,0.08)" : "transparent", borderLeft: screen === "suite-home" ? `3px solid ${TEAL}` : "3px solid transparent" }} title={collapsed ? "Suite Home" : undefined}>
-            <SquaresFour size={18} style={{ color: screen === "suite-home" ? "white" : "rgba(255,255,255,.48)" }} />
-            {!collapsed && <span className="text-xs font-semibold" style={{ color: screen === "suite-home" ? "white" : "rgba(255,255,255,.58)" }}>Suite Home</span>}
-          </button>
-
-          {!currentDepartment && (
-            <div className="mt-3">
-              {!collapsed && <div className="px-5 pb-1 text-xs font-semibold text-white/35">Departments</div>}
-              {allowedDepartments.map(department => (
-                <button key={department.id} onClick={() => openDepartment(department)} title={department.name} className="flex min-h-10 w-full items-center gap-3 px-[18px] text-left hover:bg-white/5">
-                  <department.icon size={18} style={{ color: department.accent }} />
-                  {!collapsed && <span className="truncate text-xs font-semibold text-white/70">{department.name}</span>}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {currentDepartment && (
-            <div className="mt-3">
-              <button onClick={() => openDepartment(currentDepartment)} className="flex min-h-11 w-full items-center gap-3 px-[18px] text-left" style={{ backgroundColor: screen === currentDepartment.home ? `${currentDepartment.accent}24` : "transparent", borderLeft: screen === currentDepartment.home ? `3px solid ${currentDepartment.accent}` : "3px solid transparent" }} title={collapsed ? currentDepartment.name : undefined}>
-                <currentDepartment.icon size={18} style={{ color: currentDepartment.accent }} />
-                {!collapsed && <div className="min-w-0"><div className="truncate text-xs font-bold text-white">{currentDepartment.name}</div><div className="mt-0.5 text-xs uppercase tracking-widest text-white/30">Department</div></div>}
-              </button>
-              {currentDepartment.screens.map(group => (
-                <div key={group.label} className="mt-3">
-                  {!collapsed && <div className="px-5 pb-1 text-xs font-bold uppercase tracking-[0.14em] text-white/25">{group.label}</div>}
-                  {group.items.filter(item => opens(item.screen)).map(item => {
-                    const isActive = screen === item.screen;
-                    return <button key={`${group.label}-${item.screen}`} onClick={() => nav(item.screen, item.label)} className="group relative flex min-h-9 w-full items-center gap-3 px-[18px] text-left" style={{ backgroundColor: isActive ? `${currentDepartment.accent}1c` : "transparent", borderLeft: isActive ? `3px solid ${currentDepartment.accent}` : "3px solid transparent" }} title={collapsed ? item.label : undefined}>
-                      <span className="h-1.5 w-1.5 flex-none rounded-full" style={{ backgroundColor: isActive ? currentDepartment.accent : "rgba(255,255,255,.25)" }} />
-                      {!collapsed && <span className="truncate text-xs" style={{ color: isActive ? "white" : "rgba(255,255,255,.48)", fontWeight: isActive ? 600 : 400 }}>{item.label}</span>}
-                      {collapsed && <span className="pointer-events-none absolute left-full z-50 ml-3 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs text-white opacity-0 shadow-xl group-hover:opacity-100" style={{ backgroundColor: PRIMARY }}>{item.label}</span>}
-                    </button>;
-                  })}
-                </div>
-              ))}
-            </div>
-          )}
-        </nav>
-
-        <div className="flex-shrink-0 border-t border-white/10 p-3">
-          {collapsed ? (
-            <button onClick={() => setCollapsed(false)} className="flex w-full justify-center rounded-lg py-2 hover:bg-white/10"><div className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: PRIMARY, border: "1px solid rgba(255,255,255,.16)" }}>{initials}</div></button>
-          ) : (
-            <div className="rounded-xl border border-white/10 bg-white/[.05] p-3">
-              <div className="flex items-center gap-2.5"><div className="flex h-8 w-8 flex-none items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: PRIMARY, border: "1px solid rgba(255,255,255,.16)" }}>{initials}</div><div className="min-w-0 flex-1"><div className="truncate text-xs font-semibold text-white">{staffName}</div><div className="truncate text-xs text-white/35">{roleLabels[role]}</div></div><button onClick={onLogout} className="flex h-9 w-9 items-center justify-center rounded-md text-white/35 hover:bg-white/10" title="Sign out"><SignOut size={13} /></button></div>
-              <select value={role} onChange={event => switchRole(event.target.value as Role)} className="mt-3 w-full cursor-pointer rounded-lg border-0 bg-white/[.07] px-2 py-2 text-xs text-white/55 outline-none" title="Switch role (demo)">{(Object.keys(roleLabels) as Role[]).map(item => <option key={item} value={item}>{item} · {roleLabels[item]}</option>)}</select>
-            </div>
-          )}
-        </div>
-      </aside>
+      <Sidebar collapsed={collapsed} onCollapse={setCollapsed} screen={screen} departments={allowedDepartments} current={currentDepartment} opens={opens}
+        onHome={() => nav("suite-home", "Suite Home")} onOpenDepartment={openDepartment} onOpenScreen={(nextScreen, label) => nav(nextScreen as SuiteScreen, label)}
+        staffName={staffName} initials={initials} role={role} roleLabels={roleLabels} onSwitchRole={switchRole} onLogout={onLogout} />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="relative z-30 flex-shrink-0 bg-white" style={{ borderBottom: `1px solid ${BORDER}`, boxShadow: "0 2px 8px rgba(13,27,46,.05)" }}>
-          <div className="flex h-[60px] items-center gap-3 px-4 lg:px-5">
-            {collapsed && <button onClick={() => setCollapsed(false)} className="flex h-9 w-9 items-center justify-center rounded-lg" style={{ color: MUTED }}><MenuIcon size={17} /></button>}
-            <div className="relative">
-              <button onClick={() => { setAppSwitcherOpen(previous => !previous); setUserMenuOpen(false); }} className="flex h-9 w-9 items-center justify-center rounded-xl border bg-white" style={{ borderColor: BORDER, color: PRIMARY }} title="Open app switcher"><SquaresFour size={18} weight="fill" /></button>
-              {appSwitcherOpen && <div className="absolute left-0 top-full mt-2 w-[340px] rounded-2xl border bg-white p-3 shadow-2xl" style={{ borderColor: BORDER }}><div className="mb-2 px-1 text-xs font-bold" style={{ color: TEXT }}>Department suite</div><div className="grid grid-cols-3 gap-2">{allowedDepartments.map(department => { const Icon = department.icon; return <button key={department.id} onClick={() => openDepartment(department)} className="rounded-xl border p-2.5 text-left hover:shadow-sm" style={{ borderColor: currentDepartment?.id === department.id ? department.accent : BORDER, backgroundColor: currentDepartment?.id === department.id ? `${department.accent}08` : "white" }}><div className="mb-2 flex h-8 w-8 items-center justify-center rounded-lg" style={{ backgroundColor: `${department.accent}14`, color: department.accent }}><Icon size={16} /></div><div className="line-clamp-2 text-xs font-semibold leading-tight" style={{ color: TEXT }}>{department.name}</div></button>; })}</div></div>}
-            </div>
-
-            <div className="hidden min-w-0 sm:block">
-              <div className="flex items-center gap-2 text-sm font-bold" style={{ color: TEXT }}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: screen === "suite-home" ? TEAL : currentDepartment?.accent ?? TEAL }} />{screen === "suite-home" ? "Nexura Suite" : currentDepartment?.name}</div>
-              <div className="mt-0.5 flex items-center gap-1 text-xs whitespace-nowrap" style={{ color: SUBTLE }}><button className="whitespace-nowrap" onClick={() => nav("suite-home", "Suite Home")}>Suite Home</button>{screen !== "suite-home" && <><CaretRight size={9} /><span className="truncate">{activeLabel}</span></>}</div>
+        <header className="relative z-30 flex-shrink-0 bg-white" style={{ borderBottom: "1px solid #D7E3E1" }}>
+          <div className="flex h-16 items-center gap-3 px-4 lg:px-8">
+            <div className="hidden min-w-0 items-center gap-1.5 truncate text-sm sm:flex" style={{ color: NEXURA_INK }}>
+              {screen === "suite-home" ? <b style={{ color: TEXT }}>Suite home</b> : screen === currentDepartment?.home ? <b style={{ color: TEXT }}>{currentDepartment.name}</b> : <>{currentDepartment?.name}<span aria-hidden="true" className="mx-1">/</span><b className="truncate" style={{ color: TEXT }}>{activeLabel}</b></>}
             </div>
 
             <div className="mx-auto flex max-w-xl flex-1 justify-center px-2">
-              <button onClick={() => setCommandOpen(true)} className="flex h-9 w-full max-w-md items-center gap-2 rounded-xl border px-3 text-left text-sm" style={{ backgroundColor: BG, borderColor: BORDER, color: MUTED }}><MagnifyingGlass size={15} /><span className="truncate">Search or jump to a screen…</span><span className="ml-auto hidden rounded-md border bg-white px-1.5 py-0.5 text-xs whitespace-nowrap xl:inline" style={{ borderColor: BORDER, color: SUBTLE }}>⌘ K</span></button>
+              <button onClick={() => setCommandOpen(true)} className="flex h-10 w-full max-w-md items-center gap-2.5 rounded-[10px] border bg-white px-3 text-left text-sm" style={{ borderColor: "#C9D6D4", color: NEXURA_INK }}><MagnifyingGlass size={16} /><span className="truncate">Search guests, rooms or screens</span><span className="ml-auto hidden rounded-md border bg-white px-1.5 py-0.5 text-xs whitespace-nowrap xl:inline" style={{ borderColor: BORDER, color: SUBTLE }}>⌘ K</span></button>
             </div>
 
             <div className="flex flex-shrink-0 items-center gap-2">
-              <span className="hidden whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold lg:block" style={{ borderColor: BORDER, color: TEXT }} title="The hotel's business day; the night audit moves it on">Business day {businessDay().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</span>
-              <button onClick={() => { setOffline(previous => !previous); add({ type: offline ? "success" : "warning", title: offline ? "Back online — syncing…" : "Simulating offline mode" }); }} className="hidden items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold sm:flex" style={{ backgroundColor: loadState === "error" ? "#FEF2F2" : offline ? "#FEF3C7" : "#ECFDF5", borderColor: loadState === "error" ? "#FECACA" : offline ? "#FDE68A" : "#A7F3D0", color: loadState === "error" ? "#B91C1C" : offline ? "#92400E" : "#047857" }}><span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: loadState === "error" ? ERROR : offline ? WARNING : SUCCESS }} />{loadState === "error" ? "Server not reachable" : offline ? "Working offline" : "All changes synced"}</button>
-              <button aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} onClick={() => { setNotifOpen(previous => !previous); setUserMenuOpen(false); }} className="relative flex h-9 w-9 items-center justify-center rounded-xl border" style={{ borderColor: BORDER }}><Bell size={16} style={{ color: MUTED }} weight="bold" />{unread > 0 && <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: ERROR }}>{unread}</span>}</button>
-              <div className="relative"><button onClick={() => { setUserMenuOpen(previous => !previous); setNotifOpen(false); setAppSwitcherOpen(false); }} className="flex items-center gap-2 rounded-xl border px-2 py-1" style={{ borderColor: BORDER }}><div className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: PRIMARY }}>{initials}</div><CaretDown size={11} style={{ color: SUBTLE }} /></button>{userMenuOpen && <div className="absolute right-0 top-full mt-2 w-56 overflow-hidden rounded-xl border bg-white shadow-xl" style={{ borderColor: BORDER }}><div className="border-b px-4 py-3" style={{ borderColor: BORDER }}><div className="text-xs font-semibold" style={{ color: TEXT }}>{staffName}</div><div className="mt-0.5 text-xs" style={{ color: MUTED }}>{roleLabels[role]}</div></div><button onClick={() => nav("my-preferences", "My Preferences")} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><User size={13} />My profile</button><button onClick={() => setShowSessionExpired(true)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Lock size={13} />Auth demo</button><button onClick={() => { setIncidentOpen(true); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><FirstAidKit size={13} />Report an incident</button><button onClick={() => { setAskOpen(true); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Package size={13} />Ask the store house</button><button onClick={() => { nav("vehicle-requests", "Vehicle Requests"); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Car size={13} />Vehicle requests</button>{levelDepartments(role, staffName).length > 0 && <button onClick={() => { nav("department-levels", "Department Team"); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Users size={13} />Department team</button>}<button onClick={onLogout} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: ERROR }}><SignOut size={13} />Sign out</button></div>}</div>
+              <button onClick={() => { setOffline(previous => !previous); add({ type: offline ? "success" : "warning", title: offline ? "Back online — syncing…" : "Simulating offline mode" }); }} title="Show what working offline looks like (demo)" className="hidden items-center gap-2 whitespace-nowrap px-2 text-[13px] sm:flex" style={{ color: loadState === "error" ? ERROR : offline ? "#92400E" : NEXURA_INK }}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: loadState === "error" ? ERROR : offline ? WARNING : TEAL }} />{loadState === "error" ? "Server not reachable" : offline ? "Working offline" : "Hotel server online"}</button>
+              <button aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"} onClick={() => { setNotifOpen(previous => !previous); setUserMenuOpen(false); }} className="relative flex h-10 w-10 items-center justify-center rounded-[10px] border bg-white" style={{ borderColor: "#C9D6D4" }}><Bell size={17} style={{ color: TEXT }} />{unread > 0 && <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: ERROR }}>{unread}</span>}</button>
+              <div className="relative"><button onClick={() => { setUserMenuOpen(previous => !previous); setNotifOpen(false); }} aria-label="Your account" className="flex items-center gap-1.5 rounded-full p-0.5 pr-2 hover:bg-[#E8F3F2]"><div className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: NEXURA_DEEP }}>{initials}</div><CaretDown size={11} style={{ color: NEXURA_INK }} /></button>{userMenuOpen && <div className="absolute right-0 top-full mt-2 w-56 overflow-hidden rounded-xl border bg-white shadow-xl" style={{ borderColor: BORDER }}><div className="border-b px-4 py-3" style={{ borderColor: BORDER }}><div className="text-xs font-semibold" style={{ color: TEXT }}>{staffName}</div><div className="mt-0.5 text-xs" style={{ color: MUTED }}>{roleLabels[role]}</div></div><button onClick={() => nav("my-preferences", "My Preferences")} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><User size={13} />My profile</button><button onClick={() => setShowSessionExpired(true)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Lock size={13} />Auth demo</button><button onClick={() => { setIncidentOpen(true); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><FirstAidKit size={13} />Report an incident</button><button onClick={() => { setAskOpen(true); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Package size={13} />Ask the store house</button><button onClick={() => { nav("vehicle-requests", "Vehicle Requests"); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Car size={13} />Vehicle requests</button>{levelDepartments(role, staffName).length > 0 && <button onClick={() => { nav("department-levels", "Department Team"); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Users size={13} />Department team</button>}<button onClick={onLogout} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: ERROR }}><SignOut size={13} />Sign out</button></div>}</div>
             </div>
           </div>
         </header>
@@ -648,7 +584,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
           <div className="flex flex-shrink-0 items-center gap-2 overflow-x-auto border-b bg-white px-6 py-2" style={{ borderColor: BORDER }}><span className="mr-2 text-xs font-bold uppercase tracking-wider" style={{ color: SUBTLE }}>Flow</span>{currentFlow.map((step, index) => { const active = index === activeFlowIndex; const complete = activeFlowIndex > index; return <button key={`${step.screen}-${index}`} onClick={() => nav(step.screen, step.label)} className="flex items-center gap-2 whitespace-nowrap text-xs font-semibold" style={{ color: active ? currentDepartment?.accent : complete ? SUCCESS : MUTED }}><span className="flex h-6 w-6 items-center justify-center rounded-full text-xs" style={{ backgroundColor: active ? `${currentDepartment?.accent}18` : complete ? "#ECFDF5" : BG }}>{complete ? <CheckCircle size={13} weight="fill" /> : index + 1}</span>{step.label}{index < currentFlow.length - 1 && <CaretRight size={11} style={{ color: BORDER }} />}</button>; })}</div>
         )}
 
-        <main data-suite-content className="flex-1 overflow-y-auto p-4 pb-8 md:p-6" style={{ scrollbarWidth: "none", backgroundColor: BG }}>
+        <main data-suite-content className="flex-1 overflow-y-auto p-4 pb-8 md:px-8 md:py-7" style={{ scrollbarWidth: "none", backgroundColor: "#F6F9F9" }}>
           <div className="mx-auto max-w-screen-2xl">
             {offline && <div className="mb-5 flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm font-medium" style={{ backgroundColor: "#FEF3C7", color: "#92400E", borderColor: "#FDE68A" }}><WifiSlash size={15} weight="bold" /><span>Working offline. Everything you do is saved on this hotel's server and will sync later.</span><button onClick={() => setOffline(false)} className="ml-auto rounded-lg px-2.5 py-1 text-xs font-medium text-white" style={{ backgroundColor: WARNING }}>Go online</button></div>}
             <PowerStrip onOpen={() => nav("generator-diesel", "Power & Diesel")} />
