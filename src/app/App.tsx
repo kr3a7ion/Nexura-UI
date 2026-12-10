@@ -1,6 +1,6 @@
 // Lean shell: sidebar, header, notification panel, Router, App root.
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
-import { CityLedger, NightAuditScreen, PaymentsToday } from "./FinanceScreens";
+import { CityLedger, FinanceFolios, NightAuditScreen, PaymentsToday, RefundsAndWriteOffs } from "./FinanceScreens";
 import { businessDay } from "./mock/day";
 import { KitchenBoard, MenuSetup, PosTerminal, RoomChargesToday, RoomServiceOrders, TakingsToday } from "./RestaurantScreens";
 import { seedDemoBills } from "./mock/restaurant";
@@ -88,14 +88,14 @@ import {
   GroupBookings, Waitlist, RateManagement, CancellationRefund,
   RoomTypeManagement, RateCalendar, AvailabilityBoard,
   CheckInWizard, CheckOut, InHouseGuests, GuestProfiles, GuestProfileDetail,
-  ArrivalsScreen, DeparturesScreen, FolioScreen, FinanceFolioManagement, WalkInReg, RoomAssignmentBoard,
+  ArrivalsScreen, DeparturesScreen, FolioScreen, WalkInReg, RoomAssignmentBoard,
   HKBoard, HKMyTasks, InspectionLog, LinenSupplies, HousekeepingSchedule,
   LostFound, DNDLog,
   WorkOrders, WorkOrderDetail, MaintenanceRoster, MaintenanceHandover, Permits, MaintenanceSetup, AssetRegister, PlannedWork, VendorContacts,
   TableManagement,
   DiningReservations,
   InternalChat, GuestMessaging, Announcements, ShiftHandover,
-  InvoiceReceipts, AccountsPayable, RevenueReports, TaxConfiguration, RefundProcessing, FolioVoidReversal, AccountingExport, CreditNotes,
+  InvoiceReceipts, AccountsPayable, RevenueReports, TaxConfiguration, AccountingExport, CreditNotes,
   ComplaintManagement, ComplaintDashboard,
   StockDashboard, StockTransactions,
   StaffDirectory, StaffProfileDetail, RolesPermissions, AttendanceScreen,
@@ -163,7 +163,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "guest-profiles") return <GuestProfiles add={add} nav={nav} />;
   if (screen === "guest-profile-detail") return <GuestProfileDetail add={add} nav={nav} guestId={navParam} />;
   if (screen === "folio") return <FolioScreen add={add} nav={nav} stayId={navParam} staffName={staffName} />;
-  if (screen === "finance-folio") return <FinanceFolioManagement add={add} nav={nav} />;
+  if (screen === "finance-folio") return <FinanceFolios add={add} staffName={staffName} role={role} />;
   if (screen === "arrivals") return <ArrivalsScreen add={add} nav={nav} staffName={staffName} />;
   if (screen === "departures") return <DeparturesScreen add={add} nav={nav} staffName={staffName} />;
   if (screen === "room-assignment") return <RoomAssignmentBoard add={add} nav={nav} />;
@@ -219,8 +219,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "night-audit") return <NightAuditScreen add={add} nav={nav} staffName={staffName} role={role} />;
   if (screen === "city-ledger") return <CityLedger add={add} staffName={staffName} role={role} />;
   if (screen === "tax-config") return <TaxConfiguration add={add} />;
-  if (screen === "refund-processing") return <RefundProcessing add={add} />;
-  if (screen === "folio-void") return <FolioVoidReversal add={add} />;
+  if (screen === "refund-processing") return <RefundsAndWriteOffs />;
   // Finance
   if (screen === "invoices") return <InvoiceReceipts add={add} />;
   if (screen === "accounts-payable") return <AccountsPayable add={add} />;

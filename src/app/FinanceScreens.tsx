@@ -5,11 +5,12 @@ import type { Screen, Toast } from "./constants";
 import { BORDER, TEXT, MUTED, ERROR, TEAL_INK, WARNING_INK, display } from "./constants";
 import { BtnO, BtnP } from "./UIKit";
 import { Dialog, Field, Segmented, SplitView, controlClass, controlStyle, useShortcuts } from "./ui";
-import { STAYS, balanceOf } from "./mock/frontOffice";
+import { CHARGES, STAYS, balanceOf, chargesTotal, paymentsFor, takePayment } from "./mock/frontOffice";
+import { approvalsOf } from "./mock/approvals";
 import { businessDay } from "./mock/day";
 import {
   accountBalance, accountLines, accountReceipts, accounts, auditBlockers, closedDays, dayTotals, moveToAccount, paymentsToday,
-  receiveOnAccount, runNightAudit, type DayTotals,
+  receiveOnAccount, refund, runNightAudit, writeOff, type DayTotals,
 } from "./mock/finance";
 
 type Add = (t: Omit<Toast, "id">) => void;
@@ -134,4 +135,88 @@ function MoveDialog({ onClose, onSave }: { onClose: () => void; onSave: (stayId:
     <Field label="Guest" htmlFor="cl-stay"><select id="cl-stay" value={stay} onChange={e => setStay(e.target.value)} className={controlClass} style={controlStyle()}>
       {owing.map(s => <option key={s.id} value={s.id}>Room {s.room}, {s.guest}: {naira(balanceOf(s))}</option>)}</select></Field>
   </Dialog>;
+}
+
+// ── F3: folios, refunds and write-offs.
+const FOLIO_FILTERS = ["Balance due", "Overpaid", "All"] as const;
+type FolioAction = null | "pay" | "refund" | "writeoff" | "account";
+
+export function FinanceFolios({ add, staffName, role }: { add: Add; staffName: string; role: string }) {
+  const [, redraw] = useState(0);
+  const [filter, setFilter] = useState<(typeof FOLIO_FILTERS)[number]>("Balance due");
+  const [selected, setSelected] = useState<string>();
+  const [action, setAction] = useState<FolioAction>(null);
+  useShortcuts({ Escape: () => { setSelected(undefined); setAction(null); } });
+  const rows = STAYS.filter(s => filter === "All" || (filter === "Balance due" ? balanceOf(s) > 0 : balanceOf(s) < 0)).sort((a, b) => a.room.localeCompare(b.room));
+  const open = rows.find(s => s.id === selected);
+  const done = (r: string | null | boolean, ok: string) => { if (typeof r === "string" && r !== "Asked") { add({ type: "error", title: r }); return; } if (r === false) { add({ type: "error", title: "That could not be done" }); return; }
+    add({ type: "success", title: r === "Asked" ? `${ok}: waiting for a manager` : ok }); setAction(null); redraw(n => n + 1); };
+  const lines = open ? (CHARGES[open.id] ?? []) : [];
+  return <div>
+    <Head title="Folios" sub="Every guest's bill. Payments go through at once; refunds and write-offs wait for a manager. A company's guest can have the balance moved to the city ledger." />
+    <SplitView rows={rows} rowKey={s => s.id} rowLabel={s => `Room ${s.room}, ${s.guest}`} selected={selected} onSelect={k => { setSelected(k); setAction(null); }}
+      empty={filter === "Overpaid" ? "Nobody has paid more than they owe." : filter === "Balance due" ? "Every guest is paid up." : "No guests in house."}
+      toolbar={<><Segmented label="Show" options={FOLIO_FILTERS} value={filter} onChange={setFilter} /><span className="ml-auto text-[13px]" style={{ color: MUTED }}>{rows.length} folios</span></>}
+      columns={[{ label: "Room", cell: s => <b>{s.room}</b> }, { label: "Guest", cell: s => s.guest }, { label: "Folio", cell: s => s.folio },
+        { label: "Charges", cell: s => naira(chargesTotal(s.id)) }, { label: "Paid", cell: s => naira(s.paid) },
+        { label: "Balance", cell: s => { const b = balanceOf(s); return <span style={{ color: b > 0 ? WARNING_INK : b < 0 ? ERROR : TEAL_INK, fontWeight: 600 }}>{b < 0 ? `${naira(-b)} over` : naira(b)}</span>; } }]}
+      detail={open && <div className="p-5">
+        <h2 className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Room {open.room}, {open.guest}</h2>
+        <p className="mt-0.5 text-sm" style={{ color: MUTED }}>{open.folio}, {open.checkin} to {open.checkout}</p>
+        <h3 className="mb-1 mt-4 text-sm font-semibold" style={{ color: TEXT }}>Charges</h3>
+        {lines.map((r, i) => <Pair key={i} k={`${r.date}, ${r.desc}${r.movedTo ? ` (moved to ${accounts().find(a => a.id === r.movedTo)?.name ?? r.movedTo})` : r.reversed ? " (voided)" : ""}`} v={naira(r.amount + r.tax)} color={r.reversed || r.movedTo ? MUTED : r.amount < 0 ? TEAL_INK : undefined} />)}
+        <h3 className="mb-1 mt-4 text-sm font-semibold" style={{ color: TEXT }}>Payments</h3>
+        {paymentsFor(open.id).map((p, i) => <Pair key={i} k={`${p.at}, ${p.method}${p.ref ? `, ${p.ref}` : ""}`} v={naira(p.amount)} color={p.amount < 0 ? ERROR : undefined} />)}
+        <Pair k="Balance" v={balanceOf(open) < 0 ? `${naira(-balanceOf(open))} overpaid` : naira(balanceOf(open))} strong />
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <BtnP label="Take payment" onClick={() => setAction("pay")} /><BtnO label="Refund" onClick={() => setAction("refund")} />
+          <BtnO label="Write off" onClick={() => setAction("writeoff")} /><BtnO label="Move to an account" onClick={() => setAction("account")} />
+        </div>
+      </div>} />
+    {open && action && action !== "account" && <AmountDialog
+      title={action === "pay" ? "Take payment" : action === "refund" ? "Refund the guest" : "Write off part of the bill"}
+      sub={action === "pay" ? `${open.guest} owes ${naira(Math.max(balanceOf(open), 0))}.` : action === "refund" ? `Up to ${naira(Math.max(-balanceOf(open), 0))}. A manager approves it.` : `Up to ${naira(Math.max(balanceOf(open), 0))}. A manager approves it.`}
+      start={action === "pay" ? Math.max(balanceOf(open), 0) : action === "refund" ? Math.max(-balanceOf(open), 0) : 0} needsReason={action !== "pay"} withMethod={action === "pay"}
+      action={action === "pay" ? "Take payment" : action === "refund" ? "Ask to refund" : "Ask to write off"} onClose={() => setAction(null)}
+      onSave={(amount, extra) => action === "pay" ? done(takePayment(open.id, amount, extra, staffName), `${naira(amount)} taken from ${open.guest}`)
+        : action === "refund" ? done(refund(staffName, role, open.id, amount, extra), "Refund asked") : done(writeOff(staffName, role, open.id, amount, extra), "Write-off asked")} />}
+    {open && action === "account" && <AccountPickDialog onClose={() => setAction(null)} onSave={id => done(moveToAccount(staffName, role, open.id, id), "Balance moved to the city ledger")} />}
+  </div>;
+}
+
+function AmountDialog({ title, sub, start, needsReason, withMethod, action, onClose, onSave }: { title: string; sub: string; start: number; needsReason: boolean; withMethod: boolean; action: string; onClose: () => void; onSave: (amount: number, extra: string) => void }) {
+  const [amount, setAmount] = useState(start ? String(start) : ""), [method, setMethod] = useState<"Card" | "Cash" | "Transfer">("Card"), [reason, setReason] = useState("");
+  return <Dialog title={title} sub={sub} onClose={onClose} footer={<><BtnO label="Cancel" onClick={onClose} /><BtnP label={action} onClick={() => onSave(Number(amount || NaN), withMethod ? method : reason)} /></>}>
+    <div className="space-y-4">
+      <Field label="Amount (₦)" htmlFor="fn-amount"><input id="fn-amount" inputMode="numeric" value={amount} onChange={e => setAmount(e.target.value.replace(/\D/g, ""))} className={controlClass} style={controlStyle()} /></Field>
+      {withMethod && <Segmented label="Paid by" options={["Card", "Cash", "Transfer"] as const} value={method} onChange={setMethod} />}
+      {needsReason && <Field label="Reason" htmlFor="fn-reason"><input id="fn-reason" value={reason} onChange={e => setReason(e.target.value)} className={controlClass} style={controlStyle()} /></Field>}
+    </div>
+  </Dialog>;
+}
+
+function AccountPickDialog({ onClose, onSave }: { onClose: () => void; onSave: (accountId: string) => void }) {
+  const [id, setId] = useState(accounts()[0]?.id ?? "");
+  return <Dialog title="Move to an account" sub="Everything the guest still owes goes to the company's account." onClose={onClose} footer={<><BtnO label="Cancel" onClick={onClose} /><BtnP label="Move balance" onClick={() => onSave(id)} /></>}>
+    <Field label="Company" htmlFor="fn-account"><select id="fn-account" value={id} onChange={e => setId(e.target.value)} className={controlClass} style={controlStyle()}>
+      {accounts().map(a => <option key={a.id} value={a.id}>{a.name}: owes {naira(accountBalance(a.id))} of {naira(a.creditLimit)}</option>)}</select></Field>
+  </Dialog>;
+}
+
+const ASK_FILTERS = ["Waiting", "Approved", "Declined", "All"] as const;
+export function RefundsAndWriteOffs() {
+  const [status, setStatus] = useState<(typeof ASK_FILTERS)[number]>("All");
+  const [selected, setSelected] = useState<string>();
+  useShortcuts({ Escape: () => setSelected(undefined) });
+  const rows = approvalsOf(["Refund", "Write-off"]).filter(a => status === "All" || a.status === status), open = rows.find(a => a.id === selected);
+  return <div>
+    <Head title="Refunds and write-offs" sub="Every refund and write-off asked for, and what the manager decided. Ask for one from a guest's folio." />
+    <SplitView rows={rows} rowKey={a => a.id} rowLabel={a => `${a.kind}, ${a.title}`} selected={selected} onSelect={setSelected} empty="No refunds or write-offs asked for."
+      toolbar={<Segmented label="Show" options={ASK_FILTERS} value={status} onChange={setStatus} />}
+      columns={[{ label: "Kind", cell: a => a.kind }, { label: "Guest", cell: a => a.title }, { label: "Amount", cell: a => a.detail }, { label: "Asked by", cell: a => a.requestedBy },
+        { label: "Status", cell: a => <span style={{ color: a.status === "Waiting" ? WARNING_INK : a.status === "Approved" ? TEAL_INK : ERROR, fontWeight: 500 }}>{a.status}</span> }]}
+      detail={open && <div className="p-5"><h2 className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>{open.kind}: {open.title}</h2>
+        <Pair k="Amount" v={open.detail} /><Pair k="Reason" v={open.reason} /><Pair k="Asked by" v={`${open.requestedBy}, ${open.at}`} />
+        <Pair k="Decision" v={open.status === "Waiting" ? "Waiting for a manager" : `${open.status} by ${open.decidedBy}${open.note ? `: ${open.note}` : ""}`} /></div>} />
+  </div>;
 }
