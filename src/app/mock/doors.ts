@@ -3,7 +3,7 @@
 // Maintenance fault report once; an offline lock tells IT and Security. Security and managers open a door remotely with a
 // reason; the front desk asks, and the door opens only when Security or a manager approves (approvals "Remote unlock").
 // shortcut: events come from the demo button on Locks & Doors; the hotel server takes them from the lock system (TTLock).
-import type { Role } from "../constants";
+import { EMPTY_HOTEL, type Role } from "../constants";
 import { ROOMS } from "./property";
 import { notify } from "./notify";
 import { now, reportFault } from "./maintenance";
@@ -25,8 +25,9 @@ setApproverPeople("Access & Security", () => leadsOf("Security"));
 export const canUnlockDirectly = (role: Role | string) => role === "MGT" || role === "SEC";
 export const canSeeDoorHistory = canUnlockDirectly;
 
-// Every room's lock; two need attention on the demo day.
-const LOCKS: Lock[] = ROOMS.map((r, i) => ({ room: r.id, battery: i === 7 ? 15 : 60 + ((i * 37) % 40), online: i !== 12 }));
+// Every room's lock, made on first look so rooms added in setup get one. Two need attention on the demo day.
+const SEEN = new Map<string, Lock>(EMPTY_HOTEL ? [] : ROOMS.map((r, i) => [r.id, { room: r.id, battery: i === 7 ? 15 : 60 + ((i * 37) % 40), online: i !== 12 }]));
+const lockFor = (room: string) => { let l = SEEN.get(room); if (!l) SEEN.set(room, l = { room, battery: 100, online: true }); return l; };
 const EVENTS: DoorEvent[] = [];
 let seq = 0;
 const log = (room: string, kind: DoorEventKind, by?: string, note?: string) => {
@@ -34,8 +35,8 @@ const log = (room: string, kind: DoorEventKind, by?: string, note?: string) => {
   EVENTS.unshift(e); return e;
 };
 
-export const locks = () => LOCKS;
-export const lockOf = (room: string) => LOCKS.find(l => l.room === room);
+export const locks = () => ROOMS.map(r => lockFor(r.id));
+export const lockOf = (room: string) => ROOMS.some(r => r.id === room) ? lockFor(room) : undefined;
 export const doorEvents = (room?: string) => room ? EVENTS.filter(e => e.room === room) : EVENTS;
 export const openAlarms = () => EVENTS.filter(e => ALARMS.includes(e.kind) && !e.clearedBy);
 

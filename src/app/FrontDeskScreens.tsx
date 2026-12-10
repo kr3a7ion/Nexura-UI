@@ -40,7 +40,7 @@ import {
 import { Badge, EmptyState, ToastC, LiveClock, SyncPill, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
 import { TextOrDate } from "./DateInput";
 import { ARRIVALS as FO_ARRIVALS, departures, STAYS, setLateCheckout, checkedInToday, noShowsToday, addArrivalNote, balanceOf, type ArrivalNote } from "./mock/frontOffice";
-import { isManagerLogin } from "./mock/staffLogin";
+import { isManagerLogin } from "./mock/accounts";
 import { FOUND_ITEMS, logFoundItem, hkRooms } from "./mock/housekeeping";
 import { UI, controlClass, controlStyle, SectionTitle, Stepper, Row, Dialog, Field } from "./ui";
 import { roomPrice } from "./mock/property";

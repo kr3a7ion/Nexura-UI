@@ -3,13 +3,13 @@ import { Check, Plus, Trash } from "@phosphor-icons/react";
 import { AuthChrome } from "./AuthFrame";
 import { Field, controlClass, controlStyle } from "./ui";
 import { BORDER, ERROR, MUTED, PRIMARY, TEAL, TEAL_INK, TEXT, display } from "./constants";
-import { DEPARTMENTS } from "./suite/departments";
+import { CORE_DEPARTMENTS, DEPARTMENTS } from "./suite/departments";
 import { finishSetup, saveDepartments, saveOwner, saveProperty, saveRooms } from "./mock/hotelSetup";
 import { createAccount } from "./mock/accounts";
 
 const STEPS = ["Owner", "Property", "Rooms", "Departments", "Staff"] as const;
 const ROLES = [["MGT", "Hotel manager"], ["FD", "Front desk"], ["RSV", "Reservations"], ["HK", "Housekeeping"], ["MX", "Maintenance"], ["RT", "Restaurant"], ["FIN", "Finance"], ["STH", "Store house"], ["SEC", "Security"], ["IT", "IT"]] as const;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 function Input({ id, label, value, onChange, type = "text", hint }: { id: string; label: string; value: string; onChange: (v: string) => void; type?: string; hint?: string }) {
   return (
@@ -36,7 +36,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
   const save = (): string | null => {
     if (step === 1) return saveOwner(owner);
     if (step === 2) return saveProperty({ ...property, currency: "NGN" });
-    if (step === 3) return saveRooms(types.map(t => ({ name: t.name, base: Number(t.base.replace(/[^\d]/g, "")), rooms: t.rooms.split(/[,\s]+/) })));
+    if (step === 3) return saveRooms(types.map(t => ({ name: t.name, base: Math.round(Number(t.base.replace(/[,\s₦]/g, ""))), rooms: t.rooms.split(/[,\s]+/) })));
     if (step === 4) return saveDepartments(depts, shifts);
     return finishSetup();
   };
@@ -128,13 +128,14 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
                 <fieldset>
                   <legend className="mb-2 text-sm font-medium" style={{ color: TEXT }}>Departments</legend>
                   <div className="grid grid-cols-2 gap-2">
-                    {DEPARTMENTS.map(d => (
+                    {DEPARTMENTS.filter(d => !CORE_DEPARTMENTS.includes(d.id)).map(d => (
                       <label key={d.id} className="flex h-10 cursor-pointer items-center gap-2.5 rounded-[10px] border bg-white px-3 text-sm" style={{ borderColor: depts.includes(d.id) ? TEAL : BORDER, color: TEXT }}>
                         <input type="checkbox" checked={depts.includes(d.id)} onChange={e => setDepts(e.target.checked ? [...depts, d.id] : depts.filter(x => x !== d.id))} />
                         {d.name}
                       </label>
                     ))}
                   </div>
+                  <p className="mt-2 text-[13px]" style={{ color: MUTED }}>HR & Staff, Reports & Insights, IT & System and Properties & Settings are always on.</p>
                 </fieldset>
                 <fieldset>
                   <legend className="mb-2 text-sm font-medium" style={{ color: TEXT }}>Shifts</legend>
