@@ -1,5 +1,6 @@
 // Lean shell: sidebar, header, notification panel, Router, App root.
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
+import type { StoreName } from "./mock/stores";
 import { Products, Suppliers, PurchaseOrdersScreen } from "./PurchasingScreens";
 import { AskStoreHouseDialog, DepartmentStoreRequests, StoreRequests } from "./RequisitionScreens";
 import { StaffAccounts } from "./StaffAccountsScreen";
@@ -184,7 +185,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "mx-setup") return canSetUp(staffName, role) ? <MaintenanceSetup add={add} staffName={staffName} role={role} /> : <NoAccess what="Maintenance Setup" who="managers, Maintenance's head of department and its supervisors" />;
   if (screen === "store-requests") return <StoreRequests add={add} staffName={staffName} role={role} />;
   if (screen === "my-store-requests") return <DepartmentStoreRequests add={add} staffName={staffName} role={role} />;
-  if (screen === "mx-stores" || screen === "inv-stores") return <Stores key={screen} add={add} staffName={staffName} role={role} stores={screen === "inv-stores" ? storesFor(staffName, role) : ["Maintenance store"]} />;
+  if (screen === "mx-stores" || screen === "inv-stores") return <Stores key={`${screen}-${navParam}`} add={add} staffName={staffName} role={role} stores={screen === "inv-stores" ? storesFor(staffName, role) : ["Maintenance store"]} initial={navParam as StoreName} />;
   if (screen === "mx-safety") return <Safety add={add} staffName={staffName} role={role} />;
   if (screen === "mx-permits") return <Permits add={add} nav={nav} staffName={staffName} />;
   if (screen === "mx-handover") return <MaintenanceHandover add={add} nav={nav} staffName={staffName} />;

@@ -3,9 +3,9 @@
 import React, { useState } from "react";
 import { Plus } from "lucide-react";
 import type { Toast } from "./constants";
-import { BORDER, TEXT, MUTED, ERROR, WARNING_INK } from "./constants";
+import { BORDER, TEXT, MUTED, ERROR, WARNING_INK, TEAL_INK } from "./constants";
 import { PageHeader, BtnP, BtnO } from "./UIKit";
-import { Card, Field, Dialog, Segmented, controlClass, controlStyle } from "./ui";
+import { Card, Field, Dialog, Segmented, controlClass, controlStyle, useShortcuts } from "./ui";
 import { Select } from "./WorkOrderScreens";
 import { fmtWhen } from "./mock/maintenance";
 import { canSetUp } from "./mock/roster";
@@ -16,10 +16,10 @@ import { storesICanAskFor } from "./mock/requisitions";
 import { suppliers } from "./mock/purchasing";
 
 const OTHER = "__other";
-import { STORES, STORE_DEPT, canKeep, storeHouseStaff, keepersOf, setKeepers, items, item, onHand, held, available, ledger, receive, adjust, transfer, takeForJob, returnFromJob, takenFor, openCount, startCount, recordCount, countDifferences, postCount, cancelCount, type StoreName, type Line, receiveInto, returnToStoreHouse, sendToDepartment } from "./mock/stores";
+import { STORES, STORE_DEPT, canKeep, storeHouseStaff, keepersOf, setKeepers, items, item, onHand, held, available, ledger, receive, adjust, transfer, takeForJob, returnFromJob, takenFor, openCount, startCount, recordCount, countDifferences, postCount, cancelCount, type StoreName, type Line, receiveInto, returnToStoreHouse, sendToDepartment, lowStock } from "./mock/stores";
 
 type Add = (t: Omit<Toast, "id">) => void;
-const td = "px-3 py-2.5 text-sm";
+const td = "px-3 py-2.5 text-sm whitespace-nowrap";
 const naira = (n: number) => `₦${n.toLocaleString()}`;
 const num = (id: string, label: string, value: string, set: (v: string) => void, hint?: string) =>
   <Field label={label} htmlFor={id} hint={hint}><input id={id} inputMode="decimal" value={value} onChange={e => set(e.target.value.replace(/[^\d.-]/g, ""))} className={controlClass} style={controlStyle()} /></Field>;
@@ -27,17 +27,21 @@ const itemOptions = (store: StoreName = "Maintenance store") => items().map(i =>
 
 // Maintenance sees only its own store. The Store House department sees every store it keeps (all of them for its staff),
 // moves stock from the store house out to departments and back, names each department store's keepers and sets up items.
-export function Stores(p: { add: Add; staffName: string; role: string; stores?: StoreName[] }) {
+export function Stores(p: { add: Add; staffName: string; role: string; stores?: StoreName[]; initial?: StoreName }) {
   if (p.stores && !p.stores.length) return <div><PageHeader title="Stores" sub="You don't keep a store. The store house names each department store's keepers." /></div>;
   return <StoreView {...p} />;
 }
-function StoreView({ add, staffName, role, stores = [...STORES] }: { add: Add; staffName: string; role: string; stores?: StoreName[] }) {
-  const [store, setStore] = useState<StoreName>(stores[0]);
+function StoreView({ add, staffName, role, stores = [...STORES], initial }: { add: Add; staffName: string; role: string; stores?: StoreName[]; initial?: StoreName }) {
+  const [store, setStore] = useState<StoreName>(initial && stores.includes(initial) ? initial : stores[0]);
+  const [sku, setSku] = useState<string>();
+  useShortcuts({ Escape: () => setSku(undefined) });
+  const open = sku ? item(sku) : undefined;
   const [dialog, setDialog] = useState<null | "receive" | "transfer" | "adjust">(null);
   const [asking, setAsking] = useState<Line[] | null>(null);
   const [, redraw] = useState(0);
   // Receiving and moving stock is for supervisors and up; technicians take items for a job from the job itself.
-  const canAsk = store !== "Store house" && storesICanAskFor(staffName, role).includes(store);
+  // The store house fills its own stores directly; everyone else asks it.
+  const canAsk = store !== "Store house" && !storeHouseStaff(staffName, role) && storesICanAskFor(staffName, role).includes(store);
   const manager = canKeep(staffName, role, store), house = storeHouseStaff(staffName, role);
   const done = (ok: string, r: unknown) => { if (typeof r === "string") { add({ type: "error", title: r }); return; } add({ type: "success", title: ok }); setDialog(null); redraw(n => n + 1); };
   const rows = items().filter(i => onHand(store, i.sku) || i.min[store] != null);
@@ -50,14 +54,19 @@ function StoreView({ add, staffName, role, stores = [...STORES] }: { add: Add; s
     <PageHeader title={stores.length > 1 ? "Stores" : store} sub="Laid out as the shelves are. A job takes items from the maintenance store; they leave the books only when a supervisor confirms them at verification."
       actions={(manager || canAsk) && <div className="flex flex-wrap gap-2">{canAsk && !count && <BtnO label="Ask the store house" onClick={() => setAsking([])} />}{manager && <>{count ? <><BtnO label="Cancel the count" onClick={() => { cancelCount(); redraw(n => n + 1); }} /><BtnP label="Post the count" onClick={posted} /></>
         : <BtnO label="Start a stock count" onClick={() => { const r = startCount(store, staffName); if (typeof r === "string") add({ type: "error", title: r }); redraw(n => n + 1); }} />}{(store === "Store house" ? house : store !== "Maintenance store") && <BtnO label={store === "Store house" ? "Send to a department" : "Return to the store house"} onClick={() => setDialog("transfer")} />}<BtnO label="Adjust a count" onClick={() => setDialog("adjust")} /><BtnP label="Receive stock" onClick={() => setDialog("receive")} /></>}</div>} />
-    {stores.length > 1 && <div className="mb-6 max-w-xs"><Field label="Store" htmlFor="st-store"><select id="st-store" value={store} onChange={e => setStore(e.target.value as StoreName)} className={controlClass} style={controlStyle()}>
-      {stores.map(s => <option key={s} value={s}>{s}{s === "Store house" ? "" : ` (${STORE_DEPT[s]})`}</option>)}</select></Field></div>}
-    <div className="space-y-4">
+    <div className="flex items-start gap-5">
+    {stores.length > 1 && <nav aria-label="Stores" className="w-56 shrink-0 overflow-hidden rounded-2xl border bg-white py-2" style={{ borderColor: BORDER }}>
+      {stores.map(s => { const low = lowStock().filter(l => l.store === s).length, on = s === store;
+        return <button key={s} aria-current={on ? "true" : undefined} onClick={() => { setStore(s); setSku(undefined); }} className="flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-sm"
+          style={{ backgroundColor: on ? "#F0FDFA" : undefined, color: on ? TEAL_INK : TEXT, fontWeight: on ? 600 : 400, boxShadow: on ? `inset 3px 0 0 ${TEAL_INK}` : undefined }}>
+          <span className="min-w-0 truncate">{s}</span>{low > 0 && <span className="shrink-0 text-[12px] font-medium" style={{ color: ERROR }}>{low} low</span>}</button>; })}
+    </nav>}
+    <div className="min-w-0 flex-1 space-y-4">
       <Card title={count ? `Counting the ${store.toLowerCase()} (${count.id})` : store} sub={count ? "Enter what is on each shelf as you count it. Items held for jobs are off the shelf already. A shelf left blank is not changed." : store === "Maintenance store" ? "Held: taken for a job and not yet confirmed. Free: what the store can still give out." : undefined}>
         <div className="overflow-x-auto"><table className="w-full">
           <thead><tr style={{ borderBottom: `1px solid ${BORDER}` }}>{["Item", "Shelf", "On the books", ...(store === "Maintenance store" ? ["Held for jobs"] : []), "Free", ...(count ? ["Counted on the shelf", "Difference"] : ["Reorder at", "Average cost"])].map(h => <th key={h} className="px-3 py-2.5 text-left text-sm font-medium whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
           {cats.map(cat => <tbody key={cat}><tr><th colSpan={7} scope="colgroup" className="px-3 pt-4 pb-1 text-left text-sm font-semibold" style={{ color: TEXT }}>{cat}</th></tr>{rows.filter(i => i.cat === cat).map(i => { const free = available(store, i.sku), low = i.min[store] != null && free <= i.min[store]!; return <tr key={i.sku} style={{ borderTop: `1px solid ${BORDER}` }}>
-            <td className={td} style={{ color: TEXT }}><b>{i.name}</b><span className="block" style={{ color: MUTED }}>{i.sku}</span></td>
+            <td className={td} style={{ color: TEXT }}>{count ? <b>{i.name}</b> : <button onClick={() => setSku(sku === i.sku ? undefined : i.sku)} aria-expanded={sku === i.sku} className="text-left font-bold underline-offset-4 hover:underline" style={{ color: sku === i.sku ? TEAL_INK : TEXT }}>{i.name}</button>}<span className="block" style={{ color: MUTED }}>{i.sku}</span></td>
             <td className={td} style={{ color: MUTED }}>{i.shelf ?? "Not set"}</td>
             <td className={td} style={{ color: TEXT }}>{onHand(store, i.sku)} {i.unit}</td>
             {store === "Maintenance store" && <td className={td} style={{ color: held(i.sku) ? WARNING_INK : MUTED }}>{held(i.sku) || "None"}</td>}
@@ -78,6 +87,20 @@ function StoreView({ add, staffName, role, stores = [...STORES] }: { add: Add; s
           <span style={{ color: MUTED }}>Left {m.balance}. {m.by}</span>
         </div>)}
       </Card>
+    </div>
+    {open && <aside aria-label="Item details" className="sticky top-4 w-[360px] shrink-0 rounded-2xl border bg-white p-5" style={{ borderColor: BORDER }}>
+      <div className="flex items-start justify-between gap-2"><div><h2 className="text-base font-semibold" style={{ color: TEXT }}>{open.name}</h2>
+        <p className="mt-0.5 text-sm" style={{ color: MUTED }}>{open.sku}, {open.cat}, {open.shelf ?? "no shelf set"}</p></div>
+        <BtnO label="Close" onClick={() => setSku(undefined)} /></div>
+      <h3 className="mb-1 mt-4 text-sm font-semibold" style={{ color: TEXT }}>Where it is</h3>
+      {STORES.filter(st => onHand(st, open.sku) || open.min[st] != null).map(st => { const n = onHand(st, open.sku), min = open.min[st];
+        return <div key={st} className="flex justify-between gap-3 py-1.5 text-sm" style={{ borderTop: `1px solid ${BORDER}` }}><span style={{ color: st === store ? TEXT : MUTED, fontWeight: st === store ? 600 : 400 }}>{st}</span>
+          <span style={{ color: min != null && n <= min ? ERROR : TEXT }}>{n} {open.unit}{min != null ? `, reorder at ${min}` : ""}</span></div>; })}
+      <h3 className="mb-1 mt-4 text-sm font-semibold" style={{ color: TEXT }}>Last movements here</h3>
+      {ledger(store).filter(m => m.sku === open.sku).slice(0, 10).map(m => <div key={m.id} className="py-1.5 text-[13px]" style={{ borderTop: `1px solid ${BORDER}`, color: TEXT }}>
+        {fmtWhen(m.at)}: {m.kind.toLowerCase()} {Math.abs(m.qty)}{m.supplier ? ` from ${m.supplier}` : ""}{m.job ? ` for ${m.job}` : ""}<span className="block" style={{ color: MUTED }}>Left {m.balance}. {m.by}</span></div>)}
+      {!ledger(store).some(m => m.sku === open.sku) && <p className="text-sm" style={{ color: MUTED }}>Nothing has moved in this store yet.</p>}
+    </aside>}
     </div>
 
     {asking && <AskStoreHouseDialog add={add} staffName={staffName} role={role} store={store} lines={asking} onClose={() => { setAsking(null); redraw(n => n + 1); }} />}
