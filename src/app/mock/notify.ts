@@ -30,6 +30,7 @@ export const ROUTES = {
   "fault.reported":        { level: "Normal", roles: ["MX"] },
   "store.requested":       { level: "Low",    roles: ["STH"] },
   "order.ready":           { level: "Low",    roles: ["RT"] },
+  "audit.closed":          { level: "Normal", roles: ["MGT", "FIN"] },
   "restaurant.roomCharge": { level: "Low",    roles: ["FD", "FIN"] },
   "store.issued":          { level: "Normal", roles: [] },
   "store.declined":        { level: "Normal", roles: [] },

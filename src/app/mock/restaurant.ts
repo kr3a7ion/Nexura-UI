@@ -9,6 +9,7 @@ import { requestApproval, type Approval } from "./approvals";
 import { leadsOf } from "./staff";
 import { notify } from "./notify";
 import { now } from "./maintenance";
+import { dayNo } from "./day";
 
 export type MenuItem = { id: string; name: string; cat: string; price: number; available: boolean; stock?: { store: StoreName; sku: string; qty: number } };
 export type Table = { id: string; seats: number; x: number; y: number };
@@ -17,7 +18,7 @@ export type OrderLine = { n: number; itemId: string; qty: number; price: number;
 export type PayMethod = "Cash" | "Card" | "Transfer";
 export type Order = {
   id: string; table?: string; room?: string; covers: number; openedBy: string; at: Date; lines: OrderLine[];
-  status: "Open" | "Paid" | "Charged to room"; method?: PayMethod; amount?: number; stayId?: string; guest?: string; closedBy?: string; closedAt?: Date;
+  status: "Open" | "Paid" | "Charged to room"; method?: PayMethod; amount?: number; day?: number; stayId?: string; guest?: string; closedBy?: string; closedAt?: Date;
   compBill?: { reason: string; approval: Approval; done: boolean };
 };
 
@@ -183,7 +184,7 @@ const close = (o: Order, by: string, patch: Partial<Order>): string | null => {
   const amount = orderTotals(o.id).total;
   o.status = patch.status!; // releases the bill's holds before selling
   for (const t of take.values()) sellFromStore(t.store, t.sku, t.qty, by, o.id);
-  Object.assign(o, patch, { amount, closedBy: by, closedAt: now() });
+  Object.assign(o, patch, { amount, day: dayNo(), closedBy: by, closedAt: now() });
   return null;
 };
 

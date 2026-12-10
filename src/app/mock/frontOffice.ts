@@ -2,12 +2,13 @@
 // arrivals from here, so one guest shows the same booking, room, stay and balance
 // everywhere. When the hotel server is wired, this file is the one that changes.
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
+import { dayNo } from "./day";
 import { roomPrice, ROOMS } from "./property";
 
 // ?state=empty shows a quiet day: nobody in house, nobody arriving.
 const EMPTY = EMPTY_HOTEL;
 
-export type ChargeRow = { date: string; cat: string; desc: string; qty: number; unit: number; amount: number; by: string; tax: number; reversed: boolean; movedTo?: string; voidedBy?: string; voidReason?: string };
+export type ChargeRow = { date: string; cat: string; desc: string; qty: number; unit: number; amount: number; by: string; tax: number; reversed: boolean; movedTo?: string; voidedBy?: string; voidReason?: string; day?: number };
 
 export type Stay = {
   id: string; folio: string; guest: string; av: string; room: string; type: string;
@@ -236,7 +237,7 @@ export const setRoomRate = (stayId: string, rate: number) => {
 export const postCharge = (stayId: string, cat: string, desc: string, unit: number, qty: number, by: string) => {
   if (!STAYS.some(s => s.id === stayId)) return false;
   const amount = unit * qty;
-  (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc, qty, unit, amount, by, tax: Math.round(amount * 0.075), reversed: false });
+  (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc, qty, unit, amount, by, tax: Math.round(amount * 0.075), reversed: false, day: dayNo() });
   return true;
 };
 /** More nights on the same room, charged at the stay's own nightly rate. Availability is checked in hotel.ts. */
@@ -267,13 +268,26 @@ export const moveCharges = (stayId: string, lines: number[], to: string) => {
 };
 // Payments taken at the desk after check-in. What a guest paid before (the deposit) is the rest of `paid`.
 // shortcut: kept in memory until reload; Finance's ledger keeps them once the hotel server is wired.
-export type Payment = { stayId: string; amount: number; method: string; ref?: string; by: string; at: string };
+export type Payment = { stayId: string; amount: number; method: string; ref?: string; by: string; at: string; day: number };
 const PAYMENTS: Payment[] = [];
 export const takePayment = (stayId: string, amount: number, method: string, by: string, ref?: string) => {
   const s = STAYS.find(x => x.id === stayId);
   if (!s || !Number.isFinite(amount) || amount <= 0) return false;
-  s.paid += amount; PAYMENTS.push({ stayId, amount, method, ref, by, at: TODAY }); return true;
+  s.paid += amount; PAYMENTS.push({ stayId, amount, method, ref, by, at: TODAY, day: dayNo() }); return true;
 };
+/** Money given back to a guest (an approved refund): a payment the other way, kept with the rest. */
+export const refundPayment = (stayId: string, amount: number, by: string, ref: string) => {
+  const s = STAYS.find(x => x.id === stayId);
+  if (!s || !(amount > 0)) return false;
+  s.paid -= amount; PAYMENTS.push({ stayId, amount: -amount, method: "Refund", ref, by, at: TODAY, day: dayNo() }); return true;
+};
+/** A line with no tax that takes money off the bill (an approved write-off). Never edits another line. */
+export const postAdjustment = (stayId: string, cat: string, desc: string, amount: number, by: string) => {
+  if (!STAYS.some(s => s.id === stayId)) return false;
+  (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc, qty: 1, unit: -amount, amount: -amount, by, tax: 0, reversed: false, day: dayNo() });
+  return true;
+};
+export const allPayments = () => PAYMENTS;
 /** Every payment on a stay, the check-in deposit first. */
 export const paymentsFor = (stayId: string) => {
   const s = STAYS.find(x => x.id === stayId), later = PAYMENTS.filter(p => p.stayId === stayId);
