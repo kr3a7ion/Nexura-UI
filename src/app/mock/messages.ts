@@ -2,8 +2,8 @@
 // inbox as the bell's notices (mock/inbox.ts). Each person reads a message for themselves: Chioma opening a message to
 // Front Office does not mark it read for Amina.
 // shortcut: messages live in this browser tab until reload; the hotel server stores them and pushes them to every device.
-import type { Role } from "../constants";
-import { DEPARTMENTS, type Department, type DepartmentId } from "../suite/departments";
+import { EMPTY_HOTEL, type Role } from "../constants";
+import { DEPARTMENTS, departmentsOn, type Department, type DepartmentId } from "../suite/departments";
 import { staffRecord } from "./staff";
 
 export type Thread = { id: string; kind: "department" | "direct"; dept?: DepartmentId; people?: [string, string] };
@@ -13,7 +13,7 @@ type By = { name: string; role: Role };
 const MAX = 2000;
 /** Departments that are teams people work in; reports and settings are places, not teams. */
 const NOT_TEAMS: DepartmentId[] = ["communications", "reports", "properties-settings", "hr"];
-export const teamDepartments = () => DEPARTMENTS.filter(d => !NOT_TEAMS.includes(d.id));
+export const teamDepartments = () => departmentsOn().filter(d => !NOT_TEAMS.includes(d.id));
 const dept = (id?: DepartmentId) => DEPARTMENTS.find(d => d.id === id);
 /** Roles that belong to a department's team. Managers read every thread but are not members of each. */
 const members = (d: Department) => d.roles.filter(r => r !== "MGT");
@@ -21,7 +21,7 @@ const members = (d: Department) => d.roles.filter(r => r !== "MGT");
 export const deptThread = (id: DepartmentId): Thread => ({ id: `dept:${id}`, kind: "department", dept: id });
 export const directThread = (a: string, b: string): Thread => { const p = [a, b].sort() as [string, string]; return { id: `dm:${p[0]}|${p[1]}`, kind: "direct", people: p }; };
 export const threadOf = (id: string): Thread | undefined => {
-  if (id.startsWith("dept:")) { const d = dept(id.slice(5) as DepartmentId); return d ? deptThread(d.id) : undefined; }
+  if (id.startsWith("dept:")) { const d = teamDepartments().find(x => x.id === id.slice(5)); return d ? deptThread(d.id) : undefined; } // only teams have threads
   if (id.startsWith("dm:")) { const [a, b] = id.slice(3).split("|"); return a && b ? directThread(a, b) : undefined; }
   return undefined;
 };
@@ -102,11 +102,13 @@ const changed = () => { version++; listeners.forEach(l => l()); };
 export const subscribeMessages = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const messagesVersion = () => version;
 
-// The demo morning's chat, from people on the staff list.
+// The demo morning's chat, from people on the staff list. A fresh hotel starts with none.
 const ago = (min: number) => Date.now() - min * 60000;
 const seed = (thread: Thread, by: string, text: string, min: number) => LIST.push({ id: nextId++, thread: thread.id, by, text, at: ago(min), readBy: [by] });
+if (!EMPTY_HOTEL) {
 seed(deptThread("housekeeping"), "Ngozi Okonkwo", "Morning all. Floor 2 first today, VIP in 210 at noon.", 190);
 seed(deptThread("housekeeping"), "Amaka Osei", "Running low on bath mats. I have asked the store.", 105);
 seed(deptThread("front-office"), "Amina Yusuf", "Early arrival in 207 at 11:00. Can Housekeeping do it first?", 55);
 seed(deptThread("maintenance"), "Emeka Obi", "The lift on block B is back in service.", 95);
 seed(directThread("Ngozi Okonkwo", "Fatima Musa"), "Ngozi Okonkwo", "Can you cover the 3rd floor linen count?", 47);
+}

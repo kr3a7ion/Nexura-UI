@@ -31,7 +31,7 @@ import {
   INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
-  DINING_RES, ANNOUNCE_DATA, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel } from "./constants";
+  DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel } from "./constants";
 
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, LiveClock, SyncPill, Av } from "./UIKit";
 import { hkRooms } from "./mock/housekeeping";
@@ -1341,8 +1341,8 @@ export function DashboardRole({ role, nav }: { role: Role; nav?: (s: string, lab
             <div className="bg-white rounded-xl border p-4" style={{ borderColor: BORDER }}>
               <div className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: MUTED }}>Quick actions</div>
               {[
-                { label:"Report Defect",     screen:"internal-chat"  },
-                { label:"Internal Chat",     screen:"internal-chat"  },
+                { label:"Report Defect",     screen:"fault-reports"  },
+                { label:"Inbox",             screen:"inbox"          },
                 { label:"Announcements",     screen:"announcements"  },
               ].map(a => (
                 <button key={a.label} onClick={() => go(a.screen, a.label)}

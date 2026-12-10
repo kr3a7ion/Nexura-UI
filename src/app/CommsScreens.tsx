@@ -9,6 +9,8 @@ import { announcementsFor, markSeen, notSeenBy, postAnnouncement, seenBy } from 
 import { accountsAll } from "./mock/accounts";
 import { messagesIn, messagesVersion, markThreadRead, reply, sendToDepartment, sendToPerson, subscribeMessages, teamDepartments, threadOf, threadsFor, threadTitle } from "./mock/messages";
 import { getVersion, isRead, markRead, noticesFor, subscribe, type Notice } from "./mock/notify";
+import { inboxUnread } from "./mock/inbox";
+import { TITLE_MAX } from "./mock/announcements";
 import { staffAll, staffRecord } from "./mock/staff";
 import type { DepartmentId } from "./suite/departments";
 
@@ -27,10 +29,11 @@ export function InboxScreen({ add, staffName, role, nav, param }: Props) {
   useLive();
   const [show, setShow] = useState<"All" | "Messages" | "Alerts">("All");
   const [q, setQ] = useState("");
-  const [picked, setPicked] = useState<string | undefined>(param || undefined);
+  const target = param?.split("~")[0] || undefined; // "~<n>" lets the bell reopen the same thread
+  const [picked, setPicked] = useState<string | undefined>(target);
   const [composing, setComposing] = useState(false);
   const search = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (param) setPicked(param); }, [param]);
+  useEffect(() => { if (target) setPicked(target); }, [param]);
   useShortcuts({ "/": () => search.current?.focus(), n: () => setComposing(true), Escape: () => composing ? setComposing(false) : setPicked(undefined) });
 
   const rows: Row[] = [
@@ -38,13 +41,13 @@ export function InboxScreen({ add, staffName, role, nav, param }: Props) {
     ...noticesFor(staffName, role).map(n => ({ key: `n${n.id}`, kind: "alert" as const, title: n.title, line: n.body || n.by, at: n.at, unread: isRead(n, staffName) ? 0 : 1, notice: n })),
   ].filter(r => (show === "All" || (show === "Messages") === (r.kind === "thread")) && (!q || `${r.title} ${r.line}`.toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => b.at - a.at);
-  const unread = rows.reduce((s, r) => s + (r.unread ? 1 : 0), 0);
+  const unread = inboxUnread(staffName, role); // the same number as the bell
   const sel = rows.find(r => r.key === picked) ?? (picked?.startsWith("dept:") || picked?.startsWith("dm:") ? { key: picked, kind: "thread" as const, title: threadOf(picked) ? threadTitle(threadOf(picked)!, staffName) : "", line: "", at: 0, unread: 0 } : undefined);
   const open = (r: Row) => { setPicked(r.key); if (r.notice) markRead(r.notice.id, staffName); };
 
   return (
     <div className="flex h-[calc(100vh-200px)] min-h-[520px] overflow-hidden rounded-2xl border bg-[#F6F9F9]" style={{ borderColor: "#D7E3E1" }}>
-      <section aria-label="Inbox list" className="flex w-full shrink-0 flex-col border-r bg-white md:w-[360px]" style={{ borderColor: "#D7E3E1" }}>
+      <section aria-label="Inbox list" className={`${sel ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r bg-white md:w-[360px]`} style={{ borderColor: "#D7E3E1" }}>
         <div className="px-4 pb-2.5 pt-4">
           <div className="flex items-baseline justify-between"><h1 className="m-0 text-2xl font-extrabold" style={{ fontFamily: display, letterSpacing: "-0.03em", color: TEXT }}>Inbox</h1>
             <span className="text-[13px]" style={{ color: NEXURA_INK }}>{unread ? `${unread} unread` : "All read"}</span></div>
@@ -63,7 +66,8 @@ export function InboxScreen({ add, staffName, role, nav, param }: Props) {
             </button>); })}
         </div>
       </section>
-      <section aria-label="Conversation" className="hidden min-w-0 flex-1 flex-col md:flex">
+      <section aria-label="Conversation" className={`${sel ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
+        {sel && <button onClick={() => setPicked(undefined)} className="border-b bg-white px-5 py-3 text-left text-sm font-semibold md:hidden" style={{ borderColor: LINE, color: NEXURA_DEEP }}>Back to the inbox</button>}
         {!sel && <div className="m-auto max-w-sm text-center text-sm" style={{ color: NEXURA_INK }}>Choose a conversation or an alert. To start one, press <b>New message</b>.</div>}
         {sel?.kind === "alert" && sel.notice && <AlertView n={sel.notice} nav={nav} />}
         {sel?.kind === "thread" && <Conversation key={sel.key} threadId={sel.key} title={sel.title} staffName={staffName} role={role} add={add} />}
@@ -89,7 +93,13 @@ function Conversation({ threadId, title, staffName, role, add }: { threadId: str
   const end = useRef<HTMLDivElement>(null);
   const msgs = messagesIn(threadId, staffName, role);
   const t = threadOf(threadId);
-  useEffect(() => { markThreadRead(threadId, staffName); end.current?.scrollIntoView({ block: "end" }); }, [threadId, msgs.length, staffName]);
+  useEffect(() => {
+    // Read only while someone is looking: a thread left open in a background tab keeps new messages unread.
+    const look = () => { if (document.visibilityState === "visible" && document.hasFocus()) markThreadRead(threadId, staffName); };
+    look(); end.current?.scrollIntoView({ block: "end" });
+    window.addEventListener("focus", look); document.addEventListener("visibilitychange", look);
+    return () => { window.removeEventListener("focus", look); document.removeEventListener("visibilitychange", look); };
+  }, [threadId, msgs.length, staffName]);
   const send = () => { const r = reply({ name: staffName, role }, threadId, text); if (typeof r === "string") add({ type: "error", title: r }); else setText(""); };
   return (
     <>
@@ -108,7 +118,7 @@ function Conversation({ threadId, title, staffName, role, add }: { threadId: str
       </div>
       <div className="flex items-end gap-2.5 border-t bg-white px-7 pb-5 pt-3.5" style={{ borderColor: LINE }}>
         <textarea aria-label={`Write to ${title}`} value={text} onChange={e => setText(e.target.value)} rows={1} maxLength={2000}
-          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+          onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } if (e.key === "Escape") { e.nativeEvent.stopPropagation(); e.currentTarget.blur(); } }}
           placeholder={`Write to ${title}. Enter sends, Shift+Enter starts a new line.`} className={`${controlClass} min-h-[44px] flex-1 resize-none py-2.5`} style={controlStyle()} />
         <Main className="!h-11 px-5" onClick={send}>Send</Main>
       </div>
@@ -145,7 +155,7 @@ export function AnnouncementsScreen({ add, staffName, role }: Props) {
   const [posting, setPosting] = useState(false);
   const list = announcementsFor(staffName, role);
   const everyone = useMemo(() => accountsAll().filter(a => a.kind === "staff" && !a.closed).map(a => ({ name: a.name, role: a.role as Role })), []);
-  useEffect(() => { list.forEach(a => markSeen(a.id, staffName)); }, [list.length, staffName]);
+  useEffect(() => { list.forEach(a => markSeen(a.id, staffName, role)); }, [list.length, staffName, role]);
   const canPost = role === "MGT" || (staffRecord(staffName)?.level ?? "Staff") !== "Staff";
   useShortcuts({ n: () => canPost && setPosting(true), Escape: () => setPosting(false) });
   return (
@@ -180,7 +190,7 @@ function PostDialog({ role, onClose, onPost }: { staffName: string; role: Role; 
     <Dialog title="Post an announcement" onClose={onClose} footer={<><Plain onClick={onClose}>Cancel</Plain><Main onClick={() => onPost(title, body, to === "everyone" ? "everyone" : [to as DepartmentId])}>Post</Main></>}>
       <Field label="For" htmlFor="ann-to"><select id="ann-to" value={to} onChange={e => setTo(e.target.value)} className={`${controlClass} h-10`} style={controlStyle()}>
         {role === "MGT" && <option value="everyone">Everyone</option>}{teams.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
-      <Field label="Title" htmlFor="ann-title"><input id="ann-title" value={title} onChange={e => setTitle(e.target.value)} placeholder="Linen count on Friday" className={`${controlClass} h-10`} style={controlStyle()} /></Field>
+      <Field label="Title" htmlFor="ann-title"><input id="ann-title" value={title} onChange={e => setTitle(e.target.value)} placeholder="Linen count on Friday" maxLength={TITLE_MAX} className={`${controlClass} h-10`} style={controlStyle()} /></Field>
       <Field label="Details (optional)" htmlFor="ann-body"><textarea id="ann-body" value={body} onChange={e => setBody(e.target.value)} rows={4} maxLength={2000} className={`${controlClass} py-2.5`} style={controlStyle()} /></Field>
     </Dialog>
   );

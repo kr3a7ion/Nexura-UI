@@ -20,7 +20,7 @@ describe("announcements", () => {
   it("records who has seen it", () => {
     const a = announcementsFor("Fatima Musa", "HK").find(x => x.title === "Linen count Friday")!;
     expect(seenBy(a.id)).toEqual([]);
-    markSeen(a.id, "Fatima Musa");
+    markSeen(a.id, "Fatima Musa", "HK");
     expect(seenBy(a.id)).toEqual(["Fatima Musa"]);
   });
 

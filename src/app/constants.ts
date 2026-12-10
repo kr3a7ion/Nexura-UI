@@ -360,11 +360,6 @@ export const DINING_RES = [
   { date: "24 Jun", time: "20:00", party: 2, guest: "External Walk-in", table: "T01", requests: "Anniversary dinner", status: "Confirmed" },
   { date: "25 Jun", time: "12:30", party: 6, guest: "Adaeze Okonkwo", table: "T08", requests: "Vegetarian options needed", status: "Confirmed" },
 ];
-export const ANNOUNCE_DATA = [
-  { id: "ANN-012", title: "Fire Drill — 24 Jun 10:30", body: "All staff to designated fire assembly points. Drill lasts approximately 15 minutes.", audience: "All Staff", expires: "24 Jun 2026", by: "Grace Mensah", read: 7, total: 8 },
-  { id: "ANN-011", title: "New Housekeeping SOP — Minibar Restock", body: "Minibar restocking must be completed and logged before marking a room as Inspected.", audience: "Housekeeping", expires: "30 Jun 2026", by: "Grace Mensah", read: 3, total: 3 },
-  { id: "ANN-010", title: "Staff Appreciation Event — 28 Jun", body: "Monthly staff gathering at 16:00 in the staff lounge. All shifts welcome.", audience: "All Staff", expires: "28 Jun 2026", by: "Grace Mensah", read: 5, total: 8 },
-];
 export const PAYROLL_DATA = [
   { name: "Grace Mensah", role: "Hotel Manager", dept: "Management", baseSalary: 350000, overtime: 0, deductions: 35000, net: 315000 },
   { name: "John Abubakar", role: "Front Desk", dept: "Front Desk", baseSalary: 120000, overtime: 18000, deductions: 12000, net: 126000 },
