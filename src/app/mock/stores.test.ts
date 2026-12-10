@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { onHand, available, takeForJob, returnFromJob, takenFor, claimFor, receive, adjust, transfer, item, ledger, lowStock } from "./stores";
+import { onHand, available, takeForJob, returnFromJob, takenFor, claimFor, receive, adjust, transfer, item, ledger, lowStock, setKeepers, receiveInto, returnToStoreHouse, sendToDepartment } from "./stores";
 import { addWorkOrder, moveWorkOrder, workOrder } from "./maintenance";
 import { finishWorkOrder } from "./hotel";
 import { holdersOf } from "./roster";
@@ -230,5 +230,39 @@ describe("the store house over every store", () => {
     receive("Store house", sku, 50, 700, "Musa Idris", "Supplier delivery");
     expect(transfer("Store house", "Restaurant", sku, 20, "Halima Bako")).toBeNull();
     expect([onHand("Store house", sku), onHand("Restaurant", sku)]).toEqual([30, 20]);
+  });
+});
+
+describe("keepers receive and return (PRD D3, D4, D6)", () => {
+  test("a Bar keeper receives with a supplier", () => {
+    expect(setKeepers("Halima Bako", "STH", "Bar", ["Biodun Adeyemi"])).toBeNull();
+    const before = onHand("Bar", "BAR-001");
+    const m = receiveInto("Biodun Adeyemi", "RT", "Bar", "BAR-001", 12, 900, "FoodstuffPro Ltd", "Crate of 12");
+    if (typeof m === "string") throw new Error(m);
+    expect(onHand("Bar", "BAR-001")).toBe(before + 12);
+    expect(ledger("Bar")[0]).toMatchObject({ kind: "Receive", qty: 12, supplier: "FoodstuffPro Ltd", by: "Biodun Adeyemi" });
+    expect(receiveInto("Biodun Adeyemi", "RT", "Bar", "BAR-001", 1, 900, " ")).toBe("Name the supplier");
+  });
+
+  test("a non-keeper cannot receive or return", () => {
+    expect(receiveInto("Amaka Osei", "HK", "Housekeeping supplies", "AMN-001", 5, 150, "CleanPro Laundry")).toBe("Only this store's keepers receive into it");
+    expect(returnToStoreHouse("Amaka Osei", "HK", "Housekeeping supplies", "AMN-001", 5)).toBe("Only this store's keepers return from it");
+    expect(returnToStoreHouse("Halima Bako", "STH", "Store house", "AMN-001", 5)).toBe("The store house cannot return to itself");
+  });
+
+  test("returns move one line each way", () => {
+    const linen = onHand("Linen", "LIN-001"), house = onHand("Store house", "LIN-001");
+    expect(setKeepers("Halima Bako", "STH", "Linen", ["Fatima Musa"])).toBeNull();
+    expect(returnToStoreHouse("Fatima Musa", "HK", "Linen", "LIN-001", 5, "Spare after refit")).toBeNull();
+    expect(onHand("Linen", "LIN-001")).toBe(linen - 5);
+    expect(onHand("Store house", "LIN-001")).toBe(house + 5);
+    expect(ledger("Linen")[0]).toMatchObject({ kind: "Transfer out", qty: -5 });
+    expect(ledger("Store house")[0]).toMatchObject({ kind: "Transfer in", qty: 5 });
+  });
+
+  test("only the store house sends stock to a department", () => {
+    expect(sendToDepartment("Ngozi Okonkwo", "HK", "Linen", "AMN-001", 1)).toBe("Only the store house issues stock");
+    expect(sendToDepartment("Halima Bako", "STH", "Store house", "AMN-001", 1)).toBe("Choose a department store");
+    expect(sendToDepartment("Halima Bako", "STH", "Minibar", "MNB-001", 12)).toBeNull();
   });
 });
