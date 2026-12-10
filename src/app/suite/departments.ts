@@ -176,5 +176,13 @@ let chosen: Set<string> | null = null;
 export const setDepartmentsOn = (ids: string[]) => { chosen = new Set([...ids, ...CORE_DEPARTMENTS]); };
 const isOn = (d: Department) => !chosen || chosen.has(d.id);
 
+/** Screens on the account menu that anyone may open, though a department lists them too. */
+const ANYONE = new Set(["my-store-requests", "department-levels", "vehicle-requests", "my-preferences"]);
+/** Can this role reach the screen through one of its departments? A screen no department lists is open to all (PRD A6). */
+export const roleReaches = (role: Role, screen: string) => {
+  if (role === "MGT" || ANYONE.has(screen)) return true;
+  const listed = (d: Department) => d.home === screen || d.screens.some(g => g.items.some(i => i.screen === screen));
+  return !DEPARTMENTS.some(listed) || departmentsForRole(role).some(listed);
+};
 export const departmentsForRole = (role: Role) =>
   DEPARTMENTS.filter(department => isOn(department) && (role === "MGT" || department.roles.includes(role)));

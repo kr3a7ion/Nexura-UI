@@ -64,8 +64,11 @@ export const updateRoom = (id: string, patch: Partial<Pick<HKRoom, "hkSt" | "att
 };
 
 /** Gives a room to an attendant who is in today, or takes it off them (null). */
+export const whyNotAssign = (attendant: string | null): string | null =>
+  !attendant || attendantsToday().includes(attendant) ? null
+    : hkAttendants().includes(attendant) ? `${attendant} is not in today. HR's attendance shows who is.` : `${attendant} is not a Housekeeping attendant.`;
 export const assignRoom = (id: string, attendant: string | null): string | null => {
-  if (attendant && !isInToday(attendant)) return `${attendant} is not in today. HR's attendance shows who is.`;
+  const why = whyNotAssign(attendant); if (why) return why;
   updateRoom(id, { attendant });
   return null;
 };

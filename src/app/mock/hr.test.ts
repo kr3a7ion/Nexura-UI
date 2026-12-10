@@ -5,8 +5,8 @@ import { hireStaff, staffRecord } from "./staff";
 import { signOutKey, staffKeys } from "./staffKeys";
 
 const MANAGER = { name: "Adaeze Okonkwo", role: "MGT" };
-const make = (name: string, username: string, role = "HK") => {
-  const r = createAccount(MANAGER, { name, username, role });
+const make = (name: string, username: string, role = "HK", by = MANAGER) => {
+  const r = createAccount(by, { name, username, role });
   if ("reason" in r) throw new Error(r.reason);
   return r;
 };
@@ -54,7 +54,7 @@ describe("marking someone as left", () => {
 
 describe("sign-in roles", () => {
   it("HR or a manager changes someone's role", () => {
-    make("Role Change", "role.change");
+    make("Role Change", "role.change", "HK", { name: "Second Manager", role: "MGT" }); // Adaeze has left by now
     expect(setAccountRole({ name: "Second Manager", role: "MGT" }, "role.change", "FD")).toBeNull();
     expect(accountOf("Role Change")?.role).toBe("FD");
     expect(accountOf("Role Change")?.roleName).toBe("Front Desk");

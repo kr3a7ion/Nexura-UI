@@ -14,7 +14,13 @@ type By = { name: string; role: string };
 const LATE_AFTER_MIN = 15;
 const MARKS = new Map<string, Mark>();
 const key = (name: string, day = dayNo()) => `${day}|${name}`;
-const markOf = (name: string) => MARKS.get(key(name));
+const overnight = (name: string) => { const s = shiftTimes(staffRecord(name)); return !!s && s.end <= s.start; };
+/** Today's mark, or last night's if a night shift that started yesterday is still running (it crosses the night audit). */
+const markOf = (name: string) => {
+  const today = MARKS.get(key(name)), yesterday = MARKS.get(key(name, dayNo() - 1));
+  if (!today?.inAt && overnight(name) && yesterday?.inAt && !yesterday.outAt) return yesterday;
+  return today;
+};
 
 /** The shift's start and end in minutes from midnight, from the HR record ("Morning 07:00–15:00"); null for none or rotating. */
 export const shiftTimes = (r?: StaffRecord) => {
@@ -22,6 +28,8 @@ export const shiftTimes = (r?: StaffRecord) => {
   return m ? { start: +m[1] * 60 + +m[2], end: +m[3] * 60 + +m[4] } : null;
 };
 const minutes = (d: Date) => d.getHours() * 60 + d.getMinutes();
+/** Minutes after the shift's start; a time after midnight counts against a late-evening start (00:50 for 23:00 is 110). */
+const lateBy = (inMin: number, start: number) => { const d = inMin - start; return d < -12 * 60 ? d + 24 * 60 : d; };
 const onLeave = (name: string) => {
   const today = dayKey(businessDay());
   return staffRecord(name)?.status === "On Leave" || leaves().some(l => l.staff === name && l.status === "Approved" && l.from <= today && today <= l.to);
@@ -32,12 +40,12 @@ export const stateOf = (name: string): AttendanceState => {
   if (onLeave(name)) return "On leave";
   if (staffRecord(name)?.status === "Inactive") return "Off";
   const m = markOf(name), shift = shiftTimes(staffRecord(name));
-  if (m?.inAt) return shift && minutes(m.inAt) > shift.start + LATE_AFTER_MIN ? "Late" : "In";
+  if (m?.inAt) return shift && lateBy(minutes(m.inAt), shift.start) > LATE_AFTER_MIN ? "Late" : "In";
   if (m?.absent) return "Absent";
   return shift ? "Not in yet" : "Off";
 };
 /** In the building now: clocked in today and not yet out. */
-export const isInToday = (name: string) => { const m = markOf(name); return !!m?.inAt && !m.outAt && !onLeave(name); };
+export const isInToday = (name: string) => { const m = markOf(name); return staffRecord(name)?.status === "Active" && !!m?.inAt && !m.outAt && !onLeave(name); };
 
 export const attendanceToday = () => staffAll().filter(onStaff).map(r => {
   const m = markOf(r.name);
@@ -48,6 +56,7 @@ const whyNotMark = (target: string, by: By): string | null => {
   const t = staffRecord(target), me = staffRecord(by.name);
   if (!t || !onStaff(t)) return "That person is not on the staff list.";
   if (target === by.name) return "Nobody marks their own attendance.";
+  if (me?.status === "Left") return "You are no longer on the staff list.";
   const lead = me?.dept === t.dept && me.status === "Active" && me.level !== "Staff";
   if (by.role !== "MGT" && me?.dept !== "HR" && !lead) return "Only HR, a manager or their own supervisor marks attendance.";
   if (onLeave(target)) return `${target} is on leave today.`;
@@ -56,7 +65,9 @@ const whyNotMark = (target: string, by: By): string | null => {
 
 export const clockIn = (name: string, at: Date, by: By): string | null => {
   const why = whyNotMark(name, by); if (why) return why;
-  if (markOf(name)?.inAt) return `${name} is already in.`;
+  const m = markOf(name);
+  if (m?.inAt && !m.outAt) return `${name} is already in.`;
+  if (m?.inAt) { m.outAt = undefined; return null; } // back after a break: the day runs from their first clock-in
   MARKS.set(key(name), { inAt: at, by: by.name }); // replaces an absence: they came in after all
   return null;
 };
