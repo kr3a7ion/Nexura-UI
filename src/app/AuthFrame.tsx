@@ -56,10 +56,13 @@ export function AuthChrome({ kind, label, children, status }: { kind: LoginKind;
 export function AuthFrame({ kind, title, sub, children, status, label, align = "left" }: { kind: LoginKind; title: string; sub: string; children: ReactNode; status?: ReactNode; label?: string; align?: "left" | "right" }) {
   return (
     <AuthChrome kind={kind} status={status} label={label}>
+      {/* Sign-in sits on the right, in the middle of the space above the name. */}
+      <div className={align === "right" ? "flex min-h-full items-center sm:pb-[14vw]" : undefined}>
       <div className={`w-full max-w-[440px] px-6 pb-10 pt-6 sm:px-0 sm:pt-9 ${align === "right" ? "sm:ml-auto sm:mr-14" : "sm:ml-14"}`}>
         <h1 className="m-0 text-[30px] font-bold leading-tight" style={{ fontFamily: display, letterSpacing: "-0.02em", color: TEXT }}>{title}</h1>
         <p className="mt-2 text-sm leading-relaxed" style={{ color: NEXURA_INK }}>{sub}</p>
         <div className="mt-6">{children}</div>
+      </div>
       </div>
     </AuthChrome>
   );
