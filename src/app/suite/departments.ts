@@ -65,7 +65,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Monitor", screen: "key-card-log" },
       { label: "Doors", screen: "room-access" },
     ],
-    screens: [group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Configuration", [["Door Lock Settings", "door-lock-settings"]])],
+    screens: [group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"], ["Store requests", "my-store-requests"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Configuration", [["Door Lock Settings", "door-lock-settings"]])],
   },
   {
     id: "housekeeping", name: "Housekeeping", icon: Bed, accent: "#7C3AED",
@@ -76,7 +76,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Inspect", screen: "hk-inspection" },
       { label: "Ready", screen: "hk-board" },
     ],
-    screens: [group("Rooms", [["Housekeeping Board", "hk-board"], ["My Tasks", "hk-tasks"], ["Schedule", "hk-schedule"], ["Inspection Log", "hk-inspection"], ["Fault Reports", "fault-reports"]]), group("Logs & Supplies", [["Lost & Found", "lost-found"], ["Linen & Supplies", "linen-supplies"], ["Do Not Disturb Log", "dnd-log"]])],
+    screens: [group("Rooms", [["Housekeeping Board", "hk-board"], ["My Tasks", "hk-tasks"], ["Schedule", "hk-schedule"], ["Inspection Log", "hk-inspection"], ["Fault Reports", "fault-reports"], ["Store requests", "my-store-requests"]]), group("Logs & Supplies", [["Lost & Found", "lost-found"], ["Linen & Supplies", "linen-supplies"], ["Do Not Disturb Log", "dnd-log"]])],
   },
   {
     id: "maintenance", name: "Maintenance", icon: Wrench, accent: "#EA580C",
@@ -88,7 +88,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Verify", screen: "work-order-detail" },
       { label: "Close", screen: "work-orders" },
     ],
-    screens: [group("Engineering", [["Fault Reports", "fault-reports"], ["Work Orders", "work-orders"], ["Asset Register", "asset-register"], ["Planned Work", "preventive-schedule"], ["Vendor Contacts", "vendor-contacts"], ["Roster", "mx-roster"], ["Shift Handover", "mx-handover"], ["Permits to Work", "mx-permits"], ["Safety", "mx-safety"], ["Maintenance Store", "mx-stores"], ["Power & Diesel", "generator-diesel"]]), group("Configuration", [["Maintenance Setup", "mx-setup"]])],
+    screens: [group("Engineering", [["Fault Reports", "fault-reports"], ["Work Orders", "work-orders"], ["Asset Register", "asset-register"], ["Planned Work", "preventive-schedule"], ["Vendor Contacts", "vendor-contacts"], ["Roster", "mx-roster"], ["Shift Handover", "mx-handover"], ["Permits to Work", "mx-permits"], ["Safety", "mx-safety"], ["Maintenance Store", "mx-stores"], ["Power & Diesel", "generator-diesel"], ["Store requests", "my-store-requests"]]), group("Configuration", [["Maintenance Setup", "mx-setup"]])],
   },
   {
     id: "restaurant-pos", name: "Restaurant & POS", icon: ForkKnife, accent: "#C2410C",
@@ -99,7 +99,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Serve", screen: "room-service" },
       { label: "Pay or charge to room", screen: "room-charges" },
     ],
-    screens: [group("Service", [["POS Terminal", "pos-terminal"], ["Kitchen Display", "kitchen-display"], ["Table Management", "table-management"], ["Dining Reservations", "dining-reservations"], ["Room Service Orders", "room-service"]]), group("Management", [["Menu Management", "menu-management"], ["Guest Room Charges", "room-charges"], ["Cash Drawer", "cash-drawer"]])],
+    screens: [group("Service", [["POS Terminal", "pos-terminal"], ["Kitchen Display", "kitchen-display"], ["Table Management", "table-management"], ["Dining Reservations", "dining-reservations"], ["Room Service Orders", "room-service"], ["Store requests", "my-store-requests"]]), group("Management", [["Menu Management", "menu-management"], ["Guest Room Charges", "room-charges"], ["Cash Drawer", "cash-drawer"]])],
   },
   {
     id: "finance", name: "Finance", icon: CurrencyDollar, accent: "#047857",
@@ -110,7 +110,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Daily summary", screen: "daily-summary" },
       { label: "Accounting export", screen: "accounting-export" },
     ],
-    screens: [group("Daily Control", [["Night Audit", "night-audit"], ["Daily Summary", "daily-summary"], ["Folio Management", "finance-folio"], ["Invoice & Receipts", "invoices"], ["Credit Notes", "credit-notes"], ["Refund Processing", "refund-processing"], ["Folio Void & Reversal", "folio-void"]]), group("Accounting", [["Tax Configuration", "tax-config"], ["Accounts Payable", "accounts-payable"], ["Accounting Export", "accounting-export"], ["Revenue Reports", "revenue-reports"]])],
+    screens: [group("Daily Control", [["Night Audit", "night-audit"], ["Daily Summary", "daily-summary"], ["Folio Management", "finance-folio"], ["Invoice & Receipts", "invoices"], ["Credit Notes", "credit-notes"], ["Refund Processing", "refund-processing"], ["Folio Void & Reversal", "folio-void"], ["Store requests", "my-store-requests"]]), group("Accounting", [["Tax Configuration", "tax-config"], ["Accounts Payable", "accounts-payable"], ["Accounting Export", "accounting-export"], ["Revenue Reports", "revenue-reports"]])],
   },
   {
     id: "inventory", name: "Store House", icon: Package, accent: "#B45309",
@@ -121,7 +121,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Stock in", screen: "stock-transactions" },
       { label: "Issue to department", screen: "stock-transactions" },
     ],
-    screens: [group("Stock & Procurement", [["Stock Dashboard", "stock-dashboard"], ["Products", "products"], ["Suppliers", "suppliers"], ["Stock Transactions", "stock-transactions"], ["Purchase Orders", "purchase-orders"], ["Stores", "inv-stores"], ["Power & Diesel", "generator-diesel"]])],
+    screens: [group("Stock & Procurement", [["Stock Dashboard", "stock-dashboard"], ["Requests", "store-requests"], ["Products", "products"], ["Suppliers", "suppliers"], ["Stock Transactions", "stock-transactions"], ["Purchase Orders", "purchase-orders"], ["Stores", "inv-stores"], ["Power & Diesel", "generator-diesel"]])],
   },
   {
     id: "hr", name: "HR & Staff", icon: Users, accent: "#BE185D",
@@ -132,7 +132,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Attendance", screen: "attendance" },
       { label: "Payroll", screen: "payroll" },
     ],
-    screens: [group("People", [["Staff Directory", "staff-directory"], ["Staff accounts", "user-management"], ["Roles & Permissions", "roles-permissions"], ["Department Team", "department-levels"], ["Attendance", "attendance"], ["Shift Scheduler", "shift-scheduler"], ["Leave Management", "leave-management"], ["Payroll Summary", "payroll"]])],
+    screens: [group("People", [["Staff Directory", "staff-directory"], ["Staff accounts", "user-management"], ["Roles & Permissions", "roles-permissions"], ["Department Team", "department-levels"], ["Attendance", "attendance"], ["Shift Scheduler", "shift-scheduler"], ["Leave Management", "leave-management"], ["Payroll Summary", "payroll"], ["Store requests", "my-store-requests"]])],
   },
   {
     id: "communications", name: "Communications", icon: Chat, accent: "#2563EB",
@@ -144,7 +144,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Close", screen: "complaint-dashboard" },
       { label: "Shift handover", screen: "shift-handover" },
     ],
-    screens: [group("Team & Guests", [["Internal Chat", "internal-chat"], ["Guest Messaging", "guest-messaging"], ["Announcements", "announcements"], ["Shift Handover", "shift-handover"]]), group("Service Recovery", [["Complaint Management", "complaint-management"], ["Complaint Dashboard", "complaint-dashboard"]])],
+    screens: [group("Team & Guests", [["Internal Chat", "internal-chat"], ["Guest Messaging", "guest-messaging"], ["Announcements", "announcements"], ["Shift Handover", "shift-handover"], ["Store requests", "my-store-requests"]]), group("Service Recovery", [["Complaint Management", "complaint-management"], ["Complaint Dashboard", "complaint-dashboard"]])],
   },
   {
     id: "fleet", name: "Fleet", icon: Car, accent: "#0E7490",
@@ -155,22 +155,22 @@ export const DEPARTMENTS: Department[] = [
       { label: "Complete", screen: "trip-detail" },
       { label: "Cost", screen: "fleet-costing" },
     ],
-    screens: [group("Dispatch", [["Vehicle Requests", "vehicle-requests"], ["Dispatch Board", "dispatch-board"], ["New Trip Request", "new-trip"], ["Trip Detail", "trip-detail"], ["Driver Roster", "driver-roster"], ["Driver Access Log", "driver-access-log"]]), group("Assets & Cost", [["Fleet Costing", "fleet-costing"], ["Vehicle Register", "vehicle-register"], ["Fuel Log", "fuel-log"]])],
+    screens: [group("Dispatch", [["Vehicle Requests", "vehicle-requests"], ["Dispatch Board", "dispatch-board"], ["New Trip Request", "new-trip"], ["Trip Detail", "trip-detail"], ["Driver Roster", "driver-roster"], ["Driver Access Log", "driver-access-log"], ["Store requests", "my-store-requests"]]), group("Assets & Cost", [["Fleet Costing", "fleet-costing"], ["Vehicle Register", "vehicle-register"], ["Fuel Log", "fuel-log"]])],
   },
   {
     id: "reports", name: "Reports & Insights", icon: ChartBar, accent: "#6D28D9",
     roles: ["MGT", "FIN"], home: "dept-reports", flow: [],
-    screens: [group("Hotel Intelligence", [["Occupancy Reports", "rp-occupancy"], ["Revenue Reports", "rp-revenue"], ["Department Reports", "rp-department"], ["Guest Analytics", "rp-guest"], ["Inventory Reports", "rp-inventory"], ["Staff Reports", "rp-staff"]])],
+    screens: [group("Hotel Intelligence", [["Occupancy Reports", "rp-occupancy"], ["Revenue Reports", "rp-revenue"], ["Department Reports", "rp-department"], ["Guest Analytics", "rp-guest"], ["Inventory Reports", "rp-inventory"], ["Staff Reports", "rp-staff"], ["Store requests", "my-store-requests"]])],
   },
   {
     id: "it-system", name: "IT & System", icon: Shield, accent: "#334155",
     roles: ["MGT", "IT"], home: "dept-it-system", flow: [],
-    screens: [group("Administration", [["Staff accounts", "user-management"], ["System Health", "system-health"], ["Schema & App Updates", "schema-update"], ["Device Management", "device-management"], ["Backup & Restore", "backup-restore"], ["Audit Log", "audit-log"], ["Error Log", "error-log"]])],
+    screens: [group("Administration", [["Staff accounts", "user-management"], ["System Health", "system-health"], ["Schema & App Updates", "schema-update"], ["Device Management", "device-management"], ["Backup & Restore", "backup-restore"], ["Audit Log", "audit-log"], ["Error Log", "error-log"], ["Store requests", "my-store-requests"]])],
   },
   {
     id: "properties-settings", name: "Properties & Settings", icon: GearSix, accent: "#475569",
     roles: ["MGT", "IT"], home: "dept-properties-settings", flow: [],
-    screens: [group("Multi-Branch", [["Branch Overview", "branch-overview"], ["Branch Comparison", "branch-comparison"], ["Central Sync Status", "sync-status"]]), group("Configuration", [["Hotel Configuration", "hotel-config"], ["Sync Settings", "settings-sync"], ["Print Settings", "print-settings"], ["Print Templates", "print-templates" as Screen], ["My Preferences", "my-preferences"]])],
+    screens: [group("Multi-Branch", [["Branch Overview", "branch-overview"], ["Branch Comparison", "branch-comparison"], ["Central Sync Status", "sync-status"], ["Store requests", "my-store-requests"]]), group("Configuration", [["Hotel Configuration", "hotel-config"], ["Sync Settings", "settings-sync"], ["Print Settings", "print-settings"], ["Print Templates", "print-templates" as Screen], ["My Preferences", "my-preferences"]])],
   },
 ];
 

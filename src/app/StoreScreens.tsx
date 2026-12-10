@@ -11,6 +11,8 @@ import { fmtWhen } from "./mock/maintenance";
 import { canSetUp } from "./mock/roster";
 import { staffAll } from "./mock/staff";
 import { StoreItems } from "./SetupScreens";
+import { AskStoreHouseDialog } from "./RequisitionScreens";
+import { storesICanAskFor } from "./mock/requisitions";
 import { STORES, STORE_DEPT, canKeep, storeHouseStaff, keepersOf, setKeepers, items, item, onHand, held, available, ledger, receive, adjust, transfer, takeForJob, returnFromJob, takenFor, openCount, startCount, recordCount, countDifferences, postCount, cancelCount, type StoreName, type Line } from "./mock/stores";
 
 type Add = (t: Omit<Toast, "id">) => void;
@@ -29,8 +31,10 @@ export function Stores(p: { add: Add; staffName: string; role: string; stores?: 
 function StoreView({ add, staffName, role, stores = [...STORES] }: { add: Add; staffName: string; role: string; stores?: StoreName[] }) {
   const [store, setStore] = useState<StoreName>(stores[0]);
   const [dialog, setDialog] = useState<null | "receive" | "transfer" | "adjust">(null);
+  const [asking, setAsking] = useState<Line[] | null>(null);
   const [, redraw] = useState(0);
   // Receiving and moving stock is for supervisors and up; technicians take items for a job from the job itself.
+  const canAsk = store !== "Store house" && storesICanAskFor(staffName, role).includes(store);
   const manager = canKeep(staffName, role, store) || (store === "Maintenance store" && canSetUp(staffName, role)), house = storeHouseStaff(staffName, role);
   const done = (ok: string, r: unknown) => { if (typeof r === "string") { add({ type: "error", title: r }); return; } add({ type: "success", title: ok }); setDialog(null); redraw(n => n + 1); };
   const rows = items().filter(i => onHand(store, i.sku) || i.min[store] != null);
@@ -41,8 +45,8 @@ function StoreView({ add, staffName, role, stores = [...STORES] }: { add: Add; s
 
   return <div>
     <PageHeader title={stores.length > 1 ? "Stores" : store} sub="Laid out as the shelves are. A job takes items from the maintenance store; they leave the books only when a supervisor confirms them at verification."
-      actions={manager && <div className="flex flex-wrap gap-2">{count ? <><BtnO label="Cancel the count" onClick={() => { cancelCount(); redraw(n => n + 1); }} /><BtnP label="Post the count" onClick={posted} /></>
-        : <BtnO label="Start a stock count" onClick={() => { const r = startCount(store, staffName); if (typeof r === "string") add({ type: "error", title: r }); redraw(n => n + 1); }} />}{(house || store !== "Maintenance store") && <BtnO label={store === "Store house" ? "Send to a department" : "Return to the store house"} onClick={() => setDialog("transfer")} />}<BtnO label="Adjust a count" onClick={() => setDialog("adjust")} /><BtnP label="Receive stock" onClick={() => setDialog("receive")} /></div>} />
+      actions={(manager || canAsk) && <div className="flex flex-wrap gap-2">{canAsk && !count && <BtnO label="Ask the store house" onClick={() => setAsking([])} />}{manager && <>{count ? <><BtnO label="Cancel the count" onClick={() => { cancelCount(); redraw(n => n + 1); }} /><BtnP label="Post the count" onClick={posted} /></>
+        : <BtnO label="Start a stock count" onClick={() => { const r = startCount(store, staffName); if (typeof r === "string") add({ type: "error", title: r }); redraw(n => n + 1); }} />}{(house || store !== "Maintenance store") && <BtnO label={store === "Store house" ? "Send to a department" : "Return to the store house"} onClick={() => setDialog("transfer")} />}<BtnO label="Adjust a count" onClick={() => setDialog("adjust")} /><BtnP label="Receive stock" onClick={() => setDialog("receive")} /></>}</div>} />
     {stores.length > 1 && <div className="mb-6 max-w-xs"><Field label="Store" htmlFor="st-store"><select id="st-store" value={store} onChange={e => setStore(e.target.value as StoreName)} className={controlClass} style={controlStyle()}>
       {stores.map(s => <option key={s} value={s}>{s}{s === "Store house" ? "" : ` (${STORE_DEPT[s]})`}</option>)}</select></Field></div>}
     <div className="space-y-4">
@@ -54,7 +58,7 @@ function StoreView({ add, staffName, role, stores = [...STORES] }: { add: Add; s
             <td className={td} style={{ color: MUTED }}>{i.shelf ?? "Not set"}</td>
             <td className={td} style={{ color: TEXT }}>{onHand(store, i.sku)} {i.unit}</td>
             {store === "Maintenance store" && <td className={td} style={{ color: held(i.sku) ? WARNING_INK : MUTED }}>{held(i.sku) || "None"}</td>}
-            <td className={td} style={{ color: low ? ERROR : TEXT }}>{free}{low ? ". Reorder" : ""}</td>
+            <td className={td} style={{ color: low ? ERROR : TEXT }}>{free}{low ? ". Reorder" : ""}{low && canAsk && <span className="ml-2"><BtnO label={`Ask for more ${i.name}`} onClick={() => setAsking([{ sku: i.sku, qty: Math.max(1, i.min[store]! * 2 - free) }])} /></span>}</td>
             {count ? <><td className="px-3 py-2"><input aria-label={`${i.name} counted on the shelf`} inputMode="numeric" defaultValue={count.counted[i.sku]?.shelf ?? ""}
                 onBlur={e => { if (e.target.value.trim() === "") return; const r = recordCount(i.sku, Number(e.target.value)); if (r) add({ type: "error", title: r }); redraw(n => n + 1); }} className={controlClass} style={{ ...controlStyle(), maxWidth: 110 }} /></td>
               <td className={td} style={{ color: (diffs.find(d => d.sku === i.sku)?.diff ?? 0) ? ERROR : MUTED }}>{(d => d == null ? "" : d.diff ? `${d.diff > 0 ? "+" : ""}${d.diff}` : "Matches")(diffs.find(d => d.sku === i.sku))}</td></>
@@ -73,6 +77,7 @@ function StoreView({ add, staffName, role, stores = [...STORES] }: { add: Add; s
       </Card>
     </div>
 
+    {asking && <AskStoreHouseDialog add={add} staffName={staffName} role={role} store={store} lines={asking} onClose={() => { setAsking(null); redraw(n => n + 1); }} />}
     {dialog === "receive" && <MoveDialog title="Receive stock" store={store} onClose={() => setDialog(null)} cost
       onSave={(sku, qty, extra) => done("Stock received", receive(store, sku, qty, Number(extra.cost), staffName, extra.note))} />}
     {dialog === "adjust" && <MoveDialog title="Adjust a count" store={store} onClose={() => setDialog(null)} signed
@@ -117,15 +122,15 @@ export function MaterialsCard({ job, by, canTake, add, onChange }: { job: string
 }
 
 /** The list of items used, in the completion and verification dialogs. */
-export function LinesEditor({ lines, setLines, prefix }: { lines: Line[]; setLines: (l: Line[]) => void; prefix: string }) {
+export function LinesEditor({ lines, setLines, prefix, store, qtyLabel = "Used", addLabel = "Add an item used" }: { lines: Line[]; setLines: (l: Line[]) => void; prefix: string; store?: StoreName; qtyLabel?: string; addLabel?: string }) {
   const set = (i: number, l: Partial<Line>) => setLines(lines.map((x, k) => k === i ? { ...x, ...l } : x));
   return <div className="space-y-2">
     {lines.map((l, i) => <div key={i} className="grid grid-cols-[1fr_96px_auto] items-end gap-2">
-      <Select id={`${prefix}-item-${i}`} label="Item" value={l.sku} onChange={v => set(i, { sku: v })} options={itemOptions()} />
-      <Field label="Used" htmlFor={`${prefix}-qty-${i}`}><input id={`${prefix}-qty-${i}`} aria-label={`How many ${item(l.sku)?.name} used`} inputMode="decimal" value={l.qty || ""} onChange={e => set(i, { qty: Number(e.target.value.replace(/[^\d.]/g, "")) })} className={controlClass} style={controlStyle()} /></Field>
+      <Select id={`${prefix}-item-${i}`} label="Item" value={l.sku} onChange={v => set(i, { sku: v })} options={itemOptions(store)} />
+      <Field label={qtyLabel} htmlFor={`${prefix}-qty-${i}`}><input id={`${prefix}-qty-${i}`} aria-label={`How many ${item(l.sku)?.name}${qtyLabel === "Used" ? " used" : ""}`} inputMode="decimal" value={l.qty || ""} onChange={e => set(i, { qty: Number(e.target.value.replace(/[^\d.]/g, "")) })} className={controlClass} style={controlStyle()} /></Field>
       <BtnO label={`Remove ${item(l.sku)?.name}`} onClick={() => setLines(lines.filter((_, k) => k !== i))} />
     </div>)}
-    <BtnO label="Add an item used" icon={Plus} onClick={() => setLines([...lines, { sku: items()[0].sku, qty: 1 }])} />
+    <BtnO label={addLabel} icon={Plus} onClick={() => setLines([...lines, { sku: items()[0].sku, qty: 1 }])} />
   </div>;
 }
 
