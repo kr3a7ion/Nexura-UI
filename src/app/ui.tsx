@@ -260,3 +260,53 @@ export function CardRail({ title, count, empty, children, more }: { title: strin
       : <p className="text-xs" style={{ color: MUTED }}>{empty}</p>}
   </div>;
 }
+
+// ─── Keyboard shortcuts (PRD B3): "/" search, "n" new, Escape close. Ignored while typing in a field.
+export function useShortcuts(map: Partial<Record<"/" | "n" | "Escape", () => void>>) {
+  const ref = React.useRef(map);
+  ref.current = map;
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+      if (e.key === "Escape") { if (typing) (t as HTMLElement).blur(); ref.current.Escape?.(); return; }
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      const key = e.key === "/" ? "/" : e.key.toLowerCase() === "n" ? "n" : null;
+      const run = key && ref.current[key];
+      if (run) { e.preventDefault(); run(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
+
+// ─── Split view (PRD B2): a list with the selected record's detail beside it. The list keeps its place when the panel opens.
+export type SplitColumn<T> = { label: string; cell: (row: T) => React.ReactNode; width?: string };
+export function SplitView<T>({ rows, rowKey, columns, selected, onSelect, detail, toolbar, empty, rowLabel }: {
+  rows: T[]; rowKey: (row: T) => string; columns: SplitColumn<T>[]; selected?: string; onSelect: (key: string | undefined) => void;
+  detail?: React.ReactNode; toolbar?: React.ReactNode; empty: string; rowLabel: (row: T) => string;
+}) {
+  return (
+    <div className="flex min-h-[420px] overflow-hidden bg-white" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {toolbar && <div className="flex flex-wrap items-center gap-3 px-4 py-3" style={{ borderBottom: `1px solid ${BORDER}` }}>{toolbar}</div>}
+        <div className="min-h-0 flex-1 overflow-auto">
+          {rows.length === 0 ? <p className="px-6 py-6 text-sm" style={{ color: MUTED }}>{empty}</p> :
+          <table className="w-full">
+            <thead className="sticky top-0 bg-white"><tr className="text-left text-[13px]" style={{ color: MUTED }}>{columns.map(c => <th key={c.label} className="px-3 py-2.5 font-medium" style={{ width: c.width }}>{c.label}</th>)}</tr></thead>
+            <tbody>{rows.map(r => {
+              const key = rowKey(r), on = key === selected;
+              return (
+                <tr key={key} aria-selected={on} tabIndex={0} aria-label={rowLabel(r)} onClick={() => onSelect(on ? undefined : key)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(on ? undefined : key); } }}
+                  className="cursor-pointer outline-none focus-visible:bg-[#F0FDFA]" style={{ borderTop: `1px solid ${BORDER}`, backgroundColor: on ? "#F0FDFA" : undefined, boxShadow: on ? `inset 3px 0 0 ${TEAL_INK}` : undefined }}>
+                  {columns.map(c => <td key={c.label} className="px-3 py-2.5 text-sm" style={{ color: TEXT }}>{c.cell(r)}</td>)}
+                </tr>
+              );
+            })}</tbody>
+          </table>}
+        </div>
+      </div>
+      {detail && <aside aria-label="Details" className="w-[400px] shrink-0 overflow-auto" style={{ borderLeft: `1px solid ${BORDER}` }}>{detail}</aside>}
+    </div>
+  );
+}
