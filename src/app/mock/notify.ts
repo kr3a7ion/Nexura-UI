@@ -1,7 +1,7 @@
 // The bell. Every department calls notify() when something happens that someone else must know;
 // the table below decides who hears it and how loudly, so changing who is told never touches a screen.
 // shortcut: notices live in this browser tab until reload; the hotel server stores them and pushes them to every device.
-import type { Role } from "../constants";
+import { EMPTY_HOTEL, type Role } from "../constants";
 
 // Urgent: banner across the top until someone says they are on it, plus a sound.
 // High: a pop-up as it arrives. Normal: counted on the bell. Low: listed only, not counted.
@@ -113,3 +113,4 @@ LIST = [
   { id: nextId++, event: "booking.made", level: "Normal", title: "VIP arriving: Chief Emeka Okafor", body: "Suite 502, arriving 14:00. Champagne and fruit basket requested.", roles: ["FD", "RSV", "HK"], people: [], by: "Amina Yusuf", at: ago(8), link: { screen: "arrivals", label: "Arrivals List" }, readBy: [] },
   { id: nextId++, event: "report.ready", level: "Low", title: "End-of-day summary ready", body: "Yesterday's revenue report is in Reports.", roles: ["FIN"], people: [], by: "System", at: ago(60), readBy: [] },
 ];
+if (EMPTY_HOTEL) LIST = [];

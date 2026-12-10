@@ -101,6 +101,8 @@ export const actBg = (t: string) => ({ checkin: "#F0FDF4", checkout: "#F8FAFC", 
 export const uid = () => Math.random().toString(36).slice(2);
 // Design review: add ?state=loading|error|empty|offline to the address to see a screen in that state.
 export const DEMO_STATE = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("state");
+// A hotel with no guests, jobs or notices yet: ?state=empty, or #fresh (a new hotel server, before first-run setup).
+export const EMPTY_HOTEL = DEMO_STATE === "empty" || (typeof window !== "undefined" && window.location.hash === "#fresh");
 
 // Mock "today" for every screen until the hotel server supplies the business date.
 export const BUSINESS_DATE = new Date(2026, 5, 24);
