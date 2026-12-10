@@ -4,7 +4,7 @@ export type StaffStatus = "Active" | "On Leave" | "Inactive" | "Left";
 export type Level = "Staff" | "Supervisor" | "Manager";
 export const LEVELS: Level[] = ["Staff", "Supervisor", "Manager"];
 // level: what the person may sign off in their own department. HR sets it; see setLevel below.
-export type StaffRecord = { id: string; name: string; role: string; dept: string; phone: string; email: string; empType: string; hireDate: string; status: StaffStatus; shift: string; gender?: "M" | "F"; level?: Level; levelSetBy?: string; blocked?: string[] };
+export type StaffRecord = { id: string; name: string; role: string; dept: string; phone: string; email: string; empType: string; hireDate: string; status: StaffStatus; shift: string; gender?: "M" | "F"; level?: Level; levelSetBy?: string; blocked?: string[]; leftOn?: string; leftReason?: string };
 const STAFF: StaffRecord[] = [
   { id:"EMP-001", name:"John Abubakar",    role:"Front Desk Officer",  dept:"Front Desk",  phone:"0803-001-1001", email:"j.abubakar@grandpalms.ng",   empType:"Full-time",  hireDate:"3 Jan 2022", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
   { id:"EMP-002", name:"Amaka Osei",       role:"Housekeeping Attendant",dept:"Housekeeping",phone:"0802-002-2002",email:"a.osei@grandpalms.ng",       empType:"Full-time",  hireDate:"15 Mar 2021", status:"Active",   shift:"Morning 06:00–14:00", gender:"F" },
@@ -33,6 +33,7 @@ const STAFF: StaffRecord[] = [
   { id:"EMP-027", name:"Musa Idris",       role:"Procurement Officer",   dept:"Store house", phone:"0828-027-1027", email:"m.idris@grandpalms.ng",    empType:"Full-time",  hireDate:"3 Feb 2022", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
   { id:"EMP-025", name:"Ibrahim Danladi",  role:"Security Supervisor",   dept:"Security",    phone:"0826-025-1025", email:"i.danladi@grandpalms.ng",  empType:"Full-time",  hireDate:"5 Aug 2021", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
   { id:"EMP-024", name:"Sani Abdullahi",   role:"Driver",                dept:"Fleet",       phone:"0825-024-1024", email:"s.abdullahi@grandpalms.ng",empType:"Full-time",  hireDate:"2 May 2021", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
+  { id:"EMP-028", name:"Ngozi Ike",   role:"Housekeeping Attendant",                dept:"Housekeeping",       phone:"0829-028-1028", email:"n.ike@grandpalms.ng",empType:"Full-time",  hireDate:"4 Jan 2024", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
 ];export const staffAll = () => STAFF;
 /** A person who gets a sign-in also gets an HR record, so they count as at work. HR fills in the rest. */
 export const hireStaff = (p: { name: string; role: string; dept: string; level?: Level }) => {
@@ -79,4 +80,42 @@ export const canOpen = (name: string, role: string, screen: string) => role === 
 export const setLevel = (by: string, byRole: string, target: string, level: Level) => {
   const why = whyNotSetLevel(by, byRole, target, level); if (why) return why;
   Object.assign(staffRecord(target)!, { level, levelSetBy: by }); return null;
+};
+
+// HR keeps the records (PRD E3). Leaving is not an edit: it closes sign-in and keys, so it goes through markLeft (mock/hr.ts).
+type By = { name: string; role: string };
+const canManagePeople = (by: By) => by.role === "MGT" || staffRecord(by.name)?.dept === "HR";
+const PHONE = /^0[789][01]\d[\s-]?\d{3}[\s-]?\d{4}$/;
+export type NewStaff = { name: string; jobTitle: string; dept: string; phone: string; email?: string; empType: string; hireDate: string; shift: string };
+const whyNotRecord = (r: Partial<NewStaff>): string | null => {
+  if (r.name !== undefined && r.name.trim().length < 2) return "Enter the person's name.";
+  if (r.jobTitle !== undefined && r.jobTitle.trim().length < 2) return "Enter a job title.";
+  if (r.dept !== undefined && !r.dept.trim()) return "Choose a department.";
+  if (r.phone !== undefined && !PHONE.test(r.phone.trim())) return "Enter a phone number like 0803 123 4567.";
+  if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email.trim())) return "Enter an email like name@hotel.ng, or leave it empty.";
+  if (r.hireDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(r.hireDate)) return "Enter the start date as YYYY-MM-DD.";
+  return null;
+};
+
+/** HR adds a person. They get a sign-in separately, from Staff accounts. */
+export const addStaff = (by: By, r: NewStaff): StaffRecord | string => {
+  if (!canManagePeople(by)) return "Only HR or a manager can add people.";
+  const why = whyNotRecord(r); if (why) return why;
+  const name = r.name.trim();
+  if (STAFF.some(s => s.name.toLowerCase() === name.toLowerCase())) return "Someone with that name is already on the staff list.";
+  const n = STAFF.reduce((m, s) => Math.max(m, Number(s.id.slice(4)) || 0), 0) + 1;
+  const rec: StaffRecord = { id: `EMP-${String(n).padStart(3, "0")}`, name, role: r.jobTitle.trim(), dept: r.dept.trim(), phone: r.phone.trim(), email: r.email?.trim() ?? "",
+    empType: r.empType, hireDate: r.hireDate, status: "Active", shift: r.shift.trim(), level: "Staff" };
+  STAFF.push(rec);
+  return rec;
+};
+
+/** HR, a hotel manager, or the person's department manager edits a record. Returns why not, or null. */
+export const updateStaff = (by: By, id: string, patch: Partial<Pick<StaffRecord, "role" | "dept" | "phone" | "email" | "empType" | "shift" | "status">>): string | null => {
+  const t = STAFF.find(s => s.id === id); if (!t) return "That person is not on the staff list.";
+  if (patch.status === "Left") return "Use Mark as left.";
+  const why = whyNotManage(by.name, by.role, t.name); if (why) return why;
+  const bad = whyNotRecord({ jobTitle: patch.role, dept: patch.dept, phone: patch.phone, email: patch.email }); if (bad) return bad;
+  Object.assign(t, Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])));
+  return null;
 };
