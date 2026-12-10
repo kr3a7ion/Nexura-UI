@@ -23,7 +23,7 @@ function useOnline() {
 /** "Good morning", "Good afternoon" or "Good evening", by the terminal's clock. */
 export const greeting = (d = new Date()) => d.getHours() < 12 ? "Good morning" : d.getHours() < 17 ? "Good afternoon" : "Good evening";
 
-function Mark({ size = 28 }: { size?: number }) {
+export function Mark({ size = 28 }: { size?: number }) {
   return <svg role="img" aria-label="Nexura" viewBox="0 0 64 64" width={size} height={size}>
     <rect width="64" height="64" rx="17" fill={NEXURA_DEEP} />
     <path d="M21 45V19l22 26V19" fill="none" stroke="white" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />

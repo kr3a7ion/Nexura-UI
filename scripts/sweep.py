@@ -67,7 +67,7 @@ async def sweep(url, out, user, password, chrome):
         await measure("Suite", "Suite Home")
         for d in DEPTS:
             try:
-                await pg.locator("aside").get_by_text("Suite Home", exact=True).first.click(); await pg.wait_for_timeout(400)
+                await pg.locator("aside").get_by_text("Suite home", exact=True).first.click(); await pg.wait_for_timeout(400)
                 await pg.locator("main").get_by_text(d, exact=True).first.click(timeout=4000); await pg.wait_for_timeout(500)
                 # A department name can also be a tag on a Suite Home alert, which opens a screen instead of the department.
                 if await pg.locator("aside").get_by_text(d, exact=True).count() == 0:
@@ -75,10 +75,11 @@ async def sweep(url, out, user, password, chrome):
             except Exception as ex:
                 rows.append({"dept": d, "screen": "(cannot open department)", "errors": [str(ex)[:160]]}); continue
             await measure(d, "Department home")
-            labels = [t.strip() for t in await pg.locator("aside button").all_inner_texts()]
-            for l in [l for l in labels if l and l not in ("Suite Home", d) and "·" not in l and "\n" not in l]:
+            screens = pg.locator("aside").get_by_role("group", name=f"{d} screens")
+            labels = [t.strip() for t in await screens.locator("button").all_inner_texts()]
+            for l in [l for l in labels if l and "·" not in l and "\n" not in l]:
                 try:
-                    await pg.locator("aside").get_by_role("button", name=l, exact=True).first.click(timeout=3000)
+                    await screens.get_by_role("button", name=l, exact=True).first.click(timeout=3000)
                     await measure(d, l)
                 except Exception as ex:
                     rows.append({"dept": d, "screen": l, "errors": ["could not open: " + str(ex)[:120]]})
