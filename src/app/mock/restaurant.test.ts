@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addLine, chargeToRoom, compBill, compLine, kitchenTickets, menu, moveTicket, openOrder, openOrders, orderTotals,
-  payOrder, removeLine, sendToKitchen, setMenuItem, tableState, voidLine, type Order,
+  payOrder, removeLine, sendToKitchen, setLineQty, setMenuItem, tableState, voidLine, type Order,
 } from "./restaurant";
 import { CHARGES, STAYS } from "./frontOffice";
 import { available, ledger, onHand } from "./stores";
@@ -123,5 +123,16 @@ describe("restaurant", () => {
     const o = open("T04");
     setMenuItem("Grace Ojo", "RT", idOf("Moi Moi"), { available: false });
     expect(addLine(o.id, idOf("Moi Moi"), 1, BIODUN)).toBe("Moi Moi is not available");
+  });
+
+  it("changing how many of a new item checks the store, and 0 removes it", () => {
+    const o = open("T07");
+    expect(addLine(o.id, idOf("Bottled Water"), 1, BIODUN)).toBeNull();
+    const free = available("Bar", "MNB-001");
+    expect(setLineQty(o.id, 1, free + 2, BIODUN)).toBe(`Only ${free + 1} left in the Bar`);
+    expect(setLineQty(o.id, 1, 3, BIODUN)).toBeNull();
+    expect(available("Bar", "MNB-001")).toBe(free - 2);
+    expect(setLineQty(o.id, 1, 0, BIODUN)).toBeNull();
+    expect(o.lines.length).toBe(0);
   });
 });
