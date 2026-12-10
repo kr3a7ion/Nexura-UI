@@ -1,5 +1,5 @@
 import { LOGIN_ACCOUNTS, type LoginAccount, type LoginKind } from "./staffLogin";
-import { staffRecord } from "./staff";
+import { clearStaff, hireStaff, staffRecord } from "./staff";
 
 // Sign-in rules. shortcut: accounts live in browser memory; the hotel server checks them (hashed) once sign-in is wired.
 const MAX_ATTEMPTS = 5;
@@ -8,6 +8,7 @@ const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
 const ACCOUNTS: LoginAccount[] = LOGIN_ACCOUNTS.map(a => ({ ...a }));
 const FAILS = new Map<string, { fails: number; until: number }>();
+const RESERVED = new Set<string>();
 
 const norm = (username: string) => username.trim().toLowerCase();
 const find = (username: string) => ACCOUNTS.find(a => a.username === norm(username));
@@ -57,23 +58,49 @@ const temporaryPassword = () => {
   return Array.from(bytes, b => ALPHABET[b % ALPHABET.length]).join("");
 };
 
-const ROLE_NAMES: Record<string, string> = { MGT: "Hotel Manager", FD: "Front Desk", RSV: "Reservations", HK: "Housekeeping", MX: "Maintenance", RT: "Restaurant", FIN: "Finance", STH: "Store House", SEC: "Security", IT: "IT Administrator", FLT: "Fleet", DRV: "Driver" };
+const ROLES: Record<string, [roleName: string, dept: string]> = {
+  MGT: ["Hotel Manager", "Management"], FD: ["Front Desk", "Front Desk"], RSV: ["Reservations", "Front Desk"], HK: ["Housekeeping", "Housekeeping"],
+  MX: ["Maintenance", "Maintenance"], RT: ["Restaurant", "Restaurant"], FIN: ["Finance", "Finance"], STH: ["Store House", "Store house"],
+  SEC: ["Security", "Security"], IT: ["IT Administrator", "IT"], FLT: ["Fleet", "Fleet"], DRV: ["Driver", "Fleet"],
+};
+
+/** Holds a username for an account still being set up (the owner, during first-run setup). */
+export const reserveUsername = (username: string) => { RESERVED.add(norm(username)); };
+export const releaseUsername = (username: string) => { RESERVED.delete(norm(username)); };
+export const accountExists = (username: string) => !!find(username);
+const taken = (username: string) => !!find(username) || RESERVED.has(norm(username));
+
+/** A manager approving at someone else's screen. Reads the live accounts, so new managers and changed passwords count. */
+export const isManagerLogin = (username: string, password: string) => {
+  const a = find(username);
+  return !!a && a.role === "MGT" && a.password === password && !a.mustChange;
+};
 
 export function createAccount(by: { name: string; role: string }, input: { name: string; username: string; role: string }): { reason: string } | { username: string; temporaryPassword: string } {
   const allowed = by.role === "MGT" || by.role === "IT" || staffRecord(by.name)?.dept === "HR";
   if (!allowed) return { reason: "Only HR, IT or a manager can create accounts" };
   const username = norm(input.username);
   if (!input.name.trim() || !username) return { reason: "Enter a name and username" };
-  if (find(username)) return { reason: "That username is taken" };
+  const role = ROLES[input.role];
+  if (!role) return { reason: "Choose a role" };
+  if ((input.role === "MGT" || input.role === "IT") && by.role !== "MGT") return { reason: "Only a manager can create manager or IT accounts" };
+  if (taken(username)) return { reason: "That username is taken" };
   const password = temporaryPassword();
-  ACCOUNTS.push({ username, password, name: input.name.trim(), role: input.role, roleName: ROLE_NAMES[input.role] ?? input.role, destination: "hms", branches: 1, kind: "staff", mustChange: true });
+  const name = input.name.trim();
+  ACCOUNTS.push({ username, password, name, role: input.role, roleName: role[0], destination: "hms", branches: 1, kind: "staff", mustChange: true });
+  hireStaff({ name, role: role[0], dept: role[1], level: input.role === "MGT" ? "Manager" : "Staff" });
   return { username, temporaryPassword: password };
 }
 
 /** Owner account made by first-run setup; the owner chose the password, so no change is forced. */
-export function addOwnerAccount(input: { name: string; username: string; password: string }) {
-  ACCOUNTS.push({ username: norm(input.username), password: input.password, name: input.name.trim(), role: "MGT", roleName: "Hotel Manager", destination: "hms", branches: 1, kind: "staff" });
+export function addOwnerAccount(input: { name: string; username: string; password: string }): string | null {
+  const username = norm(input.username);
+  if (find(username)) return "That username is taken";
+  RESERVED.delete(username);
+  ACCOUNTS.push({ username, password: input.password, name: input.name.trim(), role: "MGT", roleName: "Hotel Manager", destination: "hms", branches: 1, kind: "staff" });
+  hireStaff({ name: input.name.trim(), role: "Hotel Manager", dept: "Management", level: "Manager" });
+  return null;
 }
 
 /** Clears every account (first-run setup on a fresh server). */
-export const clearAccounts = () => { ACCOUNTS.length = 0; FAILS.clear(); };
+export const clearAccounts = () => { ACCOUNTS.length = 0; FAILS.clear(); RESERVED.clear(); clearStaff(); };

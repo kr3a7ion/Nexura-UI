@@ -57,6 +57,7 @@ export const BG = "#F0F4F8";
 export const PROPERTY_PROFILE = {
   name: "Grand Palms Hotel",
   city: "Abuja",
+  address: "Abuja",
   quietHours: "22:00–07:00",
   checkInTime: "14:00",
   checkOutTime: "11:00",

@@ -174,5 +174,12 @@ export const DEPARTMENTS: Department[] = [
   },
 ];
 
+// Departments every hotel runs; setup chooses the rest.
+export const CORE_DEPARTMENTS: DepartmentId[] = ["hr", "reports", "it-system", "properties-settings"];
+let chosen: Set<string> | null = null;
+/** Set by first-run setup. Until then (the demo hotel) every department is on. */
+export const setDepartmentsOn = (ids: string[]) => { chosen = new Set([...ids, ...CORE_DEPARTMENTS]); };
+const isOn = (d: Department) => !chosen || chosen.has(d.id);
+
 export const departmentsForRole = (role: Role) =>
-  role === "MGT" ? DEPARTMENTS : DEPARTMENTS.filter(department => department.roles.includes(role));
+  DEPARTMENTS.filter(department => isOn(department) && (role === "MGT" || department.roles.includes(role)));

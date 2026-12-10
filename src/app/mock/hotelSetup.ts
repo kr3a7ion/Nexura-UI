@@ -1,4 +1,5 @@
-import { addOwnerAccount, clearAccounts } from "./accounts";
+import { accountExists, addOwnerAccount, clearAccounts, releaseUsername, reserveUsername } from "./accounts";
+import { setDepartmentsOn } from "../suite/departments";
 import { ROOMS, ROOM_TYPES, replaceRoomTypes } from "./property";
 import { BUSINESS_DATE, PROPERTY_PROFILE } from "../constants";
 
@@ -29,13 +30,18 @@ export function startFresh() {
 export function saveOwner(input: Owner): string | null {
   if (!input.name.trim() || !input.username.trim()) return "Enter the owner's name and a username";
   if (input.password.length < 8) return "Use at least 8 characters";
+  if (draft.owner) releaseUsername(draft.owner.username);
+  if (accountExists(input.username)) return "That username is taken";
+  reserveUsername(input.username);
   draft.owner = { ...input, name: input.name.trim() };
   return null;
 }
 
 export function saveProperty(input: Property): string | null {
   if (!input.name.trim() || !input.address.trim()) return "Enter the property name and address";
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.businessDate) || Number.isNaN(Date.parse(input.businessDate))) return "Enter the business date as YYYY-MM-DD";
+  const [y, m, d] = input.businessDate.split("-").map(Number);
+  const date = new Date(y, m - 1, d);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.businessDate) || date.getMonth() !== m - 1 || date.getDate() !== d) return "Enter the business date as YYYY-MM-DD";
   draft.property = { ...input, name: input.name.trim(), address: input.address.trim() };
   return null;
 }
@@ -78,12 +84,16 @@ export function finishSetup(): string | null {
   if (!property) return "Finish the property step first";
   if (!types) return "Finish the rooms step first";
   if (!departments) return "Finish the departments step first";
+  if (accountExists(owner.username)) return "The owner's username is taken; choose another on the owner step";
   PROPERTY_PROFILE.name = property.name;
-  PROPERTY_PROFILE.city = property.address;
+  PROPERTY_PROFILE.address = property.address;
+  PROPERTY_PROFILE.city = property.address.split(",").pop()!.trim();
   BUSINESS_DATE.setTime(new Date(`${property.businessDate}T00:00:00`).getTime());
   const codes = new Set<string>();
   replaceRoomTypes(types.map((t, i) => ({ code: codeFor(t.name, codes), name: t.name, base: t.base, maxOcc: 2, beds: "", size: "", amenities: [], description: "", order: i + 1 })));
-  ROOMS.splice(0, ROOMS.length, ...types.flatMap(t => t.rooms.map(id => ({ id, type: t.name, floor: Number(id[0]) || 1 }))));
+  // The floor is the room number without its last two digits: 101 → 1, 1001 → 10; anything else is the ground floor.
+  ROOMS.splice(0, ROOMS.length, ...types.flatMap(t => t.rooms.map(id => ({ id, type: t.name, floor: Number(id.slice(0, -2)) || 0 }))));
+  setDepartmentsOn(departments);
   addOwnerAccount(owner);
   setUp = true;
   return null;

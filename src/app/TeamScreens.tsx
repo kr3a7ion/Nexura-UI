@@ -7,11 +7,11 @@ import { BORDER, TEXT, MUTED } from "./constants";
 import { PageHeader, BtnO, BtnP } from "./UIKit";
 import { Card, Dialog, controlClass, controlStyle } from "./ui";
 import { staffAll, staffRecord, setLevel, setJobTitle, setBlocked, whyNotManage, whyNotSetLevel, LEVELS, type Level, type StaffRecord } from "./mock/staff";
-import { LOGIN_ACCOUNTS } from "./mock/staffLogin";
+import { accountsAll } from "./mock/accounts";
 import { departmentsForRole } from "./suite/departments";
 
 const td = "px-3 py-2.5 text-sm align-middle";
-const signInRole = (name: string) => LOGIN_ACCOUNTS.find(a => a.name === name && a.kind === "staff")?.role as Role | undefined;
+const signInRole = (name: string) => accountsAll().find(a => a.name === name && a.kind === "staff")?.role as Role | undefined;
 
 /** HR and hotel managers see every department; a department's manager sees their own. */
 export const levelDepartments = (role: Role | string, me: string) => {

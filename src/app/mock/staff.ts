@@ -4,7 +4,7 @@ export type StaffStatus = "Active" | "On Leave" | "Inactive" | "Left";
 export type Level = "Staff" | "Supervisor" | "Manager";
 export const LEVELS: Level[] = ["Staff", "Supervisor", "Manager"];
 // level: what the person may sign off in their own department. HR sets it; see setLevel below.
-export type StaffRecord = { id: string; name: string; role: string; dept: string; phone: string; email: string; empType: string; hireDate: string; status: StaffStatus; shift: string; gender: "M" | "F"; level?: Level; levelSetBy?: string; blocked?: string[] };
+export type StaffRecord = { id: string; name: string; role: string; dept: string; phone: string; email: string; empType: string; hireDate: string; status: StaffStatus; shift: string; gender?: "M" | "F"; level?: Level; levelSetBy?: string; blocked?: string[] };
 const STAFF: StaffRecord[] = [
   { id:"EMP-001", name:"John Abubakar",    role:"Front Desk Officer",  dept:"Front Desk",  phone:"0803-001-1001", email:"j.abubakar@grandpalms.ng",   empType:"Full-time",  hireDate:"3 Jan 2022", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
   { id:"EMP-002", name:"Amaka Osei",       role:"Housekeeping Attendant",dept:"Housekeeping",phone:"0802-002-2002",email:"a.osei@grandpalms.ng",       empType:"Full-time",  hireDate:"15 Mar 2021", status:"Active",   shift:"Morning 06:00–14:00", gender:"F" },
@@ -34,6 +34,14 @@ const STAFF: StaffRecord[] = [
   { id:"EMP-025", name:"Ibrahim Danladi",  role:"Security Supervisor",   dept:"Security",    phone:"0826-025-1025", email:"i.danladi@grandpalms.ng",  empType:"Full-time",  hireDate:"5 Aug 2021", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
   { id:"EMP-024", name:"Sani Abdullahi",   role:"Driver",                dept:"Fleet",       phone:"0825-024-1024", email:"s.abdullahi@grandpalms.ng",empType:"Full-time",  hireDate:"2 May 2021", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
 ];export const staffAll = () => STAFF;
+/** A person who gets a sign-in also gets an HR record, so they count as at work. HR fills in the rest. */
+export const hireStaff = (p: { name: string; role: string; dept: string; level?: Level }) => {
+  if (STAFF.some(s => s.name === p.name)) return;
+  const n = STAFF.reduce((m, s) => Math.max(m, Number(s.id.slice(4)) || 0), 0) + 1;
+  STAFF.push({ id: `EMP-${String(n).padStart(3, "0")}`, ...p, phone: "", email: "", empType: "Full-time", hireDate: "", status: "Active", shift: "" });
+};
+/** Empties the staff list (first-run setup on a new server). */
+export const clearStaff = () => { STAFF.length = 0; };
 export const staffRecord = (name: string) => STAFF.find(s => s.name === name);
 /** At work today: not on leave, inactive or gone. Only they sign off or approve. */
 export const atWork = (name: string) => staffRecord(name)?.status === "Active";

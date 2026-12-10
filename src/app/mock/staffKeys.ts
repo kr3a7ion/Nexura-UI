@@ -15,7 +15,6 @@ export type StaffKeyLine = { id: string; at: Date; keyId: string; event: "Signed
 const KEYS: StaffKey[] = [
   { id: "MK-01", kind: "Master", opens: "Every room", status: "In" },
   { id: "MK-02", kind: "Master", opens: "Every room", status: "In" },
-  ...[...new Set(ROOMS.map(r => r.floor))].map(f => ({ id: `FK-${f}`, kind: "Floor" as const, opens: `Floor ${f}`, status: "In" as const })),
   { id: "AK-01", kind: "Area", opens: "Plant room", status: "In" },
   { id: "AK-02", kind: "Area", opens: "Store house", status: "In" },
 ];
@@ -24,7 +23,15 @@ let seq = 0;
 const log = (k: StaffKey, event: StaffKeyLine["event"], by: string, note?: string) =>
   LOG.unshift({ id: `SK-${String(++seq).padStart(4, "0")}`, at: now(), keyId: k.id, event, holder: k.holder, by, note });
 
-export const staffKeys = () => KEYS;
+// One floor key per floor of the property, kept in step with setup; a key someone holds is never dropped.
+const syncFloorKeys = () => {
+  const floors = [...new Set(ROOMS.map(r => r.floor))];
+  for (let i = KEYS.length - 1; i >= 0; i--) { const k = KEYS[i]; if (k.kind === "Floor" && k.status === "In" && !floors.includes(Number(k.id.slice(3)))) KEYS.splice(i, 1); }
+  const at = KEYS.findIndex(k => k.kind === "Area");
+  floors.filter(f => !KEYS.some(k => k.id === `FK-${f}`)).forEach((f, j) => KEYS.splice(at + j, 0, { id: `FK-${f}`, kind: "Floor", opens: `Floor ${f}`, status: "In" }));
+  return KEYS;
+};
+export const staffKeys = () => syncFloorKeys();
 export const staffKeyLog = () => LOG;
 export const canHandOut = (role: Role | string) => role === "MGT" || role === "SEC";
 
@@ -39,7 +46,7 @@ export const shiftEnd = (name: string, from = now()) => {
 };
 
 export const signOutKey = (id: string, holder: string, by: string, role: Role | string): string | null => {
-  const k = KEYS.find(x => x.id === id); if (!k) return "There is no such key.";
+  const k = syncFloorKeys().find(x => x.id === id); if (!k) return "There is no such key.";
   if (!canHandOut(role)) return "Only Security or a manager hands out staff keys.";
   if (k.status !== "In") return `${k.id} is not in the key cabinet.`;
   if (!atWork(holder)) return `${holder} is not at work today.`;
@@ -47,7 +54,7 @@ export const signOutKey = (id: string, holder: string, by: string, role: Role | 
   log(k, "Signed out", by, `Back by ${k.dueBack!.toTimeString().slice(0, 5)}`); return null;
 };
 export const signBackKey = (id: string, by: string, role: Role | string): string | null => {
-  const k = KEYS.find(x => x.id === id); if (!k) return "There is no such key.";
+  const k = syncFloorKeys().find(x => x.id === id); if (!k) return "There is no such key.";
   if (!canHandOut(role)) return "Only Security or a manager signs a staff key back in.";
   if (k.status === "In") return `${k.id} is already in.`;
   log(k, "Signed back", by, k.status === "Stopped" ? "Recovered after it was stopped" : undefined);

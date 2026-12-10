@@ -1,14 +1,8 @@
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { PRIMARY, TEAL, ERROR, SUCCESS, BORDER, TEXT, MUTED, SUBTLE } from "./constants";
 import { AuthFrame } from "./AuthFrame";
 import { type LoginAccount, type LoginKind } from "./mock/staffLogin";
 import { changePassword, lockedUntil, signIn, triesLeft } from "./mock/accounts";
-
-const REMEMBER_KEY = "nexura.username";
-
-// localStorage can throw (private mode, locked-down kiosk); remembering the username is optional.
-const readRemembered = () => { try { return localStorage.getItem(REMEMBER_KEY) ?? ""; } catch { return ""; } };
-const writeRemembered = (value: string) => { try { localStorage.setItem(REMEMBER_KEY, value); } catch { /* ignore */ } };
 
 function AuthLayout({ kind, title, sub, children, extra }: { kind: LoginKind; title: string; sub: string; children: ReactNode; extra?: ReactNode }) {
   return <AuthFrame kind={kind} title={title} sub={sub} status={extra}>{children}</AuthFrame>;
@@ -36,12 +30,15 @@ const ErrorText = ({ children }: { children: ReactNode }) => <p role="alert" cla
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 export function LoginScreen({ kind, onLogin, onOpenFieldApp }: { kind: LoginKind; onLogin: (account: LoginAccount, mustChange: boolean) => void; onOpenFieldApp?: () => void }) {
-  const [username, setUsername] = useState(readRemembered);
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [, redraw] = useState(0);
   const until = lockedUntil(username);
   const locked = until > 0;
+  // Wake the screen when the lock ends, so the button comes back without a key press.
+  useEffect(() => { if (!until) return; const t = window.setTimeout(() => redraw(n => n + 1), until - Date.now() + 50); return () => window.clearTimeout(t); }, [until]);
   const helper = kind === "staff" ? "ask your manager to reset your password" : "contact Nexura support";
 
   const submit = (event: FormEvent) => {
@@ -55,7 +52,6 @@ export function LoginScreen({ kind, onLogin, onOpenFieldApp }: { kind: LoginKind
       setPassword("");
       return;
     }
-    writeRemembered(result.account.username);
     setBusy(true);
     // Brief pause so the "Signing in…" state is visible; the real server call replaces this.
     window.setTimeout(() => onLogin(result.account, result.mustChange), 500);
@@ -118,8 +114,10 @@ export function LockScreen({ account, onUnlock, onSignOut }: { account: LoginAcc
   const [error, setError] = useState("");
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (password === account.password) onUnlock();
-    else { setError("Wrong password. Try again, or sign out."); setPassword(""); }
+    const result = signIn(account.username, password, account.kind);
+    if (result.ok) { onUnlock(); return; }
+    if (lockedUntil(account.username)) { onSignOut(); return; }
+    setError(`Wrong password. ${triesLeft(account.username)} tries left, or sign out.`); setPassword("");
   };
   return (
     <div className="fixed inset-0 z-[100] overflow-auto bg-white">

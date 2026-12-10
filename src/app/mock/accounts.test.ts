@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { accountStatus, changePassword, createAccount, signIn } from "./accounts";
+import { accountStatus, changePassword, createAccount, isManagerLogin, reserveUsername, signIn } from "./accounts";
+import { atWork, staffRecord } from "./staff";
 
 const MANAGER = { name: "Adaeze Okonkwo", role: "MGT" };
 
@@ -63,5 +64,32 @@ describe("staff accounts", () => {
 
   it("duplicate username refused", () => {
     expect(createAccount(MANAGER, { name: "Halima Two", username: " Halima.Bako", role: "STH" })).toEqual({ reason: "That username is taken" });
+  });
+});
+
+describe("review fixes", () => {
+  it("only a manager makes manager or IT accounts, and the role must exist", () => {
+    expect(createAccount({ name: "Tunde Afolabi", role: "IT" }, { name: "New Boss", username: "new.boss", role: "MGT" })).toEqual({ reason: "Only a manager can create manager or IT accounts" });
+    expect(createAccount(MANAGER, { name: "Odd Role", username: "odd.role", role: "XYZ" })).toEqual({ reason: "Choose a role" });
+  });
+
+  it("a new account gets an HR staff record, at work", () => {
+    const made = createAccount(MANAGER, { name: "Bisi Okon", username: "bisi.okon", role: "FD" });
+    expect("username" in made).toBe(true);
+    expect(staffRecord("Bisi Okon")?.dept).toBe("Front Desk");
+    expect(atWork("Bisi Okon")).toBe(true);
+  });
+
+  it("a reserved username cannot be given to staff", () => {
+    reserveUsername("kemi");
+    expect(createAccount(MANAGER, { name: "Kemi Two", username: " KEMI ", role: "HK" })).toEqual({ reason: "That username is taken" });
+  });
+
+  it("manager check reads the live accounts", () => {
+    const made = createAccount(MANAGER, { name: "Second Manager", username: "second.mgr", role: "MGT" });
+    if ("reason" in made) throw new Error(made.reason);
+    expect(changePassword("second.mgr", made.temporaryPassword, "manager123")).toBeNull();
+    expect(isManagerLogin("second.mgr", "manager123")).toBe(true);
+    expect(isManagerLogin("second.mgr", made.temporaryPassword)).toBe(false);
   });
 });

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { finishSetup, isSetUp, saveDepartments, saveOwner, saveProperty, saveRooms, setupDraft, startFresh } from "./hotelSetup";
-import { signIn } from "./accounts";
+import { createAccount, signIn } from "./accounts";
+import { locks } from "./doors";
+import { staffKeys } from "./staffKeys";
+import { atWork } from "./staff";
+import { departmentsForRole } from "../suite/departments";
 import { ROOMS, roomTypeNames } from "./property";
 import { PROPERTY_PROFILE } from "../constants";
 
@@ -62,5 +66,28 @@ describe("first-run setup", () => {
     const result = signIn(OWNER.username, OWNER.password, "staff");
     expect(result.ok && result.account.role === "MGT" && !result.mustChange).toBe(true);
     expect(setupDraft().departments).toEqual(["front-office", "housekeeping"]);
+  });
+});
+
+describe("setup review fixes", () => {
+  it("refuses dates that do not exist", () => {
+    expect(saveProperty({ name: "X", address: "Y", currency: "NGN", businessDate: "2026-02-30" })).toBe("Enter the business date as YYYY-MM-DD");
+  });
+
+  it("staff cannot take the owner's username, and locks, keys and departments follow setup", () => {
+    startFresh();
+    expect(saveOwner({ name: "Kemi Adebayo", username: "kemi", password: "palmview2026" })).toBeNull();
+    expect(createAccount({ name: "Kemi Adebayo", role: "MGT" }, { name: "Other Kemi", username: "KEMI", role: "HK" })).toEqual({ reason: "That username is taken" });
+    expect(saveProperty({ name: "Palm View Lodge", address: "Plot 4, Wuse 2, Abuja", currency: "NGN", businessDate: "2026-12-10" })).toBeNull();
+    expect(saveRooms([{ name: "Standard", base: 25000, rooms: ["101", "1001", "G01"] }])).toBeNull();
+    expect(saveDepartments(["front-office"], [{ name: "Day", start: "07:00", end: "19:00" }])).toBeNull();
+    expect(finishSetup()).toBeNull();
+    expect(signIn("kemi", "palmview2026", "staff").ok).toBe(true);
+    expect(ROOMS.map(r => r.floor)).toEqual([1, 10, 0]);
+    expect(PROPERTY_PROFILE.city).toBe("Abuja");
+    expect(locks().map(l => l.room)).toEqual(["101", "1001", "G01"]);
+    expect(staffKeys().filter(k => k.kind === "Floor").map(k => k.id)).toEqual(["FK-1", "FK-10", "FK-0"]);
+    expect(departmentsForRole("MGT").map(d => d.id)).toEqual(["front-office", "hr", "reports", "it-system", "properties-settings"]);
+    expect(atWork("Kemi Adebayo")).toBe(true);
   });
 });
