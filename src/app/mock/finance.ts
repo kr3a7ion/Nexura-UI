@@ -1,0 +1,143 @@
+// Finance on the data (PRD E2): the day's payments and revenue, the city ledger (companies the hotel bills later),
+// refunds and write-offs (always approved), and the night audit that closes the business day.
+// Folio lines are never edited: a refund is a payment the other way, a write-off a new line with no tax.
+import type { Screen } from "../constants";
+import { ARRIVALS, CHARGES, STAYS, allPayments, balanceOf, leavesToday, moveCharges, postAdjustment, refundPayment } from "./frontOffice";
+import { closedOrders, openOrders } from "./restaurant";
+import { requestApproval, waitingFor } from "./approvals";
+import { staffRecord } from "./staff";
+import { notify } from "./notify";
+import { now } from "./maintenance";
+import { businessDay, dayNo, startNextDay } from "./day";
+
+const finance = (by: string, role: string) => role === "MGT" || role === "FIN" || staffRecord(by)?.dept === "Finance";
+const money = (n: number) => `₦${n.toLocaleString()}`;
+const TODAY_LABEL = () => businessDay().toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+// ── City ledger
+export type Account = { id: string; name: string; contact: string; creditLimit: number };
+const ACCOUNTS: Account[] = [
+  { id: "CL-001", name: "Shell Nigeria (travel desk)", contact: "Mrs Bola Ajayi, 0803 555 0101", creditLimit: 2_000_000 },
+  { id: "CL-002", name: "NNPC Abuja office", contact: "Mr Sani Garba, 0805 555 0202", creditLimit: 100_000 },
+];
+type Receipt = { accountId: string; amount: number; method: string; ref?: string; by: string; at: Date; day: number; fromGuest?: boolean };
+const RECEIPTS: Receipt[] = [];
+
+export const accounts = () => ACCOUNTS;
+export const accountLines = (id: string) => Object.entries(CHARGES).flatMap(([stayId, rows]) => rows.filter(r => r.movedTo === id && !r.reversed).map(r => ({ stayId, ...r })));
+export const accountReceipts = (id: string) => RECEIPTS.filter(r => r.accountId === id);
+export const accountBalance = (id: string) =>
+  accountLines(id).reduce((n, r) => n + r.amount + r.tax, 0) - accountReceipts(id).reduce((n, r) => n + r.amount, 0);
+
+/** Moves every open line of a stay to a company account. Done before the guest checks out. */
+export function moveToAccount(by: string, role: string, stayId: string, accountId: string): string | null {
+  if (!finance(by, role)) return "Only Finance moves balances to an account";
+  const s = STAYS.find(x => x.id === stayId); if (!s) return "That guest is no longer in house";
+  const a = ACCOUNTS.find(x => x.id === accountId); if (!a) return "Choose an account";
+  const rows = CHARGES[stayId] ?? [];
+  const open = rows.map((r, i) => ({ r, i })).filter(({ r }) => !r.reversed && !r.movedTo && r.amount > 0);
+  const due = balanceOf(s);
+  if (!open.length || due <= 0) return "Nothing left to move";
+  const total = open.reduce((n, { r }) => n + r.amount + r.tax, 0);
+  if (accountBalance(a.id) + due > a.creditLimit) return `Over ${a.name}'s credit limit of ${money(a.creditLimit)}`;
+  if (!moveCharges(stayId, open.map(o => o.i), a.id)) return "Those lines can no longer be moved";
+  // The account owes only what the guest still owed: what the guest already paid goes with the lines.
+  const paidByGuest = total - due;
+  if (paidByGuest > 0) { s.paid -= paidByGuest; RECEIPTS.push({ accountId: a.id, amount: paidByGuest, method: "Paid by the guest", ref: s.id, by, at: now(), day: dayNo(), fromGuest: true }); }
+  return null;
+}
+
+export function receiveOnAccount(by: string, role: string, accountId: string, amount: number, method: string, ref?: string): string | null {
+  if (!finance(by, role)) return "Only Finance takes payments on an account";
+  const a = ACCOUNTS.find(x => x.id === accountId); if (!a) return "Choose an account";
+  if (!(Number.isInteger(amount) && amount > 0)) return "Enter the amount received";
+  const owed = accountBalance(a.id);
+  if (amount > owed) return `The account owes only ${money(owed)}`;
+  RECEIPTS.push({ accountId, amount, method, ref: ref?.trim() || undefined, by, at: now(), day: dayNo() });
+  return null;
+}
+
+// ── Refunds and write-offs: always approved, by someone else.
+export function refund(by: string, role: string, stayId: string, amount: number, reason: string): "Asked" | string {
+  if (!finance(by, role)) return "Only Finance asks for refunds";
+  const s = STAYS.find(x => x.id === stayId); if (!s) return "That guest is no longer in house";
+  const over = -balanceOf(s);
+  if (!(Number.isInteger(amount) && amount > 0)) return "Enter the amount to refund";
+  if (amount > over) return `You can refund at most ${money(Math.max(over, 0))}`;
+  if (reason.trim().length < 3) return "Say why";
+  requestApproval({ kind: "Refund", dept: "Finance", ref: `${stayId}/refund/${now().getTime()}`, title: `${s.guest}, room ${s.room}`, detail: `${money(amount)} back to the guest`,
+    reason: reason.trim(), requestedBy: by, apply: approvedBy => -balanceOf(s) >= amount && STAYS.includes(s) && refundPayment(s.id, amount, approvedBy, reason.trim()) });
+  return "Asked";
+}
+
+export function writeOff(by: string, role: string, stayId: string, amount: number, reason: string): "Asked" | string {
+  if (!finance(by, role)) return "Only Finance asks for write-offs";
+  const s = STAYS.find(x => x.id === stayId); if (!s) return "That guest is no longer in house";
+  const due = balanceOf(s);
+  if (!(Number.isInteger(amount) && amount > 0)) return "Enter the amount to write off";
+  if (amount > due) return `The balance is only ${money(Math.max(due, 0))}`;
+  if (reason.trim().length < 3) return "Say why";
+  requestApproval({ kind: "Write-off", dept: "Finance", ref: `${stayId}/writeoff/${now().getTime()}`, title: `${s.guest}, room ${s.room}`, detail: `${money(amount)} written off`,
+    reason: reason.trim(), requestedBy: by, apply: () => STAYS.includes(s) && balanceOf(s) >= amount && postAdjustment(s.id, "Write-off", reason.trim(), amount, by) });
+  return "Asked";
+}
+
+// ── The day
+export type DayPayment = { source: string; amount: number; method: string; by: string };
+export const paymentsToday = (): DayPayment[] => {
+  const d = dayNo(), guest = (id: string) => STAYS.find(s => s.id === id)?.guest ?? id;
+  return [
+    ...allPayments().filter(p => p.day === d).map(p => ({ source: `Front desk, ${guest(p.stayId)}`, amount: p.amount, method: p.method, by: p.by })),
+    ...closedOrders().filter(o => o.day === d && o.status === "Paid").map(o => ({ source: `Restaurant, ${o.id}`, amount: o.amount ?? 0, method: o.method!, by: o.closedBy ?? "" })),
+    ...RECEIPTS.filter(r => r.day === d && !r.fromGuest).map(r => ({ source: `City ledger, ${ACCOUNTS.find(a => a.id === r.accountId)!.name}`, amount: r.amount, method: r.method, by: r.by })),
+  ];
+};
+
+export type DayTotals = { revenue: Record<string, number>; vat: number; payments: Record<string, number>; roomCharges: number; balancesDue: number };
+export const dayTotals = (): DayTotals => {
+  const d = dayNo(), revenue: Record<string, number> = {}, payments: Record<string, number> = {};
+  let vat = 0, roomCharges = 0;
+  // Lines posted today; the demo's own lines carry today's date label instead of a day number.
+  for (const rows of Object.values(CHARGES)) for (const r of rows) {
+    if (r.reversed || !(r.day === d || (r.day == null && d === 0 && r.date === TODAY_LABEL()))) continue;
+    revenue[r.cat] = (revenue[r.cat] ?? 0) + r.amount; vat += r.tax;
+    if (r.cat === "Restaurant") roomCharges += r.amount + r.tax;
+  }
+  for (const o of closedOrders().filter(x => x.day === d && x.status === "Paid")) {
+    const net = Math.round((o.amount ?? 0) / 1.075);
+    revenue.Restaurant = (revenue.Restaurant ?? 0) + net; vat += (o.amount ?? 0) - net;
+  }
+  for (const p of paymentsToday()) payments[p.method] = (payments[p.method] ?? 0) + p.amount;
+  const balancesDue = STAYS.reduce((n, s) => n + Math.max(balanceOf(s), 0), 0) + ACCOUNTS.reduce((n, a) => n + Math.max(accountBalance(a.id), 0), 0);
+  return { revenue, vat, payments, roomCharges, balancesDue };
+};
+
+// ── Night audit
+export type Blocker = { text: string; screen: Screen; label: string };
+export const auditBlockers = (): Blocker[] => {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const arrivals = ARRIVALS.length, leaving = STAYS.filter(leavesToday).length, bills = openOrders().length, asks = waitingFor("MGT").length;
+  return [
+    ...(arrivals ? [{ text: `${n(arrivals, "arrival", "arrivals")} not checked in or marked no-show`, screen: "arrivals" as Screen, label: "Arrivals" }] : []),
+    ...(d0() && leaving ? [{ text: `${n(leaving, "guest", "guests")} due out not checked out or extended`, screen: "departures" as Screen, label: "Departures" }] : []),
+    ...(bills ? [{ text: `${n(bills, "restaurant bill", "restaurant bills")} still open`, screen: "pos-terminal" as Screen, label: "POS Terminal" }] : []),
+    ...(asks ? [{ text: `${n(asks, "approval", "approvals")} waiting`, screen: "suite-home" as Screen, label: "Suite Home" }] : []),
+  ];
+};
+// shortcut: the demo's check-out dates are 24 June; after the first audit they are not re-dated (see mock/day.ts).
+const d0 = () => dayNo() === 0;
+
+export type ClosedDay = { date: Date; closedBy: string; at: Date; totals: DayTotals };
+const DAYS: ClosedDay[] = [];
+export const closedDays = () => DAYS;
+
+export function runNightAudit(by: string, role: string): ClosedDay | string {
+  if (!finance(by, role)) return "Only Finance and managers run the night audit";
+  const left = auditBlockers();
+  if (left.length) return `The day is not finished: ${left.map(b => b.text).join("; ")}`;
+  const closed: ClosedDay = { date: businessDay(), closedBy: by, at: now(), totals: dayTotals() };
+  DAYS.push(closed);
+  startNextDay();
+  notify("audit.closed", { title: `${closed.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} closed`, body: `Revenue ${money(Object.values(closed.totals.revenue).reduce((a, b) => a + b, 0))}, payments ${money(Object.values(closed.totals.payments).reduce((a, b) => a + b, 0))}.`, by });
+  return closed;
+}
