@@ -9,6 +9,8 @@ export type LoginAccount = {
   destination: LoginDestination;
   branches: number;
   kind: LoginKind;
+  /** Set on accounts made with a temporary password; cleared when the person chooses their own. */
+  mustChange?: boolean;
 };
 
 // Mock only. Every account lives on the hotel server, so sign-in works offline. "cloud" marks owner and platform accounts, which use their own sign-in address.

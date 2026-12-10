@@ -294,7 +294,6 @@ export default function App() {
   const [authState, setAuthState] = useState<AuthState>(window.location.hash.startsWith("#guest-access") ? "guest-access" : "login");
   const [loggedRole, setLoggedRole] = useState<Role>("MGT");
   const [staffName, setStaffName]   = useState("Adaeze Okonkwo");
-  const [firstLoginDone, setFirstLoginDone] = useState(false);
   const [account, setAccount] = useState<LoginAccount | null>(null);
   const [locked, setLocked] = useState(false);
   // Owners and platform admins sign in at #/owner or #/platform; everyone else uses the hotel terminal login.
@@ -306,13 +305,13 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const handleLogin = (next: LoginAccount) => {
+  const handleLogin = (next: LoginAccount, mustChange = false) => {
     setAccount(next);
     setLoggedRole(next.role as Role);
     setStaffName(next.name);
     if (next.role === "ORG") { setAuthState(next.branches > 1 ? "choose-hotel" : "org-portal"); return; }
     if (next.destination !== "hms") { setAuthState(next.destination); return; }
-    if (next.role === "FD" && !firstLoginDone) { setFirstLoginDone(true); setAuthState("force-change-password"); return; }
+    if (mustChange) { setAuthState("force-change-password"); return; }
     setAuthState("hms");
   };
 
@@ -337,7 +336,7 @@ export default function App() {
   if (authState === "guest-access") return <GuestPortal qrLanding={window.location.hash.includes("/qr")} onExit={() => { window.location.hash = ""; setAuthState("login"); }} />;
   if (authState === "admin-console") return <>{lock}<AdminConsole onLogout={handleLogout} /></>;
   if (authState === "org-portal") return <>{lock}<OrgPortal onLogout={handleLogout} /></>;
-  if (authState === "force-change-password") return <ForceChangePasswordScreen temporaryPassword={account?.password ?? ""} onComplete={password => { setAccount(current => current && { ...current, password }); setAuthState("hms"); }} />;
+  if (authState === "force-change-password") return <ForceChangePasswordScreen username={account?.username ?? ""} temporaryPassword={account?.password ?? ""} onComplete={password => { setAccount(current => current && { ...current, password }); setAuthState("hms"); }} />;
 
   return <>{lock}<HMSApp initialRole={loggedRole} staffName={staffName} onLogout={handleLogout} onOpenPortal={portal => setAuthState(portal)} /></>;
 }
