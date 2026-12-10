@@ -72,6 +72,7 @@ export const ROUTES = {
   "staffkey.overdue":      { level: "High",   roles: ["SEC"] },
   "staffkey.stopped":      { level: "High",   roles: ["SEC", "MGT"] },
   "hr.left":               { level: "Normal", roles: ["MGT"] },
+  "announcement.posted":   { level: "Normal", roles: [] },
   "key.lost":              { level: "Low",    roles: ["FD"] },
   "key.revoked":           { level: "High",   roles: ["MGT", "FD"] },
   "room.backFromMaintenance": { level: "Normal", roles: ["HK"] },
