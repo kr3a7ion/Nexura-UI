@@ -131,15 +131,9 @@ export const DEPARTMENTS: Department[] = [
   },
   {
     id: "communications", name: "Communications", icon: Chat, accent: "#2563EB",
-    roles: ["MGT", "FD", "HK", "MX", "FIN", "RT", "RSV", "IT", "DRV", "FLT"], home: "dept-communications", flow: [
-      { label: "Guest message", screen: "guest-messaging" },
-      { label: "Complaint arrives", screen: "complaint-management" },
-      { label: "Assign", screen: "complaint-management" },
-      { label: "Resolve", screen: "complaint-management" },
-      { label: "Close", screen: "complaint-dashboard" },
-      { label: "Shift handover", screen: "shift-handover" },
-    ],
-    screens: [group("Team & Guests", [["Internal Chat", "internal-chat"], ["Guest Messaging", "guest-messaging"], ["Announcements", "announcements"], ["Shift Handover", "shift-handover"], ["Store requests", "my-store-requests"]]), group("Service Recovery", [["Complaint Management", "complaint-management"], ["Complaint Dashboard", "complaint-dashboard"]])],
+    // Guest messaging, Complaints and Front Office's handover stay off the menu until they run on the data (plan, decision 1).
+    roles: ["MGT", "FD", "HK", "MX", "FIN", "RT", "RSV", "IT", "DRV", "FLT"], home: "dept-communications", flow: [],
+    screens: [group("Talk", [["Inbox", "inbox"], ["Announcements", "announcements"], ["Store requests", "my-store-requests"]])],
   },
   {
     id: "fleet", name: "Fleet", icon: Car, accent: "#0E7490",
