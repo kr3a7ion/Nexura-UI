@@ -3189,8 +3189,8 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
 
 
 
-// GuestRoomCharges, ProductsScreen, SuppliersScreen, StockTransactions, PurchaseOrders → InventoryProcurementScreens.tsx
-export { GuestRoomCharges, ProductsScreen, SuppliersScreen, StockTransactions, PurchaseOrders } from "./InventoryProcurementScreens";
+// GuestRoomCharges, StockTransactions → InventoryProcurementScreens.tsx
+export { GuestRoomCharges, StockTransactions } from "./InventoryProcurementScreens";
 
 // RP-05 Inventory Reports
 // InventoryReports → ReportsScreens.tsx

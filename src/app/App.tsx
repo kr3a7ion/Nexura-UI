@@ -1,5 +1,6 @@
 // Lean shell: sidebar, header, notification panel, Router, App root.
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
+import { Products, Suppliers, PurchaseOrdersScreen } from "./PurchasingScreens";
 import { AskStoreHouseDialog, DepartmentStoreRequests, StoreRequests } from "./RequisitionScreens";
 import { StaffAccounts } from "./StaffAccountsScreen";
 import { SetupWizard } from "./SetupWizard";
@@ -90,7 +91,7 @@ import {
   InternalChat, GuestMessaging, Announcements, ShiftHandover,
   InvoiceReceipts, AccountsPayable, DailySummary, RevenueReports, NightAudit, TaxConfiguration, RefundProcessing, FolioVoidReversal, AccountingExport, CreditNotes,
   ComplaintManagement, ComplaintDashboard,
-  StockDashboard, ProductsScreen, SuppliersScreen, StockTransactions, PurchaseOrders,
+  StockDashboard, StockTransactions,
   StaffDirectory, StaffProfileDetail, RolesPermissions, AttendanceScreen,
   ShiftScheduler, PayrollSummary, LeaveManagement,
   BranchOverview, BranchComparison, CentralSyncStatus, PrintSettings,
@@ -222,10 +223,10 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "credit-notes") return <CreditNotes add={add} />;
   // Inventory
   if (screen === "stock-dashboard") return <StockDashboard add={add} />;
-  if (screen === "products") return <ProductsScreen add={add} />;
-  if (screen === "suppliers") return <SuppliersScreen add={add} />;
+  if (screen === "products") return <Products />;
+  if (screen === "suppliers") return <Suppliers add={add} staffName={staffName} role={role} />;
   if (screen === "stock-transactions") return <StockTransactions add={add} />;
-  if (screen === "purchase-orders") return <PurchaseOrders add={add} />;
+  if (screen === "purchase-orders") return <PurchaseOrdersScreen add={add} staffName={staffName} role={role} />;
   // HR
   if (screen === "staff-directory") return <StaffDirectory add={add} nav={nav} />;
   if (screen === "staff-profile") return <StaffProfileDetail add={add} />;
