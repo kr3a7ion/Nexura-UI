@@ -80,7 +80,7 @@ export const homeToday = (): Record<Role, { stats: HomeStat[]; alerts: HomeAlert
   },
   RT: {
     stats: [
-      stat("Open tables", "3", "11 guests seated", "table-management", "Table Management"),
+      stat("Open tables", "3", "11 guests seated", "pos-terminal", "POS Terminal"),
       stat("Kitchen tickets", "5", "Oldest 14 minutes", "kitchen-display", "Kitchen Display"),
       stat("Room service", "2", "On the way", "room-service", "Room Service Orders"),
       stat("Sales today", "₦386,500", "42 orders", "cash-drawer", "Takings"),
