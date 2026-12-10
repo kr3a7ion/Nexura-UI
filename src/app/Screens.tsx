@@ -6,7 +6,7 @@ export { CheckInWizard, PlaceholderScreen, ArrivalsScreen, DeparturesScreen, Shi
 export { RolesPermissions, AttendanceScreen, ShiftScheduler, ReservationSearch, ReservationDetail, RoomAssignmentBoard, GuestProfileDetail, CashDrawerReconciliation, NightAudit, TaxConfiguration, RefundProcessing, FolioVoidReversal, AccountingExport, CreditNotes, ComplaintManagement, ComplaintDashboard } from "./AdminScreens";
 export { WalkInReg, InspectionLog, LinenSupplies, HousekeepingSchedule, DiningReservations, RoomServiceOrders, Announcements, StaffProfileDetail, PayrollSummary, GroupBookings, Waitlist, RateManagement, CancellationRefund, HKMyTasks, VendorContacts, GuestRoomCharges, ProductsScreen, SuppliersScreen, StockTransactions, PurchaseOrders } from "./PropertyScreens";
 export { OccupancyReports, RevenueReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports } from "./ReportsScreens";
-export { UserManagement, SystemHealth, SchemaUpdateStatus, DeviceManagement, BackupRestore, AuditLog, ErrorLog } from "./ITAdminScreens";
+export { SystemHealth, SchemaUpdateStatus, DeviceManagement, BackupRestore, AuditLog, ErrorLog } from "./ITAdminScreens";
 export { BranchOverview, BranchComparison, CentralSyncStatus, HotelConfig, SyncSettings, DoorLockSettings, MyPreferences, PrintSettings } from "./MultibranchSettingsScreens";
 export { DispatchBoard, TripDetail, NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog, setDriverTab } from "./FleetScreens";
 export { VehicleRegister, VehicleDetail, FuelLog, setVehicleId } from "./FleetAssetsScreens";

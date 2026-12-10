@@ -132,7 +132,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Attendance", screen: "attendance" },
       { label: "Payroll", screen: "payroll" },
     ],
-    screens: [group("People", [["Staff Directory", "staff-directory"], ["Roles & Permissions", "roles-permissions"], ["Department Team", "department-levels"], ["Attendance", "attendance"], ["Shift Scheduler", "shift-scheduler"], ["Leave Management", "leave-management"], ["Payroll Summary", "payroll"]])],
+    screens: [group("People", [["Staff Directory", "staff-directory"], ["Staff accounts", "user-management"], ["Roles & Permissions", "roles-permissions"], ["Department Team", "department-levels"], ["Attendance", "attendance"], ["Shift Scheduler", "shift-scheduler"], ["Leave Management", "leave-management"], ["Payroll Summary", "payroll"]])],
   },
   {
     id: "communications", name: "Communications", icon: Chat, accent: "#2563EB",
@@ -165,7 +165,7 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "it-system", name: "IT & System", icon: Shield, accent: "#334155",
     roles: ["MGT", "IT"], home: "dept-it-system", flow: [],
-    screens: [group("Administration", [["User Management", "user-management"], ["System Health", "system-health"], ["Schema & App Updates", "schema-update"], ["Device Management", "device-management"], ["Backup & Restore", "backup-restore"], ["Audit Log", "audit-log"], ["Error Log", "error-log"]])],
+    screens: [group("Administration", [["Staff accounts", "user-management"], ["System Health", "system-health"], ["Schema & App Updates", "schema-update"], ["Device Management", "device-management"], ["Backup & Restore", "backup-restore"], ["Audit Log", "audit-log"], ["Error Log", "error-log"]])],
   },
   {
     id: "properties-settings", name: "Properties & Settings", icon: GearSix, accent: "#475569",

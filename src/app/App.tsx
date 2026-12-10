@@ -1,5 +1,6 @@
 // Lean shell: sidebar, header, notification panel, Router, App root.
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
+import { StaffAccounts } from "./StaffAccountsScreen";
 import { SetupWizard } from "./SetupWizard";
 import { isSetUp, startFresh } from "./mock/hotelSetup";
 import { VehicleRequests } from "./VehicleRequestScreens";
@@ -93,7 +94,7 @@ import {
   ShiftScheduler, PayrollSummary, LeaveManagement,
   BranchOverview, BranchComparison, CentralSyncStatus, PrintSettings,
   OccupancyReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports,
-  SystemHealth, UserManagement, SchemaUpdateStatus, DeviceManagement, BackupRestore, AuditLog, ErrorLog,
+  SystemHealth, SchemaUpdateStatus, DeviceManagement, BackupRestore, AuditLog, ErrorLog,
   HotelConfig, DoorLockSettings, MyPreferences, SyncSettings,
   DispatchBoard, TripDetail, NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog,
   VehicleRegister, VehicleDetail, FuelLog, PowerDiesel,
@@ -242,7 +243,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "rp-staff") return <StaffReports add={add} />;
   // IT Admin
   if (screen === "system-health") return <SystemHealth add={add} />;
-  if (screen === "user-management") return <UserManagement add={add} />;
+  if (screen === "user-management") return <StaffAccounts add={add} staffName={staffName} role={role} />;
   if (screen === "schema-update") return <SchemaUpdateStatus add={add} />;
   if (screen === "device-management") return <DeviceManagement add={add} />;
   if (screen === "backup-restore") return <BackupRestore add={add} />;
