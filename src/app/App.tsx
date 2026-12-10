@@ -1,6 +1,6 @@
 // Lean shell: sidebar, header, notification panel, Router, App root.
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
-import { KitchenBoard, PosTerminal } from "./RestaurantScreens";
+import { KitchenBoard, MenuSetup, PosTerminal, RoomChargesToday, RoomServiceOrders, TakingsToday } from "./RestaurantScreens";
 import { seedDemoBills } from "./mock/restaurant";
 import { EMPTY_HOTEL } from "./constants";
 import type { StoreName } from "./mock/stores";
@@ -90,8 +90,8 @@ import {
   HKBoard, HKMyTasks, InspectionLog, LinenSupplies, HousekeepingSchedule,
   LostFound, DNDLog,
   WorkOrders, WorkOrderDetail, MaintenanceRoster, MaintenanceHandover, Permits, MaintenanceSetup, AssetRegister, PlannedWork, VendorContacts,
-  TableManagement, MenuManagement,
-  DiningReservations, RoomServiceOrders, GuestRoomCharges, CashDrawerReconciliation,
+  TableManagement,
+  DiningReservations,
   InternalChat, GuestMessaging, Announcements, ShiftHandover,
   InvoiceReceipts, AccountsPayable, DailySummary, RevenueReports, NightAudit, TaxConfiguration, RefundProcessing, FolioVoidReversal, AccountingExport, CreditNotes,
   ComplaintManagement, ComplaintDashboard,
@@ -201,11 +201,11 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "pos-terminal") return <PosTerminal key={navParam} add={add} staffName={staffName} role={role} initialTable={navParam || undefined} />;
   if (screen === "kitchen-display") return <KitchenBoard add={add} staffName={staffName} />;
   if (screen === "table-management") return <TableManagement add={add} nav={nav} />;
-  if (screen === "menu-management") return <MenuManagement add={add} />;
+  if (screen === "menu-management") return <MenuSetup add={add} staffName={staffName} role={role} />;
   if (screen === "dining-reservations") return <DiningReservations add={add} />;
-  if (screen === "room-service") return <RoomServiceOrders add={add} />;
-  if (screen === "room-charges") return <GuestRoomCharges add={add} />;
-  if (screen === "cash-drawer") return <CashDrawerReconciliation add={add} />;
+  if (screen === "room-service") return <RoomServiceOrders nav={nav} />;
+  if (screen === "room-charges") return <RoomChargesToday />;
+  if (screen === "cash-drawer") return <TakingsToday />;
   // Communications
   if (screen === "internal-chat") return <InternalChat add={add} />;
   if (screen === "guest-messaging") return <GuestMessaging add={add} />;

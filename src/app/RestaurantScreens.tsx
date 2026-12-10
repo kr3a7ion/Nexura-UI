@@ -1,16 +1,17 @@
 // Restaurant & POS screens on mock/restaurant.ts (PRD E1, B): the till (floor, menu, bill) and the kitchen board.
 import { useMemo, useRef, useState } from "react";
 import { Minus, Plus, ForkKnife, Bed } from "@phosphor-icons/react";
-import type { Toast } from "./constants";
+import type { Screen, Toast } from "./constants";
 import { BORDER, TEXT, MUTED, ERROR, TEAL, TEAL_INK, WARNING_INK, display } from "./constants";
 import { BtnO, BtnP } from "./UIKit";
-import { Dialog, DragArea, DragCard, DropZone, Field, Segmented, controlClass, controlStyle, useShortcuts } from "./ui";
+import { Dialog, DragArea, DragCard, DropZone, Field, Segmented, SplitView, controlClass, controlStyle, useShortcuts } from "./ui";
 import { STAYS } from "./mock/frontOffice";
 import { now } from "./mock/maintenance";
+import { restaurantToday } from "./mock/restaurant-posHome";
 import { available } from "./mock/stores";
 import {
-  addLine, chargeToRoom, compBill, compLine, kitchenTickets, menu, menuItem, moveTicket, openOrder, openOrders, order, orderOnTable, orderTotals,
-  payOrder, sendToKitchen, setLineQty, tables, voidLine, waitingApproval, where, type Order, type OrderLine, type PayMethod, type Ticket,
+  addLine, chargeToRoom, closedOrders, compBill, compLine, kitchenTickets, menu, menuItem, moveTicket, openOrder, openOrders, order, orderOnTable, orderTotals,
+  payOrder, sendToKitchen, setLineQty, setMenuItem, tables, voidLine, waitingApproval, where, type Order, type OrderLine, type PayMethod, type Ticket,
 } from "./mock/restaurant";
 
 type Add = (t: Omit<Toast, "id">) => void;
@@ -47,8 +48,9 @@ type Pending = null | { kind: "void" | "comp"; n: number } | { kind: "compBill" 
 export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffName: string; role: string; initialTable?: string }) {
   const [, redraw] = useState(0);
   const refresh = () => redraw(n => n + 1);
-  const [place, setPlace] = useState<string | undefined>(initialTable);
-  const [roomOrder, setRoomOrder] = useState<string>();
+  const fromBill = initialTable?.startsWith("ORD-") ? order(initialTable) : undefined;
+  const [place, setPlace] = useState<string | undefined>(fromBill ? (fromBill.table ?? "room") : initialTable);
+  const [roomOrder, setRoomOrder] = useState<string | undefined>(fromBill?.room ? fromBill.id : undefined);
   const [cat, setCat] = useState("All");
   const [q, setQ] = useState("");
   const [covers, setCovers] = useState("2");
@@ -224,5 +226,89 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
           </DropZone>; })}
       </div>
     </DragArea>
+  </div>;
+}
+
+// ── The rest of the department (R3): menu setup, room service, room charges and takings, all list-and-detail.
+const Head = ({ title, sub, actions }: { title: string; sub: string; actions?: React.ReactNode }) => <div className="mb-4 flex items-start justify-between gap-4"><div>
+  <h1 className="text-2xl font-semibold" style={{ color: TEXT, fontFamily: display }}>{title}</h1><p className="mt-0.5 text-sm" style={{ color: MUTED }}>{sub}</p></div>{actions}</div>;
+const Pair = ({ k, v, color }: { k: string; v: React.ReactNode; color?: string }) =>
+  <div className="flex justify-between gap-3 py-1.5 text-sm" style={{ borderTop: `1px solid ${BORDER}` }}><span style={{ color: MUTED }}>{k}</span><span style={{ color: color ?? TEXT }}>{v}</span></div>;
+const Panel = ({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) =>
+  <div className="p-5"><h2 className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>{title}</h2>{sub && <p className="mt-0.5 text-sm" style={{ color: MUTED }}>{sub}</p>}<div className="mt-4">{children}</div></div>;
+const linesOf = (o: Order) => o.lines.map(l => <Pair key={l.n} k={lineLabel(l)} v={l.state === "Voided" || l.state === "Comped" ? l.state : naira(l.qty * (menuItem(l.itemId)?.price ?? 0))} color={l.state === "Voided" || l.state === "Comped" ? MUTED : undefined} />);
+
+export function MenuSetup({ add, staffName, role }: { add: Add; staffName: string; role: string }) {
+  const [, redraw] = useState(0);
+  const [cat, setCat] = useState("All");
+  const [selected, setSelected] = useState<string>();
+  const [price, setPrice] = useState("");
+  useShortcuts({ Escape: () => setSelected(undefined) });
+  const cats = ["All", ...new Set(menu().map(m => m.cat))];
+  const rows = menu().filter(m => cat === "All" || m.cat === cat), open = rows.find(m => m.id === selected);
+  const save = (patch: { price?: number; available?: boolean }, ok: string) => { const r = setMenuItem(staffName, role, open!.id, patch); add(r ? { type: "error", title: r } : { type: "success", title: ok }); redraw(n => n + 1); };
+  return <div>
+    <Head title="Menu" sub="What the till sells. The restaurant's supervisors and managers change prices and switch items off. Drinks sold as they are come off their store." />
+    <SplitView rows={rows} rowKey={m => m.id} rowLabel={m => m.name} selected={selected} onSelect={k => { setSelected(k); setPrice(String(menuItem(k ?? "")?.price ?? "")); }} empty="Nothing in this category."
+      toolbar={<><Segmented label="Category" options={cats} value={cat} onChange={setCat} /><span className="ml-auto text-[13px]" style={{ color: MUTED }}>{rows.length} items</span></>}
+      columns={[{ label: "Item", cell: m => <b>{m.name}</b> }, { label: "Category", cell: m => m.cat }, { label: "Price", cell: m => naira(m.price) },
+        { label: "On the till", cell: m => <span style={{ color: m.available ? TEAL_INK : MUTED }}>{m.available ? "Available" : "Switched off"}</span> },
+        { label: "Comes off", cell: m => m.stock ? `${m.stock.store} store` : "Nothing" }]}
+      detail={open && <Panel title={open.name} sub={open.cat}>
+        <Pair k="Price" v={naira(open.price)} />
+        <Pair k="Comes off" v={open.stock ? `${open.stock.qty} from the ${open.stock.store}, ${available(open.stock.store, open.stock.sku)} free` : "Nothing (made in the kitchen)"} />
+        <div className="mt-4 flex items-end gap-2"><div className="w-36"><Field label="New price (₦)" htmlFor="mn-price"><input id="mn-price" inputMode="numeric" value={price} onChange={e => setPrice(e.target.value.replace(/\D/g, ""))} className={controlClass} style={controlStyle()} /></Field></div>
+          <BtnO label="Save price" onClick={() => save({ price: Number(price) }, `${open.name} now ${naira(Number(price))}`)} /></div>
+        <div className="mt-3"><BtnO label={open.available ? "Switch off on the till" : "Switch on on the till"} onClick={() => save({ available: !open.available }, `${open.name} ${open.available ? "switched off" : "back on the till"}`)} /></div>
+      </Panel>} />
+  </div>;
+}
+
+export function RoomServiceOrders({ nav }: { nav: (s: Screen, label: string, param?: string) => void }) {
+  const [selected, setSelected] = useState<string>();
+  useShortcuts({ Escape: () => setSelected(undefined) });
+  const rows = [...openOrders(), ...closedOrders()].filter(o => o.room), open = rows.find(o => o.id === selected);
+  return <div>
+    <Head title="Room service" sub="Bills for guests in their rooms. Open one on the till to add items, send them to the kitchen and charge the room." actions={<BtnP label="New room service bill" onClick={() => nav("pos-terminal", "POS Terminal", "room")} />} />
+    <SplitView rows={rows} rowKey={o => o.id} rowLabel={o => `${o.id}, room ${o.room}`} selected={selected} onSelect={setSelected} empty="No room service bills yet."
+      columns={[{ label: "Bill", cell: o => <b>{o.id}</b> }, { label: "Room", cell: o => o.room }, { label: "Items", cell: o => o.lines.length },
+        { label: "Total", cell: o => naira(o.status === "Open" ? orderTotals(o.id).total : o.amount ?? 0) }, { label: "Status", cell: o => <span style={{ color: o.status === "Open" ? WARNING_INK : TEAL_INK }}>{o.status}</span> }]}
+      detail={open && <Panel title={`${open.id}, room ${open.room}`} sub={`Opened by ${open.openedBy}`}>{linesOf(open)}
+        <Pair k="Total" v={<b>{naira(open.status === "Open" ? orderTotals(open.id).total : open.amount ?? 0)}</b>} />
+        {open.status === "Open" && <div className="mt-4"><BtnP label="Open on the till" onClick={() => nav("pos-terminal", "POS Terminal", open.id)} /></div>}
+      </Panel>} />
+  </div>;
+}
+
+export function RoomChargesToday() {
+  const [selected, setSelected] = useState<string>();
+  useShortcuts({ Escape: () => setSelected(undefined) });
+  const rows = closedOrders().filter(o => o.status === "Charged to room"), open = rows.find(o => o.id === selected);
+  return <div>
+    <Head title="Room charges" sub="Bills charged to a guest's room. Each is one line on the guest's bill at the front desk." />
+    <SplitView rows={rows} rowKey={o => o.id} rowLabel={o => `${o.id}, ${o.guest}`} selected={selected} onSelect={setSelected} empty="Nothing charged to a room yet."
+      columns={[{ label: "Bill", cell: o => <b>{o.id}</b> }, { label: "Room", cell: o => STAYS.find(s => s.id === o.stayId)?.room ?? "Checked out" }, { label: "Guest", cell: o => o.guest },
+        { label: "Total", cell: o => naira(o.amount ?? 0) }, { label: "Charged by", cell: o => o.closedBy }]}
+      detail={open && <Panel title={open.id} sub={`${open.guest}, ${where(open)}`}>{linesOf(open)}<Pair k="Total with VAT" v={<b>{naira(open.amount ?? 0)}</b>} /></Panel>} />
+  </div>;
+}
+
+export function TakingsToday() {
+  const [method, setMethod] = useState<"All" | PayMethod | "Room">("All");
+  const [selected, setSelected] = useState<string>();
+  useShortcuts({ Escape: () => setSelected(undefined) });
+  const t = restaurantToday().takings, sum = t.Cash + t.Card + t.Transfer + t.Room;
+  const rows = closedOrders().filter(o => method === "All" || (method === "Room" ? o.status === "Charged to room" : o.method === method)), open = rows.find(o => o.id === selected);
+  return <div>
+    <Head title="Takings" sub="What the restaurant took, by how it was paid. Count the cash drawer against the cash figure." />
+    <div className="mb-4 grid grid-cols-5 gap-3">
+      {([["All", sum], ["Cash", t.Cash], ["Card", t.Card], ["Transfer", t.Transfer], ["Room", t.Room]] as const).map(([k, v]) =>
+        <button key={k} onClick={() => setMethod(k)} aria-pressed={method === k} className="rounded-xl border bg-white px-4 py-3 text-left" style={{ borderColor: method === k ? TEAL : BORDER, boxShadow: method === k ? `0 0 0 1px ${TEAL}` : undefined }}>
+          <span className="block text-[13px]" style={{ color: MUTED }}>{k === "All" ? "Everything" : k === "Room" ? "Charged to rooms" : k}</span><span className="text-lg font-semibold" style={{ color: TEXT }}>{naira(v)}</span></button>)}
+    </div>
+    <SplitView rows={rows} rowKey={o => o.id} rowLabel={o => o.id} selected={selected} onSelect={setSelected} empty="No bills closed this way yet."
+      columns={[{ label: "Bill", cell: o => <b>{o.id}</b> }, { label: "Where", cell: o => where(o) }, { label: "Paid by", cell: o => o.status === "Charged to room" ? `Room, ${o.guest}` : o.method },
+        { label: "Total", cell: o => naira(o.amount ?? 0) }, { label: "Closed by", cell: o => o.closedBy }]}
+      detail={open && <Panel title={open.id} sub={where(open)}>{linesOf(open)}<Pair k="Total with VAT" v={<b>{naira(open.amount ?? 0)}</b>} /></Panel>} />
   </div>;
 }
