@@ -12,6 +12,7 @@ import { BUSINESS_DATE } from "../constants";
 import { notify } from "./notify";
 import { now, workOrder, updateWorkOrder } from "./maintenance";
 import { leadsOf } from "./staff";
+import { canSetUp } from "./roster";
 
 // The store house is its own department over every department's store (decided 25 Nov): it runs the central store,
 // buys through procurement, and keeps every department store's catalogue. Each department store belongs to a department.
@@ -28,7 +29,7 @@ export const STORES = Object.keys(STORE_DEPT) as StoreName[];
 // keeps its name for the history but is no longer offered.
 export type Item = { sku: string; name: string; cat: string; shelf?: string; unit: string; avgCost: number; min: Partial<Record<StoreName, number>>; retired?: boolean };
 export type MoveKind = "Receive" | "Issue" | "Adjust" | "Transfer in" | "Transfer out";
-export type Movement = { id: string; at: Date; sku: string; store: StoreName; kind: MoveKind; qty: number; unitCost: number; balance: number; job?: string; by: string; reason?: string };
+export type Movement = { id: string; at: Date; sku: string; store: StoreName; kind: MoveKind; qty: number; unitCost: number; balance: number; job?: string; by: string; reason?: string; supplier?: string };
 export type Line = { sku: string; qty: number };
 
 const ITEMS: Item[] = [
@@ -190,12 +191,33 @@ const KEEPERS: Partial<Record<StoreName, string[]>> = {};
 export const storeHouseStaff = (by: string, role: string) => role === "MGT" || role === "STH";
 export const keepersOf = (store: StoreName) => KEEPERS[store] ?? [];
 export const canKeep = (by: string, role: string, store: StoreName) =>
-  storeHouseStaff(by, role) || (store !== "Store house" && (leadsOf(STORE_DEPT[store]).includes(by) || keepersOf(store).includes(by)));
+  storeHouseStaff(by, role) || (store !== "Store house" && (leadsOf(STORE_DEPT[store]).includes(by) || keepersOf(store).includes(by)))
+  || (store === "Maintenance store" && canSetUp(by, role));
 export const setKeepers = (by: string, role: string, store: StoreName, names: string[]): string | null => {
   if (!storeHouseStaff(by, role)) return "Only the store house names a store's keepers.";
   if (store === "Store house") return "The store house's own staff keep it.";
   KEEPERS[store] = [...new Set(names)]; return null;
 };
+// ── Who may move stock (PRD D3, D4, D6): keepers receive into their store and return from it; only the store house
+// sends stock out to a department. Each goes through the ledger primitives above.
+export const receiveInto = (by: string, role: string, store: StoreName, sku: string, qty: number, unitCost: number, supplier: string, note?: string): Movement | string => {
+  if (!canKeep(by, role, store)) return "Only this store's keepers receive into it";
+  if (!supplier.trim()) return "Name the supplier";
+  const m = receive(store, sku, qty, unitCost, by, note);
+  if (typeof m !== "string") m.supplier = supplier.trim();
+  return m;
+};
+export const returnToStoreHouse = (by: string, role: string, store: StoreName, sku: string, qty: number, note?: string): string | null => {
+  if (store === "Store house") return "The store house cannot return to itself";
+  if (!canKeep(by, role, store)) return "Only this store's keepers return from it";
+  return transfer(store, "Store house", sku, qty, by, note?.trim() || "Returned to the store house");
+};
+export const sendToDepartment = (by: string, role: string, to: StoreName, sku: string, qty: number, note?: string): string | null => {
+  if (!storeHouseStaff(by, role)) return "Only the store house issues stock";
+  if (to === "Store house") return "Choose a department store";
+  return transfer("Store house", to, sku, qty, by, note);
+};
+
 /** The stores a person works with: every store for the store house; otherwise the ones they keep. */
 export const storesFor = (by: string, role: string) => STORES.filter(s => canKeep(by, role, s));
 

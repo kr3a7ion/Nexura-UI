@@ -13,7 +13,10 @@ import { staffAll } from "./mock/staff";
 import { StoreItems } from "./SetupScreens";
 import { AskStoreHouseDialog } from "./RequisitionScreens";
 import { storesICanAskFor } from "./mock/requisitions";
-import { STORES, STORE_DEPT, canKeep, storeHouseStaff, keepersOf, setKeepers, items, item, onHand, held, available, ledger, receive, adjust, transfer, takeForJob, returnFromJob, takenFor, openCount, startCount, recordCount, countDifferences, postCount, cancelCount, type StoreName, type Line } from "./mock/stores";
+import { suppliers } from "./mock/purchasing";
+
+const OTHER = "__other";
+import { STORES, STORE_DEPT, canKeep, storeHouseStaff, keepersOf, setKeepers, items, item, onHand, held, available, ledger, receive, adjust, transfer, takeForJob, returnFromJob, takenFor, openCount, startCount, recordCount, countDifferences, postCount, cancelCount, type StoreName, type Line, receiveInto, returnToStoreHouse, sendToDepartment } from "./mock/stores";
 
 type Add = (t: Omit<Toast, "id">) => void;
 const td = "px-3 py-2.5 text-sm";
@@ -35,7 +38,7 @@ function StoreView({ add, staffName, role, stores = [...STORES] }: { add: Add; s
   const [, redraw] = useState(0);
   // Receiving and moving stock is for supervisors and up; technicians take items for a job from the job itself.
   const canAsk = store !== "Store house" && storesICanAskFor(staffName, role).includes(store);
-  const manager = canKeep(staffName, role, store) || (store === "Maintenance store" && canSetUp(staffName, role)), house = storeHouseStaff(staffName, role);
+  const manager = canKeep(staffName, role, store), house = storeHouseStaff(staffName, role);
   const done = (ok: string, r: unknown) => { if (typeof r === "string") { add({ type: "error", title: r }); return; } add({ type: "success", title: ok }); setDialog(null); redraw(n => n + 1); };
   const rows = items().filter(i => onHand(store, i.sku) || i.min[store] != null);
   const cats = [...new Set(rows.map(i => i.cat))].sort();
@@ -46,7 +49,7 @@ function StoreView({ add, staffName, role, stores = [...STORES] }: { add: Add; s
   return <div>
     <PageHeader title={stores.length > 1 ? "Stores" : store} sub="Laid out as the shelves are. A job takes items from the maintenance store; they leave the books only when a supervisor confirms them at verification."
       actions={(manager || canAsk) && <div className="flex flex-wrap gap-2">{canAsk && !count && <BtnO label="Ask the store house" onClick={() => setAsking([])} />}{manager && <>{count ? <><BtnO label="Cancel the count" onClick={() => { cancelCount(); redraw(n => n + 1); }} /><BtnP label="Post the count" onClick={posted} /></>
-        : <BtnO label="Start a stock count" onClick={() => { const r = startCount(store, staffName); if (typeof r === "string") add({ type: "error", title: r }); redraw(n => n + 1); }} />}{(house || store !== "Maintenance store") && <BtnO label={store === "Store house" ? "Send to a department" : "Return to the store house"} onClick={() => setDialog("transfer")} />}<BtnO label="Adjust a count" onClick={() => setDialog("adjust")} /><BtnP label="Receive stock" onClick={() => setDialog("receive")} /></>}</div>} />
+        : <BtnO label="Start a stock count" onClick={() => { const r = startCount(store, staffName); if (typeof r === "string") add({ type: "error", title: r }); redraw(n => n + 1); }} />}{(store === "Store house" ? house : store !== "Maintenance store") && <BtnO label={store === "Store house" ? "Send to a department" : "Return to the store house"} onClick={() => setDialog("transfer")} />}<BtnO label="Adjust a count" onClick={() => setDialog("adjust")} /><BtnP label="Receive stock" onClick={() => setDialog("receive")} /></>}</div>} />
     {stores.length > 1 && <div className="mb-6 max-w-xs"><Field label="Store" htmlFor="st-store"><select id="st-store" value={store} onChange={e => setStore(e.target.value as StoreName)} className={controlClass} style={controlStyle()}>
       {stores.map(s => <option key={s} value={s}>{s}{s === "Store house" ? "" : ` (${STORE_DEPT[s]})`}</option>)}</select></Field></div>}
     <div className="space-y-4">
@@ -71,7 +74,7 @@ function StoreView({ add, staffName, role, stores = [...STORES] }: { add: Add; s
       {house && <StoreItems key={store} add={add} store={store} />}
       <Card title="Movements" sub="Newest first. Each row carries the balance it left in the store.">
         {ledger(store).slice(0, 12).map(m => <div key={m.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm" style={{ borderTop: `1px solid ${BORDER}`, color: TEXT }}>
-          <span>{fmtWhen(m.at)}: {m.kind.toLowerCase()} {Math.abs(m.qty)} × {item(m.sku)?.name}{m.job ? ` for ${m.job}` : ""}{m.reason ? `. ${m.reason}` : ""}</span>
+          <span>{fmtWhen(m.at)}: {m.kind.toLowerCase()} {Math.abs(m.qty)} × {item(m.sku)?.name}{m.job ? ` for ${m.job}` : ""}{m.supplier ? ` from ${m.supplier}` : ""}{m.reason ? `. ${m.reason}` : ""}</span>
           <span style={{ color: MUTED }}>Left {m.balance}. {m.by}</span>
         </div>)}
       </Card>
@@ -79,24 +82,29 @@ function StoreView({ add, staffName, role, stores = [...STORES] }: { add: Add; s
 
     {asking && <AskStoreHouseDialog add={add} staffName={staffName} role={role} store={store} lines={asking} onClose={() => { setAsking(null); redraw(n => n + 1); }} />}
     {dialog === "receive" && <MoveDialog title="Receive stock" store={store} onClose={() => setDialog(null)} cost
-      onSave={(sku, qty, extra) => done("Stock received", receive(store, sku, qty, Number(extra.cost), staffName, extra.note))} />}
+      supplier onSave={(sku, qty, extra) => done("Stock received", receiveInto(staffName, role, store, sku, qty, Number(extra.cost), extra.supplier, extra.note))} />}
     {dialog === "adjust" && <MoveDialog title="Adjust a count" store={store} onClose={() => setDialog(null)} signed
       onSave={(sku, qty, extra) => done("Count adjusted", adjust(store, sku, qty, extra.note, staffName))} />}
     {dialog === "transfer" && <MoveDialog title={store === "Store house" ? "Send stock to a department" : "Return stock to the store house"} store={store} onClose={() => setDialog(null)}
       to={store === "Store house" ? STORES.filter(s => s !== "Store house") : ["Store house"]}
-      onSave={(sku, qty, extra) => done(`${qty} moved to ${extra.to}`, transfer(store, extra.to as StoreName, sku, qty, staffName, extra.note))} />}
+      onSave={(sku, qty, extra) => done(`${qty} moved to ${extra.to}`, store === "Store house" ? sendToDepartment(staffName, role, extra.to as StoreName, sku, qty, extra.note) : returnToStoreHouse(staffName, role, store, sku, qty, extra.note))} />}
   </div>;
 }
 
-function MoveDialog({ title, store, onClose, onSave, cost, signed, to }: { title: string; store: StoreName; onClose: () => void; onSave: (sku: string, qty: number, extra: { cost: string; note: string; to: string }) => void; cost?: boolean; signed?: boolean; to?: StoreName[] }) {
+function MoveDialog({ title, store, onClose, onSave, cost, signed, to, supplier }: { title: string; store: StoreName; onClose: () => void; onSave: (sku: string, qty: number, extra: { cost: string; note: string; to: string; supplier: string }) => void; cost?: boolean; signed?: boolean; supplier?: boolean; to?: StoreName[] }) {
   const kept = items().filter(i => store in i.min || onHand(store, i.sku) > 0), first = kept[0] ?? items()[0];
-  const [f, setF] = useState({ sku: first.sku, qty: "", cost: String(first.avgCost), note: "", to: to?.[0] ?? "" });
-  return <Dialog title={title} onClose={onClose} footer={<><BtnO label="Cancel" onClick={onClose} /><BtnP label={title} onClick={() => onSave(f.sku, Number(f.qty || NaN), f)} /></>}>
+  const [f, setF] = useState({ sku: first.sku, qty: "", cost: String(first.avgCost), note: "", to: to?.[0] ?? "", pick: suppliers()[0]?.name ?? OTHER, other: "" });
+  const save = () => onSave(f.sku, Number(f.qty || NaN), { ...f, supplier: f.pick === OTHER ? f.other : f.pick });
+  return <Dialog title={title} onClose={onClose} footer={<><BtnO label="Cancel" onClick={onClose} /><BtnP label={title} onClick={save} /></>}>
     {to && to.length > 1 && <Select id="mv-to" label="To" value={f.to} onChange={v => setF({ ...f, to: v })} options={to.map(s => [s, `${s} (${STORE_DEPT[s]})`] as [string, string])} />}
     <Select id="mv-item" label="Item" value={f.sku} onChange={v => setF({ ...f, sku: v, cost: String(item(v)!.avgCost) })} options={itemOptions(store).filter(([sku]) => kept.some(i => i.sku === sku))} />
     <div className="grid grid-cols-2 gap-4">{num("mv-qty", signed ? "Add or take off (use - to take off)" : "How many", f.qty, v => setF({ ...f, qty: v }))}
       {cost && num("mv-cost", "Each (₦)", f.cost, v => setF({ ...f, cost: v }))}</div>
-    <Field label={signed ? "Why" : cost ? "Delivery note or supplier" : "Note"} htmlFor="mv-note">
+    {supplier && <div className="grid grid-cols-2 gap-4">
+      <Select id="mv-supplier" label="Supplier" value={f.pick} onChange={v => setF({ ...f, pick: v })} options={[...suppliers().map(s => [s.name, s.name] as [string, string]), [OTHER, "Other supplier"]]} />
+      {f.pick === OTHER && <Field label="Supplier name" htmlFor="mv-other"><input id="mv-other" value={f.other} onChange={e => setF({ ...f, other: e.target.value })} className={controlClass} style={controlStyle()} /></Field>}
+    </div>}
+    <Field label={signed ? "Why" : cost ? "Delivery note" : "Note"} htmlFor="mv-note">
       <input id="mv-note" value={f.note} onChange={e => setF({ ...f, note: e.target.value })} className={controlClass} style={controlStyle()} /></Field>
   </Dialog>;
 }
