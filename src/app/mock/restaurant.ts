@@ -1,0 +1,195 @@
+// Restaurant & POS on the data (PRD E1). A bill is opened on a table or for room service; items are sent to the kitchen
+// as tickets; the bill closes by payment or by a charge to a guest's room, which lands on their folio as one line.
+// Voids above the desk limit and every comp wait for approval. Items sold as they are (drinks, bottled water) come off
+// their store when the bill closes, and an open bill holds them so two bills never promise the same bottle.
+import { MENU_ITEMS, TABLE_LAYOUT } from "../constants";
+import { STAYS, DESK_LIMIT, postCharge } from "./frontOffice";
+import { item, onHand, sellFromStore, setBillHolds, available, type StoreName } from "./stores";
+import { requestApproval, type Approval } from "./approvals";
+import { leadsOf } from "./staff";
+import { notify } from "./notify";
+import { now } from "./maintenance";
+
+export type MenuItem = { id: string; name: string; cat: string; price: number; available: boolean; stock?: { store: StoreName; sku: string; qty: number } };
+export type Table = { id: string; seats: number; x: number; y: number };
+export type LineState = "New" | "Sent" | "Ready" | "Served" | "Voided" | "Comped";
+export type OrderLine = { n: number; itemId: string; qty: number; note?: string; state: LineState; startedAt?: Date; reason?: string; pending?: Approval };
+export type PayMethod = "Cash" | "Card" | "Transfer";
+export type Order = {
+  id: string; table?: string; room?: string; covers: number; openedBy: string; at: Date; lines: OrderLine[];
+  status: "Open" | "Paid" | "Charged to room"; method?: PayMethod; stayId?: string; guest?: string; closedBy?: string; closedAt?: Date;
+  compBill?: { reason: string; approval: Approval; done: boolean };
+};
+
+const LINKS: Record<string, MenuItem["stock"]> = { "Bottled Water": { store: "Bar", sku: "MNB-001", qty: 1 } };
+const MENU: MenuItem[] = [
+  ...MENU_ITEMS.map(m => ({ id: `M${String(m.id).padStart(2, "0")}`, name: m.name, cat: m.cat, price: m.price, available: m.avail, stock: LINKS[m.name] })),
+  { id: "M13", name: "Lager beer", cat: "Drinks", price: 1800, available: true, stock: { store: "Bar", sku: "BAR-001", qty: 1 } },
+];
+const TABLES: Table[] = TABLE_LAYOUT.map(t => ({ id: t.id, seats: t.seats, x: t.col, y: t.row }));
+const ORDERS: Order[] = [];
+let seq = 0;
+
+export const menu = () => MENU;
+export const menuItem = (id: string) => MENU.find(m => m.id === id);
+export const tables = () => TABLES;
+export const order = (id: string) => ORDERS.find(o => o.id === id);
+export const openOrders = () => ORDERS.filter(o => o.status === "Open");
+export const closedOrders = () => ORDERS.filter(o => o.status !== "Open");
+export const where = (o: Order) => o.table ? `table ${o.table}` : `room service, room ${o.room}`;
+export const tableState = (id: string): "Free" | "Bill open" => openOrders().some(o => o.table === id) ? "Bill open" : "Free";
+export const orderOnTable = (id: string) => openOrders().find(o => o.table === id);
+
+// What open bills will take from each store when they close.
+setBillHolds((store, sku) => openOrders().reduce((n, o) => n + o.lines.reduce((m, l) => {
+  const s = menuItem(l.itemId)?.stock; return s && s.store === store && s.sku === sku ? m + l.qty * s.qty : m; }, 0), 0));
+
+const isLead = (by: string, role: string) => role === "MGT" || leadsOf("Restaurant").includes(by);
+
+export function setMenuItem(by: string, role: string, id: string, patch: Partial<Pick<MenuItem, "price" | "available">>): string | null {
+  if (!isLead(by, role)) return "Only the restaurant's supervisors and managers change the menu";
+  const m = menuItem(id); if (!m) return "There is no such item";
+  if (patch.price != null && !(Number.isInteger(patch.price) && patch.price > 0)) return "Set a price above zero";
+  Object.assign(m, patch); return null;
+}
+
+export function openOrder(by: string, at: { table: string; covers: number } | { room: string }): Order | string {
+  if ("table" in at) {
+    if (!TABLES.some(t => t.id === at.table)) return `There is no table ${at.table}`;
+    if (orderOnTable(at.table)) return `Table ${at.table} already has an open bill`;
+    if (!(Number.isInteger(at.covers) && at.covers > 0)) return "Enter how many guests";
+  } else if (!STAYS.some(s => s.room === at.room)) return `Nobody is staying in room ${at.room}`;
+  const o: Order = { id: `ORD-${String(++seq).padStart(4, "0")}`, ...("table" in at ? { table: at.table, covers: at.covers } : { room: at.room, covers: 1 }), openedBy: by, at: now(), lines: [], status: "Open" };
+  ORDERS.push(o); return o;
+}
+
+const openOne = (id: string): Order | string => { const o = order(id); if (!o) return "There is no such bill"; return o.status === "Open" ? o : "This bill is already closed"; };
+const lineOf = (o: Order, n: number) => o.lines.find(l => l.n === n);
+
+export function addLine(orderId: string, itemId: string, qty: number, by: string, note?: string): string | null {
+  const o = openOne(orderId); if (typeof o === "string") return o;
+  const m = menuItem(itemId); if (!m) return "Choose an item";
+  if (!m.available) return `${m.name} is not available`;
+  if (!(Number.isInteger(qty) && qty > 0)) return "Enter how many";
+  if (m.stock) { const free = available(m.stock.store, m.stock.sku); if (qty * m.stock.qty > free) return `Only ${Math.floor(free / m.stock.qty)} left in the ${m.stock.store}`; }
+  o.lines.push({ n: (o.lines.at(-1)?.n ?? 0) + 1, itemId, qty, note: note?.trim() || undefined, state: "New" });
+  return null;
+}
+
+export function removeLine(orderId: string, n: number, _by: string): string | null {
+  const o = openOne(orderId); if (typeof o === "string") return o;
+  const l = lineOf(o, n); if (!l) return "There is no such item on the bill";
+  if (l.state !== "New") return "This item is with the kitchen; void it instead";
+  o.lines.splice(o.lines.indexOf(l), 1); return null;
+}
+
+export function sendToKitchen(orderId: string, _by: string): string | null {
+  const o = openOne(orderId); if (typeof o === "string") return o;
+  const fresh = o.lines.filter(l => l.state === "New");
+  if (!fresh.length) return "Nothing new to send";
+  fresh.forEach(l => { l.state = "Sent"; }); return null;
+}
+
+export type Ticket = { orderId: string; where: string; line: OrderLine; item: MenuItem; at: Date };
+export const kitchenTickets = (): Ticket[] => ORDERS.flatMap(o => o.lines.filter(l => l.state === "Sent" || l.state === "Ready").map(l => ({ orderId: o.id, where: where(o), line: l, item: menuItem(l.itemId)!, at: o.at })));
+
+/** Kitchen board moves: New (sent, not started), Cooking (started), Ready, Served. */
+export function moveTicket(orderId: string, n: number, to: "New" | "Cooking" | "Ready" | "Served", by: string): string | null {
+  const o = order(orderId); const l = o && lineOf(o, n);
+  if (!o || !l || (l.state !== "Sent" && l.state !== "Ready")) return "This ticket is no longer in the kitchen";
+  if (to === "New") Object.assign(l, { state: "Sent", startedAt: undefined });
+  else if (to === "Cooking") Object.assign(l, { state: "Sent", startedAt: l.startedAt ?? now() });
+  else if (to === "Ready") { if (l.state !== "Ready") notify("order.ready", { title: `Ready for ${where(o)}`, body: `${l.qty} × ${menuItem(l.itemId)!.name}`, by }); l.state = "Ready"; }
+  else l.state = "Served";
+  return null;
+}
+
+const lineValue = (l: OrderLine) => Math.round(l.qty * menuItem(l.itemId)!.price * 1.075);
+const sentLine = (orderId: string, n: number, reason: string, why: string): { o: Order; l: OrderLine } | string => {
+  const o = openOne(orderId); if (typeof o === "string") return o;
+  const l = lineOf(o, n); if (!l) return "There is no such item on the bill";
+  if (l.state === "New") return "This item is not with the kitchen yet; remove it instead";
+  if (l.state === "Voided" || l.state === "Comped") return `This item is already ${l.state.toLowerCase()}`;
+  if (l.pending?.status === "Waiting") return "This item is already waiting for approval";
+  if (reason.trim().length < 3) return why;
+  return { o, l };
+};
+
+export function voidLine(orderId: string, n: number, by: string, reason: string): "Voided" | "Asked" | string {
+  const r = sentLine(orderId, n, reason, "Say why the item is voided"); if (typeof r === "string") return r;
+  const { o, l } = r, name = menuItem(l.itemId)!.name;
+  if (lineValue(l) <= DESK_LIMIT) { Object.assign(l, { state: "Voided", reason: reason.trim() }); return "Voided"; }
+  l.pending = requestApproval({ kind: "Void", dept: "Restaurant & POS", ref: `${o.id}/${n}`, title: `${l.qty} × ${name}, ${where(o)}`, detail: `₦${lineValue(l).toLocaleString()} off the bill`,
+    reason: reason.trim(), requestedBy: by, apply: () => { if (o.status !== "Open") return false; Object.assign(l, { state: "Voided", reason: reason.trim() }); return true; } });
+  return "Asked";
+}
+
+export function compLine(orderId: string, n: number, by: string, reason: string): "Asked" | string {
+  const r = sentLine(orderId, n, reason, "Say why it is given free"); if (typeof r === "string") return r;
+  const { o, l } = r, name = menuItem(l.itemId)!.name;
+  l.pending = requestApproval({ kind: "Comp", dept: "Restaurant & POS", ref: `${o.id}/${n}`, title: `${l.qty} × ${name} free, ${where(o)}`, detail: `₦${lineValue(l).toLocaleString()} given away`,
+    reason: reason.trim(), requestedBy: by, apply: () => { if (o.status !== "Open") return false; Object.assign(l, { state: "Comped", reason: reason.trim() }); return true; } });
+  return "Asked";
+}
+
+export function compBill(orderId: string, by: string, reason: string): "Asked" | string {
+  const o = openOne(orderId); if (typeof o === "string") return o;
+  if (o.compBill && o.compBill.approval.status !== "Declined") return o.compBill.done ? "This bill is already given free" : "This bill is already waiting for approval";
+  if (reason.trim().length < 3) return "Say why it is given free";
+  const c = { reason: reason.trim(), done: false } as NonNullable<Order["compBill"]>;
+  c.approval = requestApproval({ kind: "Comp", dept: "Restaurant & POS", ref: `${o.id}/bill`, title: `Whole bill free, ${where(o)}`, detail: `₦${orderTotals(o.id).total.toLocaleString()} given away`,
+    reason: c.reason, requestedBy: by, apply: () => { if (o.status !== "Open") return false; c.done = true; return true; } });
+  o.compBill = c; return "Asked";
+}
+
+export function orderTotals(orderId: string) {
+  const o = order(orderId); if (!o || o.compBill?.done) return { subtotal: 0, vat: 0, total: 0 };
+  const subtotal = o.lines.filter(l => l.state !== "Voided" && l.state !== "Comped").reduce((n, l) => n + l.qty * menuItem(l.itemId)!.price, 0);
+  const vat = Math.round(subtotal * 0.075);
+  return { subtotal, vat, total: subtotal + vat };
+}
+
+export const waitingApproval = (o: Order) => o.lines.some(l => l.pending?.status === "Waiting") || o.compBill?.approval.status === "Waiting";
+
+// Closing: nothing waiting, then the stock the bill held comes off its stores, then the bill is marked closed.
+const close = (o: Order, by: string, patch: Partial<Order>): string | null => {
+  const take = new Map<string, { store: StoreName; sku: string; qty: number }>();
+  for (const l of o.lines) { const s = menuItem(l.itemId)?.stock; if (!s) continue; const k = `${s.store}|${s.sku}`; const t = take.get(k) ?? { store: s.store, sku: s.sku, qty: 0 }; t.qty += l.qty * s.qty; take.set(k, t); }
+  // Check every store first, so a shortfall leaves the bill open and nothing sold.
+  for (const t of take.values()) if (t.qty > onHand(t.store, t.sku)) return `The ${t.store} has only ${onHand(t.store, t.sku)} ${item(t.sku)?.unit ?? ""} of ${item(t.sku)?.name ?? t.sku}; count the store`;
+  o.status = patch.status!; // releases the bill's holds before selling
+  for (const t of take.values()) sellFromStore(t.store, t.sku, t.qty, by, o.id);
+  Object.assign(o, patch, { closedBy: by, closedAt: now() });
+  return null;
+};
+
+export function payOrder(orderId: string, method: PayMethod, by: string): string | null {
+  const o = openOne(orderId); if (typeof o === "string") return o;
+  if (waitingApproval(o)) return "A comp on this bill is waiting for approval";
+  if (!o.lines.length) return "The bill is empty";
+  return close(o, by, { status: "Paid", method });
+}
+
+export function chargeToRoom(orderId: string, room: string, confirmGuest: string, by: string): string | null {
+  const o = openOne(orderId); if (typeof o === "string") return o;
+  if (waitingApproval(o)) return "A comp on this bill is waiting for approval";
+  if (!o.lines.length) return "The bill is empty";
+  const stay = STAYS.find(s => s.room === room.trim());
+  if (!stay) return `Nobody is staying in room ${room.trim()}`;
+  if (stay.guest.trim().toLowerCase() !== confirmGuest.trim().toLowerCase()) return `The name does not match the guest in room ${stay.room}`;
+  if (stay.creditLimit) return `Room ${stay.room} is over its credit limit; take payment instead`;
+  const { subtotal, total } = orderTotals(o.id);
+  const err = close(o, by, { status: "Charged to room", stayId: stay.id, guest: stay.guest });
+  if (err) return err;
+  if (subtotal > 0) postCharge(stay.id, "Restaurant", `${o.id}, ${o.table ? `table ${o.table}` : "room service"}`, subtotal, 1, by);
+  notify("restaurant.roomCharge", { title: `₦${total.toLocaleString()} charged to room ${stay.room}`, body: `${o.id} for ${stay.guest}, ${where(o)}.`, by });
+  return null;
+}
+
+// Demo: two tables seated with bills going.
+const seat = (table: string, covers: number, lines: [string, number][], sent: boolean) => {
+  const o = openOrder("Biodun Adeyemi", { table, covers }); if (typeof o === "string") return;
+  lines.forEach(([name, qty]) => addLine(o.id, MENU.find(m => m.name === name)!.id, qty, "Biodun Adeyemi"));
+  if (sent) sendToKitchen(o.id, "Biodun Adeyemi");
+};
+export const seedDemoBills = () => { seat("T03", 4, [["Jollof Rice + Chicken", 2], ["Chapman", 2]], true); seat("T07", 2, [["Grilled Fish", 1], ["Lager beer", 2]], false); };

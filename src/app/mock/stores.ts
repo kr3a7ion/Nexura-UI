@@ -67,7 +67,7 @@ const write = (m: Omit<Movement, "id" | "balance">) => {
   .forEach(([sku, qty]) => write({ at: at(-30, 9), sku, store: "Maintenance store", kind: "Receive", qty, unitCost: ITEMS.find(i => i.sku === sku)!.avgCost, by: "Yusuf Garba", reason: "Opening stock" }));
 ([["Store house", "STK-0080", 60], ["Store house", "CLN-001", 18], ["Store house", "AMN-001", 900], ["Store house", "AMN-002", 650], ["Store house", "MNB-001", 480],
   ["Store house", "FOS-002", 400], ["Housekeeping supplies", "CLN-001", 5], ["Housekeeping supplies", "AMN-001", 140], ["Housekeeping supplies", "AMN-002", 90],
-  ["Linen", "LIN-001", 120], ["Linen", "LIN-002", 150], ["Minibar", "MNB-001", 48], ["Bar", "BAR-001", 96], ["Kitchen", "KIT-001", 3], ["Kitchen", "KIT-002", 2],
+  ["Linen", "LIN-001", 120], ["Linen", "LIN-002", 150], ["Minibar", "MNB-001", 48], ["Bar", "MNB-001", 120], ["Bar", "BAR-001", 96], ["Kitchen", "KIT-001", 3], ["Kitchen", "KIT-002", 2],
   ["Laundry", "LAU-001", 3], ["Front Office supplies", "FOS-001", 6], ["Front Office supplies", "FOS-002", 35]] as const)
   .forEach(([store, sku, qty]) => write({ at: at(-30, 9), sku, store, kind: "Receive", qty, unitCost: ITEMS.find(i => i.sku === sku)!.avgCost, by: "Halima Bako", reason: "Opening stock" }));
 write({ at: at(-2, 12), sku: "STK-0063", store: "Maintenance store", kind: "Issue", qty: -2, unitCost: 1800, job: "WO-0087", by: "Emeka Obi" });
@@ -83,7 +83,10 @@ export const ledger = (store?: StoreName) => (store ? LEDGER.filter(m => m.store
 export function onHand(store: StoreName, sku: string) { for (let i = LEDGER.length - 1; i >= 0; i--) if (LEDGER[i].store === store && LEDGER[i].sku === sku) return LEDGER[i].balance; return 0; }
 export const held = (sku: string) => Object.values(HELD).reduce((n, h) => n + (h[sku] ?? 0), 0);
 /** What a store can still give out: the maintenance store's shelf less what jobs already hold. */
-export const available = (store: StoreName, sku: string) => onHand(store, sku) - (store === "Maintenance store" ? held(sku) : 0);
+// Open restaurant bills hold what they will sell, so two bills never promise the same bottle. Registered by restaurant.ts.
+let billHolds: (store: StoreName, sku: string) => number = () => 0;
+export const setBillHolds = (fn: typeof billHolds) => { billHolds = fn; };
+export const available = (store: StoreName, sku: string) => onHand(store, sku) - (store === "Maintenance store" ? held(sku) : 0) - billHolds(store, sku);
 export const takenFor = (job: string): Line[] => Object.entries(HELD[job] ?? {}).filter(([, q]) => q > 0).map(([sku, qty]) => ({ sku, qty }));
 export const claimFor = (job: string) => CLAIM[job];
 export const lowStock = () => STORES.flatMap(store => ITEMS.filter(i => i.min[store] != null && available(store, i.sku) <= i.min[store]!).map(i => ({ store, item: i, left: available(store, i.sku) })));
@@ -107,6 +110,14 @@ export const adjust = (store: StoreName, sku: string, qty: number, reason: strin
   if (reason.trim().length < 5) return "Say why the count is being changed.";
   if (qty < 0 && -qty > available(store, sku)) return `Only ${available(store, sku)} ${it.unit} can come off: the rest is on the shelf for jobs or not there.`;
   return write({ at: now(), sku, store, kind: "Adjust", qty, unitCost: it.avgCost, by, reason: reason.trim() });
+};
+
+/** A sale from a store (a closed restaurant bill), at average cost. Its holds are released by the caller first. */
+export const sellFromStore = (store: StoreName, sku: string, qty: number, by: string, ref: string): Movement | string => {
+  const it = item(sku); if (!it) return "Choose an item.";
+  if (!whole(qty)) return "Enter how many were sold.";
+  if (qty > onHand(store, sku)) return `${store} has only ${onHand(store, sku)} ${it.unit}.`;
+  return write({ at: now(), sku, store, kind: "Issue", qty: -qty, unitCost: it.avgCost, by, reason: ref });
 };
 
 /** Out of one store and into the other in one step, at average cost: two rows, no money changes hands. */
