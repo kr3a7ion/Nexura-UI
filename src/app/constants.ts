@@ -18,7 +18,7 @@ export type Screen =
   | "hk-board" | "hk-tasks" | "hk-schedule" | "hk-inspection" | "lost-found" | "linen-supplies" | "dnd-log"
   | "work-orders" | "fault-reports" | "mx-roster" | "mx-handover" | "mx-permits" | "mx-safety" | "mx-stores" | "inv-stores" | "store-requests" | "my-store-requests" | "city-ledger" | "mx-setup" | "asset-register" | "preventive-schedule" | "vendor-contacts" | "work-order-detail"
   | "pos-terminal" | "kitchen-display" | "table-management" | "menu-management" | "dining-reservations" | "room-service" | "room-charges" | "cash-drawer"
-  | "internal-chat" | "guest-messaging" | "announcements" | "shift-handover"
+  | "internal-chat" | "inbox" | "guest-messaging" | "announcements" | "shift-handover"
   | "night-audit" | "tax-config" | "refund-processing" | "folio-void"
   | "finance-folio" | "invoices" | "credit-notes" | "daily-summary" | "accounts-payable" | "revenue-reports" | "accounting-export"
   | "stock-dashboard" | "products" | "suppliers" | "stock-transactions" | "purchase-orders"
@@ -214,30 +214,6 @@ export const STOCK = [
   { name: "Bottled Water (50cl)", cat: "F&B", current: 240, par: 500, reorder: 150, unit: "bottles", cost: 100, status: "Low" },
   { name: "Cooking Gas (12kg)", cat: "Kitchen", current: 3, par: 10, reorder: 4, unit: "cylinders", cost: 12000, status: "Critical" },
 ];
-export const CHAT_MSGS: Record<string, Array<{ from: string; av: string; msg: string; time: string; mine: boolean }>> = {
-  "All Staff": [
-    { from: "Grace Mensah", av: "GM", msg: "🚨 Fire drill scheduled 10:30–10:45. All staff to posts.", time: "09:00", mine: true },
-    { from: "John Abubakar", av: "JA", msg: "Front desk acknowledged.", time: "09:01", mine: false },
-    { from: "Amaka Osei", av: "AO", msg: "Housekeeping acknowledged.", time: "09:02", mine: false },
-  ],
-  "Reception": [
-    { from: "John Abubakar", av: "JA", msg: "Room 304 guest requesting late checkout — 14:00. Approved?", time: "09:15", mine: false },
-    { from: "Grace Mensah", av: "GM", msg: "Approved. Note on folio and inform housekeeping.", time: "09:17", mine: true },
-    { from: "John Abubakar", av: "JA", msg: "Done. VIP suite 501 prepped and ready.", time: "09:20", mine: false },
-    { from: "Grace Mensah", av: "GM", msg: "Great. Champagne chilled before 13:30 please.", time: "09:22", mine: true },
-  ],
-  "Housekeeping": [
-    { from: "Amaka Osei", av: "AO", msg: "Room 103 done. Ready for inspection.", time: "08:45", mine: false },
-    { from: "Grace Mensah", av: "GM", msg: "Sending supervisor now.", time: "08:46", mine: true },
-    { from: "Ngozi Ike", av: "NI", msg: "Room 202 guest has DND — skipping for now.", time: "09:00", mine: false },
-  ],
-  "Maintenance": [
-    { from: "Emeka Obi", av: "EO", msg: "AC in Room 316 not cooling. Checking now.", time: "08:30", mine: false },
-    { from: "Grace Mensah", av: "GM", msg: "How long? Guest checks out at 12.", time: "08:32", mine: true },
-    { from: "Emeka Obi", av: "EO", msg: "Compressor issue. 2–3 hours minimum.", time: "08:35", mine: false },
-    { from: "Grace Mensah", av: "GM", msg: "Offer guest a room move. Front desk will handle.", time: "08:37", mine: true },
-  ],
-};
 export const ACCESS_CREDS = [
   { room: "101", guest: "Adaeze Okonkwo", cards: [{ serial: "XXXX-1A2B", issued: "22 Jun 14:03", by: "John A." }], pin: { hint: "74**12", issued: "22 Jun 14:05", by: "John A." }, validTo: "25 Jun 11:00", status: "Active" },
   { room: "202", guest: "Emmanuel Adeyemi", cards: [{ serial: "XXXX-3C4D", issued: "23 Jun 14:10", by: "John A." }, { serial: "XXXX-5E6F", issued: "23 Jun 14:12", by: "John A." }], pin: null, validTo: "26 Jun 11:00", status: "Active" },

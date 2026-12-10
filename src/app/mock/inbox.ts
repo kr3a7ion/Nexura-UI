@@ -1,7 +1,7 @@
 // One inbox per person (PRD E4): the bell's notices and chat messages together. The bell's number is inboxUnread,
 // so it always matches the inbox.
 import type { Role } from "../constants";
-import { LEVEL_ORDER, isRead, markRead, noticesFor, type Notice } from "./notify";
+import { LEVEL_ORDER, isRead, markAllRead, markRead, noticesFor, type Notice } from "./notify";
 import { counts, isUnread, markThreadRead, messagesFor, threadOf, threadTitle, type Message, type Thread } from "./messages";
 
 export type InboxItem =
@@ -22,6 +22,8 @@ export const inboxFor = (name: string, role: Role): InboxItem[] => {
 /** Unread notices (Low ones are listed, never counted) plus unread messages that count for this person. */
 export const inboxUnread = (name: string, role: Role) =>
   inboxFor(name, role).filter(i => i.unread && !(i.kind === "notice" && i.notice.level === "Low")).length;
+
+export const markAllInboxRead = (name: string, role: Role) => { markAllRead(name, role); inboxFor(name, role).forEach(i => { if (i.kind === "message" && i.unread) markThreadRead(i.thread.id, name); }); };
 
 /** Opening a message reads its whole thread, as in any chat. */
 export const markItemRead = (item: InboxItem, name: string) =>
