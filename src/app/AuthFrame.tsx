@@ -52,11 +52,11 @@ export function AuthChrome({ kind, label, children, status }: { kind: LoginKind;
   );
 }
 
-/** A form at the top left of the frame: a short heading, one line under it, then the fields. */
-export function AuthFrame({ kind, title, sub, children, status, label }: { kind: LoginKind; title: string; sub: string; children: ReactNode; status?: ReactNode; label?: string }) {
+/** A form at the top of the frame, on the left (or the right for sign-in): a short heading, one line under it, then the fields. */
+export function AuthFrame({ kind, title, sub, children, status, label, align = "left" }: { kind: LoginKind; title: string; sub: string; children: ReactNode; status?: ReactNode; label?: string; align?: "left" | "right" }) {
   return (
     <AuthChrome kind={kind} status={status} label={label}>
-      <div className="w-full max-w-[440px] px-6 pb-10 pt-6 sm:ml-14 sm:px-0 sm:pt-9">
+      <div className={`w-full max-w-[440px] px-6 pb-10 pt-6 sm:px-0 sm:pt-9 ${align === "right" ? "sm:ml-auto sm:mr-14" : "sm:ml-14"}`}>
         <h1 className="m-0 text-[30px] font-bold leading-tight" style={{ fontFamily: display, letterSpacing: "-0.02em", color: TEXT }}>{title}</h1>
         <p className="mt-2 text-sm leading-relaxed" style={{ color: NEXURA_INK }}>{sub}</p>
         <div className="mt-6">{children}</div>

@@ -4,8 +4,8 @@ import { AuthFrame, NEXURA_DEEP, greeting } from "./AuthFrame";
 import { type LoginAccount, type LoginKind } from "./mock/staffLogin";
 import { changePassword, lockedUntil, signIn, triesLeft } from "./mock/accounts";
 
-function AuthLayout({ kind, title, sub, children, extra }: { kind: LoginKind; title: string; sub: string; children: ReactNode; extra?: ReactNode }) {
-  return <AuthFrame kind={kind} title={title} sub={sub} status={extra}>{children}</AuthFrame>;
+function AuthLayout({ kind, title, sub, children, extra, align }: { kind: LoginKind; title: string; sub: string; children: ReactNode; extra?: ReactNode; align?: "left" | "right" }) {
+  return <AuthFrame kind={kind} title={title} sub={sub} status={extra} align={align}>{children}</AuthFrame>;
 }
 
 function PasswordField({ id, label, value, onChange, invalid, autoFocus, autoComplete = "current-password" }: { id: string; label: string; value: string; onChange: (value: string) => void; invalid?: boolean; autoFocus?: boolean; autoComplete?: string }) {
@@ -58,7 +58,7 @@ export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (acco
   };
 
   return (
-    <AuthLayout kind={kind} title={kind === "staff" ? `${greeting()}. Sign in.` : "Owner sign-in"} sub={kind === "staff" ? "Use the username and password your manager gave you." : "For hotel owners and Nexura platform admins."}>
+    <AuthLayout kind={kind} align="right" title={kind === "staff" ? `${greeting()}. Sign in.` : "Owner sign-in"} sub={kind === "staff" ? "Use the username and password your manager gave you." : "For hotel owners and Nexura platform admins."}>
       <form onSubmit={submit} noValidate className="space-y-[18px]">
         <div className="grid gap-3 sm:grid-cols-2">
         <div>
