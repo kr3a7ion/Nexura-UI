@@ -139,7 +139,7 @@ export function StaffScreen({ add, staffName, role }: Props) {
         initial={{ name: sel.name, jobTitle: sel.role, dept: sel.dept, phone: sel.phone, email: sel.email, empType: sel.empType, hireDate: sel.hireDate, shift: sel.shift }} onClose={() => setDialog(undefined)}
         onSave={v => { if (done(updateStaff(by, sel.id, { role: v.jobTitle, dept: v.dept, phone: v.phone, email: v.email, empType: v.empType, shift: v.shift }), `${sel.name}'s record saved`)) setDialog(undefined); }} />}
       {dialog === "left" && sel && <LeftDialog name={sel.name} hasSignIn={!!accountOf(sel.name)} onClose={() => setDialog(undefined)}
-        onSave={(date, reason) => { if (done(markLeft(by, sel.name, { date, reason }), `${sel.name} marked as left. Their sign-in is closed.`)) { setDialog(undefined); setPicked(undefined); } }} />}
+        onSave={(date, reason) => { if (done(markLeft(by, sel.name, { date, reason }), `${sel.name} marked as left.${accountOf(sel.name) ? " Their sign-in is closed." : ""}`)) { setDialog(undefined); setPicked(undefined); } }} />}
     </div>
   );
 }

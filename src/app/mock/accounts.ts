@@ -1,5 +1,5 @@
 import { LOGIN_ACCOUNTS, type LoginAccount, type LoginKind } from "./staffLogin";
-import { clearStaff, hireStaff, staffRecord } from "./staff";
+import { clearStaff, hireStaff, isHrOrManager, staffRecord } from "./staff";
 
 // Sign-in rules. shortcut: accounts live in browser memory; the hotel server checks them (hashed) once sign-in is wired.
 const MAX_ATTEMPTS = 5;
@@ -50,9 +50,8 @@ export function changePassword(username: string, current: string, next: string):
   return null;
 }
 
-// "Closed" comes with HR's "mark as left" (PRD E3).
-export const accountStatus = (username: string): "Waiting for first sign-in" | "Active" =>
-  find(username)?.mustChange ? "Waiting for first sign-in" : "Active";
+export const accountStatus = (username: string): "Waiting for first sign-in" | "Active" | "Closed" =>
+  find(username)?.closed ? "Closed" : find(username)?.mustChange ? "Waiting for first sign-in" : "Active";
 
 const temporaryPassword = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(10));
@@ -81,7 +80,7 @@ export const isManagerLogin = (username: string, password: string) => {
 };
 
 export function createAccount(by: { name: string; role: string }, input: { name: string; username: string; role: string }): { reason: string } | { username: string; temporaryPassword: string } {
-  const allowed = by.role === "MGT" || by.role === "IT" || staffRecord(by.name)?.dept === "HR";
+  const allowed = staffRecord(by.name)?.status !== "Left" && (by.role === "MGT" || by.role === "IT" || staffRecord(by.name)?.dept === "HR");
   if (!allowed) return { reason: "Only HR, IT or a manager can create accounts" };
   const username = norm(input.username);
   if (!input.name.trim() || !username) return { reason: "Enter a name and username" };
@@ -101,14 +100,13 @@ export const accountOf = (name: string) => ACCOUNTS.find(a => a.name === name &&
 const openManagers = () => ACCOUNTS.filter(a => a.kind === "staff" && a.role === "MGT" && !a.closed);
 /** Would closing or moving this account leave the hotel with no manager? */
 export const isLastManager = (username: string) => { const m = openManagers(); return m.length === 1 && m[0].username === norm(username); };
-const canManagePeople = (by: { name: string; role: string }) => by.role === "MGT" || staffRecord(by.name)?.dept === "HR";
 
 /** Stops an account signing in (HR marked the person as left). */
 export const closeAccount = (username: string) => { const a = find(username); if (a) a.closed = true; };
 
 /** HR or a manager moves someone to another sign-in role. It takes effect at their next sign-in. */
 export function setAccountRole(by: { name: string; role: string }, username: string, role: string): string | null {
-  if (!canManagePeople(by)) return "Only HR or a manager can change roles.";
+  if (!isHrOrManager(by) || accountOf(by.name)?.closed) return "Only HR or a manager can change roles.";
   const a = find(username);
   if (!a || a.kind !== "staff") return "There is no staff account with that username.";
   if (a.name === by.name) return "Nobody changes their own role.";
@@ -118,6 +116,10 @@ export function setAccountRole(by: { name: string; role: string }, username: str
   if ([role, a.role].some(r => r === "MGT" || r === "IT") && by.role !== "MGT") return "Only a manager can give the manager or IT role.";
   if (role !== "MGT" && isLastManager(a.username)) return "The hotel needs at least one manager account.";
   Object.assign(a, { role, roleName: next[0] });
+  // The staff record follows the role, as when the account was made: their department, and level when it moves.
+  const r = staffRecord(a.name);
+  if (r && r.dept !== next[1]) Object.assign(r, { dept: next[1], level: role === "MGT" ? "Manager" : "Staff" });
+  else if (r && role === "MGT") r.level = "Manager";
   return null;
 }
 

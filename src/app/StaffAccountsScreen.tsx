@@ -7,7 +7,7 @@ import { Card, Field, Dialog, Segmented, controlClass, controlStyle } from "./ui
 import { accountsAll, accountStatus, createAccount } from "./mock/accounts";
 
 const ROLES = [["MGT", "Hotel manager"], ["FD", "Front desk"], ["RSV", "Reservations"], ["HK", "Housekeeping"], ["MX", "Maintenance"], ["RT", "Restaurant"], ["FIN", "Finance"], ["STH", "Store house"], ["SEC", "Security"], ["IT", "IT"], ["FLT", "Fleet"], ["DRV", "Driver"]] as const;
-const FILTERS = ["All", "Waiting for first sign-in", "Active"] as const;
+const FILTERS = ["All", "Waiting for first sign-in", "Active", "Closed"] as const;
 const td = "px-3 py-2.5 text-sm";
 
 /** HR, IT and managers register staff: each account starts with a temporary password the person replaces at first sign-in. */

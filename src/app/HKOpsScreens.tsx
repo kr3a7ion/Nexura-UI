@@ -33,7 +33,7 @@ import {
   DINING_RES, ANNOUNCE_DATA, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA,
 stampNow, ORANGE_INK, TEAL_INK, WARNING_INK, fmtDate, BUSINESS_DATE } from "./constants";
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
-import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, hkAttendants, attendantsToday, assignRoom } from "./mock/housekeeping";
+import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, hkAttendants, attendantsToday, assignRoom, whyNotAssign } from "./mock/housekeeping";
 import { STAYS } from "./mock/frontOffice";
 import { ReportFaultDialog } from "./FaultScreens";
 // HK-04 Inspection Log
@@ -284,7 +284,8 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
   const ROOMS = board.map(r => r.id);
   const SHIFTS = ["Morning (07:00–15:00)", "Evening (15:00–23:00)", "Night (23:00–07:00)"];
   const [shift, setShift] = useState(SHIFTS[0]);
-  const [assignments, setAssignments] = useState<Record<string, string>>(Object.fromEntries(board.map(r => [r.id, r.attendant ?? ""])));
+  // A room held by someone who is not in shows as free here, so it can be given to someone who is.
+  const [assignments, setAssignments] = useState<Record<string, string>>(Object.fromEntries(board.map(r => [r.id, r.attendant && ATTENDANTS.includes(r.attendant) ? r.attendant : ""])));
 
   const [published, setPublished] = useState(false);
   const toggleAssign = (room: string, att: string) => {
@@ -292,6 +293,7 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
     setPublished(false);
   };
   const autoBalance = () => {
+    if (!ATTENDANTS.length) { add({ type: "error", title: "No attendants are in yet", body: "Clock them in on HR's Attendance first." }); return; }
     const newAss: Record<string, string> = {};
     ROOMS.forEach((r, i) => { newAss[r] = ATTENDANTS[i % ATTENDANTS.length]; });
     setAssignments(newAss);
@@ -302,7 +304,7 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
   const MAX_LOAD = 6;
   return (
     <div>
-      <PageHeader title="Housekeeping Schedule" sub="Who cleans which room this shift. Changes reach the board and My Tasks when you publish." actions={<><BtnO label="Balance workload" icon={RefreshCw} onClick={autoBalance} /><BtnP label={published ? "Published" : "Publish schedule"} icon={published ? CheckCircle2 : Send} onClick={() => { const refused = Object.entries(assignments).map(([id, who]) => assignRoom(id, who || null)).filter(Boolean); if (refused.length) { add({ type: "error", title: refused[0]!, body: refused.length > 1 ? `${refused.length - 1} more room${refused.length === 2 ? "" : "s"} not given.` : undefined }); return; } setPublished(true); add({ type: "success", title: "Schedule published", body: "Field devices notified" }); }} /></>} />
+      <PageHeader title="Housekeeping Schedule" sub="Who cleans which room this shift. Changes reach the board and My Tasks when you publish." actions={<><BtnO label="Balance workload" icon={RefreshCw} onClick={autoBalance} /><BtnP label={published ? "Published" : "Publish schedule"} icon={published ? CheckCircle2 : Send} onClick={() => { const refused = Object.values(assignments).map(who => whyNotAssign(who || null)).filter(Boolean); if (refused.length) { add({ type: "error", title: refused[0]!, body: "Nothing was published. Give those rooms to someone who is in." }); return; } Object.entries(assignments).forEach(([id, who]) => assignRoom(id, who || null)); setPublished(true); add({ type: "success", title: "Schedule published", body: "Field devices notified" }); }} /></>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Rooms scheduled" value={String(ROOMS.filter(r=>assignments[r]).length)} sub={`of ${ROOMS.length} total`} icon={CalendarDays} accent={PRIMARY} />
         <StatCard label="Unassigned" value={String(ROOMS.filter(r=>!assignments[r]).length)} sub="Need assignment" icon={AlertTriangle} accent={WARNING} />

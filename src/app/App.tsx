@@ -71,9 +71,10 @@ import { checkStaffKeys } from "./mock/staffKeys";
 import { reportIncident } from "./mock/safety";
 import { subscribe, getVersion, setCurrentUser, noticesFor, unreadCount, isRead, markRead, markAllRead, type Notice, type Level } from "./mock/notify";
 import {
-  departmentsForRole,
+  departmentsForRole, roleReaches,
   type Department, type DepartmentId,
 } from "./suite/departments";
+import { accountOf } from "./mock/accounts";
 import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
 } from "./components/ui/command";
@@ -100,7 +101,7 @@ import {
   InvoiceReceipts, AccountsPayable, RevenueReports, TaxConfiguration, AccountingExport, CreditNotes,
   ComplaintManagement, ComplaintDashboard,
   StockDashboard, StockTransactions,
-  StaffProfileDetail, RolesPermissions,
+  RolesPermissions,
   ShiftScheduler, PayrollSummary, LeaveManagement,
   BranchOverview, BranchComparison, CentralSyncStatus, PrintSettings,
   OccupancyReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports,
@@ -131,6 +132,7 @@ type NavFn = (s: string, label: string, param?: string) => void;
 function Router({ screen, add, role, nav, staffName, navParam }: { screen: Screen; add: (t: Omit<Toast, "id">) => void; role: Role; nav: NavFn; staffName: string; navParam: string }) {
   // A department's manager or HR can close screens for a person (Department Team).
   if (!canOpen(staffName, role, screen)) return <NoAccess what="This screen" who="people your department's manager has given it to" />;
+  if (!roleReaches(role, screen)) return <NoAccess what="This screen" who="the departments that use it" />;
   if ((screen as string) === "dept-front-office") return <FrontOfficeHome nav={nav} role={role} staffName={staffName} />;
   if ((screen as string) === "dept-access-security") return <AccessSecurityHome nav={nav} />;
   if ((screen as string) === "dept-housekeeping") return <HousekeepingHome nav={nav} />;
@@ -237,7 +239,6 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "purchase-orders") return <PurchaseOrdersScreen add={add} staffName={staffName} role={role} />;
   // HR
   if (screen === "staff-directory") return <StaffScreen add={add} staffName={staffName} role={role} />;
-  if (screen === "staff-profile") return <StaffProfileDetail add={add} />;
   if (screen === "roles-permissions") return <RolesPermissions add={add} />;
   if (screen === "attendance") return <AttendanceTimeline add={add} staffName={staffName} role={role} />;
   if (screen === "leave-management") return <LeaveManagement add={add} staffName={staffName} />;
@@ -535,7 +536,8 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   useEffect(() => setCurrentUser(staffName, role), [staffName, role]);
   // Late jobs chase themselves: check every minute on the demo clock.
   // Planned jobs coming due are raised on the same check, as FacilityFlow's host sweep does.
-  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
+  // Marked as left while signed in: the session ends at the next minute's check.
+  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
   const notices = noticesFor(staffName, role);
   const unread = unreadCount(staffName, role);
   const urgentOpen = notices.filter(n => n.level === "Urgent" && !isRead(n, staffName));

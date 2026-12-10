@@ -37,7 +37,7 @@ const STAFF: StaffRecord[] = [
 ];export const staffAll = () => STAFF;
 /** A person who gets a sign-in also gets an HR record, so they count as at work. HR fills in the rest. */
 export const hireStaff = (p: { name: string; role: string; dept: string; level?: Level }) => {
-  if (STAFF.some(s => s.name === p.name)) return;
+  if (STAFF.some(s => s.name.toLowerCase() === p.name.toLowerCase())) return;
   const n = STAFF.reduce((m, s) => Math.max(m, Number(s.id.slice(4)) || 0), 0) + 1;
   STAFF.push({ id: `EMP-${String(n).padStart(3, "0")}`, ...p, phone: "", email: "", empType: "Full-time", hireDate: "", status: "Active", shift: "" });
 };
@@ -84,7 +84,9 @@ export const setLevel = (by: string, byRole: string, target: string, level: Leve
 
 // HR keeps the records (PRD E3). Leaving is not an edit: it closes sign-in and keys, so it goes through markLeft (mock/hr.ts).
 type By = { name: string; role: string };
-const canManagePeople = (by: By) => by.role === "MGT" || staffRecord(by.name)?.dept === "HR";
+/** Someone still on staff (not left) and acting as HR or a hotel manager. */
+export const isHrOrManager = (by: By) => staffRecord(by.name)?.status !== "Left" && (by.role === "MGT" || staffRecord(by.name)?.dept === "HR");
+const canManagePeople = isHrOrManager;
 const PHONE = /^0[789][01]\d[\s-]?\d{3}[\s-]?\d{4}$/;
 export type NewStaff = { name: string; jobTitle: string; dept: string; phone: string; email?: string; empType: string; hireDate: string; shift: string };
 const whyNotRecord = (r: Partial<NewStaff>): string | null => {
@@ -114,7 +116,12 @@ export const addStaff = (by: By, r: NewStaff): StaffRecord | string => {
 export const updateStaff = (by: By, id: string, patch: Partial<Pick<StaffRecord, "role" | "dept" | "phone" | "email" | "empType" | "shift" | "status">>): string | null => {
   const t = STAFF.find(s => s.id === id); if (!t) return "That person is not on the staff list.";
   if (patch.status === "Left") return "Use Mark as left.";
+  if (staffRecord(by.name)?.status === "Left") return "You are no longer on the staff list.";
   const why = whyNotManage(by.name, by.role, t.name); if (why) return why;
+  if (patch.dept !== undefined && patch.dept.trim() !== t.dept) {
+    if (!isHrOrManager(by)) return "Only HR or a hotel manager moves someone to another department.";
+    if ([patch.dept.trim(), t.dept].includes("HR") && by.role !== "MGT") return "Only a hotel manager moves someone into or out of HR.";
+  }
   const bad = whyNotRecord({ jobTitle: patch.role, dept: patch.dept, phone: patch.phone, email: patch.email }); if (bad) return bad;
   Object.assign(t, Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])));
   return null;

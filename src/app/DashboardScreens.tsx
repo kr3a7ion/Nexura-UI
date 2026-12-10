@@ -1,5 +1,6 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
+import { attendantsToday, roomsFor } from "./mock/housekeeping";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
   LayoutDashboard, CalendarDays, KeyRound, BedDouble, Wrench,
@@ -582,11 +583,8 @@ export function DashboardRole({ role, nav }: { role: Role; nav?: (s: string, lab
           </div>
         </RoleCard>
         <RoleCard title="My Attendants">
-          {[
-            { name: "Fatima Musa", rooms: 14, done: 9, status: "Active" },
-            { name: "Amaka Osei", rooms: 13, done: 7, status: "Active" },
-            { name: "Ngozi Ike", rooms: 13, done: 5, status: "On break" },
-          ].map(a => (
+          {/* Attendants HR shows as in today, with the rooms on the board. */}
+          {attendantsToday().map(name => { const mine = roomsFor(name); return { name, rooms: mine.length || 1, done: mine.filter(r => r.hkSt === "Clean" || r.hkSt === "Inspected").length, status: "Active" }; }).map(a => (
             <div key={a.name} className="flex items-center gap-4 px-5 py-3.5 border-b" style={{ borderColor: BORDER }}>
               <Av gender="F" size={32} />
               <div className="flex-1 min-w-0">
