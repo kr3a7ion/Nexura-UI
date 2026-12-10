@@ -132,7 +132,7 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "communications", name: "Communications", icon: Chat, accent: "#2563EB",
     // Guest messaging, Complaints and Front Office's handover stay off the menu until they run on the data (plan, decision 1).
-    roles: ["MGT", "FD", "HK", "MX", "FIN", "RT", "RSV", "IT", "DRV", "FLT"], home: "dept-communications", flow: [],
+    roles: ["MGT", "FD", "HK", "MX", "FIN", "RT", "RSV", "IT", "DRV", "FLT", "SEC", "STH"], home: "dept-communications", flow: [],
     screens: [group("Talk", [["Inbox", "inbox"], ["Announcements", "announcements"], ["Store requests", "my-store-requests"]])],
   },
   {
@@ -173,9 +173,16 @@ const isOn = (d: Department) => !chosen || chosen.has(d.id);
 /** Screens on the account menu that anyone may open, though a department lists them too. */
 const ANYONE = new Set(["my-store-requests", "department-levels", "vehicle-requests", "my-preferences"]);
 /** Can this role reach the screen through one of its departments? A screen no department lists is open to all (PRD A6). */
+/** Screens taken off a department's menu until they run on the data: still that department's, never open to all. */
+const PARKED: Record<string, DepartmentId> = {
+  "guest-messaging": "communications", "complaint-management": "communications", "complaint-dashboard": "communications", "shift-handover": "communications", "internal-chat": "communications",
+  "shift-scheduler": "hr", "payroll": "hr", "roles-permissions": "hr",
+};
+/** Departments in use at this hotel (setup can switch some off). */
+export const departmentsOn = () => DEPARTMENTS.filter(d => isOn(d));
 export const roleReaches = (role: Role, screen: string) => {
   if (role === "MGT" || ANYONE.has(screen)) return true;
-  const listed = (d: Department) => d.home === screen || d.screens.some(g => g.items.some(i => i.screen === screen));
+  const listed = (d: Department) => d.home === screen || PARKED[screen] === d.id || d.screens.some(g => g.items.some(i => i.screen === screen));
   return !DEPARTMENTS.some(listed) || departmentsForRole(role).some(listed);
 };
 export const departmentsForRole = (role: Role) =>

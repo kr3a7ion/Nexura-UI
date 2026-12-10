@@ -133,6 +133,7 @@ type NavFn = (s: string, label: string, param?: string) => void;
 
 // ─── Router ───────────────────────────────────────────────────────────────────
 function Router({ screen, add, role, nav, staffName, navParam }: { screen: Screen; add: (t: Omit<Toast, "id">) => void; role: Role; nav: NavFn; staffName: string; navParam: string }) {
+  if (screen === "internal-chat") screen = "inbox"; // the old chat route opens the inbox, under the same checks
   // A department's manager or HR can close screens for a person (Department Team).
   if (!canOpen(staffName, role, screen)) return <NoAccess what="This screen" who="people your department's manager has given it to" />;
   if (!roleReaches(role, screen)) return <NoAccess what="This screen" who="the departments that use it" />;
@@ -216,7 +217,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "room-charges") return <RoomChargesToday />;
   if (screen === "cash-drawer") return <TakingsToday />;
   // Communications
-  if (screen === "inbox" || screen === "internal-chat") return <InboxScreen add={add} staffName={staffName} role={role} nav={nav as (s: string, l: string, p?: string) => void} param={navParam} />;
+  if (screen === "inbox") return <InboxScreen add={add} staffName={staffName} role={role} nav={nav as (s: string, l: string, p?: string) => void} param={navParam} />;
   if (screen === "guest-messaging") return <GuestMessaging add={add} />;
   if (screen === "announcements") return <AnnouncementsScreen add={add} staffName={staffName} role={role} />;
   if (screen === "shift-handover") return <ShiftHandover add={add} />;
@@ -448,7 +449,8 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   onOpenPortal: (portal: SuitePortal) => void;
 }) {
   const initialDepartments = departmentsForRole(initialRole);
-  const [collapsed, setCollapsed] = useState(false);
+  // On a phone the sidebar starts as icons only, so the screen keeps its width.
+  const [collapsed, setCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
   const [screen, setScreen] = useState<SuiteScreen>("suite-home");
   const [activeLabel, setActiveLabel] = useState("Suite Home");
   const [navParam, setNavParam] = useState("");
@@ -559,7 +561,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
     fresh.filter(n => n.level === "High").forEach(n => add({ type: "info", title: n.title, body: n.body }));
     if (fresh.some(n => n.level === "Urgent")) beep();
   });
-  const openItem = (i: InboxItem) => { if (i.kind === "notice") return openNotice(i.notice); markItemRead(i, staffName); setNotifOpen(false); nav("inbox", "Inbox", i.thread.id); };
+  const openItem = (i: InboxItem) => { if (i.kind === "notice") return openNotice(i.notice); markItemRead(i, staffName); setNotifOpen(false); nav("inbox", "Inbox", `${i.thread.id}~${Date.now()}`); };
   const openNotice = (n: Notice) => { markRead(n.id, staffName); setNotifOpen(false); if (n.link) nav(n.link.screen as SuiteScreen, n.link.label, n.link.param ?? ""); };
   const roleLabels: Record<Role, string> = { MGT: "Manager", FLT: "Fleet Supervisor", FD: "Front Desk", HK: "Housekeeping", MX: "Maintenance", FIN: "Finance", RT: "Restaurant", RSV: "Reservations", IT: "IT Admin", DRV: "Driver", SEC: "Security", STH: "Store House" };
   const currentFlow = currentDepartment?.flow ?? [];
