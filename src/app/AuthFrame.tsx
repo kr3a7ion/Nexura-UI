@@ -1,57 +1,65 @@
+// Every screen before the suite (sign-in, password change, lock, choose a hotel, first-run setup) sits in one frame
+// where the name is the design: a quiet top bar, the work at the top left, and "Nexura" set huge across the bottom,
+// running off the edges. No hotel or user data is shown before sign-in.
 import { type ReactNode, useEffect, useState } from "react";
-import { BORDER, BG, TEXT, MUTED, TEAL, WARNING, sans, display } from "./constants";
-import { BRAND, BrandMark } from "./brand/Brand";
+import { TEXT, MUTED, TEAL, WARNING, sans, display } from "./constants";
+import { BRAND } from "./brand/Brand";
 import type { LoginKind } from "./mock/staffLogin";
 
 const VERSION = "0.0.1";
+export const NEXURA_DEEP = "#0B3B38";
+export const NEXURA_INK = "#3E5653";
 
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
-    const up = () => setOnline(true);
-    const down = () => setOnline(false);
-    window.addEventListener("online", up);
-    window.addEventListener("offline", down);
+    const up = () => setOnline(true), down = () => setOnline(false);
+    window.addEventListener("online", up); window.addEventListener("offline", down);
     return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down); };
   }, []);
   return online;
 }
 
-/** The window every screen before the suite sits in: a top bar, a work area and a status bar. */
+/** "Good morning", "Good afternoon" or "Good evening", by the terminal's clock. */
+export const greeting = (d = new Date()) => d.getHours() < 12 ? "Good morning" : d.getHours() < 17 ? "Good afternoon" : "Good evening";
+
+function Mark({ size = 28 }: { size?: number }) {
+  return <svg role="img" aria-label="Nexura" viewBox="0 0 64 64" width={size} height={size}>
+    <rect width="64" height="64" rx="17" fill={NEXURA_DEEP} />
+    <path d="M21 45V19l22 26V19" fill="none" stroke="white" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>;
+}
+
+/** The frame: top bar, the work, and the name across the bottom. */
 export function AuthChrome({ kind, label, children, status }: { kind: LoginKind; label?: string; children: ReactNode; status?: ReactNode }) {
   const online = useOnline();
   return (
-    <div className="flex h-screen flex-col" style={{ fontFamily: sans, backgroundColor: BG }}>
-      <header className="flex h-12 shrink-0 items-center justify-between border-b bg-white px-5" style={{ borderColor: BORDER }}>
-        <div className="flex items-center gap-2.5">
-          <BrandMark size={24} />
-          <span className="text-[15px] font-bold" style={{ color: TEXT, fontFamily: display }}>{BRAND.name}</span>
-          <span className="text-[13px]" style={{ color: MUTED }}>{BRAND.product}</span>
-        </div>
-        <span className="text-[13px] font-medium" style={{ color: MUTED }}>{label ?? (kind === "staff" ? "Hotel terminal" : "Owner sign-in")}</span>
-      </header>
-      <main className="flex min-h-0 flex-1 overflow-auto">{children}</main>
-      <footer className="flex h-8 shrink-0 items-center justify-between border-t bg-white px-5 text-[12px]" style={{ borderColor: BORDER, color: MUTED }}>
-        <span className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: online ? TEAL : WARNING }} />
-          {online ? "Internet connected" : "No internet. The hotel keeps working; the cloud copy updates later."}
+    <div className="relative flex h-screen flex-col overflow-hidden bg-white" style={{ fontFamily: sans, color: TEXT }}>
+      {/* The name. Decorative: screen readers get "Nexura" from the mark. */}
+      <p aria-hidden="true" className="pointer-events-none absolute -left-3 m-0 select-none whitespace-nowrap font-extrabold leading-none"
+        style={{ fontFamily: display, fontSize: "clamp(96px, 26vw, 360px)", letterSpacing: "-0.06em", color: TEAL, bottom: "-0.24em" }}>{BRAND.name}</p>
+      <header className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 px-6 py-6 sm:px-14 sm:py-8">
+        <span className="flex items-center gap-2.5 text-sm" style={{ color: NEXURA_INK }}><Mark />{label ?? (kind === "staff" ? BRAND.product : "Owner sign-in")}</span>
+        <span className="flex items-center gap-4 text-[13px]" style={{ color: NEXURA_INK }}>
+          {status}
+          <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: online ? TEAL : WARNING }} />
+            {online ? "Hotel server online" : "No internet. The hotel keeps working."}</span>
+          <span className="hidden sm:inline" style={{ color: MUTED }}>{BRAND.name} {VERSION}</span>
         </span>
-        <span className="flex items-center gap-4">{status}<span>{BRAND.name} {VERSION}</span></span>
-      </footer>
+      </header>
+      <main className="relative z-10 min-h-0 flex-1 overflow-auto">{children}</main>
     </div>
   );
 }
 
-/** A single centred form panel inside the window. */
-export function AuthFrame({ kind, title, sub, children, status }: { kind: LoginKind; title: string; sub: string; children: ReactNode; status?: ReactNode }) {
+/** A form at the top left of the frame: a short heading, one line under it, then the fields. */
+export function AuthFrame({ kind, title, sub, children, status, label }: { kind: LoginKind; title: string; sub: string; children: ReactNode; status?: ReactNode; label?: string }) {
   return (
-    <AuthChrome kind={kind} status={status}>
-      <div className="m-auto w-full max-w-[400px] px-4 py-10">
-        <section className="rounded-2xl border bg-white p-7" style={{ borderColor: BORDER }}>
-          <h1 className="text-[22px] font-semibold leading-tight" style={{ color: TEXT, fontFamily: display }}>{title}</h1>
-          <p className="mt-1 text-sm leading-relaxed" style={{ color: MUTED }}>{sub}</p>
-          <div className="mt-6">{children}</div>
-        </section>
+    <AuthChrome kind={kind} status={status} label={label}>
+      <div className="w-full max-w-[440px] px-6 pb-10 pt-6 sm:ml-14 sm:px-0 sm:pt-9">
+        <h1 className="m-0 text-[30px] font-bold leading-tight" style={{ fontFamily: display, letterSpacing: "-0.02em", color: TEXT }}>{title}</h1>
+        <p className="mt-2 text-sm leading-relaxed" style={{ color: NEXURA_INK }}>{sub}</p>
+        <div className="mt-6">{children}</div>
       </div>
     </AuthChrome>
   );
