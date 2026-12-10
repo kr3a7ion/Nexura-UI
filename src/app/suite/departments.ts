@@ -107,10 +107,10 @@ export const DEPARTMENTS: Department[] = [
       { label: "Post charges", screen: "folio" },
       { label: "Settle folio", screen: "finance-folio" },
       { label: "Night audit", screen: "night-audit" },
-      { label: "Daily summary", screen: "daily-summary" },
+      { label: "Payments", screen: "daily-summary" },
       { label: "Accounting export", screen: "accounting-export" },
     ],
-    screens: [group("Daily Control", [["Night Audit", "night-audit"], ["Daily Summary", "daily-summary"], ["Folio Management", "finance-folio"], ["Invoice & Receipts", "invoices"], ["Credit Notes", "credit-notes"], ["Refund Processing", "refund-processing"], ["Folio Void & Reversal", "folio-void"], ["Store requests", "my-store-requests"]]), group("Accounting", [["Tax Configuration", "tax-config"], ["Accounts Payable", "accounts-payable"], ["Accounting Export", "accounting-export"], ["Revenue Reports", "revenue-reports"]])],
+    screens: [group("Daily Control", [["Night audit", "night-audit"], ["Payments", "daily-summary"], ["City ledger", "city-ledger"], ["Folio Management", "finance-folio"], ["Invoice & Receipts", "invoices"], ["Credit Notes", "credit-notes"], ["Refund Processing", "refund-processing"], ["Folio Void & Reversal", "folio-void"], ["Store requests", "my-store-requests"]]), group("Accounting", [["Tax Configuration", "tax-config"], ["Accounts Payable", "accounts-payable"], ["Accounting Export", "accounting-export"], ["Revenue Reports", "revenue-reports"]])],
   },
   {
     id: "inventory", name: "Store House", icon: Package, accent: "#B45309",
