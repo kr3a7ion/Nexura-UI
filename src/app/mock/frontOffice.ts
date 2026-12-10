@@ -1,11 +1,11 @@
 // Front Office made-up data. Every Front Office screen reads guests, charges and
 // arrivals from here, so one guest shows the same booking, room, stay and balance
 // everywhere. When the hotel server is wired, this file is the one that changes.
-import { BUSINESS_DATE, DEMO_STATE } from "../constants";
+import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import { roomPrice, ROOMS } from "./property";
 
 // ?state=empty shows a quiet day: nobody in house, nobody arriving.
-const EMPTY = DEMO_STATE === "empty";
+const EMPTY = EMPTY_HOTEL;
 
 export type ChargeRow = { date: string; cat: string; desc: string; qty: number; unit: number; amount: number; by: string; tax: number; reversed: boolean; movedTo?: string; voidedBy?: string; voidReason?: string };
 

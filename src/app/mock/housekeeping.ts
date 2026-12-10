@@ -4,6 +4,7 @@
 // Who is leaving, staying or arriving comes from mock/frontOffice.ts,
 // so a room never says "stayover" on one screen and "departure" on another.
 import { STAYS, ARRIVALS, leavesToday } from "./frontOffice";
+import { EMPTY_HOTEL } from "../constants";
 import { ROOMS as PROPERTY_ROOMS } from "./property";
 import { isOutOfOrder } from "./maintenance";
 import { notify } from "./notify";
@@ -34,12 +35,12 @@ const FACTS: Record<string, HKFacts> = {
   "501": { hkSt: "Inspected",   attendant: "Fatima Musa", priority: false, since: "09:55", awaitingInspection: false, note: "" },
   "502": { hkSt: "Inspected",   attendant: "Fatima Musa", priority: true,  since: "10:20", awaitingInspection: false, note: "VIP arrival 14:00: champagne and fruit basket" },
 };
-// Every room of the property; rooms without their own facts start the day inspected and unassigned.
-const ROOMS: Omit<HKRoom, "guestState" | "dnd">[] = PROPERTY_ROOMS.map(r => ({
-  id: r.id, type: r.type, floor: r.floor,
-  ...(FACTS[r.id] ?? { hkSt: "Inspected", attendant: null, priority: false, since: "07:00", awaitingInspection: false,
-    note: "" }),
-}));
+// Housekeeping's facts for every room of the property, made on first look so rooms added in setup appear too.
+// Rooms without their own facts start the day inspected and unassigned.
+const START: HKFacts = { hkSt: "Inspected", attendant: null, priority: false, since: "07:00", awaitingInspection: false, note: "" };
+const SEEN: Record<string, HKFacts> = EMPTY_HOTEL ? {} : { ...FACTS };
+const factsOf = (id: string) => (SEEN[id] ??= { ...START });
+const ROOMS = () => PROPERTY_ROOMS.map(r => ({ id: r.id, type: r.type, floor: r.floor, ...factsOf(r.id) }));
 
 const guestState = (room: string): HKRoom["guestState"] => {
   const stay = STAYS.find(s => s.room === room);
@@ -48,14 +49,13 @@ const guestState = (room: string): HKRoom["guestState"] => {
 };
 
 // Do not disturb is the guest's request, so it comes from the stay too.
-export const hkRooms = (): HKRoom[] => ROOMS.map(r => ({ ...r, note: isOutOfOrder(r.id) ? "Out of order, with Maintenance" : r.note, type: PROPERTY_ROOMS.find(p => p.id === r.id)?.type ?? r.type, guestState: guestState(r.id), dnd: !!STAYS.find(s => s.room === r.id)?.dnd }));
-export const hkStatus = (id: string) => ROOMS.find(r => r.id === id)?.hkSt;
+export const hkRooms = (): HKRoom[] => ROOMS().map(r => ({ ...r, note: isOutOfOrder(r.id) ? "Out of order, with Maintenance" : r.note, guestState: guestState(r.id), dnd: !!STAYS.find(s => s.room === r.id)?.dnd }));
+export const hkStatus = (id: string) => PROPERTY_ROOMS.some(r => r.id === id) ? factsOf(id).hkSt : undefined;
 export const roomsFor = (attendant: string) => hkRooms().filter(r => r.attendant === attendant);
 
 // Status changes made on the board, My Tasks or an inspection.
 export const updateRoom = (id: string, patch: Partial<Pick<HKRoom, "hkSt" | "attendant" | "awaitingInspection" | "note" | "priority">>) => {
-  const r = ROOMS.find(x => x.id === id);
-  if (r) Object.assign(r, patch);
+  if (PROPERTY_ROOMS.some(r => r.id === id)) Object.assign(factsOf(id), patch);
 };
 
 // Inspections: the twelve checks a supervisor makes; a room passes with at least 10.
@@ -71,7 +71,7 @@ export const INSPECTIONS: Inspection[] = [
 ];
 export const passed = (i: Inspection) => CHECKLIST.length - i.failed.length >= PASS_MARK;
 export const addInspection = (i: Omit<Inspection, "id">) => {
-  const next = { ...i, id: `INS-${String(Number(INSPECTIONS[0].id.slice(4)) + 1).padStart(3, "0")}` };
+  const next = { ...i, id: `INS-${String(Number(INSPECTIONS[0]?.id.slice(4) ?? 0) + 1).padStart(3, "0")}` };
   INSPECTIONS.unshift(next);
   updateRoom(i.room, passed(next) ? { hkSt: "Inspected", awaitingInspection: false } : { hkSt: "Dirty", awaitingInspection: false, note: "Re-clean after failed inspection" });
   if (passed(next)) notify("inspection.passed", { title: `Room ${i.room} is ready to sell`, body: `Passed inspection by ${i.inspector}.`, link: { screen: "reservation-grid", label: "Reservation Grid" } });
@@ -89,8 +89,9 @@ export const FOUND_ITEMS: FoundItem[] = [
   { id: "LF-0037", desc: "Prescription glasses", cat: "Personal", storage: "Front desk safe B-1", room: "501", guestRes: "BK-2761", guest: "Mrs. Ngozi Eze", date: "10 Jun 2026", loggedBy: "Ngozi Ike", claimedBy: "", status: "Held" },
   { id: "LF-0036", desc: "Child's stuffed bear", cat: "Clothing", storage: "Disposed after 30 days", room: "103", guestRes: "BK-2752", guest: "Mr. Femi Adesanya", date: "1 Jun 2026", loggedBy: "Amaka Osei", claimedBy: "", status: "Disposed" },
 ];
+if (EMPTY_HOTEL) { INSPECTIONS.length = 0; FOUND_ITEMS.length = 0; }
 export const logFoundItem = (i: Omit<FoundItem, "id" | "status" | "claimedBy">) => {
-  const item = { ...i, claimedBy: "", id: `LF-${String(Number(FOUND_ITEMS[0].id.slice(3)) + 1).padStart(4, "0")}`, status: "Held" };
+  const item = { ...i, claimedBy: "", id: `LF-${String(Number(FOUND_ITEMS[0]?.id.slice(3) ?? 0) + 1).padStart(4, "0")}`, status: "Held" };
   FOUND_ITEMS.unshift(item);
   notify("foundItem.logged", { title: `Found item: ${item.desc}`, body: `Held in ${item.storage} as ${item.id}.`, link: { screen: "lost-found", label: "Lost & Found" } });
   return item;

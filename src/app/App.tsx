@@ -1,5 +1,7 @@
 // Lean shell: sidebar, header, notification panel, Router, App root.
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
+import { SetupWizard } from "./SetupWizard";
+import { isSetUp, startFresh } from "./mock/hotelSetup";
 import { VehicleRequests } from "./VehicleRequestScreens";
 import { canOpen } from "./mock/staff";
 import { canSeeDoorHistory } from "./mock/doors";
@@ -290,12 +292,16 @@ class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () =>
 }
 
 // ─── App Root — manages auth layer routing ────────────────────────────────────
+// A new hotel server shows first-run setup. #fresh clears the demo hotel so setup can be tried.
+if (window.location.hash === "#fresh") { startFresh(); window.history.replaceState(null, "", window.location.pathname); }
+
 export default function App() {
   const [authState, setAuthState] = useState<AuthState>(window.location.hash.startsWith("#guest-access") ? "guest-access" : "login");
   const [loggedRole, setLoggedRole] = useState<Role>("MGT");
   const [staffName, setStaffName]   = useState("Adaeze Okonkwo");
   const [account, setAccount] = useState<LoginAccount | null>(null);
   const [locked, setLocked] = useState(false);
+  const [setUpDone, setSetUpDone] = useState(isSetUp);
   // Owners and platform admins sign in at #/owner or #/platform; everyone else uses the hotel terminal login.
   const isCloudHash = () => /^#\/(owner|platform)/.test(window.location.hash);
   const [cloudLogin, setCloudLogin] = useState(isCloudHash);
@@ -329,6 +335,7 @@ export default function App() {
   }, [signedIn, locked]);
   const lock = locked && account ? <LockScreen account={account} onUnlock={() => setLocked(false)} onSignOut={handleLogout} /> : null;
 
+  if (!setUpDone) return <SetupWizard onDone={() => { setSetUpDone(true); setAuthState("login"); }} />;
   if (authState === "login") return <LoginScreen key={cloudLogin ? "cloud" : "staff"} kind={cloudLogin ? "cloud" : "staff"} onLogin={handleLogin} onOpenFieldApp={cloudLogin ? undefined : () => setAuthState("field-app")} />;
   if (authState === "field-app") return <FieldApp onExit={() => setAuthState("login")} />;
   // shortcut: the mock owner portal has no per-hotel view yet, so the chosen hotel is not passed on; wire it when the portal reads real data.

@@ -1,0 +1,90 @@
+import { addOwnerAccount, clearAccounts } from "./accounts";
+import { ROOMS, ROOM_TYPES, replaceRoomTypes } from "./property";
+import { BUSINESS_DATE, PROPERTY_PROFILE } from "../constants";
+
+// First-run setup of a new hotel server (PRD C3). The demo hotel counts as set up.
+// shortcut: held in browser memory; the hotel server stores it once backend work starts.
+type Owner = { name: string; username: string; password: string };
+type Property = { name: string; address: string; currency: "NGN"; businessDate: string };
+type TypeInput = { name: string; base: number; rooms: string[] };
+type Shift = { name: string; start: string; end: string };
+type Draft = { owner?: Owner; property?: Property; types?: TypeInput[]; departments?: string[]; shifts?: Shift[] };
+
+let setUp = true;
+let draft: Draft = {};
+
+export type SetupStep = 1 | 2 | 3 | 4 | 5;
+export const isSetUp = () => setUp;
+export const setupDraft = (): Readonly<Draft> => draft;
+
+/** Clears the demo hotel so setup shows, as on a new server. Only reachable through #fresh. */
+export function startFresh() {
+  setUp = false;
+  draft = {};
+  clearAccounts();
+  ROOMS.length = 0;
+  ROOM_TYPES.length = 0;
+}
+
+export function saveOwner(input: Owner): string | null {
+  if (!input.name.trim() || !input.username.trim()) return "Enter the owner's name and a username";
+  if (input.password.length < 8) return "Use at least 8 characters";
+  draft.owner = { ...input, name: input.name.trim() };
+  return null;
+}
+
+export function saveProperty(input: Property): string | null {
+  if (!input.name.trim() || !input.address.trim()) return "Enter the property name and address";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.businessDate) || Number.isNaN(Date.parse(input.businessDate))) return "Enter the business date as YYYY-MM-DD";
+  draft.property = { ...input, name: input.name.trim(), address: input.address.trim() };
+  return null;
+}
+
+export function saveRooms(types: TypeInput[]): string | null {
+  if (types.length === 0) return "Add at least one room type";
+  const seen = new Set<string>();
+  for (const t of types) {
+    if (!t.name.trim()) return "Name every room type";
+    if (!(t.base > 0)) return `Set a price for ${t.name.trim()}`;
+    const rooms = t.rooms.map(r => r.trim()).filter(Boolean);
+    if (rooms.length === 0) return `Add at least one room to ${t.name.trim()}`;
+    for (const r of rooms) { if (seen.has(r)) return `Room ${r} is listed twice`; seen.add(r); }
+  }
+  draft.types = types.map(t => ({ name: t.name.trim(), base: t.base, rooms: t.rooms.map(r => r.trim()).filter(Boolean) }));
+  return null;
+}
+
+export function saveDepartments(ids: string[], shifts: Shift[]): string | null {
+  if (ids.length === 0) return "Choose at least one department";
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (shifts.some(s => !s.name.trim() || !time.test(s.start) || !time.test(s.end))) return "Enter shift times as HH:MM";
+  draft.departments = [...ids];
+  draft.shifts = shifts;
+  return null;
+}
+
+const codeFor = (name: string, taken: Set<string>) => {
+  const base = name.replace(/[^a-z]/gi, "").slice(0, 3).toUpperCase() || "RT";
+  let code = base, n = 2;
+  while (taken.has(code)) code = `${base}${n++}`;
+  taken.add(code);
+  return code;
+};
+
+/** Applies every step at once. The owner signs in as a hotel manager with the password they chose. */
+export function finishSetup(): string | null {
+  const { owner, property, types, departments } = draft;
+  if (!owner) return "Finish the owner step first";
+  if (!property) return "Finish the property step first";
+  if (!types) return "Finish the rooms step first";
+  if (!departments) return "Finish the departments step first";
+  PROPERTY_PROFILE.name = property.name;
+  PROPERTY_PROFILE.city = property.address;
+  BUSINESS_DATE.setTime(new Date(`${property.businessDate}T00:00:00`).getTime());
+  const codes = new Set<string>();
+  replaceRoomTypes(types.map((t, i) => ({ code: codeFor(t.name, codes), name: t.name, base: t.base, maxOcc: 2, beds: "", size: "", amenities: [], description: "", order: i + 1 })));
+  ROOMS.splice(0, ROOMS.length, ...types.flatMap(t => t.rooms.map(id => ({ id, type: t.name, floor: Number(id[0]) || 1 }))));
+  addOwnerAccount(owner);
+  setUp = true;
+  return null;
+}

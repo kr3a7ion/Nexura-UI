@@ -4,7 +4,7 @@
 import { requestApproval, setApproverPeople } from "./approvals";
 import { money } from "./setup";
 import { checkClaim, commitClaim, checkConfirm, issueConfirmed, clearClaim, claimFor, takenFor, type Line } from "./stores";
-import { BUSINESS_DATE } from "../constants";
+import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import { notify, type Level } from "./notify";
 import { pendingFor } from "./handover";
 import { onPlannedVerified, missingCritical, type CheckResult } from "./ppm";
@@ -229,6 +229,7 @@ const REPORTS: FaultReport[] = [
   { id: "RQ-0011", title: "Shower drain slow", location: "Room 210", room: "210", desc: "Water stands for a few minutes after a shower.", reportedBy: "Chioma Nwosu", dept: "Front Office", at: at(0, 8, 40), guestCannotUse: false, danger: false, status: "New" },
   { id: "RQ-0010", title: "Wardrobe door hinge broken", location: "Room 102", room: "102", desc: "Door hangs loose.", reportedBy: "Fatima Musa", dept: "Housekeeping", at: at(-1, 15, 0), guestCannotUse: false, danger: false, status: "Made into a job", jobId: "WO-0087", decidedBy: "Emeka Obi" },
 ];
+if (EMPTY_HOTEL) { LIST.length = 0; REPORTS.length = 0; }
 let nextReport = 13;
 export const faultReports = () => REPORTS;
 export const reportsBy = (name: string) => REPORTS.filter(r => r.reportedBy === name);
