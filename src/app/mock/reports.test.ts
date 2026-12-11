@@ -8,7 +8,11 @@ import { decide, waitingFor } from "./approvals";
 import { businessDay } from "./day";
 import { addWorkOrder } from "./maintenance";
 import { ROOMS, roomTypeNames } from "./property";
-import { roomState } from "./rooms";
+import { roomState, staysTonight } from "./rooms";
+import { departmentsOn, setDepartmentsOn } from "../suite/departments";
+import { stayDates } from "./frontOffice";
+import { toCsv } from "./csv";
+import { dayKey } from "./roster";
 import { dailyReport, dailyReportCsv, departmentCards, history, nights, pct, today, tonight } from "./reports";
 
 describe("occupancy (PRD E6)", () => {
@@ -40,7 +44,7 @@ describe("occupancy (PRD E6)", () => {
     expect(t.byType.reduce((n, x) => n + x.sold, 0)).toBeLessThanOrEqual(t.sold);
   });
 
-  it("coming nights are what is booked, and tonight is in house now", () => {
+  it("coming nights are what is booked, and tonight is who sleeps here tonight", () => {
     const rows = nights(14, 14);
     expect(rows.filter(r => r.kind === "tonight")).toHaveLength(1);
     expect(rows.filter(r => r.kind === "closed")).toHaveLength(14);
@@ -50,6 +54,26 @@ describe("occupancy (PRD E6)", () => {
 
   it("shows nothing to divide by as no figure, never 0% or NaN", () => {
     expect(pct(3, 0)).toBeNull();
+  });
+});
+
+describe("tonight and out of order", () => {
+  it("a guest due out today is not sold tonight; one checked in today is", () => {
+    const leaving = STAYS.filter(s => stayDates(s, businessDay()).checkout <= businessDay());
+    expect(leaving.length).toBeGreaterThan(0);
+    expect(tonight().sold).toBe(new Set(staysTonight().map(s => s.room)).size);
+    expect(staysTonight().some(s => leaving.includes(s))).toBe(false);
+  });
+  it("an occupied room going out of order leaves the rooms that can be sold, counted one way", () => {
+    const stay = staysTonight()[0], before = tonight();
+    addWorkOrder({ title: "Ceiling leak", location: `Room ${stay.room}`, room: stay.room, cat: "Plumbing", priority: "P1", reportedBy: "Yusuf Garba", desc: "Water", outOfOrder: true } as never);
+    const after = tonight();
+    expect(after.toSell).toBe(before.toSell - 1);
+    expect(after.toSell).toBe(after.rooms - after.outOfOrder);
+    expect(after.sold).toBeLessThanOrEqual(after.toSell);
+  });
+  it("a room type name with a comma stays in one CSV cell", () => {
+    expect(toCsv([["Garden, east", 3]])).toContain('"Garden, east",3');
   });
 });
 
@@ -66,7 +90,7 @@ describe("the daily report", () => {
   });
   it("exports one row per figure", () => {
     const csv = dailyReportCsv().trim().split("\n");
-    expect(csv[0]).toBe('Figure,Day,Yesterday,Same day last week,Month to date,"Last month, same days"');
+    expect(csv[0]).toBe(`Figure,${dayKey(businessDay())},Yesterday,Same day last week,Month to date,"Last month, same days"`);
     expect(csv.length).toBe(dailyReport().rows.length + 1);
   });
 });
@@ -74,6 +98,11 @@ describe("the daily report", () => {
 describe("departments", () => {
   it("only shows departments that are switched on", () => {
     expect(departmentCards(["front-office", "fleet"]).map(c => c.id)).toEqual(["front-office", "fleet"]);
+    setDepartmentsOn(["front-office"]);
+    const ids = departmentCards(departmentsOn().map(d => d.id)).map(c => c.id);
+    expect(ids).toContain("front-office");
+    expect(ids).not.toContain("fleet");
+    setDepartmentsOn(["front-office", "access-security", "housekeeping", "maintenance", "restaurant-pos", "finance", "inventory", "hr", "communications", "fleet", "reports", "it-system"]);
     const fo = departmentCards().find(c => c.id === "front-office")!;
     expect(fo.figures[0]).toEqual({ label: "in house", value: String(STAYS.length) });
   });

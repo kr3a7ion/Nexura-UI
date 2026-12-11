@@ -18,7 +18,7 @@ import { storeSummary } from "./inventoryHome";
 import { isOpen, isOverdue, isOutOfOrder, workOrders } from "./maintenance";
 import { ROOMS, roomTypeNames } from "./property";
 import { restaurantToday } from "./restaurant-posHome";
-import { roomState, roomsTonight } from "./rooms";
+import { roomsTonight, staysTonight } from "./rooms";
 import { item, ledger, lowStock } from "./stores";
 import { isOut, vehicleState, vehicles } from "./vehicles";
 import { dayKey } from "./roster";
@@ -59,10 +59,10 @@ const dayOf = (date: Date): Night | undefined => sameDay(date, businessDay()) ? 
 export const tonight = () => {
   const r = roomsTonight();
   const byType = roomTypeNames().map(type => {
-    const rooms = ROOMS.filter(x => x.type === type && roomState(x.id) !== "Out of order");
-    const stays = STAYS.filter(s => rooms.some(x => x.id === s.room));
+    const rooms = ROOMS.filter(x => x.type === type && !isOutOfOrder(x.id));
+    const stays = staysTonight().filter(s => rooms.some(x => x.id === s.room)), sold = new Set(stays.map(s => s.room)).size;
     const revenue = stays.reduce((n, s) => n + nightlyRate(s), 0);
-    return { type, sold: stays.length, rooms: rooms.length, occupancy: pct(stays.length, rooms.length), rate: per(revenue, stays.length), revenue };
+    return { type, sold, rooms: rooms.length, occupancy: pct(sold, rooms.length), rate: per(revenue, sold), revenue };
   }).filter(t => t.rooms > 0 || t.sold > 0);
   return { ...r, occupancy: pct(r.sold, r.toSell), rate: per(r.revenue, r.sold), revPerRoom: per(r.revenue, r.toSell), outOfOrder: ROOMS.filter(x => isOutOfOrder(x.id)).length, rooms: ROOMS.length, byType };
 };
@@ -167,7 +167,7 @@ export const departmentCards = (on?: string[]): DepartmentCard[] => {
   const fuel = vehicles().map(v => costPerKm(v.id)).filter((x): x is number => x !== null);
   const cards: DepartmentCard[] = [
     { id: "front-office", name: "Front Office", screen: "dept-front-office", figures: [{ label: "in house", value: String(STAYS.length) }, { label: "arrivals left", value: String(ARRIVALS.length) }, { label: "due out", value: String(STAYS.filter(leavesToday).length) }],
-      note: noRoom ? `${noRoom} ${noRoom === 1 ? "arrival has" : "arrivals have"} no room yet.` : `Occupancy ${t.occupancy ?? 0}%.`, warn: noRoom > 0 },
+      note: noRoom ? `${noRoom} ${noRoom === 1 ? "arrival has" : "arrivals have"} no room yet.` : t.occupancy === null ? "No rooms can be sold yet." : `Occupancy tonight ${t.occupancy}%.`, warn: noRoom > 0 },
     { id: "housekeeping", name: "Housekeeping", screen: "dept-housekeeping", figures: [{ label: "clean or inspected", value: String(hk.filter(s => s === "Clean" || s === "Inspected").length) }, { label: "dirty", value: String(hk.filter(s => s === "Dirty").length) }, { label: "being cleaned", value: String(hk.filter(s => s === "In Progress").length) }],
       note: `${hk.filter(s => s === "Inspected").length} rooms inspected.`, warn: false },
     { id: "maintenance", name: "Maintenance", screen: "dept-maintenance", figures: [{ label: "open jobs", value: String(jobs.length) }, { label: "past their deadline", value: String(late.length) }, { label: "rooms out of order", value: String(t.outOfOrder) }],
@@ -192,7 +192,7 @@ const d = (x: Date) => dayKey(x);
 export const nightsCsv = () => toCsv([["Night", "Kind", "Rooms sold", "Rooms that can be sold", "Occupancy %"],
   ...nights().map(n => [d(n.date), n.kind === "closed" ? "Closed" : n.kind === "tonight" ? "Tonight" : "On the books", n.sold, n.toSell, pct(n.sold, n.toSell) ?? ""])]);
 export const dailyReportCsv = (day?: Date) => { const r = dailyReport(day);
-  return toCsv([["Figure", ...REPORT_COLUMNS], ...r.rows.map(x => [x.figure, ...x.cells.map(c => c ?? "")])]); };
+  return toCsv([["Figure", d(r.day), ...REPORT_COLUMNS.slice(1)], ...r.rows.map(x => [x.figure, ...x.cells.map(c => c ?? "")])]); };
 export const revenueCsv = (days = 14) => { const r = revenueByDay(days);
   return toCsv([["Day", "Room", ...r.cats, "Total"], ...r.rows.map(x => [d(x.date), x.room, ...x.other, x.total])]); };
 export const departmentsCsv = (on?: string[]) => toCsv([["Department", "Figure", "Value"], ...departmentCards(on).flatMap(c => [...c.figures.map(f => [c.name, f.label, f.value]), [c.name, "note", c.note]])]);

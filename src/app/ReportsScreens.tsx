@@ -1,12 +1,12 @@
 // Reports on the data (PRD E6, plan 2026-12-11-reports). Decision 1: concept A (nights) is the home and Occupancy,
 // B is the Daily report, C is Departments. Every figure comes from mock/reports.ts; nothing here is a fixed number.
 import { Fragment, useState } from "react";
-import type { Screen, Toast } from "./constants";
+import type { Role, Screen, Toast } from "./constants";
 import { TEXT, display } from "./constants";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import { Segmented, downloadText } from "./ui";
 import { LINE, MainButton, PageHead, Panel, PlainButton } from "./suite/kit";
-import { departmentsOn } from "./suite/departments";
+import { departmentsOn, roleReaches } from "./suite/departments";
 import {
   REPORT_COLUMNS, dailyReport, dailyReportCsv, departmentCards, departmentsCsv, guestReport, inventoryReport, nights, nightsCsv, pct,
   reportDays, revenueByDay, revenueCsv, staffReport, today, tonight, type ReportRow,
@@ -14,13 +14,15 @@ import {
 import { toCsv } from "./mock/csv";
 import { dayKey } from "./mock/roster";
 
-type Props = { add: (t: Omit<Toast, "id">) => void; nav?: (screen: Screen, label: string, param?: string) => void };
+type Props = { add: (t: Omit<Toast, "id">) => void; nav?: (screen: Screen, label: string, param?: string) => void; role?: Role };
 const naira = (n: number | null) => (n === null ? "—" : `₦${n.toLocaleString()}`);
 const percent = (n: number | null) => (n === null ? "—" : `${n}%`);
 const short = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const long = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 const th = "px-3 py-2 text-left text-xs font-semibold", td = "px-3 py-2 text-[13px]";
 const MUTED_INK = "#52625F";
+// Prints only the report: the frame is hidden while the page prints (see the printing-area rule in styles/index.css).
+const printReport = () => { document.body.classList.add("printing-area"); window.print(); document.body.classList.remove("printing-area"); };
 const exported = (add: Props["add"], name: string, text: string, what: string, day = today().date) => { downloadText(`${name}-${dayKey(day)}.csv`, text); add({ type: "success", title: `${what} exported` }); };
 
 /** Concept A: rooms sold night by night, closed by the audit, tonight, and on the books. */
@@ -130,14 +132,14 @@ export function DailyReport({ add }: Props) {
   const day = days.find(d => dayKey(d) === pick) ?? days[0], r = dailyReport(day);
   return (
     <div>
-      <PageHead title={`${long(day)}, ${r.live ? "open" : "closed"}`} sub={r.live ? "Today runs live until the night audit closes it. Every other column is closed days." : "A closed day, as the night audit saved it."}
+      <PageHead title={`${long(day)}, ${r.live ? "open" : "closed"}`} sub={r.live ? "Today runs live until the night audit closes it, and month to date includes it. The other columns are closed days." : "A closed day, as the night audit saved it."}
         actions={<>
           <label htmlFor="rp-day" className="text-[13px]" style={{ color: NEXURA_INK }}>Day</label>
           <select id="rp-day" value={pick} onChange={e => setPick(e.target.value)} className="h-10 rounded-[10px] border bg-white px-3 text-sm" style={{ borderColor: "#C9D6D4", color: TEXT }}>
             {days.slice(0, 62).map((d, i) => <option key={dayKey(d)} value={dayKey(d)}>{i === 0 ? `Today, ${short(d)}` : short(d)}</option>)}</select>
-          <PlainButton className="h-10" onClick={() => window.print()}>Print</PlainButton>
+          <PlainButton className="h-10" onClick={printReport}>Print</PlainButton>
           <MainButton onClick={() => exported(add, "daily-report", dailyReportCsv(day), "Daily report", day)}>Export to CSV</MainButton></>} />
-      <section aria-label="The daily report" className="overflow-x-auto rounded-2xl border bg-white" style={{ borderColor: LINE }}>
+      <section aria-label="The daily report" data-print-area className="overflow-x-auto rounded-2xl border bg-white" style={{ borderColor: LINE }}>
         <table className="w-full min-w-[760px] border-collapse text-sm">
           <thead><tr className="text-xs" style={{ backgroundColor: "#EEF4F3", color: "#2C403D" }}>
             <th className="px-5 py-3 text-left font-semibold">Figure</th>
@@ -163,7 +165,7 @@ export function RevenueReports({ add }: Props) {
   const sumOf = (f: (x: (typeof r.rows)[number]) => number) => r.rows.reduce((a, x) => a + f(x), 0);
   return (
     <div>
-      <PageHead title={`${naira(sumOf(x => x.total))} in the last ${span}`} sub="Room revenue at each stay's nightly rate, plus what each outlet took. Before VAT. Today is live."
+      <PageHead title={`${naira(sumOf(x => x.total))} in the last ${r.rows.length} ${r.rows.length === 1 ? "day" : "days"}`} sub="Room revenue at each stay's nightly rate, plus what each outlet took. Before VAT. Today is live."
         actions={<><Segmented label="How many days" options={SPANS} value={span} onChange={setSpan} />
           <MainButton onClick={() => exported(add, "revenue", revenueCsv(n), "Revenue")}>Export to CSV</MainButton></>} />
       <Panel label="Revenue by day">
@@ -186,7 +188,7 @@ export function RevenueReports({ add }: Props) {
 }
 
 // ─── Departments (concept C) ─────────────────────────────────────────────────────────────────────────────────
-export function DepartmentReports({ add, nav }: Props) {
+export function DepartmentReports({ add, nav, role = "MGT" }: Props) {
   const on = departmentsOn().map(d => d.id), cards = departmentCards(on);
   return (
     <div>
@@ -195,7 +197,7 @@ export function DepartmentReports({ add, nav }: Props) {
       <div className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">{cards.map(c => (
         <article key={c.id} className="flex flex-col gap-2.5 rounded-2xl border bg-white px-[18px] py-4" style={{ borderColor: LINE }}>
           <div className="flex items-baseline justify-between gap-3"><h2 className="m-0 text-[17px] font-bold" style={{ fontFamily: display, color: TEXT }}>{c.name}</h2>
-            {nav && <button className="text-[13px] font-semibold" style={{ color: NEXURA_DEEP }} onClick={() => nav(c.screen as Screen, c.name)}>Open {c.name}</button>}</div>
+            {nav && roleReaches(role, c.screen) && <button className="text-[13px] font-semibold" style={{ color: NEXURA_DEEP }} onClick={() => nav(c.screen as Screen, c.name)}>Open {c.name}</button>}</div>
           <dl className="m-0 grid grid-cols-3 gap-2">{c.figures.map(f => <div key={f.label} className="min-w-0">
             <dd className="m-0 truncate text-[22px] font-bold" style={{ fontFamily: display, color: NEXURA_DEEP }}>{f.value}</dd><dt className="text-xs" style={{ color: NEXURA_INK }}>{f.label}</dt></div>)}</dl>
           <p className="m-0 border-t pt-2.5 text-[13px]" style={{ borderColor: "#E6EEEC", color: c.warn ? "#9B1C1C" : NEXURA_INK }}>{c.note}</p>
@@ -254,24 +256,28 @@ export function InventoryReports({ add }: Props) {
   );
 }
 
-export function StaffReports({ add }: Props) {
+export function StaffReports({ add, role = "MGT" }: Props) {
+  // Names and clock-in times are HR's: only someone who can open HR sees them; others get the counts.
+  const people = roleReaches(role, "dept-hr");
   const r = staffReport(), all = r.depts.reduce((a, d) => ({ expected: a.expected + d.expected, in: a.in + d.in }), { expected: 0, in: 0 });
   const time = (d?: Date) => (d ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "—");
   return (
     <div>
       <PageHead title={`${all.in} of ${all.expected} staff in today`} sub="From HR's attendance for the business day. People off today aren't counted."
-        actions={<MainButton onClick={() => exported(add, "attendance", toCsv([["Name", "Department", "State", "In at"], ...r.people.map(p => [p.name, p.dept, p.state, time(p.inAt)])]), "Attendance")}>Export to CSV</MainButton>} />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        actions={<MainButton onClick={() => exported(add, "attendance", people
+          ? toCsv([["Name", "Department", "State", "In at"], ...r.people.map(p => [p.name, p.dept, p.state, time(p.inAt)])])
+          : toCsv([["Department", "Expected", "In", "Late", "Absent", "On leave", "Not in yet"], ...r.depts.map(d => [d.dept, d.expected, d.in, d.late, d.absent, d.onLeave, d.notInYet])]), "Attendance")}>Export to CSV</MainButton>} />
+      <div className={`grid gap-4 ${people ? "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]" : ""}`}>
         <Panel title="By department">
           <table className="w-full border-collapse"><thead><tr style={{ color: MUTED_INK }}><th className={th}>Department</th><th className={`${th} text-right`}>In</th><th className={`${th} text-right`}>Late</th><th className={`${th} text-right`}>Absent</th><th className={`${th} text-right`}>On leave</th><th className={`${th} text-right`}>Not in yet</th></tr></thead>
             <tbody>{r.depts.map(d => <tr key={d.dept} style={{ borderTop: "1px solid #E6EEEC", color: TEXT }}><td className={td}>{d.dept}</td><td className={`${td} text-right font-semibold`}>{d.in} of {d.expected}</td>
               <td className={`${td} text-right`}>{d.late}</td><td className={`${td} text-right`} style={{ color: d.absent ? "#9B1C1C" : undefined }}>{d.absent}</td><td className={`${td} text-right`}>{d.onLeave}</td><td className={`${td} text-right`}>{d.notInYet}</td></tr>)}</tbody></table>
         </Panel>
-        <Panel title="Everyone due today">
+        {people && <Panel title="Everyone due today">
           <div className="max-h-[460px] overflow-auto"><table className="w-full border-collapse"><tbody>{r.people.map(p => (
             <tr key={p.name} style={{ borderTop: "1px solid #E6EEEC", color: TEXT }}><td className={td}>{p.name}<div className="text-xs" style={{ color: NEXURA_INK }}>{p.dept}</div></td>
               <td className={`${td} text-right`} style={{ color: p.state === "Absent" ? "#9B1C1C" : undefined }}>{p.state}{p.inAt ? `, ${time(p.inAt)}` : ""}</td></tr>))}</tbody></table></div>
-        </Panel>
+        </Panel>}
       </div>
     </div>
   );

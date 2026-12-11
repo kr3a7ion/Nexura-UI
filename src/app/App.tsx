@@ -257,10 +257,10 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "sync-status") return <CentralSyncStatus add={add} />;
   // Reports
   if (screen === "rp-occupancy") return <OccupancyReports add={add} />;
-  if (screen === "rp-department") return <DepartmentReports add={add} nav={nav} />;
+  if (screen === "rp-department") return <DepartmentReports add={add} nav={nav} role={role} />;
   if (screen === "rp-guest") return <GuestAnalytics add={add} />;
   if (screen === "rp-inventory") return <InventoryReports add={add} />;
-  if (screen === "rp-staff") return <StaffReports add={add} />;
+  if (screen === "rp-staff") return <StaffReports add={add} role={role} />;
   // IT Admin
   if (screen === "system-health") return <SystemHealth add={add} />;
   if (screen === "user-management") return <StaffAccounts add={add} staffName={staffName} role={role} />;
