@@ -3,7 +3,7 @@
 // department step but still needs Fleet's approval. Nobody signs off or approves their own request, and the person who
 // signed it off for the department is not the one who approves it for Fleet.
 // shortcut: kept in memory; the hotel server stores trips and the Android app shows them to drivers.
-import type { Role } from "../constants";
+import { EMPTY_HOTEL, type Role } from "../constants";
 import { notify } from "./notify";
 import { canApprove } from "./approvals";
 import { staffRecord, leadsOf, staffAll } from "./staff";
@@ -54,6 +54,8 @@ export interface Trip {
   notes?: string;
   cancelReason?: CancelReason;
   cancelNote?: string;
+  /** The business day it went out, came back or was cancelled, for "Back today" and the export. */
+  day?: string;
   createdAt: string;
   createdAtMs: number;
   events: TripEvent[];
@@ -70,7 +72,8 @@ const TRIPS: Trip[] = [
     scheduledTime:"14:30", pax:2, flight:"AA421", terminal:"International",
     tripMode:"one-way", chargeType:"folio", quotedFare:18000, folioRef:"FOL-2019",
     createdAt:"Today 09:42", createdAtMs:_minsAgo(48),
-    events:[{ time:"09:42", event:"Trip created", actor:"Front Desk", note:"From reservation BK-2849" }],
+    approvedBy:"Kunle Bello",
+    events:[{ time:"09:42", event:"Trip created", actor:"Front Desk", note:"From reservation BK-2849" }, { time:"09:50", event:"Approved by Fleet", actor:"Kunle Bello" }],
   },
   {
     id:"TRP-0040", serviceL:"Airport Transfer", status:"assigned", priority:"Normal",
@@ -110,9 +113,9 @@ const TRIPS: Trip[] = [
     events:[
       { time:"07:10", event:"Trip created", actor:"Biodun Adeyemi" },
       { time:"07:12", event:"Signed off", actor:"Grace Ojo" },
-      { time:"07:15", event:"Driver assigned", actor:"Dispatch", note:"Musa Danladi · ABJ 789 ZC" },
-      { time:"09:28", event:"Dispatched", actor:"Musa Danladi" },
-      { time:"09:31", event:"En Route", actor:"Musa Danladi" },
+      { time:"07:15", event:"Driver assigned", actor:"Dispatch", note:"Blessing Okafor · ABJ 789 ZC" },
+      { time:"09:28", event:"Dispatched", actor:"Blessing Okafor" },
+      { time:"09:31", event:"En Route", actor:"Blessing Okafor" },
     ],
   },
   {
@@ -158,8 +161,10 @@ const TRIPS: Trip[] = [
   },
 ];
 
+// A fresh hotel starts with no trips.
+if (EMPTY_HOTEL) TRIPS.length = 0;
+
 export const trips = () => TRIPS;
-/** For screens that still edit a copy: write the whole list back. */
 export const trip = (id: string) => TRIPS.find(t => t.id === id);
 
 const isLead = (name: string, dept: string) => leadsOf(dept).includes(name);
@@ -172,7 +177,7 @@ export const canFleetApprove = (t: Trip, by: string, role: Role | string) =>
   t.status === "waiting-fleet" && by !== t.requestedBy && by !== t.signedOffBy &&
   (canApprove(role as Role, "Fleet", by) || fleetManagers().includes(by));
 
-let seq = Math.max(...TRIPS.map(t => Number(t.id.slice(4))));
+let seq = Math.max(0, ...TRIPS.map(t => Number(t.id.slice(4))));
 /** A department trip from `by`'s own department, or a guest trip. A supervisor or manager asking skips their own sign-off. */
 export const requestTrip = (t: Omit<Trip, "id" | "status" | "createdAt" | "createdAtMs" | "events" | "requestedBy" | "dept">, by: string, role: Role | string): Trip => {
   const guestTrip = !!t.guest;

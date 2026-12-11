@@ -166,13 +166,13 @@ export const setDepartmentsOn = (ids: string[]) => { chosen = new Set([...ids, .
 const isOn = (d: Department) => !chosen || chosen.has(d.id);
 
 /** Screens on the account menu that anyone may open, though a department lists them too. */
-const ANYONE = new Set(["my-store-requests", "department-levels", "vehicle-requests", "my-preferences"]);
+const ANYONE = new Set(["my-store-requests", "department-levels", "vehicle-requests", "new-trip", "my-preferences"]);
 /** Can this role reach the screen through one of its departments? A screen no department lists is open to all (PRD A6). */
 /** Screens taken off a department's menu until they run on the data: still that department's, never open to all. */
 const PARKED: Record<string, DepartmentId> = {
   "guest-messaging": "communications", "complaint-management": "communications", "complaint-dashboard": "communications", "shift-handover": "communications", "internal-chat": "communications",
   "shift-scheduler": "hr", "payroll": "hr", "roles-permissions": "hr",
-  "new-trip": "fleet", "trip-detail": "fleet", "driver-roster": "fleet", "driver-access-log": "fleet", "fleet-costing": "fleet",
+  "driver-roster": "fleet", "driver-access-log": "fleet", "fleet-costing": "fleet",
 };
 /** Departments in use at this hotel (setup can switch some off). */
 export const departmentsOn = () => DEPARTMENTS.filter(d => isOn(d));

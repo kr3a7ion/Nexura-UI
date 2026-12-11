@@ -8,7 +8,7 @@ export { WalkInReg, InspectionLog, LinenSupplies, HousekeepingSchedule, DiningRe
 export { OccupancyReports, RevenueReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports } from "./ReportsScreens";
 export { SystemHealth, SchemaUpdateStatus, DeviceManagement, BackupRestore, AuditLog, ErrorLog } from "./ITAdminScreens";
 export { BranchOverview, BranchComparison, CentralSyncStatus, HotelConfig, SyncSettings, DoorLockSettings, MyPreferences, PrintSettings } from "./MultibranchSettingsScreens";
-export { NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog, setDriverTab } from "./FleetScreens";
+export { NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog } from "./FleetScreens";
 export { PowerDiesel } from "./PowerScreens";
 export { GuestAccessScreen } from "./AuthFlowScreens";
 export { PrintTemplates } from "./PrintTemplates";
