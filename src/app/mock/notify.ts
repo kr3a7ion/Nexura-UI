@@ -71,7 +71,9 @@ export const ROUTES = {
   "trip.back":             { level: "Low",    roles: [] },
   "trip.cancelled":        { level: "Normal", roles: [] },
   "door.alarm":            { level: "Urgent", roles: ["SEC", "MGT"] },
-  "lock.offline":          { level: "High",   roles: ["IT", "SEC"] },
+  "lock.offline":          { level: "Urgent", roles: ["IT", "SEC"] },
+  "backup.failed":         { level: "High",   roles: ["IT"] },
+  "device.lost":           { level: "High",   roles: ["IT", "SEC"] },
   "staffkey.overdue":      { level: "High",   roles: ["SEC"] },
   "staffkey.stopped":      { level: "High",   roles: ["SEC", "MGT"] },
   "hr.left":               { level: "Normal", roles: ["MGT"] },
@@ -105,6 +107,9 @@ export const notify = (event: NoticeEvent, n: { title: string; body?: string; pe
   changed();
   return notice;
 };
+
+/** Every notice, newest first: the activity log reads it. */
+export const notices = () => LIST;
 
 // A manager sees everything; everyone else what is sent to their role or to them by name. Never your own action.
 export const isFor = (x: Notice, name: string, role: Role) =>

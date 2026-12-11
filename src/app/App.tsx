@@ -72,6 +72,7 @@ import { GuestKeys, KeyLog, DoorPasscodes, LocksAndDoors, DoorHistory, StaffKeys
 import { checkStaffKeys } from "./mock/staffKeys";
 import { reportIncident } from "./mock/safety";
 import { subscribe, getVersion, setCurrentUser, noticesFor, isRead, markRead, type Notice, type Level } from "./mock/notify";
+import { recordError } from "./mock/errors";
 import { inboxFor, inboxUnread, markAllInboxRead, markItemRead, type InboxItem } from "./mock/inbox";
 import { subscribeMessages, messagesVersion } from "./mock/messages";
 import {
@@ -295,10 +296,10 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
 const IDLE_LOCK_MS = 15 * 60 * 1000;
 
 // A bug in one screen must not blank the whole suite: keep the shell and offer a way out.
-class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () => void }, { failed: boolean }> {
+class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () => void; screen: string; who: string }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(error: unknown) { console.error("Screen failed to render", error); }
+  componentDidCatch(error: unknown) { console.error("Screen failed to render", error); recordError(this.props.screen, error instanceof Error ? error.message : String(error), this.props.who); }
   render() {
     if (!this.state.failed) return this.props.children;
     return (
@@ -603,7 +604,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
             {offline && <div className="mb-5 flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm font-medium" style={{ backgroundColor: "#FEF3C7", color: "#92400E", borderColor: "#FDE68A" }}><WifiSlash size={15} weight="bold" /><span>Working offline. Everything you do is saved on this hotel's server and will sync later.</span><button onClick={() => setOffline(false)} className="ml-auto rounded-lg px-2.5 py-1 text-xs font-medium text-white" style={{ backgroundColor: WARNING }}>Go online</button></div>}
             <PowerStrip onOpen={() => nav("generator-diesel", "Power & Diesel")} />
             <OpensContext.Provider value={opens}>
-            <ScreenErrorBoundary key={screen} onHome={() => nav("suite-home", "Suite Home")}>
+            <ScreenErrorBoundary key={screen} screen={activeLabel || screen} who={staffName} onHome={() => nav("suite-home", "Suite Home")}>
             {loadState === "loading" ? <ScreenLoading /> : loadState === "error" ? <ScreenError onRetry={retry} /> : screen === "suite-home" ? (
               <SuiteHome staffName={staffName} role={role} departments={allowedDepartments} offline={offline} pinned={pinned.filter(id => allowedDepartments.some(department => department.id === id))} onTogglePin={togglePin} onOpenDepartment={openDepartment} onOpenScreen={(nextScreen, label) => nav(nextScreen, label)} onOpenPortal={onOpenPortal} />
             ) : (screen as string).startsWith("dept-") && !["dept-front-office", "dept-access-security", "dept-housekeeping", "dept-maintenance", "dept-restaurant-pos", "dept-finance", "dept-inventory", "dept-hr", "dept-communications", "dept-fleet", "dept-reports"].includes(screen as string) && currentDepartment ? (

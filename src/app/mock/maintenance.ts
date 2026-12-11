@@ -66,6 +66,8 @@ export const HOLD_REASONS = ["Waiting for parts", "Waiting for access", "Waiting
 export const NOW = new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate(), 10, 15);
 const LOADED = Date.now();
 export const now = () => new Date(NOW.getTime() + Date.now() - LOADED);
+/** A real-clock moment (Date.now()) on the demo clock, so notices sort with door and key events. */
+export const demoTime = (ms: number) => new Date(NOW.getTime() + ms - LOADED);
 
 const at = (dayOffset: number, h: number, m = 0) => new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + dayOffset, h, m);
 const plusMin = (d: Date, m: number) => new Date(d.getTime() + m * 60000);
