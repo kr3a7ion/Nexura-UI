@@ -40,3 +40,10 @@ td span[class*="rounded"], td .text-sm.font-semibold, td .text-sm.font-bold, th 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* Reports' Print button: only the marked area prints (ReportsScreens printReport). */
+@media print {
+  body.printing-area * { visibility: hidden; }
+  body.printing-area [data-print-area], body.printing-area [data-print-area] * { visibility: visible; }
+  body.printing-area [data-print-area] { position: absolute; inset: 0 auto auto 0; width: 100%; overflow: visible; }
+}

@@ -26,7 +26,7 @@ import {
   type Role, type Toast, type ToastType, type AddToast, fmtN, BUSINESS_DATE, fmtDate, uid, actC, actBg,
   mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
   hkC, tblC, stC, roomStC, resStC,
-  occData, occ30Data, revCat, deptKPIs, recentAct, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
+  occData, deptKPIs, recentAct, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
   ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
   INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
@@ -36,7 +36,6 @@ import {
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, LiveClock, SyncPill, Av } from "./UIKit";
 import { hkRooms } from "./mock/housekeeping";
 import { STAYS, ARRIVALS, departures, inHouseGuests, reservations } from "./mock/frontOffice";
-import { roomPrice } from "./mock/property";
 import { workOrders, isOpen, isOverdue, ageOf } from "./mock/maintenance";
 import { WO_STATUS_C, WO_PRI_C } from "./WorkOrderScreens";
 import { roomCounts } from "./mock/rooms";
@@ -52,7 +51,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
 
   // Tonight's figures come from the Reports data (PRD E6), which reads the same rooms and stays Front Office uses.
   const t = tonight(), occupied = t.sold, roomRevenue = t.revenue;
-  const trend = nights(29, 0).map(n => ({ day: String(n.date.getDate()), occ: pct(n.sold, n.toSell) ?? 0 }));
+  const trend = nights(29, 0).map(n => ({ day: String(n.date.getDate()), occ: pct(n.sold, n.toSell) }));
   const d = today(), revenue = [["Rooms", d.roomRevenue], ...Object.entries(d.other)] as [string, number][], revTotal = revenue.reduce((a, [, v]) => a + v, 0);
   const CAT_COLORS = [PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, SUBTLE];
   const revCat = revenue.map(([name, v], i) => ({ name, value: pct(v, revTotal) ?? 0, color: CAT_COLORS[i % CAT_COLORS.length] }));
@@ -86,7 +85,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
 
       <div className="grid grid-cols-2 xl:grid-cols-3 gap-4 mb-5">
         <StatCard label="Occupancy tonight" value={t.occupancy === null ? "—" : `${t.occupancy}%`} sub={`${occupied} of ${t.toSell} rooms that can be sold`} icon={Building2} accent={PRIMARY} />
-        <StatCard label="Room revenue tonight" value={`₦${roomRevenue.toLocaleString()}`} sub={`Average rate ₦${(t.rate ?? 0).toLocaleString()}, per room ₦${(t.revPerRoom ?? 0).toLocaleString()}`} icon={DollarSign} accent={SUCCESS} />
+        <StatCard label="Room revenue tonight" value={`₦${roomRevenue.toLocaleString()}`} sub={`Average rate ${t.rate === null ? "—" : `₦${t.rate.toLocaleString()}`}, per room ${t.revPerRoom === null ? "—" : `₦${t.revPerRoom.toLocaleString()}`}`} icon={DollarSign} accent={SUCCESS} />
         <StatCard label="Arrivals today" value={String(ARRIVALS.length)} sub={unassigned ? `${unassigned} still need a room` : "All have rooms"} icon={ArrowDownToLine} accent={PRIMARY} />
         <StatCard label="Departures today" value={String(leaving)} sub={`${STAYS.length - leaving} guests staying on`} icon={ArrowUpFromLine} accent={MUTED} />
         <StatCard label="Guests in house" value={String(STAYS.length)} sub={`${STAYS.filter(st => st.vip).length} VIP`} icon={Users} accent={ORANGE} />

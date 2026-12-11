@@ -2,7 +2,7 @@
 // arrivals from here, so one guest shows the same booking, room, stay and balance
 // everywhere. When the hotel server is wired, this file is the one that changes.
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
-import { dayNo } from "./day";
+import { businessDay, dayNo } from "./day";
 import { roomPrice, ROOMS } from "./property";
 
 // ?state=empty shows a quiet day: nobody in house, nobody arriving.
@@ -60,7 +60,7 @@ ALL_STAYS.push(...moreStays);
 
 export const STAYS: Stay[] = EMPTY ? [] : ALL_STAYS;
 
-export const CHARGES: Record<string, ChargeRow[]> = {
+export const CHARGES: Record<string, ChargeRow[]> = EMPTY ? {} : {
   "BK-2848": [
     { date: "22 Jun", cat: "Room",       desc: "Deluxe Room 202 × 2 nights",   qty: 2, unit: 55000, amount: 110000, by: "System",   tax: 8250,  reversed: false },
     { date: "23 Jun", cat: "Restaurant", desc: "Room Service #RS-041",          qty: 1, unit: 8500,  amount: 8500,   by: "John A.",  tax: 638,   reversed: false },
@@ -218,7 +218,7 @@ export const arrivalToStay = (arrivalId: string, room: string, rate: number, pai
   const i = ARRIVALS.findIndex(a => a.id === arrivalId); if (i < 0) return null;
   const [a] = ARRIVALS.splice(i, 1);
   const type = roomType(room), amount = rate * a.nights;
-  const stay: Stay = { id: a.id, folio: `FO-${bkNum(a.id)}`, guest: a.guest, av: a.av, room, type, checkin: TODAY, checkout: short(addDays(BUSINESS_DATE, a.nights)),
+  const stay: Stay = { id: a.id, folio: `FO-${bkNum(a.id)}`, guest: a.guest, av: a.av, room, type, checkin: short(businessDay()), checkout: short(addDays(businessDay(), a.nights)),
     nights: a.nights, vip: a.vip, phone: "", visits: 1, paid, method: "Cash", checkoutTime: "11:00", lateCheckout: false, dnd: false,
     requests: a.requests ? 1 : 0, complaints: 0, lastActivity: "Just now", creditLimit: false, unposted: false,
     notes: [...(a.requests ? [{ kind: "Request", text: a.requests, by: "Booking", at: TODAY }] : []), ...(a.notes ?? [])] };
