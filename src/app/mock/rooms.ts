@@ -1,7 +1,7 @@
 // Where each room stands right now, worked out from the department that owns each fact:
 // Front Office owns guests, Maintenance owns out of order, Housekeeping owns clean.
 // No screen stores a room state, so two screens can never disagree about a room.
-import { STAYS, ARRIVALS } from "./frontOffice";
+import { STAYS, ARRIVALS, nightlyRate } from "./frontOffice";
 import { hkStatus } from "./housekeeping";
 import { isOutOfOrder } from "./maintenance";
 import { ROOMS } from "./property";
@@ -21,3 +21,10 @@ export const roomState = (id: string): RoomState => {
 };
 
 export const roomCounts = () => ROOM_STATES.map(state => ({ state, color: ROOM_STATE_COLOR[state], count: ROOMS.filter(r => roomState(r.id) === state).length }));
+
+/** Rooms in use now against rooms that can be sold (out of order left out), and tonight's room revenue at each stay's rate. */
+export const roomsTonight = () => {
+  const toSell = ROOMS.filter(r => roomState(r.id) !== "Out of order").length;
+  const occupied = STAYS.filter(s => ROOMS.some(r => r.id === s.room));
+  return { sold: new Set(occupied.map(s => s.room)).size, toSell, revenue: occupied.reduce((n, s) => n + nightlyRate(s), 0) };
+};

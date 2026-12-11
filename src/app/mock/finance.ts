@@ -9,6 +9,7 @@ import { staffRecord } from "./staff";
 import { notify } from "./notify";
 import { now } from "./maintenance";
 import { businessDay, dayNo, startNextDay } from "./day";
+import { roomsTonight } from "./rooms";
 
 const finance = (by: string, role: string) => role === "MGT" || role === "FIN" || staffRecord(by)?.dept === "Finance";
 const money = (n: number) => `₦${n.toLocaleString()}`;
@@ -127,7 +128,8 @@ export const auditBlockers = (): Blocker[] => {
 // shortcut: the demo's check-out dates are 24 June; after the first audit they are not re-dated (see mock/day.ts).
 const d0 = () => dayNo() === 0;
 
-export type ClosedDay = { date: Date; closedBy: string; at: Date; totals: DayTotals };
+/** A closed business day. `rooms` is that night's rooms sold, rooms that could be sold, and room revenue at the stays' rates. */
+export type ClosedDay = { date: Date; closedBy: string; at: Date; totals: DayTotals; rooms: { sold: number; toSell: number; revenue: number } };
 const DAYS: ClosedDay[] = [];
 export const closedDays = () => DAYS;
 
@@ -135,7 +137,7 @@ export function runNightAudit(by: string, role: string): ClosedDay | string {
   if (!finance(by, role)) return "Only Finance and managers run the night audit";
   const left = auditBlockers();
   if (left.length) return `The day is not finished: ${left.map(b => b.text).join("; ")}`;
-  const closed: ClosedDay = { date: businessDay(), closedBy: by, at: now(), totals: dayTotals() };
+  const closed: ClosedDay = { date: businessDay(), closedBy: by, at: now(), totals: dayTotals(), rooms: roomsTonight() };
   DAYS.push(closed);
   startNextDay();
   notify("audit.closed", { title: `${closed.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} closed`, body: `Revenue ${money(Object.values(closed.totals.revenue).reduce((a, b) => a + b, 0))}, payments ${money(Object.values(closed.totals.payments).reduce((a, b) => a + b, 0))}.`, by });
