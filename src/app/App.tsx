@@ -108,7 +108,7 @@ import {
   RolesPermissions,
   ShiftScheduler, PayrollSummary, LeaveManagement,
   BranchOverview, BranchComparison, CentralSyncStatus, PrintSettings,
-  OccupancyReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports,
+  ReportsHome, DailyReport, OccupancyReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports,
   SystemHealth, SchemaUpdateStatus, DeviceManagement, BackupRestore, AuditLog, ErrorLog,
   HotelConfig, DoorLockSettings, MyPreferences, SyncSettings,
   NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog,
@@ -147,6 +147,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if ((screen as string) === "dept-inventory") return <InventoryHome nav={nav} />;
   if ((screen as string) === "dept-hr") return <HrHome nav={nav} />;
   if ((screen as string) === "dept-communications") return <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-white" />}><CommunicationsHome nav={nav} staffName={staffName} role={role} /></Suspense>;
+  if ((screen as string) === "dept-reports") return <ReportsHome add={add} nav={nav} />;
   if ((screen as string) === "dept-fleet") return <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-white" />}><FleetHome nav={nav} add={add} staffName={staffName} role={role} /></Suspense>;
   // Dashboard — MGT sees full hotel overview; every other role sees their own focused view
   if (screen === "dashboard-mgmt" || screen === "dashboard-role") {
@@ -234,6 +235,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "accounts-payable") return <AccountsPayable add={add} />;
   if (screen === "daily-summary") return <PaymentsToday />;
   if (screen === "rp-revenue" || screen === "revenue-reports") return <RevenueReports add={add} />;
+  if (screen === "rp-daily") return <DailyReport add={add} />;
   if (screen === "accounting-export") return <AccountingExport add={add} />;
   if (screen === "credit-notes") return <CreditNotes add={add} />;
   // Inventory
@@ -255,7 +257,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "sync-status") return <CentralSyncStatus add={add} />;
   // Reports
   if (screen === "rp-occupancy") return <OccupancyReports add={add} />;
-  if (screen === "rp-department") return <DepartmentReports add={add} />;
+  if (screen === "rp-department") return <DepartmentReports add={add} nav={nav} />;
   if (screen === "rp-guest") return <GuestAnalytics add={add} />;
   if (screen === "rp-inventory") return <InventoryReports add={add} />;
   if (screen === "rp-staff") return <StaffReports add={add} />;
@@ -604,7 +606,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
             <ScreenErrorBoundary key={screen} onHome={() => nav("suite-home", "Suite Home")}>
             {loadState === "loading" ? <ScreenLoading /> : loadState === "error" ? <ScreenError onRetry={retry} /> : screen === "suite-home" ? (
               <SuiteHome staffName={staffName} role={role} departments={allowedDepartments} offline={offline} pinned={pinned.filter(id => allowedDepartments.some(department => department.id === id))} onTogglePin={togglePin} onOpenDepartment={openDepartment} onOpenScreen={(nextScreen, label) => nav(nextScreen, label)} onOpenPortal={onOpenPortal} />
-            ) : (screen as string).startsWith("dept-") && !["dept-front-office", "dept-access-security", "dept-housekeeping", "dept-maintenance", "dept-restaurant-pos", "dept-finance", "dept-inventory", "dept-hr", "dept-communications", "dept-fleet"].includes(screen as string) && currentDepartment ? (
+            ) : (screen as string).startsWith("dept-") && !["dept-front-office", "dept-access-security", "dept-housekeeping", "dept-maintenance", "dept-restaurant-pos", "dept-finance", "dept-inventory", "dept-hr", "dept-communications", "dept-fleet", "dept-reports"].includes(screen as string) && currentDepartment ? (
               <DepartmentHome department={currentDepartment} nav={(nextScreen, label) => nav(nextScreen, label)} />
             ) : (
               <Router screen={screen as Screen} add={add} role={role} nav={(nextScreen, label, param) => nav(nextScreen as SuiteScreen, label, param)} staffName={staffName} navParam={navParam} />

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { Role, Screen, Toast } from "./constants";
 import { TEXT, display } from "./constants";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
+import { MainButton as Main, PlainButton as Plain, PageHead as Head, LINE } from "./suite/kit";
 import { Dialog, DragArea, DragCard, DropZone, Field, SplitView, controlClass, controlStyle, downloadText, useShortcuts } from "./ui";
 import { assignTrip, cancelTrip, completeTrip, dispatchTrip, distanceKm, today, tripsCsv } from "./mock/dispatch";
 import { trips, type Trip } from "./mock/fleet";
@@ -14,7 +15,6 @@ import { driversToday, isOut, papersDue, sendToWorkshop, tripOn, vehicle, vehicl
 type Add = (t: Omit<Toast, "id">) => void;
 type Props = { add: Add; staffName: string; role: Role; nav?: (screen: Screen, label: string, param?: string) => void };
 type Ask = { kind: "assign"; trip: Trip; vehicle?: string } | { kind: "out" | "back" | "cancel"; trip: Trip } | { kind: "workshop"; vehicle: Vehicle };
-const LINE = "#E1EAE8";
 const naira = (n: number) => `₦${n.toLocaleString()}`;
 const PILL: Record<VehicleState | DriverState, React.CSSProperties> = {
   Available: { backgroundColor: "#E8F3F2", color: NEXURA_DEEP }, Out: { backgroundColor: NEXURA_DEEP, color: "white" },
@@ -23,11 +23,6 @@ const PILL: Record<VehicleState | DriverState, React.CSSProperties> = {
   "Can't drive": { backgroundColor: "#FDECEC", color: "#9B1C1C" },
 };
 const Pill = ({ s }: { s: keyof typeof PILL }) => <span className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold" style={PILL[s]}>{s}</span>;
-const Main = (p: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className={`h-10 shrink-0 rounded-[10px] px-4 text-sm font-semibold text-white disabled:opacity-50 ${p.className ?? ""}`} style={{ backgroundColor: NEXURA_DEEP }} />;
-const Plain = (p: React.ButtonHTMLAttributes<HTMLButtonElement> & { danger?: boolean }) => { const { danger, ...rest } = p;
-  return <button {...rest} className={`h-9 rounded-[10px] border bg-white px-3 text-[13px] font-semibold ${p.className ?? ""}`} style={{ borderColor: "#C9D6D4", color: danger ? "#9B1C1C" : NEXURA_DEEP }} />; };
-const Head = ({ title, sub, actions }: { title: string; sub: string; actions?: React.ReactNode }) => <div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div>
-  <h1 className="m-0 text-[30px] font-extrabold leading-tight" style={{ fontFamily: display, letterSpacing: "-0.03em", color: TEXT }}>{title}</h1><p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{sub}</p></div>{actions}</div>;
 const route = (t: Trip) => `${t.pickup} to ${t.dropoff}`;
 const who = (t: Trip) => t.guest ? `Guest ${t.guest}, ${t.pax} ${t.pax === 1 ? "person" : "people"}` : `${t.dept ?? "Staff"}, ${t.requestedBy}`;
 const isFleet = (role: Role) => role === "FLT" || role === "MGT";

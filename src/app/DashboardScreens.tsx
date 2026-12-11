@@ -42,14 +42,22 @@ import { WO_STATUS_C, WO_PRI_C } from "./WorkOrderScreens";
 import { roomCounts } from "./mock/rooms";
 import { trips } from "./mock/fleet";
 import { isOut, papersDue, vehicleState, vehicles } from "./mock/vehicles";
+import { departmentCards, nights, pct, today, tonight } from "./mock/reports";
+import { lowStock } from "./mock/stores";
+import { departmentsOn } from "./suite/departments";
 
 export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string) => void }) {
   const [auditRunning, setAuditRunning] = useState(false);
   const go = (s: string, l: string) => nav && nav(s, l);
 
-  // Tonight's figures come from the same rooms and stays the Front Office screens use.
-  const occupied = STAYS.length;
-  const roomRevenue = STAYS.reduce((t, st) => t + roomPrice(st.type), 0);
+  // Tonight's figures come from the Reports data (PRD E6), which reads the same rooms and stays Front Office uses.
+  const t = tonight(), occupied = t.sold, roomRevenue = t.revenue;
+  const trend = nights(29, 0).map(n => ({ day: String(n.date.getDate()), occ: pct(n.sold, n.toSell) ?? 0 }));
+  const d = today(), revenue = [["Rooms", d.roomRevenue], ...Object.entries(d.other)] as [string, number][], revTotal = revenue.reduce((a, [, v]) => a + v, 0);
+  const CAT_COLORS = [PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, SUBTLE];
+  const revCat = revenue.map(([name, v], i) => ({ name, value: pct(v, revTotal) ?? 0, color: CAT_COLORS[i % CAT_COLORS.length] }));
+  const cards = departmentCards(departmentsOn().map(x => x.id));
+  const overdue = workOrders().filter(isOverdue), low = lowStock();
   const unassigned = ARRIVALS.filter(a => !a.room).length;
   const leaving = departures().length;
   const complaints = STAYS.reduce((t, st) => t + st.complaints, 0);
@@ -60,8 +68,8 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
   const papers = vehicles().flatMap(v => papersDue(v).map(d => ({ ...d, plate: v.plate })));
   const ALERTS = [
     ...(papers.length ? [{ icon: Truck, label: `${papers.length} vehicle ${papers.length === 1 ? "paper" : "papers"} due`, sub: papers.slice(0, 2).map(d => `${d.plate} ${d.what} ${d.expired ? "expired" : "due"} ${d.date}`).join(", "), color: WARNING_INK, screen: "vehicle-register", sl: "Vehicles" }] : []),
-    { icon: Wrench, label: "2 work orders overdue", sub: "WO-0090 · WO-0088 — SLA breached", color: ERROR, screen: "work-orders", sl: "Work Orders" },
-    { icon: Package, label: "3 items below reorder level", sub: "Towels · Breakfast cereals · Diesel", color: ORANGE_INK, screen: "stock-dashboard", sl: "Stock Dashboard" },
+    ...(overdue.length ? [{ icon: Wrench, label: `${overdue.length} ${overdue.length === 1 ? "job" : "jobs"} past the deadline`, sub: overdue.slice(0, 3).map(w => w.id).join(", "), color: ERROR, screen: "work-orders", sl: "Work Orders" }] : []),
+    ...(low.length ? [{ icon: Package, label: `${low.length} ${low.length === 1 ? "item" : "items"} at or below reorder`, sub: low.slice(0, 3).map(l => l.item.name).join(", "), color: ORANGE_INK, screen: "stock-dashboard", sl: "Stock Dashboard" }] : []),
 
     { icon: Shield, label: "Backup age: 26 h", sub: "Last successful backup 24 Jun 07:14", color: ORANGE_INK, screen: "backup-restore", sl: "Backup & Restore" },
     { icon: Globe, label: "Lagos branch sync lag: 45 min", sub: "Last snapshot received 24 Jun 10:12", color: MUTED, screen: "sync-status", sl: "Central Sync Status" },
@@ -77,8 +85,8 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
         </div>} />
 
       <div className="grid grid-cols-2 xl:grid-cols-3 gap-4 mb-5">
-        <StatCard label="Occupancy tonight" value={`${Math.round(occupied / ROOMS.length * 100)}%`} sub={`${occupied} of ${ROOMS.length} rooms`} icon={Building2} accent={PRIMARY} />
-        <StatCard label="Room revenue tonight" value={`₦${roomRevenue.toLocaleString()}`} sub={`ADR ₦${Math.round(roomRevenue / Math.max(1, occupied)).toLocaleString()} · RevPAR ₦${Math.round(roomRevenue / ROOMS.length).toLocaleString()}`} icon={DollarSign} accent={SUCCESS} />
+        <StatCard label="Occupancy tonight" value={t.occupancy === null ? "—" : `${t.occupancy}%`} sub={`${occupied} of ${t.toSell} rooms that can be sold`} icon={Building2} accent={PRIMARY} />
+        <StatCard label="Room revenue tonight" value={`₦${roomRevenue.toLocaleString()}`} sub={`Average rate ₦${(t.rate ?? 0).toLocaleString()}, per room ₦${(t.revPerRoom ?? 0).toLocaleString()}`} icon={DollarSign} accent={SUCCESS} />
         <StatCard label="Arrivals today" value={String(ARRIVALS.length)} sub={unassigned ? `${unassigned} still need a room` : "All have rooms"} icon={ArrowDownToLine} accent={PRIMARY} />
         <StatCard label="Departures today" value={String(leaving)} sub={`${STAYS.length - leaving} guests staying on`} icon={ArrowUpFromLine} accent={MUTED} />
         <StatCard label="Guests in house" value={String(STAYS.length)} sub={`${STAYS.filter(st => st.vip).length} VIP`} icon={Users} accent={ORANGE} />
@@ -93,15 +101,15 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
           <div className="flex items-center justify-between mb-4">
             <div>
               <div className="text-sm font-semibold" style={{ color: TEXT }}>Occupancy trend</div>
-              <div className="text-sm mt-0.5" style={{ color: MUTED }}>Share of rooms sold each night in June</div>
+              <div className="text-sm mt-0.5" style={{ color: MUTED }}>Rooms sold each night, last 30 nights</div>
             </div>
 
           </div>
           <ResponsiveContainer width="100%" height={170}>
-            <AreaChart data={occ30Data} margin={{ top: 4, right: 0, left: -8, bottom: 0 }}>
+            <AreaChart data={trend} margin={{ top: 4, right: 0, left: -8, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke={BORDER} />
               <XAxis dataKey="day" tick={{ fontSize: 12, fill: SUBTLE }} axisLine={false} tickLine={false}
-                ticks={[1, 6, 11, 16, 21, 26]} />
+                interval={4} />
               <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 12, fill: SUBTLE }} axisLine={false} tickLine={false} />
               <Tooltip contentStyle={{ border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 12 }}
                 formatter={(v: any) => [`${v}%`, "Occupancy"]} />
@@ -113,7 +121,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
         {/* Revenue by category — donut */}
         <div className="lg:col-span-3 bg-white rounded-xl p-5 border" style={{ borderColor: BORDER }}>
           <div className="text-sm font-semibold mb-1" style={{ color: TEXT }}>Revenue by category</div>
-          <div className="text-sm mb-3" style={{ color: MUTED }}>Share of today's takings</div>
+          <div className="text-sm mb-3" style={{ color: MUTED }}>Share of today's revenue, before VAT</div>
           <div className="flex items-center justify-center">
             <PieChart width={130} height={130}>
               <Pie data={revCat} dataKey="value" cx="50%" cy="50%" innerRadius={40} outerRadius={60} paddingAngle={2} strokeWidth={0}>
@@ -163,26 +171,15 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
             <div className="text-sm font-semibold" style={{ color: TEXT }}>Departments today</div>
           </div>
           <div className="divide-y" style={{ borderColor: BORDER }}>
-            {deptKPIs.map(d => {
-              const Icon = d.icon;
-              const sc = d.st === "error" ? { bg: "#FEE2E2", text: "#991B1B" } : d.st === "warning" ? { bg: "#FEF3C7", text: "#92400E" } : { bg: "#DCFCE7", text: "#166534" };
-              return (
-                <div key={d.dept} className="flex items-center gap-4 px-5 py-3.5">
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${sc.text}14` }}>
-                    <Icon size={15} style={{ color: sc.text }} />
-                  </div>
+            {cards.map(c => (
+                <button key={c.id} onClick={() => go("rp-department", "Departments")} className="flex w-full items-center gap-4 px-5 py-3.5 text-left hover:bg-[#F0F4F8]">
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-semibold" style={{ color: TEXT }}>{d.dept}</div>
-                    <div className="text-xs" style={{ color: MUTED }}>{d.metric} · {d.sub}</div>
+                    <div className="text-xs font-semibold" style={{ color: TEXT }}>{c.name}</div>
+                    <div className="truncate text-xs" style={{ color: MUTED }}>{c.note}</div>
                   </div>
-                  <div className="text-sm font-bold flex-shrink-0" style={{ color: TEXT, fontFamily: "'Inter', system-ui, sans-serif" }}>{d.value}</div>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: sc.bg, color: sc.text }}>
-                    {d.st === "error" ? "Alert" : d.st === "warning" ? "Attn" : "OK"}
-                  </span>
-                </div>
-              );
-            })}
+                  <div className="text-sm font-bold flex-shrink-0" style={{ color: TEXT, fontFamily: "'Inter', system-ui, sans-serif" }}>{c.figures[0].value} <span className="text-xs font-normal" style={{ color: MUTED }}>{c.figures[0].label}</span></div>
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0" style={c.warn ? { backgroundColor: "#FEE2E2", color: "#991B1B" } : { backgroundColor: "#DCFCE7", color: "#166534" }}>{c.warn ? "Look" : "OK"}</span>
+                </button>))}
           </div>
         </div>
 

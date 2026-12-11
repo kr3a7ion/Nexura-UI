@@ -5,7 +5,7 @@ export { HKBoard, TableManagement, StockDashboard, RoomTypeManagement, RateCalen
 export { CheckInWizard, PlaceholderScreen, ArrivalsScreen, DeparturesScreen, ShiftHandover, GuestMessaging, LostFound, DNDLog, InvoiceReceipts, AccountsPayable } from "./FrontDeskScreens";
 export { RolesPermissions, ShiftScheduler, ReservationSearch, ReservationDetail, RoomAssignmentBoard, GuestProfileDetail, TaxConfiguration, AccountingExport, CreditNotes, ComplaintManagement, ComplaintDashboard } from "./AdminScreens";
 export { WalkInReg, InspectionLog, LinenSupplies, HousekeepingSchedule, DiningReservations, PayrollSummary, GroupBookings, Waitlist, RateManagement, CancellationRefund, HKMyTasks, VendorContacts, StockTransactions } from "./PropertyScreens";
-export { OccupancyReports, RevenueReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports } from "./ReportsScreens";
+export { ReportsHome, DailyReport, OccupancyReports, RevenueReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports } from "./ReportsScreens";
 export { SystemHealth, SchemaUpdateStatus, DeviceManagement, BackupRestore, AuditLog, ErrorLog } from "./ITAdminScreens";
 export { BranchOverview, BranchComparison, CentralSyncStatus, HotelConfig, SyncSettings, DoorLockSettings, MyPreferences, PrintSettings } from "./MultibranchSettingsScreens";
 export { NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog } from "./FleetScreens";

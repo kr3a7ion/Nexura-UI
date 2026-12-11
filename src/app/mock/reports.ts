@@ -154,7 +154,8 @@ export const staffReport = () => {
 };
 
 export type DepartmentCard = { id: string; name: string; screen: string; figures: { label: string; value: string }[]; note: string; warn: boolean };
-const naira = (n: number) => `₦${Math.round(n).toLocaleString()}`;
+// Cards are narrow: a million and up is shown as ₦1.30m.
+const naira = (n: number) => (Math.abs(n) >= 1_000_000 ? `₦${(n / 1_000_000).toFixed(2)}m` : `₦${Math.round(n).toLocaleString()}`);
 /** One card per department switched on, with its working numbers and the one thing to look at. */
 export const departmentCards = (on?: string[]): DepartmentCard[] => {
   const t = tonight(), jobs = workOrders().filter(isOpen), late = jobs.filter(isOverdue), rest = restaurantToday(), stores = storeSummary(), fin = financeToday();
