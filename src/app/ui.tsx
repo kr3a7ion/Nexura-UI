@@ -1,5 +1,6 @@
 // Global UI values. Every form, card, stepper and choice in the suite uses these,
 // so screens look and behave the same. Change a value here, not on a screen.
+import { toCsv } from "./mock/csv";
 import React from "react";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { BORDER, ERROR, MUTED, PRIMARY, SUBTLE, TEXT, TEAL_INK, display } from "./constants";
@@ -165,10 +166,11 @@ export function Dialog({ title, sub, onClose, children, footer, danger, wide }: 
 }
 
 // Saves rows as a CSV file the user can open in Excel.
-export const downloadCsv = (name: string, rows: (string | number)[][]) => {
-  const cell = (v: string | number) => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+export const downloadCsv = (name: string, rows: (string | number)[][]) => downloadText(name, toCsv(rows));
+/** Saves text as a file in the browser's downloads (CSV exports). */
+export const downloadText = (name: string, text: string) => {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(cell).join(",")).join("\n")], { type: "text/csv" }));
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
   a.download = name; a.click(); URL.revokeObjectURL(a.href);
 };
 

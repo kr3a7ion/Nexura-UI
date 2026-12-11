@@ -11,6 +11,7 @@ import { AskStoreHouseDialog, DepartmentStoreRequests, StoreRequests } from "./R
 import { StaffAccounts } from "./StaffAccountsScreen";
 import { AttendanceTimeline, StaffScreen } from "./HRScreens";
 import { AnnouncementsScreen, InboxScreen } from "./CommsScreens";
+import { DispatchColumns, FuelScreen, TripsScreen, VehiclesScreen } from "./FleetDispatchScreens";
 import { SetupWizard } from "./SetupWizard";
 import { isSetUp, startFresh } from "./mock/hotelSetup";
 import { VehicleRequests } from "./VehicleRequestScreens";
@@ -110,8 +111,8 @@ import {
   OccupancyReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports,
   SystemHealth, SchemaUpdateStatus, DeviceManagement, BackupRestore, AuditLog, ErrorLog,
   HotelConfig, DoorLockSettings, MyPreferences, SyncSettings,
-  DispatchBoard, TripDetail, NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog,
-  VehicleRegister, VehicleDetail, FuelLog, PowerDiesel,
+  NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog,
+  PowerDiesel,
 } from "./Screens";
 import { FaultReports } from "./FaultScreens";
 
@@ -146,7 +147,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if ((screen as string) === "dept-inventory") return <InventoryHome nav={nav} />;
   if ((screen as string) === "dept-hr") return <HrHome nav={nav} />;
   if ((screen as string) === "dept-communications") return <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-white" />}><CommunicationsHome nav={nav} staffName={staffName} role={role} /></Suspense>;
-  if ((screen as string) === "dept-fleet") return <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-white" />}><FleetHome nav={nav} /></Suspense>;
+  if ((screen as string) === "dept-fleet") return <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-white" />}><FleetHome nav={nav} add={add} staffName={staffName} role={role} /></Suspense>;
   // Dashboard — MGT sees full hotel overview; every other role sees their own focused view
   if (screen === "dashboard-mgmt" || screen === "dashboard-role") {
     if (role === "MGT") return <DashboardMgmt add={add} nav={nav} />;
@@ -274,16 +275,15 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "print-settings") return <PrintSettings add={add} />;
   if ((screen as string) === "print-templates") return <PrintTemplates />;
   // Fleet
-  if (screen === "dispatch-board") return <DispatchBoard add={add} nav={nav} />;
-  if (screen === "trip-detail") return <TripDetail add={add} />;
+  if (screen === "dispatch-board") return <DispatchColumns add={add} staffName={staffName} role={role} />;
+  if (screen === "fleet-trips") return <TripsScreen add={add} staffName={staffName} role={role} />;
   if (screen === "new-trip") return <NewTripRequest add={add} nav={nav} deptRole={role} staffName={staffName} />;
   if (screen === "driver-roster") return <DriverRoster add={add} />;
   if (screen === "driver-access-log") return <DriverAccessLog add={add} driverName={role === "DRV" ? staffName : undefined} role={role} />;
   if (screen === "fleet-costing") return <FleetCosting add={add} />;
   // Fleet Assets & Fuel
-  if (screen === "vehicle-register") return <VehicleRegister add={add} nav={nav} />;
-  if (screen === "vehicle-detail") return <VehicleDetail add={add} />;
-  if (screen === "fuel-log") return <FuelLog add={add} />;
+  if (screen === "vehicle-register") return <VehiclesScreen add={add} staffName={staffName} role={role} />;
+  if (screen === "fuel-log") return <FuelScreen add={add} staffName={staffName} role={role} />;
   if (screen === "generator-diesel") return <PowerDiesel add={add} staffName={staffName} />;
 
   return <PlaceholderScreen title="Screen" desc="This screen is coming soon." icon={SquaresFour} />;

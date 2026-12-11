@@ -1,0 +1,78 @@
+// Fleet's vehicles and drivers (PRD E5). A vehicle's state comes from the trips and from Maintenance: an open job
+// on the vehicle puts it in the workshop. Drivers are HR's Fleet drivers, and "in" is HR's attendance.
+// shortcut: plates, papers and licences are the demo's; the hotel server keeps the real register.
+import { EMPTY_HOTEL } from "../constants";
+import { isInToday } from "./attendance";
+import { businessDay } from "./day";
+import { trips, type Trip } from "./fleet";
+import { addWorkOrder, isOpen, workOrders } from "./maintenance";
+import { dayKey } from "./roster";
+import { staffAll } from "./staff";
+
+export type Vehicle = { id: string; plate: string; make: string; model: string; type: string; seats: number; odometer: number;
+  papers: { licence: string; insurance: string; roadworthiness: string } };
+export type VehicleState = "Available" | "Assigned" | "Out" | "Maintenance";
+
+const VEHICLES: Vehicle[] = EMPTY_HOTEL ? [] : [
+  { id: "ABJ-001E", plate: "ABJ 123 XA", make: "Toyota", model: "Camry", type: "Saloon", seats: 4, odometer: 47963, papers: { licence: "2027-03-31", insurance: "2027-01-15", roadworthiness: "2026-11-30" } },
+  { id: "ABJ-002E", plate: "ABJ 456 YB", make: "Toyota", model: "HiAce", type: "Van", seats: 12, odometer: 90962, papers: { licence: "2027-02-28", insurance: "2026-12-31", roadworthiness: "2027-01-20" } },
+  { id: "ABJ-003V", plate: "ABJ 789 ZC", make: "Toyota", model: "Land Cruiser", type: "SUV", seats: 7, odometer: 31380, papers: { licence: "2027-05-10", insurance: "2026-07-02", roadworthiness: "2027-04-01" } },
+  { id: "ABJ-004V", plate: "ABJ 321 WD", make: "Mercedes", model: "Sprinter", type: "Bus", seats: 18, odometer: 120317, papers: { licence: "2026-06-01", insurance: "2027-02-01", roadworthiness: "2026-12-15" } },
+];
+const LICENCES: Record<string, { no: string; expires: string }> = {
+  "Uche Obi": { no: "FCT/DL/2019/04821", expires: "2026-11-23" },
+  "Emeka Eze": { no: "FCT/DL/2020/07114", expires: "2026-06-13" },
+  "Blessing Okafor": { no: "FCT/DL/2022/11540", expires: "2027-10-29" },
+  "Sani Abdullahi": { no: "FCT/DL/2021/03390", expires: "2027-04-02" },
+};
+
+export const vehicles = () => VEHICLES;
+export const vehicle = (id?: string) => VEHICLES.find(v => v.id === id);
+const OUT: Trip["status"][] = ["dispatched", "en-route", "in-transit"];
+export const isOut = (t: Trip) => OUT.includes(t.status);
+const today = () => dayKey(businessDay());
+
+/** The Maintenance job keeping this vehicle in the workshop, if any. */
+export const workshopJob = (id: string) => workOrders().find(w => w.asset === id && isOpen(w));
+export const tripOn = (id: string) => trips().find(t => t.vehicle === id && (isOut(t) || t.status === "assigned"));
+export const vehicleState = (id: string): VehicleState => {
+  if (workshopJob(id)) return "Maintenance";
+  const t = tripOn(id);
+  return !t ? "Available" : isOut(t) ? "Out" : "Assigned";
+};
+/** Papers that have run out, or run out within 30 days. */
+export const papersDue = (v: Vehicle) => Object.entries(v.papers).filter(([, d]) => d <= dayKey(new Date(businessDay().getTime() + 30 * 86400000)))
+  .map(([what, d]) => ({ what, date: d, expired: d < today() }));
+
+export const licenceOf = (name: string) => LICENCES[name];
+/** Fleet's drivers on HR's staff list (decision 3: only Fleet drivers drive). */
+export const fleetDrivers = () => staffAll().filter(s => s.dept === "Fleet" && /driver/i.test(s.role) && s.status !== "Left").map(s => s.name);
+/** The trip a driver is out on, or has waiting to go. */
+export const driverTrip = (name: string) => trips().find(t => t.driver === name && (isOut(t) || t.status === "assigned"));
+export const whyNotDriver = (name: string): string | null => {
+  if (!fleetDrivers().includes(name)) return `${name} is not one of Fleet's drivers.`;
+  if (!isInToday(name)) return `${name} is not in today. HR's attendance shows who is.`;
+  const l = licenceOf(name);
+  if (!l) return `${name} has no driving licence on file.`;
+  if (l.expires < today()) return `${name}'s driving licence expired on ${l.expires}.`;
+  const t = driverTrip(name); if (t) return isOut(t) ? `${name} is out on ${t.id}.` : `${name} already has ${t.id} waiting to go.`;
+  return null;
+};
+export const driversToday = () => fleetDrivers().map(name => ({ name, licence: licenceOf(name),
+  state: !isInToday(name) ? "Not in" as const : driverTrip(name) ? (isOut(driverTrip(name)!) ? "On a trip" as const : "Booked" as const) : "Free" as const, why: whyNotDriver(name) }));
+
+/** Fleet sends a vehicle to the workshop by raising a Maintenance job on it (decision 2). */
+export const sendToWorkshop = (id: string, problem: string, by: { name: string; role: string }): string | null => {
+  const v = vehicle(id); if (!v) return "There is no such vehicle.";
+  if (by.role !== "FLT" && by.role !== "MGT") return "Only Fleet sends a vehicle to the workshop.";
+  if (vehicleState(id) === "Out") return `Bring ${v.plate} back before sending it to the workshop.`;
+  if (workshopJob(id)) return `${v.plate} is already in the workshop.`;
+  if (problem.trim().length < 3) return "Say what is wrong with it.";
+  addWorkOrder({ title: `${v.make} ${v.model} ${v.plate}: ${problem.trim()}`, location: "Fleet yard", cat: "Mechanical", priority: "P3", reportedBy: by.name, desc: problem.trim(), asset: id });
+  return null;
+};
+/** A finished trip moves the odometer on. */
+export const setOdometer = (id: string, km: number) => { const v = vehicle(id); if (v && km > v.odometer) v.odometer = km; };
+
+// The demo's bus is in the workshop with worn brake pads.
+if (!EMPTY_HOTEL) addWorkOrder({ title: "Mercedes Sprinter ABJ 321 WD: brake pads worn", location: "Fleet yard", cat: "Mechanical", priority: "P3", reportedBy: "Kunle Bello", desc: "Grinding when braking. Off the road until fixed.", asset: "ABJ-004V" });

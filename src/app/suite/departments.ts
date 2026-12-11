@@ -137,14 +137,9 @@ export const DEPARTMENTS: Department[] = [
   },
   {
     id: "fleet", name: "Fleet", icon: Car, accent: "#0E7490",
-    roles: ["MGT", "FLT", "DRV"], home: "dept-fleet", flow: [
-      { label: "Request", screen: "new-trip" },
-      { label: "Dispatch", screen: "dispatch-board" },
-      { label: "Odometer start", screen: "trip-detail" },
-      { label: "Complete", screen: "trip-detail" },
-      { label: "Cost", screen: "fleet-costing" },
-    ],
-    screens: [group("Dispatch", [["Vehicle Requests", "vehicle-requests"], ["Dispatch Board", "dispatch-board"], ["New Trip Request", "new-trip"], ["Trip Detail", "trip-detail"], ["Driver Roster", "driver-roster"], ["Driver Access Log", "driver-access-log"], ["Store requests", "my-store-requests"]]), group("Assets & Cost", [["Fleet Costing", "fleet-costing"], ["Vehicle Register", "vehicle-register"], ["Fuel Log", "fuel-log"]])],
+    // New trip, Trip detail, Driver roster, Driver access log and Fleet costing stay off the menu until they run on the data (plan).
+    roles: ["MGT", "FLT", "DRV"], home: "dept-fleet", flow: [],
+    screens: [group("Fleet", [["Vehicle requests", "vehicle-requests"], ["Dispatch", "dispatch-board"], ["Trips", "fleet-trips"], ["Vehicles", "vehicle-register"], ["Fuel", "fuel-log"], ["Store requests", "my-store-requests"]])],
   },
   {
     id: "reports", name: "Reports & Insights", icon: ChartBar, accent: "#6D28D9",
@@ -177,6 +172,7 @@ const ANYONE = new Set(["my-store-requests", "department-levels", "vehicle-reque
 const PARKED: Record<string, DepartmentId> = {
   "guest-messaging": "communications", "complaint-management": "communications", "complaint-dashboard": "communications", "shift-handover": "communications", "internal-chat": "communications",
   "shift-scheduler": "hr", "payroll": "hr", "roles-permissions": "hr",
+  "new-trip": "fleet", "trip-detail": "fleet", "driver-roster": "fleet", "driver-access-log": "fleet", "fleet-costing": "fleet",
 };
 /** Departments in use at this hotel (setup can switch some off). */
 export const departmentsOn = () => DEPARTMENTS.filter(d => isOn(d));

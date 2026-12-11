@@ -91,7 +91,7 @@ const TRIPS: Trip[] = [
     pickup:"Grand Palms Abuja", dropoff:"Aso Rock (State House)",
     scheduledTime:"10:00", pax:3,
     tripMode:"round-trip", chargeType:"complimentary", quotedFare:45000,
-    vehicle:"ABJ-002E", driver:"Emeka Eze",
+    vehicle:"ABJ-002E", driver:"Emeka Eze", odomStart:90962,
     createdAt:"Today 07:55", createdAtMs:_minsAgo(155),
     events:[
       { time:"07:55", event:"Trip created", actor:"Management" },
@@ -105,7 +105,7 @@ const TRIPS: Trip[] = [
     pickup:"FreshMart Wuse II", dropoff:"Grand Palms Abuja",
     scheduledTime:"09:30", pax:1,
     tripMode:"round-trip", chargeType:"cost-centre", quotedFare:8500,
-    vehicle:"ABJ-003V", driver:"Musa Danladi", odomStart:31380,
+    vehicle:"ABJ-003V", driver:"Blessing Okafor", odomStart:31380,
     createdAt:"Today 07:10", createdAtMs:_minsAgo(200),
     events:[
       { time:"07:10", event:"Trip created", actor:"Biodun Adeyemi" },
@@ -160,7 +160,6 @@ const TRIPS: Trip[] = [
 
 export const trips = () => TRIPS;
 /** For screens that still edit a copy: write the whole list back. */
-export const saveTrips = (list: Trip[]) => { TRIPS.splice(0, TRIPS.length, ...list); };
 export const trip = (id: string) => TRIPS.find(t => t.id === id);
 
 const isLead = (name: string, dept: string) => leadsOf(dept).includes(name);
