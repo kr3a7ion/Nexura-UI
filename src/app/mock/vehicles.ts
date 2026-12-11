@@ -21,9 +21,9 @@ const VEHICLES: Vehicle[] = EMPTY_HOTEL ? [] : [
 ];
 const LICENCES: Record<string, { no: string; expires: string }> = {
   "Uche Obi": { no: "FCT/DL/2019/04821", expires: "2026-11-23" },
-  "Emeka Eze": { no: "FCT/DL/2020/07114", expires: "2026-06-13" },
+  "Emeka Eze": { no: "FCT/DL/2020/07114", expires: "2027-06-13" },
   "Blessing Okafor": { no: "FCT/DL/2022/11540", expires: "2027-10-29" },
-  "Sani Abdullahi": { no: "FCT/DL/2021/03390", expires: "2027-04-02" },
+  "Sani Abdullahi": { no: "FCT/DL/2021/03390", expires: "2026-04-02" },
 };
 
 export const vehicles = () => VEHICLES;
@@ -58,20 +58,29 @@ export const whyNotDriver = (name: string): string | null => {
   const t = driverTrip(name); if (t) return isOut(t) ? `${name} is out on ${t.id}.` : `${name} already has ${t.id} waiting to go.`;
   return null;
 };
-export const driversToday = () => fleetDrivers().map(name => ({ name, licence: licenceOf(name),
-  state: !isInToday(name) ? "Not in" as const : driverTrip(name) ? (isOut(driverTrip(name)!) ? "On a trip" as const : "Booked" as const) : "Free" as const, why: whyNotDriver(name) }));
+export type DriverState = "Free" | "Booked" | "On a trip" | "Not in" | "Can't drive";
+export const driversToday = () => fleetDrivers().map(name => { const t = driverTrip(name), why = whyNotDriver(name);
+  const state: DriverState = !isInToday(name) ? "Not in" : t ? (isOut(t) ? "On a trip" : "Booked") : why ? "Can't drive" : "Free";
+  return { name, licence: licenceOf(name), state, why }; });
 
 /** Fleet sends a vehicle to the workshop by raising a Maintenance job on it (decision 2). */
 export const sendToWorkshop = (id: string, problem: string, by: { name: string; role: string }): string | null => {
   const v = vehicle(id); if (!v) return "There is no such vehicle.";
   if (by.role !== "FLT" && by.role !== "MGT") return "Only Fleet sends a vehicle to the workshop.";
-  if (vehicleState(id) === "Out") return `Bring ${v.plate} back before sending it to the workshop.`;
-  if (workshopJob(id)) return `${v.plate} is already in the workshop.`;
+  const state = vehicleState(id), t = tripOn(id);
+  if (state === "Out") return `Bring ${v.plate} back before sending it to the workshop.`;
+  if (state === "Assigned") return `${v.plate} is given to ${t?.id}. Cancel that trip or give it another vehicle first.`;
+  if (state === "Maintenance") return `${v.plate} is already in the workshop.`;
   if (problem.trim().length < 3) return "Say what is wrong with it.";
   addWorkOrder({ title: `${v.make} ${v.model} ${v.plate}: ${problem.trim()}`, location: "Fleet yard", cat: "Mechanical", priority: "P3", reportedBy: by.name, desc: problem.trim(), asset: id });
   return null;
 };
-/** A finished trip moves the odometer on. */
+/** The furthest a vehicle can go between two readings; more is a typing mistake. */
+export const MAX_JUMP_KM = 2000;
+export const whyNotReading = (v: Vehicle, km: number, what: string, from = v.odometer): string | null =>
+  !Number.isFinite(km) || km < from ? `The ${what} can't be below ${from === v.odometer ? "the vehicle's last reading" : "the start"} (${from.toLocaleString()} km).`
+  : km - from > MAX_JUMP_KM ? `That ${what} is ${(km - from).toLocaleString()} km past ${from.toLocaleString()} km. Check the number.` : null;
+/** A reading moves the odometer on, never back. */
 export const setOdometer = (id: string, km: number) => { const v = vehicle(id); if (v && km > v.odometer) v.odometer = km; };
 
 // The demo's bus is in the workshop with worn brake pads.

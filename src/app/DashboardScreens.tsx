@@ -40,6 +40,8 @@ import { roomPrice } from "./mock/property";
 import { workOrders, isOpen, isOverdue, ageOf } from "./mock/maintenance";
 import { WO_STATUS_C, WO_PRI_C } from "./WorkOrderScreens";
 import { roomCounts } from "./mock/rooms";
+import { trips } from "./mock/fleet";
+import { isOut, papersDue, vehicleState, vehicles } from "./mock/vehicles";
 
 export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string) => void }) {
   const [auditRunning, setAuditRunning] = useState(false);
@@ -53,10 +55,14 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
   const complaints = STAYS.reduce((t, st) => t + st.complaints, 0);
   const guestsWithComplaints = STAYS.filter(st => st.complaints > 0).length;
 
+  // Fleet from the real register and trips (PRD E5).
+  const fleetStates = vehicles().map(v => vehicleState(v.id));
+  const papers = vehicles().flatMap(v => papersDue(v).map(d => ({ ...d, plate: v.plate })));
   const ALERTS = [
+    ...(papers.length ? [{ icon: Truck, label: `${papers.length} vehicle ${papers.length === 1 ? "paper" : "papers"} due`, sub: papers.slice(0, 2).map(d => `${d.plate} ${d.what} ${d.expired ? "expired" : "due"} ${d.date}`).join(", "), color: WARNING_INK, screen: "vehicle-register", sl: "Vehicles" }] : []),
     { icon: Wrench, label: "2 work orders overdue", sub: "WO-0090 · WO-0088 — SLA breached", color: ERROR, screen: "work-orders", sl: "Work Orders" },
     { icon: Package, label: "3 items below reorder level", sub: "Towels · Breakfast cereals · Diesel", color: ORANGE_INK, screen: "stock-dashboard", sl: "Stock Dashboard" },
-    { icon: Truck, label: "Vehicle licence expiring", sub: "ABU-423-XK expiring in 8 days", color: WARNING_INK, screen: "asset-register", sl: "Asset Register" },
+
     { icon: Shield, label: "Backup age: 26 h", sub: "Last successful backup 24 Jun 07:14", color: ORANGE_INK, screen: "backup-restore", sl: "Backup & Restore" },
     { icon: Globe, label: "Lagos branch sync lag: 45 min", sub: "Last snapshot received 24 Jun 10:12", color: MUTED, screen: "sync-status", sl: "Central Sync Status" },
   ];
@@ -273,15 +279,14 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
             <Car size={14} style={{ color: PRIMARY }} />
             <div className="text-sm font-semibold" style={{ color: TEXT }}>Fleet &amp; Transport</div>
           </div>
-          <button onClick={() => go("dispatch-board", "Dispatch Board")} className="text-xs font-semibold" style={{ color: TEAL_INK }}>Dispatch Board →</button>
+          <button onClick={() => go("dispatch-board", "Dispatch")} className="text-xs font-semibold" style={{ color: TEAL_INK }}>Dispatch →</button>
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-0 divide-x" style={{ borderColor: BORDER }}>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-0 divide-x" style={{ borderColor: BORDER }}>
           {[
-            { label:"Active Trips",    value:"3", sub:"en-route / in-transit",  color:PRIMARY   },
-            { label:"Pending Approval",value:"1", sub:"awaiting sign-off",       color:ERROR     },
-            { label:"Vehicles Active", value:"3/4",sub:"1 in maintenance",       color:SUCCESS   },
-            { label:"Doc Alerts",      value:"2", sub:"expired or expiring",      color:WARNING_INK   },
-            { label:"Bulk Diesel Tank",value:"42%",sub:"≈14.2 days remaining",   color:ORANGE_INK    },
+            { label:"Out now",           value:String(trips().filter(isOut).length), sub:"trips on the road", color:PRIMARY },
+            { label:"Waiting",           value:String(trips().filter(t => t.status === "waiting-department" || t.status === "waiting-fleet").length), sub:"requests to approve", color:ERROR },
+            { label:"Vehicles free",     value:`${fleetStates.filter(x => x === "Available").length}/${fleetStates.length}`, sub:`${fleetStates.filter(x => x === "Maintenance").length} in the workshop`, color:SUCCESS },
+            { label:"Papers due",        value:String(papers.length), sub:"expired or within 30 days", color:WARNING_INK },
           ].map(item => (
             <div key={item.label} className="px-5 py-4 text-center">
               <div className="text-2xl font-bold" style={{ color:item.color, fontFamily:"'Inter', system-ui, sans-serif" }}>{item.value}</div>
@@ -291,13 +296,11 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
           ))}
         </div>
         <div className="px-5 py-3 border-t flex items-center gap-4" style={{ borderColor: BORDER }}>
-          <button onClick={() => go("vehicle-register", "Vehicle Register")} className="text-xs font-semibold" style={{ color: MUTED }}>Vehicle Register</button>
+          <button onClick={() => go("vehicle-register", "Vehicles")} className="text-xs font-semibold" style={{ color: MUTED }}>Vehicles</button>
           <span style={{ color: BORDER }}>·</span>
-          <button onClick={() => go("fuel-log", "Fuel Log")} className="text-xs font-semibold" style={{ color: MUTED }}>Fuel Log</button>
+          <button onClick={() => go("fuel-log", "Fuel")} className="text-xs font-semibold" style={{ color: MUTED }}>Fuel</button>
           <span style={{ color: BORDER }}>·</span>
           <button onClick={() => go("purchase-orders", "Purchase Orders")} className="text-xs font-semibold" style={{ color: MUTED }}>Procurement</button>
-          <span style={{ color: BORDER }}>·</span>
-          <button onClick={() => go("fleet-costing", "Fleet Costing")} className="text-xs font-semibold" style={{ color: MUTED }}>Fleet Costing</button>
         </div>
       </div>
     </div>

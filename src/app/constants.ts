@@ -29,7 +29,7 @@ export type Screen =
   | "hotel-config" | "settings-sync" | "my-preferences" | "door-lock-settings" | "print-settings"
   | "reservation-detail" | "guest-profile-detail" | "staff-profile-detail" | "leave-management"
   | "complaint-management" | "complaint-dashboard"
-  | "dispatch-board" | "trip-detail" | "new-trip" | "driver-roster" | "fleet-costing" | "driver-access-log"
+  | "dispatch-board" | "new-trip" | "driver-roster" | "fleet-costing" | "driver-access-log"
   | "vehicle-register" | "fleet-trips" | "fuel-log" | "generator-diesel";
 
 // ─── Design Tokens ───────────────────────────────────────────────────────────

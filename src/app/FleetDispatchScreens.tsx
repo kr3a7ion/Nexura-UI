@@ -5,21 +5,22 @@ import type { Role, Screen, Toast } from "./constants";
 import { TEXT, display } from "./constants";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import { Dialog, DragArea, DragCard, DropZone, Field, SplitView, controlClass, controlStyle, downloadText, useShortcuts } from "./ui";
-import { assignTrip, cancelTrip, completeTrip, dispatchTrip, distanceKm, tripsCsv } from "./mock/dispatch";
+import { assignTrip, cancelTrip, completeTrip, dispatchTrip, distanceKm, today, tripsCsv } from "./mock/dispatch";
 import { trips, type Trip } from "./mock/fleet";
 import { costPerKm, fills, fuelCsv, logFuel } from "./mock/fuel";
 import { toCsv } from "./mock/csv";
-import { driversToday, isOut, papersDue, sendToWorkshop, tripOn, vehicle, vehicleState, vehicles, workshopJob, type Vehicle, type VehicleState } from "./mock/vehicles";
+import { driversToday, isOut, papersDue, sendToWorkshop, tripOn, vehicle, vehicleState, vehicles, workshopJob, type DriverState, type Vehicle, type VehicleState } from "./mock/vehicles";
 
 type Add = (t: Omit<Toast, "id">) => void;
 type Props = { add: Add; staffName: string; role: Role; nav?: (screen: Screen, label: string, param?: string) => void };
 type Ask = { kind: "assign"; trip: Trip; vehicle?: string } | { kind: "out" | "back" | "cancel"; trip: Trip } | { kind: "workshop"; vehicle: Vehicle };
 const LINE = "#E1EAE8";
 const naira = (n: number) => `₦${n.toLocaleString()}`;
-const PILL: Record<VehicleState | "Free" | "Booked" | "On a trip" | "Not in", React.CSSProperties> = {
+const PILL: Record<VehicleState | DriverState, React.CSSProperties> = {
   Available: { backgroundColor: "#E8F3F2", color: NEXURA_DEEP }, Out: { backgroundColor: NEXURA_DEEP, color: "white" },
   Assigned: { backgroundColor: "#FFF4E0", color: "#8A4B00" }, Maintenance: { backgroundColor: "#F1F4F4", color: "#52625F" },
   Free: { backgroundColor: "#E8F3F2", color: NEXURA_DEEP }, Booked: { backgroundColor: "#FFF4E0", color: "#8A4B00" }, "On a trip": { backgroundColor: NEXURA_DEEP, color: "white" }, "Not in": { backgroundColor: "white", color: "#52625F", boxShadow: "inset 0 0 0 1px #C9D6D4" },
+  "Can't drive": { backgroundColor: "#FDECEC", color: "#9B1C1C" },
 };
 const Pill = ({ s }: { s: keyof typeof PILL }) => <span className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold" style={PILL[s]}>{s}</span>;
 const Main = (p: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className={`h-10 shrink-0 rounded-[10px] px-4 text-sm font-semibold text-white disabled:opacity-50 ${p.className ?? ""}`} style={{ backgroundColor: NEXURA_DEEP }} />;
@@ -29,13 +30,13 @@ const Head = ({ title, sub, actions }: { title: string; sub: string; actions?: R
   <h1 className="m-0 text-[30px] font-extrabold leading-tight" style={{ fontFamily: display, letterSpacing: "-0.03em", color: TEXT }}>{title}</h1><p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{sub}</p></div>{actions}</div>;
 const route = (t: Trip) => `${t.pickup} to ${t.dropoff}`;
 const who = (t: Trip) => t.guest ? `Guest ${t.guest}, ${t.pax} ${t.pax === 1 ? "person" : "people"}` : `${t.dept ?? "Staff"}, ${t.requestedBy}`;
-const today = () => new Date().toISOString().slice(0, 10);
 const isFleet = (role: Role) => role === "FLT" || role === "MGT";
 
 /** One dialog for every step: give a vehicle and driver, send off, back, cancel, or send a vehicle to the workshop. */
 function StepDialog({ ask, by, add, onDone, onClose }: { ask: Ask; by: { name: string; role: Role }; add: Add; onDone: () => void; onClose: () => void }) {
   const t = ask.kind === "workshop" ? undefined : ask.trip;
-  const free = vehicles().filter(v => vehicleState(v.id) === "Available");
+  // Only vehicles that are free and seat everyone, so the one picked for you is never refused.
+  const free = vehicles().filter(v => vehicleState(v.id) === "Available" && v.seats >= (t?.pax ?? 0));
   const [veh, setVeh] = useState(ask.kind === "assign" ? ask.vehicle ?? free[0]?.id ?? "" : "");
   const [driver, setDriver] = useState(driversToday().find(d => !d.why)?.name ?? "");
   const v = vehicle(t?.vehicle);
@@ -56,7 +57,7 @@ function StepDialog({ ask, by, add, onDone, onClose }: { ask: Ask; by: { name: s
       footer={<><Plain onClick={onClose}>Back</Plain><Main onClick={go}>{button}</Main></>}>
       {ask.kind === "assign" && <>
         <Field label="Vehicle" htmlFor="step-veh"><select id="step-veh" value={veh} onChange={e => setVeh(e.target.value)} className={`${controlClass} h-10`} style={controlStyle()}>
-          {!free.length && <option value="">No vehicle is free</option>}{free.map(x => <option key={x.id} value={x.id}>{x.plate}, {x.make} {x.model}, {x.seats} seats</option>)}</select></Field>
+          {!free.length && <option value="">No free vehicle seats {t?.pax}</option>}{free.map(x => <option key={x.id} value={x.id}>{x.plate}, {x.make} {x.model}, {x.seats} seats</option>)}</select></Field>
         <Field label="Driver" htmlFor="step-drv"><select id="step-drv" value={driver} onChange={e => setDriver(e.target.value)} className={`${controlClass} h-10`} style={controlStyle()}>
           {driversToday().map(d => <option key={d.name} value={d.name} disabled={!!d.why}>{d.name}{d.why ? ` (${d.why.replace(`${d.name} `, "").replace(/\.$/, "")})` : ""}</option>)}</select></Field>
       </>}
@@ -73,19 +74,25 @@ export function FleetYard({ add, staffName, role, nav }: Props) {
   const [, redraw] = useState(0);
   const [ask, setAsk] = useState<Ask>();
   const by = { name: staffName, role };
-  const waiting = trips().filter(t => t.status === "requested");
+  // A driver sees only their own trips (and none of the waiting requests).
+  const mine = (t?: Trip) => !!t && (role !== "DRV" || t.driver === staffName);
+  const waiting = role === "DRV" ? [] : trips().filter(t => t.status === "requested");
   const free = vehicles().filter(v => vehicleState(v.id) === "Available").length;
   const freeDrivers = driversToday().filter(d => !d.why).length;
-  const drop = (tripId: string, vehicleId: string) => { const t = trips().find(x => x.id === tripId); if (t) setAsk({ kind: "assign", trip: t, vehicle: vehicleId }); };
+  const drop = (tripId: string, vehicleId: string) => {
+    const t = trips().find(x => x.id === tripId); if (!t || !isFleet(role)) return;
+    if (vehicleState(vehicleId) !== "Available") return add({ type: "error", title: `${vehicle(vehicleId)?.plate} is not free. Drop the request on a free vehicle.` });
+    setAsk({ kind: "assign", trip: t, vehicle: vehicleId });
+  };
   return (
     <div>
       <Head title={`${free} ${free === 1 ? "vehicle" : "vehicles"} free, ${freeDrivers} ${freeDrivers === 1 ? "driver" : "drivers"} free`}
-        sub="Drag a waiting request onto a free vehicle, or use its button. Vehicles with a Maintenance job stay in the workshop until it's done."
+        sub={role === "DRV" ? "The yard and your trips. Fleet gives out the vehicles." : "Drag a waiting request onto a free vehicle, or use its button. Vehicles with a Maintenance job stay in the workshop until it's done."}
         actions={nav && <Main onClick={() => nav("dispatch-board", "Dispatch")}>Open dispatch</Main>} />
       <DragArea onDrop={drop}>
         <div className="flex flex-col gap-5 lg:flex-row">
           <section aria-label="Waiting to go" className="lg:w-[300px] lg:shrink-0">
-            <h2 className="mb-2 text-base font-bold" style={{ fontFamily: display, color: TEXT }}>{waiting.length ? `${waiting.length} waiting to go` : "Nothing waiting"}</h2>
+            {role !== "DRV" && <h2 className="mb-2 text-base font-bold" style={{ fontFamily: display, color: TEXT }}>{waiting.length ? `${waiting.length} waiting to go` : "Nothing waiting"}</h2>}
             <div className="space-y-2.5">{waiting.map(t => (
               <DragCard key={t.id} id={t.id} label={`${t.id}, ${route(t)} at ${t.scheduledTime}`} className="rounded-[14px] border bg-white px-3.5 py-3" style={{ borderColor: LINE }}>
                 <div className="flex justify-between text-xs" style={{ color: "#52625F" }}><span>{t.id}</span><b style={{ color: NEXURA_DEEP }}>{t.scheduledTime}</b></div>
@@ -97,12 +104,12 @@ export function FleetYard({ add, staffName, role, nav }: Props) {
             {driversToday().map(d => <div key={d.name} className="flex items-center justify-between py-1.5 text-[13px]" style={{ borderTop: "1px solid #E6EEEC", color: TEXT }} title={d.why ?? undefined}>{d.name}<Pill s={d.state} /></div>)}
           </section>
           <section aria-label="The yard" className="grid min-w-0 flex-1 content-start gap-3.5 md:grid-cols-2">
-            {vehicles().map(v => { const s = vehicleState(v.id), t = tripOn(v.id), job = workshopJob(v.id), due = papersDue(v); return (
+            {vehicles().map(v => { const s = vehicleState(v.id), on = tripOn(v.id), t = mine(on) ? on : undefined, job = workshopJob(v.id), due = papersDue(v); return (
               <DropZone key={v.id} id={v.id} className="rounded-2xl bg-white px-5 py-4" style={{ border: s === "Available" ? "2px dashed #1BA39C" : `1px solid ${LINE}` }}>
                 <div className="flex items-start justify-between gap-3"><div><b className="text-xl" style={{ fontFamily: display, letterSpacing: "-0.02em", color: TEXT }}>{v.plate}</b>
                   <p className="text-[13px]" style={{ color: NEXURA_INK }}>{v.make} {v.model}, {v.type.toLowerCase()}, {v.seats} seats</p></div><Pill s={s} /></div>
                 <p className="mt-3 text-sm leading-relaxed" style={{ color: "#2C403D" }}>
-                  {job ? `In the workshop: ${job.title.split(": ").slice(1).join(": ")} (${job.id}, ${job.status.toLowerCase()}).` : t ? `${t.id} with ${t.driver}: ${route(t)}${isOut(t) ? `, out since the start reading ${t.odomStart?.toLocaleString()} km` : ` at ${t.scheduledTime}`}.` : "Free now. Drop a request here."}</p>
+                  {job ? `In the workshop: ${job.title.split(": ").slice(1).join(": ")} (${job.id}, ${job.status.toLowerCase()}).` : t ? `${t.id} with ${t.driver}: ${route(t)}${isOut(t) ? `, out since the start reading ${t.odomStart?.toLocaleString()} km` : ` at ${t.scheduledTime}`}.` : on ? (isOut(on) ? "Out on a trip." : "Given to a trip.") : isFleet(role) ? "Free now. Drop a request here." : "Free now."}</p>
                 <div className="mt-3 flex items-center justify-between gap-2 text-xs" style={{ color: "#52625F" }}>
                   <span>{v.odometer.toLocaleString()} km</span>
                   <span style={{ color: due.some(d => d.expired) ? "#9B1C1C" : undefined }}>{due.length ? due.map(d => `${d.what} ${d.expired ? "expired" : "due"} ${d.date}`).join(", ") : "Papers fine"}</span>
@@ -128,7 +135,7 @@ export function DispatchColumns({ add, staffName, role }: Props) {
   const cols: { title: string; list: Trip[] }[] = [
     { title: "Waiting to go", list: all.filter(t => t.status === "requested" || t.status === "assigned") },
     { title: "Out now", list: all.filter(isOut) },
-    { title: "Back today", list: all.filter(t => t.status === "completed" || (t.status === "cancelled" && t.vehicle)) },
+    { title: "Back today", list: all.filter(t => t.day === today() && (t.status === "completed" || (t.status === "cancelled" && t.vehicle))) },
   ];
   const action = (t: Trip): { label: string; ask: Ask } | null =>
     t.status === "requested" ? (isFleet(role) ? { label: "Give a vehicle and driver", ask: { kind: "assign", trip: t } } : null)
@@ -137,7 +144,7 @@ export function DispatchColumns({ add, staffName, role }: Props) {
   return (
     <div>
       <Head title="Dispatch" sub={role === "DRV" ? "Your trips today. Send yours off and close it when you are back." : "Give each waiting request a vehicle and a driver, send it off, and close it when it is back."}
-        actions={isFleet(role) && <Main onClick={() => { downloadText(`trips-${today()}.csv`, tripsCsv()); add({ type: "success", title: "Trips exported" }); }}>Export today's trips</Main>} />
+        actions={isFleet(role) && <Main onClick={() => { downloadText(`trips-${today()}.csv`, tripsCsv()); add({ type: "success", title: "Trips exported" }); }}>Export trips</Main>} />
       <div className="grid items-start gap-4 lg:grid-cols-3">{cols.map(c => (
         <section key={c.title} aria-label={c.title} className="rounded-2xl p-3.5" style={{ backgroundColor: "#EEF4F3" }}>
           <div className="flex items-baseline justify-between px-1 pb-2.5"><h2 className="m-0 text-base font-bold" style={{ fontFamily: display, color: TEXT }}>{c.title}</h2><b className="text-[22px]" style={{ fontFamily: display, color: NEXURA_DEEP }}>{c.list.length}</b></div>

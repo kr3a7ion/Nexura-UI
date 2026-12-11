@@ -1,19 +1,15 @@
-// Batch 19 — Fleet Operations (5 screens)
-// DispatchBoard, TripDetail, NewTripRequest, DriverRoster, FleetCosting
+// Older Fleet screens still routed: NewTripRequest (writes through mock/fleet requestTrip), and the parked
+// DriverRoster, DriverAccessLog and FleetCosting, which keep their own sample lists until they are rebuilt.
 import { useState, useEffect, useRef, Fragment } from "react";
 import {
-  Car, Navigation, Users, Clock, MapPin, Flag, CheckCircle2,
-  AlertTriangle, Plus, Search, Filter, Download, Phone,
-  ArrowRight, ChevronDown, ChevronRight, Star, AlertCircle,
-  Plane, Building2, DollarSign, Fuel, Wrench, BarChart3,
-  UserCheck, UserX, TrendingUp, TrendingDown, RefreshCw,
-  FileText, Receipt, Eye, Edit3, XCircle, Activity,
-  CircleDot, Truck, Timer, Wifi, WifiOff, Upload,
-  LogIn, LogOut as LogOutIcon, Send, Inbox,
+  Car, Users, MapPin, Flag, CheckCircle2,
+  AlertTriangle, Plus, Search, Download, ArrowRight, ChevronDown, Star, Plane, DollarSign, Fuel, Wrench, UserCheck, UserX, TrendingUp, RefreshCw,
+  FileText, XCircle, Activity,
+  Wifi, WifiOff, Upload,
   ShoppingCart, Calendar, Package, Banknote,
 } from "lucide-react";
 import {
-  BarChart, Bar, AreaChart, Area, LineChart, Line,
+  BarChart, Bar, AreaChart, Area,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import {
@@ -21,21 +17,13 @@ import {
   BORDER, TEXT, MUTED, SUBTLE,
   ShiftProposalStore, type ShiftProposal,
 fmtDate, BUSINESS_DATE, PROPERTY_PROFILE, stampNow, ORANGE_INK, TEAL_INK, WARNING_INK } from "./constants";
-import { StatCard, PageHeader, BtnP, BtnO, Badge } from "./UIKit";
+import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 import { DateInput } from "./DateInput";
 
 // ─── Shared fleet data ────────────────────────────────────────────────────────
 
 import { staffRecord, levelOf } from "./mock/staff";
-import { trips as allTrips, nowStr as _nowStr, requestTrip, type Trip, type TripStatus, type ServiceLine, type ChargeType, type TripPriority, type CancelReason } from "./mock/fleet";
-
-// shared mutable pointer so DispatchBoard → TripDetail navigation works
-let _detailTripId = "TRP-0037";
-export const setDetailTripId = (id: string) => { _detailTripId = id; };
-
-// shared tab flag so App.tsx quick actions can deep-link into the driver dashboard
-let _driverTab: "assignments" | "logbook" = "assignments";
-export const setDriverTab = (tab: "assignments" | "logbook") => { _driverTab = tab; };
+import { trips as allTrips, nowStr as _nowStr, requestTrip, type ServiceLine, type ChargeType } from "./mock/fleet";
 
 interface Vehicle {
   id: string; plate: string; make: string; model: string; type: string;
@@ -82,24 +70,6 @@ const SL_COLOR: Record<ServiceLine, string> = {
   "Staff & Logistics":SUCCESS,
 };
 
-const STATUS_PILL: Record<TripStatus, { bg: string; text: string; label: string }> = {
-  "waiting-department": { bg:"#EDE9FE", text:"#5B21B6", label:"Waiting for department" },
-  "waiting-fleet":    { bg:"#EDE9FE", text:"#5B21B6", label:"Waiting for Fleet" },
-  "turned-down":      { bg:"#FEE2E2", text:"#991B1B", label:"Turned down"       },
-  requested:          { bg:"#EFF6FF", text:"#1D4ED8", label:"To assign"         },
-  assigned:           { bg:"#FEF3C7", text:"#92400E", label:"Assigned"          },
-  dispatched:         { bg:"#FEF9C3", text:"#713F12", label:"Dispatched"        },
-  "en-route":         { bg:"#DCFCE7", text:"#166534", label:"En Route"          },
-  "in-transit":       { bg:"#D1FAE5", text:"#065F46", label:"In Transit"        },
-  completed:          { bg:"#F1F5F9", text:"#475569", label:"Completed"         },
-  cancelled:          { bg:"#FEE2E2", text:"#991B1B", label:"Cancelled"         },
-};
-
-function TripPill({ status }: { status: TripStatus }) {
-  const s = STATUS_PILL[status];
-  return <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor: s.bg, color: s.text }}>{s.label}</span>;
-}
-
 function VehicleStatusPill({ status }: { status: Vehicle["status"] }) {
   const map = {
     available:   { bg:"#DCFCE7", text:"#166534", label:"Available"   },
@@ -137,7 +107,6 @@ function ExpiryBadge({ days, label }: { days: number; label: string }) {
 type TripGroup = "guest" | "dept";
 type GuestTripType = "Airport Transfer" | "Guest Charter";
 type DeptTripType  = "Procurement Run" | "Staff Transport" | "Bank / Cash Run" | "Maintenance Run" | "Laundry & Linen" | "Event Support" | "Official Errand";
-type TripType = GuestTripType | DeptTripType;
 
 const DEPT_TRIP_TYPES: { type: DeptTripType; icon: React.FC<{size?:number;style?:React.CSSProperties}>; desc: string }[] = [
   { type: "Procurement Run",  icon: ShoppingCart, desc: "Supplies, market & vendor runs"   },
@@ -1409,7 +1378,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
     Object.fromEntries(myAssigned.map(t => [t.id, t.status === "dispatched" ? "approved" : "idle"]))
   );
 
-  const [activeTab, setActiveTab]       = useState<"assignments" | "logbook">(_driverTab);
+  const [activeTab, setActiveTab]       = useState<"assignments" | "logbook">("assignments");
   const [online, setOnline]             = useState(navigator.onLine);
   const [syncing, setSyncing]           = useState(false);
   const [logs, setLogs]                 = useState<TripLog[]>(seedForRole);
