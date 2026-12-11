@@ -19,6 +19,8 @@ export type LoginAccount = {
 export const LOGIN_ACCOUNTS: LoginAccount[] = [
   { username: "chioma.nwosu", password: "demo123", name: "Chioma Nwosu", role: "FD", roleName: "Front Desk", destination: "hms", branches: 1, kind: "staff" },
   { username: "fatima.musa", password: "demo123", name: "Fatima Musa", role: "HK", roleName: "Housekeeping", destination: "hms", branches: 1, kind: "staff" },
+  { username: "kunle.bello", password: "demo123", name: "Kunle Bello", role: "FLT", roleName: "Fleet", destination: "hms", branches: 1, kind: "staff" },
+  { username: "uche.obi", password: "demo123", name: "Uche Obi", role: "DRV", roleName: "Driver", destination: "hms", branches: 1, kind: "staff" },
   { username: "emeka.obi", password: "demo123", name: "Emeka Obi", role: "MX", roleName: "Maintenance", destination: "hms", branches: 1, kind: "staff" },
   { username: "biodun.adeyemi", password: "demo123", name: "Biodun Adeyemi", role: "RT", roleName: "Restaurant", destination: "hms", branches: 1, kind: "staff" },
   { username: "amina.yusuf", password: "demo123", name: "Amina Yusuf", role: "RSV", roleName: "Reservations", destination: "hms", branches: 1, kind: "staff" },

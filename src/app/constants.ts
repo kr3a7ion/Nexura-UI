@@ -30,7 +30,7 @@ export type Screen =
   | "reservation-detail" | "guest-profile-detail" | "staff-profile-detail" | "leave-management"
   | "complaint-management" | "complaint-dashboard"
   | "dispatch-board" | "trip-detail" | "new-trip" | "driver-roster" | "fleet-costing" | "driver-access-log"
-  | "vehicle-register" | "vehicle-detail" | "fuel-log" | "generator-diesel";
+  | "vehicle-register" | "fleet-trips" | "fuel-log" | "generator-diesel";
 
 // ─── Design Tokens ───────────────────────────────────────────────────────────
 // Numbers and codes use the body font; a code font made every amount look heavy.
