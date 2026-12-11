@@ -241,9 +241,11 @@ export const postCharge = (stayId: string, cat: string, desc: string, unit: numb
   return true;
 };
 /** More nights on the same room, charged at the stay's own nightly rate. Availability is checked in hotel.ts. */
+/** The stay's nightly rate: its room charge's rate, else the room type's price. */
+export const nightlyRate = (s: Stay) => CHARGES[s.id]?.find(c => c.cat === "Room" && !c.reversed)?.unit ?? roomPrice(s.type);
 export const addNights = (stayId: string, n: number, by: string) => {
   const s = STAYS.find(x => x.id === stayId); if (!s) return null;
-  const rate = CHARGES[stayId]?.find(c => c.cat === "Room" && !c.reversed)?.unit ?? roomPrice(s.type);
+  const rate = nightlyRate(s);
   postCharge(stayId, "Room", `${s.type} Room ${s.room} × ${n} more night${n === 1 ? "" : "s"}`, rate, n, by);
   Object.assign(s, { checkout: short(addDays(stayDates(s).checkout, n)), nights: s.nights + n });
   return s;
