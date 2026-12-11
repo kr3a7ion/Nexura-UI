@@ -144,7 +144,7 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "reports", name: "Reports & Insights", icon: ChartBar, accent: "#6D28D9",
     roles: ["MGT", "FIN"], home: "dept-reports", flow: [],
-    screens: [group("Hotel Intelligence", [["Occupancy Reports", "rp-occupancy"], ["Revenue Reports", "rp-revenue"], ["Department Reports", "rp-department"], ["Guest Analytics", "rp-guest"], ["Inventory Reports", "rp-inventory"], ["Staff Reports", "rp-staff"], ["Store requests", "my-store-requests"]])],
+    screens: [group("Reports", [["Daily report", "rp-daily"], ["Occupancy", "rp-occupancy"], ["Revenue", "rp-revenue"], ["Departments", "rp-department"], ["Guests", "rp-guest"], ["Stock", "rp-inventory"], ["Staff", "rp-staff"], ["Store requests", "my-store-requests"]])],
   },
   {
     id: "it-system", name: "IT & System", icon: Shield, accent: "#334155",

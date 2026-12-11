@@ -2,15 +2,6 @@ import type { DepartmentId } from "../suite/departments";
 
 // Mock figures for department homes that have no dedicated home screen yet.
 export const DEPARTMENT_HOME: Partial<Record<DepartmentId, { sub: string; stats: Array<{ label: string; value: string; sub: string }> }>> = {
-  reports: {
-    sub: "Occupancy, revenue and department reports for this hotel.",
-    stats: [
-      { label: "Occupancy this month", value: "71%", sub: "Up 4 points on October" },
-      { label: "Revenue this month", value: "₦96.4m", sub: "13 days in" },
-      { label: "Average room rate", value: "₦82,500", sub: "Per occupied room" },
-      { label: "Reports exported", value: "14", sub: "This month" },
-    ],
-  },
   "it-system": {
     sub: "Users, devices, backups and the health of this hotel's server.",
     stats: [
