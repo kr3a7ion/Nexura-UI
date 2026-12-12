@@ -21,3 +21,22 @@ describe("the system in layers (concept B)", () => {
     expect(byName()["Door locks"].screen).toBe("it-locks");
   });
 });
+
+describe("review fixes", () => {
+  it("the activity log shows nothing later than the demo clock", async () => {
+    const { activity } = await import("./activity");
+    const { now } = await import("./maintenance");
+    expect(activity().every(l => l.at <= now())).toBe(true);
+  });
+  it("sizes under 1 GB read in MB", async () => {
+    const { size } = await import("./itHome");
+    expect(size(12)).toBe("12 MB");
+    expect(size(1840)).toBe("1.8 GB");
+  });
+  it("the demo's offline lock says since when it went offline", async () => {
+    const { itAttention } = await import("./itHome");
+    const off = itAttention().filter(i => i.key.startsWith("lock-off"));
+    expect(off.length).toBeGreaterThan(0);
+    expect(off.every(i => i.since instanceof Date)).toBe(true);
+  });
+});

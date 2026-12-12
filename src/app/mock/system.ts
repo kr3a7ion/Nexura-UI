@@ -11,7 +11,7 @@ export const DISK_FULL_PCT = 95;
 export const DISK_WARN_PCT = 85;
 const HOUR = 3_600_000;
 
-const SERVER = { upSince: new Date(now().getTime() - 12 * 24 * HOUR), version: SERVER_VERSION, diskUsedPct: EMPTY_HOTEL ? 8 : 61, databaseMb: EMPTY_HOTEL ? 12 : 1840, waitingToSync: EMPTY_HOTEL ? 0 : 36 };
+const SERVER = { upSince: EMPTY_HOTEL ? now() : new Date(now().getTime() - 12 * 24 * HOUR), version: SERVER_VERSION, diskUsedPct: EMPTY_HOTEL ? 8 : 61, databaseMb: EMPTY_HOTEL ? 12 : 1840, waitingToSync: EMPTY_HOTEL ? 0 : 36 };
 export const server = () => SERVER;
 
 export type Backup = { id: number; at: Date; ok: boolean; sizeMb: number; by: string; reason?: string };

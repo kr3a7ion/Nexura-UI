@@ -43,6 +43,8 @@ export const itAttention = (t = now()): AttentionItem[] => {
 // something in it is on IT's list; the home's "at a glance" column reads the same layers.
 export type Tone = "ok" | "warn" | "bad";
 export type Layer = { name: string; tone: Tone; headline: string; sub: string; figures: { value: string; label: string }[]; note: string; screen: Screen; label: string };
+/** Sizes under 1 GB in MB, so a new server doesn't read "0.0 GB". */
+export const size = (mb: number) => (mb < 1000 ? `${Math.round(mb)} MB` : `${(mb / 1000).toFixed(1)} GB`);
 const hours = (h: number) => (h < 1 ? "under an hour" : `${Math.round(h)} ${Math.round(h) === 1 ? "hour" : "hours"}`);
 
 export const itLayers = (t = now()): Layer[] => {
@@ -57,13 +59,13 @@ export const itLayers = (t = now()): Layer[] => {
   const backupBad = age === null || !last?.ok || age > 24;
   return [
     { name: "Hotel server", tone: s.diskUsedPct >= DISK_FULL_PCT ? "bad" : s.diskUsedPct >= DISK_WARN_PCT ? "warn" : "ok",
-      headline: `Up ${upDays} ${upDays === 1 ? "day" : "days"}`, sub: `Disk ${s.diskUsedPct}% full, database ${(s.databaseMb / 1000).toFixed(1)} GB`,
-      figures: [{ value: `${upDays} ${upDays === 1 ? "day" : "days"}`, label: "up" }, { value: `${s.diskUsedPct}%`, label: "disk used" }, { value: `${(s.databaseMb / 1000).toFixed(1)} GB`, label: "database" }],
+      headline: upDays ? `Up ${upDays} ${upDays === 1 ? "day" : "days"}` : "Up since today", sub: `Disk ${s.diskUsedPct}% full, database ${size(s.databaseMb)}`,
+      figures: [{ value: upDays ? `${upDays} ${upDays === 1 ? "day" : "days"}` : "Today", label: upDays ? "up" : "up since" }, { value: `${s.diskUsedPct}%`, label: "disk used" }, { value: `${size(s.databaseMb)}`, label: "database" }],
       note: `Version ${s.version}. ${s.waitingToSync ? `${s.waitingToSync} changes waiting to sync to head office, sent when online.` : "Nothing waiting to sync to head office."}`, screen: "backup-restore", label: "Server and backups" },
-    { name: "Backups", tone: backupBad ? "warn" : "ok",
+    { name: "Backups", tone: s.diskUsedPct >= DISK_FULL_PCT ? "bad" : backupBad ? "warn" : "ok",
       headline: age === null ? "None yet" : `${hours(age)} ago`, sub: `Next at 02:00, ${kept} kept`,
       figures: [{ value: age === null ? "None" : `${Math.round(age)} h`, label: "since the last" }, { value: String(kept), label: "kept" }, { value: "02:00", label: "next" }],
-      note: age === null ? "No backup yet. Run the first one now." : last && !last.ok ? `The last backup stopped. ${last.reason ?? ""} The last good one finished ${good ? good.at.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}.` : age > 24 ? "The last good backup is more than a day old. Run one now." : `The last backup finished ${good!.at.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}, ${(good!.sizeMb / 1000).toFixed(1)} GB.`,
+      note: (s.diskUsedPct >= DISK_FULL_PCT ? `Backups are stopped: the server disk is ${s.diskUsedPct}% full. Make room first. ` : "") + (age === null ? "No backup yet. Run the first one now." : last && !last.ok ? `The last backup stopped. ${last.reason ?? ""} The last good one finished ${good ? good.at.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}.` : age > 24 ? "The last good backup is more than a day old. Run one now." : `The last backup finished ${good!.at.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}, ${size(good!.sizeMb)}.`),
       screen: "backup-restore", label: "Server and backups" },
     { name: "Door locks", tone: off.length || alarms ? "bad" : low.length ? "warn" : "ok",
       headline: `${all.length - off.length} of ${all.length} online`, sub: low.length ? `${low.length} ${low.length === 1 ? "battery" : "batteries"} below ${lowBattery()}%` : "Batteries fine",

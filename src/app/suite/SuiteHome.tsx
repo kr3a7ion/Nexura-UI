@@ -16,6 +16,7 @@ import { roomState } from "../mock/rooms";
 import { workOrders, isOpen, isUrgent } from "../mock/maintenance";
 import type { Department, DepartmentId } from "./departments";
 import { ApprovalsCard } from "./ApprovalsCard";
+import { itAttention } from "../mock/itHome";
 
 const META: Record<DepartmentId, { description: string; live: string }> = {
   "front-office": { description: "Reservations, arrivals and every guest stay.", live: "12 arrivals" },
@@ -37,6 +38,7 @@ const META: Record<DepartmentId, { description: string; live: string }> = {
 const live = (id: DepartmentId) => {
   if (id === "front-office") { const n = ARRIVALS.length; return `${n} arrival${n === 1 ? "" : "s"} to come`; }
   if (id === "housekeeping") { const n = ROOMS.filter(r => roomState(r.id) === "Ready").length; return `${n} room${n === 1 ? "" : "s"} ready`; }
+  if (id === "it-system") { const items = itAttention(), u = items.filter(i => i.level === "Urgent").length; return !items.length ? "Nothing needs IT" : u ? `${u} urgent, ${items.length - u} to look at` : `${items.length} to look at`; }
   if (id === "maintenance") { const n = workOrders().filter(w => isOpen(w) && isUrgent(w)).length; return n ? `${n} P1 or P2` : "Nothing urgent"; }
   return META[id].live;
 };

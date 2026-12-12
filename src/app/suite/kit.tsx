@@ -14,7 +14,7 @@ export const PlainButton = (p: React.ButtonHTMLAttributes<HTMLButtonElement> & {
   return <button {...rest} className={`h-9 rounded-[10px] border bg-white px-3 text-[13px] font-semibold ${p.className ?? ""}`} style={{ borderColor: "#C9D6D4", color: danger ? "#9B1C1C" : NEXURA_DEEP }} />;
 };
 
-export const PageHead = ({ title, sub, actions }: { title: string; sub: string; actions?: React.ReactNode }) =>
+export const PageHead = ({ title, sub, actions }: { title: string; sub: React.ReactNode; actions?: React.ReactNode }) =>
   <div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div>
     <h1 className="m-0 text-[30px] font-extrabold leading-tight" style={{ fontFamily: display, letterSpacing: "-0.03em", color: TEXT }}>{title}</h1>
     <p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{sub}</p></div>{actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}</div>;

@@ -2,7 +2,7 @@
 // B (layers) is Server and backups, C (floors) is Locks. Everything shown is read from the modules that keep it:
 // itHome (the list and the layers), devices, system (server and backups), doors, accounts, activity and errors.
 // Decision 3: there is no restore here. IT restores on the hotel server, with a manager there.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Role, Screen, Toast } from "./constants";
 import { TEXT, display } from "./constants";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
@@ -44,6 +44,7 @@ import {
   lockOf,
   locks,
   lowBattery,
+  canSeeDoorHistory,
   recordDoorEvent,
   type DoorEventKind,
 } from "./mock/doors";
@@ -52,6 +53,7 @@ import { activity, type ActivitySource } from "./mock/activity";
 import { errorsLog } from "./mock/errors";
 import { fmtWhen, now } from "./mock/maintenance";
 import { staffAll } from "./mock/staff";
+import { departmentsOn } from "./suite/departments";
 import { ROOMS } from "./mock/property";
 import { dayKey } from "./mock/roster";
 
@@ -185,7 +187,7 @@ export function ITHome({ add, staffName, role, nav }: Props) {
             ? `${items.length} ${items.length === 1 ? "thing needs" : "things need"} you${urgent ? `, ${urgent} urgent` : ""}`
             : "Nothing needs you"
         }
-        sub="Most urgent first. Each comes from the lock, device, server or sign-in that raised it. Swipe an item right to do its first step."
+        sub={<>Most urgent first. Each comes from the lock, device, server or sign-in that raised it.<span className="[@media(hover:hover)]:hidden"> Swipe an item right to do its first step.</span></>}
       />
       <div className="flex flex-col gap-5 xl:flex-row">
         <section aria-label="Needs attention" className="min-w-0 flex-1">
@@ -219,7 +221,8 @@ export function ITHome({ add, staffName, role, nav }: Props) {
                   className="flex flex-wrap items-center gap-x-4 gap-y-2 px-[18px] py-3.5 sm:flex-nowrap"
                 >
                   <LevelPill level={i.level} />
-                  <div className="min-w-0 flex-1">
+                  {/* On a phone the words take the rest of the first line; the time and the button go below. */}
+                  <div className="min-w-0 flex-1 basis-[calc(100%-84px)] sm:basis-0">
                     <p
                       className="m-0 text-sm font-semibold"
                       style={{ color: TEXT }}
@@ -309,10 +312,11 @@ function LayerRow({
   return (
     <section
       aria-label={l.name}
-      className="flex flex-col gap-4 rounded-2xl border bg-white px-5 py-4 animate-in fade-in slide-in-from-bottom-1 fill-mode-both duration-300 lg:flex-row lg:items-center lg:gap-6"
+      // Name, figures and button on one line from 1024px with the note below them; on wide screens all four in one line.
+      className="flex flex-col gap-4 rounded-2xl border bg-white px-5 py-4 animate-in fade-in slide-in-from-bottom-1 fill-mode-both duration-300 lg:grid lg:grid-cols-[170px_minmax(0,1fr)_auto] lg:items-center lg:gap-x-6 lg:gap-y-2 min-[1400px]:grid-cols-[170px_400px_minmax(0,1fr)_auto]"
       style={{ borderColor: TONE[l.tone].line, animationDelay: `${n * 50}ms` }}
     >
-      <div className="lg:w-[170px] lg:shrink-0">
+      <div>
         <h2
           className="m-0 text-[17px] font-bold"
           style={{ fontFamily: display, color: TEXT }}
@@ -326,7 +330,7 @@ function LayerRow({
           {TONE[l.tone].word}
         </p>
       </div>
-      <dl className="m-0 grid grid-cols-3 gap-3 lg:w-[400px] lg:shrink-0">
+      <dl className="m-0 grid grid-cols-3 gap-3">
         {l.figures.map((f) => (
           <div key={f.label} className="min-w-0">
             <dd
@@ -342,12 +346,12 @@ function LayerRow({
         ))}
       </dl>
       <p
-        className="m-0 min-w-0 flex-1 text-[13px] leading-relaxed"
+        className="m-0 min-w-0 text-[13px] leading-relaxed lg:col-span-2 lg:col-start-2 lg:row-start-2 min-[1400px]:col-span-1 min-[1400px]:col-start-3 min-[1400px]:row-start-1"
         style={{ color: "#2C403D" }}
       >
         {l.note}
       </p>
-      {button}
+      {button && <div className="lg:col-start-3 lg:row-start-1 min-[1400px]:col-start-4">{button}</div>}
     </section>
   );
 }
@@ -473,6 +477,11 @@ const TEST_KINDS: DoorEventKind[] = ["Offline", "Back online", "Low battery"];
 export function ITLocks({ add, role, nav, param }: Props) {
   const [, redraw] = useState(0);
   const [picked, setPicked] = useState(param && lockOf(param) ? param : "");
+  // Below 1280px the lock's details sit under the floors: bring them into view when a lock is picked.
+  const detailRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (picked && window.innerWidth < 1280) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [picked]);
   const [test, setTest] = useState({
     room: ROOMS[0]?.id ?? "",
     kind: "Offline" as DoorEventKind,
@@ -503,7 +512,10 @@ export function ITLocks({ add, role, nav, param }: Props) {
             color: NEXURA_DEEP,
             boxShadow: "inset 0 0 0 1px #C9D6D4",
           };
+  // A battery reading is a whole number from 0 to 100.
+  const batteryOk = test.battery !== "" && Number(test.battery) <= 100;
   const send = () => {
+    if (test.kind === "Low battery" && !batteryOk) return add({ type: "error", title: "Give the battery as a number from 0 to 100." });
     recordDoorEvent(
       test.room,
       test.kind,
@@ -656,7 +668,9 @@ export function ITLocks({ add, role, nav, param }: Props) {
                     />
                   </Field>
                 )}
-                <MainButton onClick={send}>Send the report</MainButton>
+                <MainButton onClick={send} disabled={test.kind === "Low battery" && !batteryOk}>
+                  Send the report
+                </MainButton>
               </div>
             </Panel>
           )}
@@ -666,6 +680,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
           className="flex flex-col gap-4 xl:w-[330px] xl:shrink-0"
         >
           {lock && (
+            <div ref={detailRef}>
             <Panel
               title={`Room ${lock.room}`}
               className="animate-in fade-in duration-200"
@@ -737,6 +752,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
                 </PlainButton>
               )}
             </Panel>
+            </div>
           )}
           <Panel
             title={`Devices, ${seen} of ${shown.filter((d) => d.status === "In use").length} seen`}
@@ -794,7 +810,7 @@ const KINDS: DeviceKind[] = [
   "Kitchen screen",
 ];
 const SHOW = ["All", "Needs a look", "Lost", "Retired"] as const;
-type Ask = { kind: "add" } | { kind: "give" | "lost"; d: Device };
+type Ask = { kind: "add" } | { kind: "give" | "lost" | "retire"; d: Device };
 
 function DeviceDialog({
   ask,
@@ -812,6 +828,7 @@ function DeviceDialog({
   const places = [
     ...new Set([
       ...devices().map((d) => d.place),
+      ...departmentsOn().map((x) => x.name),
       ...staffAll().map((s) => s.dept),
     ]),
   ]
@@ -846,6 +863,12 @@ function DeviceDialog({
       });
       return onDone(ask.d.id);
     }
+    if (ask.kind === "retire") {
+      const r = retireDevice(ask.d.id, by);
+      if (r) return add({ type: "error", title: r });
+      add({ type: "success", title: `${ask.d.name} retired` });
+      return onDone(ask.d.id);
+    }
     const r = markLost(ask.d.id, by, form.note);
     if (r) return add({ type: "error", title: r });
     add({
@@ -860,18 +883,22 @@ function DeviceDialog({
       ? "Add a device"
       : ask.kind === "give"
         ? `Give out ${ask.d.name}`
-        : `Mark ${ask.d.name} lost`;
+        : ask.kind === "retire"
+          ? `Retire ${ask.d.name}`
+          : `Mark ${ask.d.name} lost`;
   return (
     <Dialog
       title={title}
-      danger={ask.kind === "lost"}
+      danger={ask.kind === "lost" || ask.kind === "retire"}
       onClose={onClose}
       sub={
         ask.kind === "add"
           ? "It starts on the server's app version, kept at its place until you give it to someone."
           : ask.kind === "give"
             ? "Give it to someone on HR's staff list, or keep it at its place."
-            : "It can't sign in or be given out until it is found."
+            : ask.kind === "retire"
+              ? "It leaves the hotel's devices for good: it can't sign in or be given out again. This can't be undone."
+              : "It can't sign in or be given out until it is found."
       }
       footer={
         <>
@@ -880,8 +907,12 @@ function DeviceDialog({
             {ask.kind === "add"
               ? "Add the device"
               : ask.kind === "give"
-                ? "Save"
-                : "Mark it lost"}
+                ? form.to
+                  ? `Give it to ${form.to}`
+                  : `Keep it at ${ask.d.place}`
+                : ask.kind === "retire"
+                  ? "Retire it"
+                  : "Mark it lost"}
           </MainButton>
         </>
       }
@@ -1080,7 +1111,7 @@ export function DeviceManagement({ add, staffName, role, param }: Props) {
           )}
           {d.status !== "Retired" && (
             <PlainButton
-              onClick={() => run(retireDevice(d.id, by), `${d.name} retired`)}
+              onClick={() => setAsk({ kind: "retire", d })}
             >
               Retire it
             </PlainButton>
@@ -1175,13 +1206,15 @@ export function DeviceManagement({ add, staffName, role, param }: Props) {
 const SOURCES = ["All", "Notices", "Doors", "Keys"] as const;
 const SHOWN_MAX = 300;
 
-export function AuditLog({ add }: Props) {
+export function AuditLog({ add, role }: Props) {
   const [source, setSource] = useState<(typeof SOURCES)[number]>("All");
   const [text, setText] = useState("");
+  // Who opened which room is door history, which only Security and managers see (doors.ts): IT gets the lock's own reports.
+  const doors = canSeeDoorHistory(role);
   const lines = activity({
     source: source === "All" ? undefined : (source as ActivitySource),
     text,
-  });
+  }).filter((l) => doors || l.source !== "Doors" || !/^(Opened|Remote unlock)/.test(l.what));
   const exportList = () => {
     downloadCsv(`activity-${fileDay()}.csv`, [
       ["When", "Who", "What", "Where", "From"],
@@ -1193,7 +1226,7 @@ export function AuditLog({ add }: Props) {
     <div>
       <PageHead
         title="Activity log"
-        sub="Who did what, newest first, read from the hotel's own records: notices, approvals, what each door reported and every guest key."
+        sub="Who did what, newest first, read from the hotel's own records: notices (bookings, approvals, faults, trips, stock), what each door reported and every guest key."
         actions={
           <MainButton onClick={exportList} disabled={!lines.length}>
             Export to CSV
