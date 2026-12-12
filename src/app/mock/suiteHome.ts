@@ -10,6 +10,7 @@ import { workOrders, isOpen, isUrgent, isOverdue, fmtWhen } from "./maintenance"
 import { locks, openAlarms, lowBattery } from "./doors";
 import { lowStock, STORES } from "./stores";
 import { keys, keyState } from "./access";
+import { itAttention, itLayers } from "./itHome";
 
 export type HomeStat = { label: string; value: string; sub: string; screen: Screen; screenLabel: string };
 export type HomeAlert = { text: string; from: string; since: string; tone: "error" | "warning"; screen: Screen; screenLabel: string };
@@ -96,14 +97,10 @@ export const homeToday = (): Record<Role, { stats: HomeStat[]; alerts: HomeAlert
     ],
     alerts: [alert("A departed guest still owes ₦102,637.50", "Finance", "Yesterday", "error", "finance-folio", "Folio Management")],
   },
+  // IT reads its own list and layers (PRD E7).
   IT: {
-    stats: [
-      stat("Terminals online", "11 of 12", "Bar terminal is off", "device-management", "Device Management"),
-      stat("Last backup", "02:00", "Today, completed", "backup-restore", "Backup & Restore"),
-      stat("Changes waiting to sync", "36", "Will send when online", "sync-status", "Central Sync Status"),
-      stat("Errors today", "2", "Both resolved", "error-log", "Error Log"),
-    ],
-    alerts: [alert("Bar terminal has been off since 11:20", "IT & System", "11:20", "warning", "device-management", "Device Management")],
+    stats: itLayers().filter(l => l.name !== "Sign-ins").map(l => stat(l.name, l.headline, l.sub, l.screen, l.label)),
+    alerts: itAttention().slice(0, 3).map(i => alert(i.title, "IT & System", i.since ? fmtWhen(i.since) : "Now", i.level === "Urgent" ? "error" : "warning", i.screen, i.label)),
   },
   FLT: {
     stats: [

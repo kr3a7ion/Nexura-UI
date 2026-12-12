@@ -4,7 +4,7 @@ import type { Toast } from "./constants";
 import { BORDER, TEXT, MUTED, TEAL_INK, WARNING_INK } from "./constants";
 import { PageHeader, BtnP, BtnO } from "./UIKit";
 import { Card, Field, Dialog, Segmented, controlClass, controlStyle } from "./ui";
-import { accountsAll, accountStatus, createAccount } from "./mock/accounts";
+import { accountsAll, accountStatus, createAccount, lockedUsernames, unlockUsername } from "./mock/accounts";
 
 const ROLES = [["MGT", "Hotel manager"], ["FD", "Front desk"], ["RSV", "Reservations"], ["HK", "Housekeeping"], ["MX", "Maintenance"], ["RT", "Restaurant"], ["FIN", "Finance"], ["STH", "Store house"], ["SEC", "Security"], ["IT", "IT"], ["FLT", "Fleet"], ["DRV", "Driver"]] as const;
 const FILTERS = ["All", "Waiting for first sign-in", "Active", "Closed"] as const;
@@ -24,6 +24,9 @@ export function StaffAccounts({ add, staffName, role }: { add: (t: Omit<Toast, "
     .filter(a => filter === "All" || accountStatus(a.username) === filter)
     .filter(a => !q || `${a.name} ${a.username}`.toLowerCase().includes(q.trim().toLowerCase()));
 
+  // A username locked after wrong passwords (PRD E7): IT or a manager can open it before its 15 minutes are up.
+  const locked = lockedUsernames(), canUnlock = role === "IT" || role === "MGT";
+  const unlock = (username: string) => { const why = unlockUsername({ name: staffName, role }, username); add(why ? { type: "error", title: why } : { type: "success", title: `${username} can sign in again` }); redraw(n => n + 1); };
   const save = () => {
     const result = createAccount({ name: staffName, role }, form);
     if ("reason" in result) { setError(`${result.reason}.`); return; }
@@ -35,6 +38,13 @@ export function StaffAccounts({ add, staffName, role }: { add: (t: Omit<Toast, "
 
   return <div>
     <PageHeader title="Staff accounts" sub="Who can sign in to this hotel. New accounts get a temporary password; the person chooses their own at first sign-in." actions={<BtnP label="Add account" icon={Plus} onClick={() => setAdding(true)} />} />
+    {locked.length > 0 && <div className="mb-4"><Card title={`${locked.length} ${locked.length === 1 ? "username" : "usernames"} locked`} sub="Too many wrong passwords. Each opens again by itself after 15 minutes." flush>
+      <table className="w-full"><tbody>{locked.map(u => <tr key={u.username} style={{ borderTop: `1px solid ${BORDER}` }}>
+        <td className={td} style={{ color: TEXT, fontWeight: 600 }}>{u.username}</td>
+        <td className={td} style={{ color: MUTED }}>Opens again at {new Date(u.until).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</td>
+        <td className={`${td} text-right`}>{canUnlock && <BtnO label={`Unlock ${u.username}`} onClick={() => unlock(u.username)} />}</td>
+      </tr>)}</tbody></table>
+    </Card></div>}
     <Card flush>
       <div className="flex flex-wrap items-center gap-3 px-4 py-3" style={{ borderBottom: `1px solid ${BORDER}` }}>
         <input aria-label="Search accounts" placeholder="Search by name or username" value={q} onChange={e => setQ(e.target.value)} className={`${controlClass} h-10 max-w-[280px]`} style={controlStyle()} />

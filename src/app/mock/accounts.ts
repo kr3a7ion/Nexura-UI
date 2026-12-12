@@ -36,7 +36,6 @@ export function signIn(username: string, password: string, kind: LoginKind, now 
 /** When the lock on a username ends, or 0 if it is not locked. */
 export const lockedUntil = (username: string, now = Date.now()) => { const s = FAILS.get(norm(username)); return s && s.until > now ? s.until : 0; };
 
-/** Tries left before the username locks. */
 /** Usernames locked after too many wrong passwords, and when each opens again. */
 export const lockedUsernames = (now = Date.now()) => [...FAILS].filter(([, s]) => s.until > now).map(([username, s]) => ({ username, until: s.until }));
 /** IT or a manager opens a locked username before its 15 minutes are up. */
@@ -45,6 +44,7 @@ export const unlockUsername = (by: { name: string; role: string }, username: str
   if (!lockedUntil(username)) return `${norm(username)} is not locked.`;
   FAILS.delete(norm(username)); return null;
 };
+/** Tries left before the username locks. */
 export const triesLeft = (username: string) => MAX_ATTEMPTS - (FAILS.get(norm(username))?.fails ?? 0);
 
 export function changePassword(username: string, current: string, next: string): string | null {

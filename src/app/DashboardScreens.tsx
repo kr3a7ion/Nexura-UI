@@ -26,7 +26,7 @@ import {
   type Role, type Toast, type ToastType, type AddToast, fmtN, BUSINESS_DATE, fmtDate, uid, actC, actBg,
   mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
   hkC, tblC, stC, roomStC, resStC,
-  occData, deptKPIs, recentAct, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
+  occData, deptKPIs, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
   ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
   INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
@@ -44,6 +44,9 @@ import { isOut, papersDue, vehicleState, vehicles } from "./mock/vehicles";
 import { departmentCards, nights, pct, today, tonight } from "./mock/reports";
 import { lowStock } from "./mock/stores";
 import { departmentsOn } from "./suite/departments";
+import { itAttention } from "./mock/itHome";
+import { server } from "./mock/system";
+import { activity } from "./mock/activity";
 
 export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string) => void }) {
   const [auditRunning, setAuditRunning] = useState(false);
@@ -70,9 +73,11 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
     ...(overdue.length ? [{ icon: Wrench, label: `${overdue.length} ${overdue.length === 1 ? "job" : "jobs"} past the deadline`, sub: overdue.slice(0, 3).map(w => w.id).join(", "), color: ERROR, screen: "work-orders", sl: "Work Orders" }] : []),
     ...(low.length ? [{ icon: Package, label: `${low.length} ${low.length === 1 ? "item" : "items"} at or below reorder`, sub: low.slice(0, 3).map(l => l.item.name).join(", "), color: ORANGE_INK, screen: "stock-dashboard", sl: "Stock Dashboard" }] : []),
 
-    { icon: Shield, label: "Backup age: 26 h", sub: "Last successful backup 24 Jun 07:14", color: ORANGE_INK, screen: "backup-restore", sl: "Backup & Restore" },
-    { icon: Globe, label: "Lagos branch sync lag: 45 min", sub: "Last snapshot received 24 Jun 10:12", color: MUTED, screen: "sync-status", sl: "Central Sync Status" },
+    // Server, backups and locks from IT's list (PRD E7); changes waiting for head office from the hotel server.
+    ...itAttention().filter(i => i.level === "Urgent" || i.key === "backup" || i.key === "disk").map(i => ({ icon: Shield, label: i.title, sub: i.detail, color: i.level === "Urgent" ? ERROR : ORANGE_INK, screen: i.screen, sl: i.label })),
+    ...(server().waitingToSync ? [{ icon: Globe, label: `${server().waitingToSync} changes waiting to sync`, sub: "Sent to head office when the line is up", color: MUTED, screen: "sync-status", sl: "Central Sync Status" }] : []),
   ];
+  const recent = activity().slice(0, 7);
 
   return (
     <div>
@@ -186,20 +191,17 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
         <div className="lg:col-span-4 bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER }}>
           <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: BORDER }}>
             <div className="text-sm font-semibold" style={{ color: TEXT }}>Live activity</div>
-            <button onClick={() => go("audit-log", "Audit Log")} className="text-xs font-semibold" style={{ color: TEAL_INK }}>Full log →</button>
+            <button onClick={() => go("audit-log", "Activity log")} className="text-xs font-semibold" style={{ color: TEAL_INK }}>Full log →</button>
           </div>
           <div className="divide-y" style={{ borderColor: BORDER }}>
-            {recentAct.map((r, i) => (
-              <div key={r.id} className="flex items-start gap-3 px-5 py-3">
-                <Av gender={i % 2 === 0 ? "M" : "F"} size={30} />
+            {!recent.length && <p className="px-5 py-4 text-xs" style={{ color: MUTED }}>Nothing yet today.</p>}
+            {recent.map((r, i) => (
+              <div key={i} className="flex items-start gap-3 px-5 py-3">
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold truncate" style={{ color: TEXT }}>{r.guest}</div>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <span className="text-xs px-1.5 py-0.5 rounded-full font-medium" style={{ backgroundColor: actBg(r.type), color: actC(r.type) }}>{r.action}</span>
-                    <span className="text-xs" style={{ color: SUBTLE }}>Rm {r.room}</span>
-                  </div>
+                  <div className="text-xs font-semibold truncate" style={{ color: TEXT }}>{r.what}</div>
+                  <div className="text-xs truncate mt-0.5" style={{ color: MUTED }}>{r.who}{r.where ? `, ${r.where}` : ""}</div>
                 </div>
-                <span className="text-xs flex-shrink-0 mt-0.5" style={{ color: SUBTLE, fontFamily: "'Inter', system-ui, sans-serif" }}>{r.time}</span>
+                <span className="text-xs flex-shrink-0 mt-0.5" style={{ color: SUBTLE, fontFamily: "'Inter', system-ui, sans-serif" }}>{r.at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
               </div>
             ))}
           </div>

@@ -3,7 +3,7 @@
 // Nothing is copied here, so the log can't disagree with the records.
 import { keyLog } from "./access";
 import { doorEvents } from "./doors";
-import { demoTime } from "./maintenance";
+import { demoTime, now } from "./maintenance";
 import { notices } from "./notify";
 
 export type ActivitySource = "Notices" | "Doors" | "Keys";
@@ -15,8 +15,10 @@ export const activity = (f: { who?: string; source?: ActivitySource; from?: Date
     ...doorEvents().map(e => ({ at: e.at, who: e.by ?? "Door lock", what: `${e.kind}${e.note ? `, ${e.note}` : ""}${e.clearedBy ? ` (cleared by ${e.clearedBy})` : ""}`, where: `Room ${e.room}`, source: "Doors" as const })),
     ...keyLog().map(k => ({ at: k.at, who: k.by, what: `${k.kind} ${k.event.toLowerCase()} for ${k.guest}`, where: `Room ${k.room}`, source: "Keys" as const })),
   ];
+  // Nothing after the demo clock: seeded records can carry a later time on the same day.
+  const until = f.to && f.to < now() ? f.to : now();
   const q = f.text?.trim().toLowerCase(), who = f.who?.trim().toLowerCase();
   return lines.filter(l => (!f.source || l.source === f.source) && (!who || l.who.toLowerCase().includes(who))
-    && (!f.from || l.at >= f.from) && (!f.to || l.at <= f.to) && (!q || `${l.what} ${l.where} ${l.who}`.toLowerCase().includes(q)))
+    && (!f.from || l.at >= f.from) && l.at <= until && (!q || `${l.what} ${l.where} ${l.who}`.toLowerCase().includes(q)))
     .sort((a, b) => b.at.getTime() - a.at.getTime());
 };

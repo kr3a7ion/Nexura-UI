@@ -30,6 +30,8 @@ const SEEN = new Map<string, Lock>(EMPTY_HOTEL ? [] : ROOMS.map((r, i) => [r.id,
 const lockFor = (room: string) => { let l = SEEN.get(room); if (!l) SEEN.set(room, l = { room, battery: 100, online: true }); return l; };
 const EVENTS: DoorEvent[] = [];
 let seq = 0;
+// The demo's offline lock went offline early this morning, so IT's list can say since when.
+for (const l of SEEN.values()) if (!l.online) EVENTS.push({ id: `DE-${String(++seq).padStart(4, "0")}`, at: new Date(now().getTime() - 4 * 3_600_000), room: l.room, kind: "Offline" });
 const log = (room: string, kind: DoorEventKind, by?: string, note?: string) => {
   const e: DoorEvent = { id: `DE-${String(++seq).padStart(4, "0")}`, at: now(), room, kind, by, note };
   EVENTS.unshift(e); return e;
