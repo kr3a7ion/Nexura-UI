@@ -211,8 +211,10 @@ export function DropZone({ id, children, className = "", style, onClick }: { id:
 export type SwipeAction = { label: string; icon?: React.ElementType; color: string; run: () => void };
 /** Swipe a card right for `left`, left for `right` (touch and mouse). On a screen with a mouse the same actions
  *  also show as buttons, and they are always reachable by keyboard. */
-export function SwipeRow({ left, right, children, className = "", style, onClick }: {
+export function SwipeRow({ left, right, children, className = "", style, onClick, twin = true }: {
   left?: SwipeAction; right?: SwipeAction; children: React.ReactNode; className?: string; style?: React.CSSProperties; onClick?: () => void;
+  /** false when the card already shows its own buttons for the same actions. */
+  twin?: boolean;
 }) {
   const REVEAL = 110, card = React.useRef<HTMLDivElement>(null), hintL = React.useRef<HTMLDivElement>(null), hintR = React.useRef<HTMLDivElement>(null);
   const d = React.useRef({ on: false, x0: 0, last: 0, t: 0, v: 0, moved: false });
@@ -242,7 +244,7 @@ export function SwipeRow({ left, right, children, className = "", style, onClick
       onPointerCancel={() => { d.current.on = false; settle(); }}>
       {children}
       {/* The button twin: shown where there is a mouse, always in the keyboard order. */}
-      {(left || right) && <div className="absolute right-2 top-2 flex gap-1 opacity-0 focus-within:opacity-100 hover:opacity-100 [@media(hover:hover)]:opacity-60">
+      {twin && (left || right) && <div className="absolute right-2 top-2 flex gap-1 opacity-0 focus-within:opacity-100 hover:opacity-100 [@media(hover:hover)]:opacity-60">
         {[left, right].filter(Boolean).map(a => { const Icon = a!.icon; return <button key={a!.label} type="button" aria-label={a!.label} title={a!.label}
           onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); a!.run(); }}
           className="rounded-lg p-1.5 bg-white border" style={{ borderColor: BORDER, color: a!.color }}>{Icon ? <Icon size={14} /> : a!.label}</button>; })}

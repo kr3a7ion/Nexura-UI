@@ -149,7 +149,7 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "it-system", name: "IT & System", icon: Shield, accent: "#334155",
     roles: ["MGT", "IT"], home: "dept-it-system", flow: [],
-    screens: [group("Administration", [["Staff accounts", "user-management"], ["System Health", "system-health"], ["Schema & App Updates", "schema-update"], ["Device Management", "device-management"], ["Backup & Restore", "backup-restore"], ["Audit Log", "audit-log"], ["Error Log", "error-log"], ["Store requests", "my-store-requests"]])],
+    screens: [group("Administration", [["Staff accounts", "user-management"], ["Devices", "device-management"], ["Locks", "it-locks"], ["Server and backups", "backup-restore"], ["Schema & App Updates", "schema-update"], ["Activity log", "audit-log"], ["Error log", "error-log"], ["Store requests", "my-store-requests"]])],
   },
   {
     id: "properties-settings", name: "Properties & Settings", icon: GearSix, accent: "#475569",
@@ -172,6 +172,7 @@ const ANYONE = new Set(["my-store-requests", "department-levels", "vehicle-reque
 const PARKED: Record<string, DepartmentId> = {
   "guest-messaging": "communications", "complaint-management": "communications", "complaint-dashboard": "communications", "shift-handover": "communications", "internal-chat": "communications",
   "shift-scheduler": "hr", "payroll": "hr", "roles-permissions": "hr",
+  "system-health": "it-system",
   "driver-roster": "fleet", "driver-access-log": "fleet", "fleet-costing": "fleet",
 };
 /** Departments in use at this hotel (setup can switch some off). */

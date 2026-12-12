@@ -25,7 +25,7 @@ export type Screen =
   | "staff-directory" | "roles-permissions" | "attendance" | "shift-scheduler" | "payroll" | "staff-profile"
   | "branch-overview" | "branch-comparison" | "sync-status"
   | "rp-daily" | "rp-occupancy" | "rp-revenue" | "rp-department" | "rp-guest" | "rp-inventory" | "rp-staff"
-  | "user-management" | "system-health" | "device-management" | "backup-restore" | "audit-log" | "schema-update" | "error-log"
+  | "user-management" | "it-locks" | "system-health" | "device-management" | "backup-restore" | "audit-log" | "schema-update" | "error-log"
   | "hotel-config" | "settings-sync" | "my-preferences" | "door-lock-settings" | "print-settings"
   | "reservation-detail" | "guest-profile-detail" | "staff-profile-detail" | "leave-management"
   | "complaint-management" | "complaint-dashboard"
