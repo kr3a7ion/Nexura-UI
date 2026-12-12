@@ -63,8 +63,8 @@ New and changed modules:
 - Modify: `suite/departments.ts`, `mock/notify.ts`, `mock/maintenance.ts`, `mock/approvals.ts` (log changes)
 - Test: `src/app/mock/settings.test.ts`
 
-- [ ] Write the tests: one per Review Focus line.
-- [ ] Run them, implement, run them again. Commit.
+- [x] Write the tests: one per Review Focus line.
+- [x] Run them, implement, run them again. Commit.
 
 ### Task 2: Screens
 

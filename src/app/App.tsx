@@ -1,5 +1,6 @@
 // Lean shell: sidebar, header, notification panel, Router, App root.
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
+import { accessVersion } from "./mock/roleAccess";
 import { CityLedger, FinanceFolios, NightAuditScreen, PaymentsToday, RefundsAndWriteOffs } from "./FinanceScreens";
 import { businessDay } from "./mock/day";
 import { KitchenBoard, MenuSetup, PosTerminal, RoomChargesToday, RoomServiceOrders, TakingsToday } from "./RestaurantScreens";
@@ -479,7 +480,9 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const [showSessionExpired, setShowSessionExpired] = useState(false);
   const [showPermsChanged, setShowPermsChanged] = useState(false);
 
-  const allowedDepartments = useMemo(() => departmentsForRole(role), [role]);
+  // Worked out again on every screen change, so a role access change in Settings reaches this person's menu at their next screen (PRD E8).
+  const access = accessVersion();
+  const allowedDepartments = useMemo(() => departmentsForRole(role), [role, screen, access]);
   // On Suite Home no department is open, so the sidebar lists departments and no flow bar shows.
   const currentDepartment = screen === "suite-home" ? undefined : allowedDepartments.find(department => department.id === currentDepartmentId) ?? allowedDepartments[0];
   const searchableScreens = useMemo(() => {

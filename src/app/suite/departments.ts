@@ -4,6 +4,7 @@ import {
   Package, Shield, Users, Wrench, Car,
 } from "@phosphor-icons/react";
 import type { Role, Screen } from "../constants";
+import { departmentChange, isScreenHidden } from "../mock/roleAccess";
 
 export type DepartmentId =
   | "front-office"
@@ -179,8 +180,18 @@ const PARKED: Record<string, DepartmentId> = {
 export const departmentsOn = () => DEPARTMENTS.filter(d => isOn(d));
 export const roleReaches = (role: Role, screen: string) => {
   if (role === "MGT" || ANYONE.has(screen)) return true;
+  if (isScreenHidden(role, screen)) return false;
   const listed = (d: Department) => d.home === screen || PARKED[screen] === d.id || d.screens.some(g => g.items.some(i => i.screen === screen));
   return !DEPARTMENTS.some(listed) || departmentsForRole(role).some(listed);
 };
-export const departmentsForRole = (role: Role) =>
-  DEPARTMENTS.filter(department => isOn(department) && (role === "MGT" || department.roles.includes(role)));
+/** Does the role open this department? Starts from the department's roles; Properties & Settings can give or take it. Managers open every one. */
+export const roleOpens = (role: Role, d: Department) => {
+  if (role === "MGT") return true;
+  return departmentChange(role, d.id) ?? d.roles.includes(role);
+};
+/** The departments a role opens, with any screens settings switched off for it left out of the menu. */
+export const departmentsForRole = (role: Role): Department[] =>
+  DEPARTMENTS.filter(d => isOn(d) && roleOpens(role, d)).map(d => role === "MGT" ? d : {
+    ...d,
+    screens: d.screens.map(g => ({ ...g, items: g.items.filter(i => !isScreenHidden(role, i.screen)) })).filter(g => g.items.length > 0),
+  });
