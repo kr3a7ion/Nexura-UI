@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { departmentsForRole, roleReaches } from "../suite/departments";
-import { decide, requestApproval, waitingFor } from "./approvals";
+import { approverPeople, decide, requestApproval, waitingFor } from "./approvals";
 import { addWorkOrder, PRIORITIES, setTarget } from "./maintenance";
 import { noticesFor, notify, resetRoutes, route, ROUTES, setCurrentUser } from "./notify";
 import { activity } from "./activity";
 import { resetRoleAccess } from "./roleAccess";
 import { canEditSettings, resetSettingsLog, setApprovers, setEventRoute, setPriorityTargets, setRoleDepartment, setRoleScreen, settingsLog } from "./settings";
 
-const GM = "Adaeze Okonkwo";
+const GM = { name: "Adaeze Okonkwo", role: "MGT" as const };
+const IT = { name: "Tunde Afolabi", role: "IT" as const };
 const menu = (role: Parameters<typeof departmentsForRole>[0]) => departmentsForRole(role).map(d => d.id);
 
 afterEach(() => { resetRoleAccess(); resetRoutes(); resetSettingsLog(); });
@@ -20,7 +21,7 @@ describe("role access", () => {
     expect(setRoleDepartment(GM, "HK", "inventory", false)).toBeNull();
     expect(menu("HK")).not.toContain("inventory");
     expect(roleReaches("HK", "dept-inventory")).toBe(false);
-    expect(settingsLog()[0]).toMatchObject({ by: GM, area: "Role access", what: "Housekeeping: Store House", after: "Doesn't open it" });
+    expect(settingsLog()[0]).toMatchObject({ by: GM.name, area: "Role access", what: "Housekeeping: Store House", after: "Doesn't open it" });
   });
 
   test("a screen switched off leaves the menu and is refused, the rest of the department stays", () => {
@@ -39,6 +40,11 @@ describe("role access", () => {
     expect(menu("MGT")).toContain("properties-settings");
     expect(canEditSettings("MGT")).toBe(true);
     expect(canEditSettings("IT")).toBe(false);
+    expect(setRoleDepartment(IT, "HK", "inventory", true)).toMatch(/only managers/i);
+    expect(setEventRoute(IT, "door.alarm", "Low", ["SEC"])).toMatch(/only managers/i);
+    expect(setPriorityTargets(IT, "P2", 30, 600)).toMatch(/only managers/i);
+    expect(setApprovers(IT, "Front Office", ["FD"], [])).toMatch(/only managers/i);
+    expect(settingsLog()).toHaveLength(0);
   });
 
   test("no change, no log line", () => {
@@ -76,7 +82,8 @@ describe("deadlines", () => {
     expect(after.resolveBy.getTime() - after.reportedAt.getTime()).toBe(12 * 3600000);
     expect(before.resolveBy.getTime()).toBe(was);
     expect(settingsLog()[0]).toMatchObject({ area: "Deadlines", after: "Respond 1 h, fix 12 h" });
-    expect(setPriorityTargets(GM, "P2", 600, 60)).toMatch(/cannot be longer/i);
+    expect(setPriorityTargets(GM, "P2", 0, 60)).toMatch(/more than zero/i);
+    expect(setPriorityTargets(GM, "P2", 600, 60)).toMatch(/can't be longer/i);
     setTarget("P2", keep.respondMin, keep.resolveMin);
   });
 });
@@ -89,6 +96,15 @@ describe("approvers", () => {
     const own = requestApproval({ kind: "Comp", dept: "Housekeeping", ref: "HK-T2", title: "T", detail: "", reason: "R", requestedBy: "Fatima Musa", apply: () => true });
     expect(decide(own.id, true, "Fatima Musa", "HK")).toMatch(/someone else/i);
     expect(settingsLog()[0]).toMatchObject({ area: "Approvers", what: "Housekeeping" });
+    setApprovers(GM, "Housekeeping", [], []);
+  });
+
+  test("naming people on Maintenance keeps the head of department approving", () => {
+    const head = approverPeople("Maintenance");
+    setApprovers(GM, "Maintenance", ["MX"], ["Fatima Musa"]);
+    expect(approverPeople("Maintenance")).toEqual(expect.arrayContaining([...head, "Fatima Musa"]));
+    setApprovers(GM, "Maintenance", [], []);
+    expect(approverPeople("Maintenance")).toEqual(head);
   });
 });
 
@@ -98,6 +114,6 @@ describe("a fresh start", () => {
     expect(route("lock.offline")).toEqual(ROUTES["lock.offline"]);
     expect(menu("HK")).not.toContain("inventory");
     setRoleDepartment(GM, "HK", "inventory", true);
-    expect(activity({ source: "Settings" })[0]).toMatchObject({ who: GM, what: "Housekeeping: Store House: Opens it" });
+    expect(activity({ source: "Settings" })[0]).toMatchObject({ who: GM.name, what: "Housekeeping: Store House: Opens it" });
   });
 });

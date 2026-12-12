@@ -3,7 +3,7 @@
 // Who is told (concept C) shows each event as a card with a preview of the bell. Deadlines and Approvers are plain lists.
 // Every change goes through mock/settings.ts, which checks it, makes it and logs it. Only managers change rules;
 // anyone else who opens these screens sees them read-only.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Role, Screen, Toast } from "./constants";
 import { TEXT, display } from "./constants";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
@@ -25,10 +25,16 @@ import {
   type NoticeEvent,
 } from "./mock/notify";
 import { PRIORITIES, fmtWhen, type WOPriority } from "./mock/maintenance";
-import { approverPeople, approverRoles } from "./mock/approvals";
+import {
+  APPROVAL_DEPARTMENTS,
+  approverNames,
+  approverRoles,
+  approversByPost,
+} from "./mock/approvals";
 import { isEmployed, staffAll } from "./mock/staff";
 import {
   canEditSettings,
+  fmtMinutes,
   setApprovers,
   setEventRoute,
   setPriorityTargets,
@@ -44,12 +50,7 @@ type Props = { add: Add; staffName: string; role: Role; nav?: Nav };
 const INK = "#52625F";
 const SOFT = "#EEF3F2";
 const EDITABLE_ROLES = ALL_ROLES.filter((r) => r !== "MGT");
-const hours = (min: number) =>
-  min % 60 === 0
-    ? `${min / 60} h`
-    : min > 60
-      ? `${Math.floor(min / 60)} h ${min % 60} min`
-      : `${min} min`;
+const hours = fmtMinutes;
 const roleList = (roles: Role[]) =>
   roles.length ? roles.map((r) => ROLE_NAMES[r]).join(", ") : "Nobody by role";
 
@@ -90,13 +91,19 @@ const Switch = ({
       onChange(!on);
     }}
     onPointerDown={(e) => e.stopPropagation()}
-    className="relative h-5 w-[34px] shrink-0 rounded-full transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60"
-    style={{ backgroundColor: on ? "#1BA39C" : "#C9D6D4" }}
+    className="flex h-9 w-11 shrink-0 items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-60"
   >
+    {/* The visible track is small; the button around it is a 44 by 36 px target. */}
     <span
-      className="absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left] duration-200"
-      style={{ left: on ? 16 : 2 }}
-    />
+      aria-hidden="true"
+      className="relative h-5 w-[34px] rounded-full transition-colors duration-200"
+      style={{ backgroundColor: on ? "#1BA39C" : "#C9D6D4" }}
+    >
+      <span
+        className="absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left] duration-200"
+        style={{ left: on ? 16 : 2 }}
+      />
+    </span>
   </button>
 );
 
@@ -128,7 +135,19 @@ export function SettingsHome({ role, nav }: Props) {
   const urgent = (Object.keys(EVENT_NAMES) as NoticeEvent[]).filter(
     (e) => route(e).level === "Urgent",
   );
-  const named = on.filter((d) => approverPeople(d.name).length);
+  // Departments whose approvers go beyond managers and posts: roles added, or people named.
+  const named = APPROVAL_DEPARTMENTS.filter(
+    (d) =>
+      approverRoles(d).some((r) => r !== "MGT") || approverNames(d).length,
+  ).map((d) => {
+    const extra = [
+      ...approverRoles(d)
+        .filter((r) => r !== "MGT")
+        .map((r) => ROLE_NAMES[r]),
+      ...approverNames(d),
+    ];
+    return `${extra.join(" and ")} for ${d}`;
+  });
   const p1 = PRIORITIES.P1;
   const groups: {
     name: string;
@@ -159,8 +178,8 @@ export function SettingsHome({ role, nav }: Props) {
           name: "Approvers",
           what: "Who approves each department's requests",
           now: named.length
-            ? `Managers, plus ${named.map((d) => `${approverPeople(d.name).join(" and ")} for ${d.name}`).join("; ")}.`
-            : "Managers approve every department's requests.",
+            ? `Managers and the heads of department, plus ${named.join("; ")}.`
+            : "Managers, with Maintenance's head of department and Security's leads for their own requests.",
           screen: "settings-approvers",
           label: "Approvers",
         },
@@ -258,7 +277,7 @@ export function SettingsHome({ role, nav }: Props) {
           <ol className="m-0 flex list-none flex-col p-0">
             {changes.map((c, i) => (
               <li
-                key={i}
+                key={`${c.at.getTime()}-${c.what}-${i}`}
                 className="border-t py-2.5 first:border-t-0"
                 style={{ borderColor: SOFT }}
               >
@@ -289,6 +308,12 @@ export function SettingsHome({ role, nav }: Props) {
 }
 
 // ── Role access (concept B)
+/** Other departments that list the same screen: switching it off for a role switches it off there as well. */
+const alsoIn = (screen: string, d: Department) =>
+  departmentsOn()
+    .filter((x) => x.id !== d.id && x.screens.some((g) => g.items.some((i) => i.screen === screen)))
+    .map((x) => x.name)
+    .join(", ");
 const screensOf = (d: Department) => d.screens.flatMap((g) => g.items);
 
 function RoleColumn({
@@ -311,7 +336,7 @@ function RoleColumn({
   return (
     <DropZone
       id={`role:${r}`}
-      className="flex w-[260px] shrink-0 flex-col overflow-hidden rounded-2xl border bg-white"
+      className="flex w-[260px] shrink-0 flex-col self-start overflow-hidden rounded-2xl border bg-white"
       style={{ borderColor: LINE }}
     >
       <div
@@ -383,7 +408,14 @@ function RoleColumn({
                         color: isScreenHidden(r, i.screen) ? INK : TEXT,
                       }}
                     >
-                      <span className="min-w-0 truncate">{i.label}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate">{i.label}</span>
+                        {alsoIn(i.screen, d) && (
+                          <span className="block text-[11px]" style={{ color: INK }}>
+                            Also in {alsoIn(i.screen, d)}: switches there too
+                          </span>
+                        )}
+                      </span>
                       <Switch
                         on={!isScreenHidden(r, i.screen)}
                         label={`${ROLE_NAMES[r]} sees ${i.label}`}
@@ -433,11 +465,12 @@ function RoleColumn({
 export function RoleAccess({ add, staffName, role }: Props) {
   const [, redraw] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
+  const [only, setOnly] = useState<Role | "all">("all");
   const can = canEditSettings(role);
   const depts = departmentsOn();
   const change = (r: Role, d: DepartmentId, on: boolean) => {
     const name = DEPARTMENTS.find((x) => x.id === d)!.name;
-    const why = setRoleDepartment(staffName, r, d, on);
+    const why = setRoleDepartment({ name: staffName, role }, r, d, on);
     add(
       why
         ? { type: "error", title: why }
@@ -457,7 +490,7 @@ export function RoleAccess({ add, staffName, role }: Props) {
     label: string,
     on: boolean,
   ) => {
-    const why = setRoleScreen(staffName, r, screen, on);
+    const why = setRoleScreen({ name: staffName, role }, r, screen, on);
     add(
       why
         ? { type: "error", title: why }
@@ -496,9 +529,30 @@ export function RoleAccess({ add, staffName, role }: Props) {
         }
       />
       <ReadOnly role={role} />
-      <p className="mb-3 text-[13px]" style={{ color: INK }}>
-        Managers open every department and screen, so they have no column.
-      </p>
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]" style={{ color: INK }}>
+        <label className="flex items-center gap-2">
+          Show
+          <select
+            value={only}
+            onChange={(e) => setOnly(e.target.value as Role | "all")}
+            className="h-9 rounded-[10px] border bg-white px-2.5 text-[13px]"
+            style={{ borderColor: "#C9D6D4", color: TEXT }}
+          >
+            <option value="all">All {EDITABLE_ROLES.length} roles</option>
+            {EDITABLE_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_NAMES[r]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span>
+          {only === "all" ? "Scroll sideways for more roles. " : ""}Managers open
+          everything, so they have no column. Giving a department opens its
+          screens; steps that need a post there, such as approving, stay with
+          that post.
+        </span>
+      </div>
       <DragArea onDrop={drop}>
         <div className="flex flex-col gap-4 lg:flex-row">
           {can && (
@@ -532,7 +586,7 @@ export function RoleAccess({ add, staffName, role }: Props) {
             </Panel>
           )}
           <div className="flex min-w-0 flex-1 gap-3.5 overflow-x-auto pb-2">
-            {EDITABLE_ROLES.map((r) => (
+            {EDITABLE_ROLES.filter((r) => only === "all" || r === only).map((r) => (
               <RoleColumn
                 key={r}
                 r={r}
@@ -566,10 +620,22 @@ export function WhoIsTold({ add, staffName, role }: Props) {
   const r = route(picked);
   const [level, setLevel] = useState<Level>(r.level);
   const [roles, setRoles] = useState<Role[]>(r.roles);
-  const pick = (e: NoticeEvent) => {
+  const editor = useRef<HTMLElement>(null);
+  const load = (e: NoticeEvent) => {
     setPicked(e);
     setLevel(route(e).level);
     setRoles(route(e).roles);
+  };
+  // Picking another card while this one has unsaved changes would lose them, so it asks for a save or an undo first.
+  // Below 1024px the editor sits under the cards, so picking one brings it into view.
+  const pick = (e: NoticeEvent) => {
+    if (e !== picked && dirty) {
+      add({ type: "warning", title: `Save or undo the change to "${EVENT_NAMES[picked].name.toLowerCase()}" first` });
+      return;
+    }
+    load(e);
+    if (window.matchMedia("(max-width: 1023px)").matches)
+      setTimeout(() => editor.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   };
   const shown = EVENTS.filter(
     (e) =>
@@ -583,7 +649,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
     roles.length !== r.roles.length ||
     roles.some((x) => !r.roles.includes(x));
   const save = () => {
-    const why = setEventRoute(staffName, picked, level, roles);
+    const why = setEventRoute({ name: staffName, role }, picked, level, roles);
     add(
       why
         ? { type: "error", title: why }
@@ -604,7 +670,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
         sub={`Each card is something that happens in the hotel: ${EVENTS.length} in all. Pick one to set how loudly it is told and which roles hear it.`}
       />
       <ReadOnly role={role} />
-      <div className="flex flex-col gap-5 xl:flex-row">
+      <div className="flex flex-col gap-5 lg:flex-row">
         <section aria-label="Events" className="min-w-0 flex-1">
           <label
             className="mb-3 flex items-center gap-2 text-[13px]"
@@ -625,7 +691,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
               {shown.length} {shown.length === 1 ? "event" : "events"}
             </span>
           </label>
-          <div className="grid gap-2.5 md:grid-cols-2">
+          <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-1 min-[1280px]:grid-cols-2">
             {shown.map((e, i) => {
               const x = route(e),
                 on = e === picked;
@@ -659,7 +725,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                     <LevelPill level={x.level} />
                   </span>
                   <span className="mt-2 flex flex-wrap gap-1.5">
-                    {x.roles.map((rr) => (
+                    {x.roles.filter((rr) => rr !== "MGT").map((rr) => (
                       <span
                         key={rr}
                         className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
@@ -679,9 +745,9 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                         The people involved
                       </span>
                     )}
-                    {!x.roles.length && !EVENT_NAMES[e].people && (
+                    {!x.roles.some((rr) => rr !== "MGT") && !EVENT_NAMES[e].people && (
                       <span className="text-xs" style={{ color: INK }}>
-                        Nobody
+                        Managers only
                       </span>
                     )}
                   </span>
@@ -690,7 +756,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
             })}
           </div>
         </section>
-        <aside className="flex flex-col gap-3 xl:sticky xl:top-4 xl:w-[340px] xl:shrink-0 xl:self-start">
+        <aside ref={editor} aria-label="Change who is told" className="flex scroll-mt-4 flex-col gap-3 lg:sticky lg:top-4 lg:w-[320px] lg:shrink-0 lg:self-start">
           <Panel title={ev.name}>
             <p className="m-0 mb-3 text-xs" style={{ color: INK }}>
               {ev.dept}.
@@ -755,7 +821,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                   Save who is told
                 </MainButton>
                 {dirty && (
-                  <PlainButton onClick={() => pick(picked)}>Undo</PlainButton>
+                  <PlainButton onClick={() => load(picked)}>Undo</PlainButton>
                 )}
               </div>
             )}
@@ -821,7 +887,7 @@ function TimeField({
     >
       {label}
       <input
-        inputMode="numeric"
+        inputMode="decimal"
         aria-label={label}
         value={value}
         disabled={disabled}
@@ -861,14 +927,20 @@ export function Deadlines({ add, staffName, role, nav }: Props) {
       { respond: [string, Unit]; resolve: [string, Unit] }
     >;
   const [form, setForm] = useState(start);
+  // "1,5" and "1.5" both read as one and a half; an empty box is NaN, so it can't be saved.
   const toMin = ([v, u]: [string, Unit]) => {
-    const n = Number(v);
+    const t = v.trim().replace(",", ".");
+    const n = t === "" ? NaN : Number(t);
     return Number.isFinite(n) ? Math.round(u === "h" ? n * 60 : n) : NaN;
   };
   const save = (p: WOPriority) => {
     const respond = toMin(form[p].respond),
       resolve = toMin(form[p].resolve);
-    const why = setPriorityTargets(staffName, p, respond, resolve);
+    if (Number.isNaN(respond) || Number.isNaN(resolve)) {
+      add({ type: "error", title: `${p}: enter a time to respond and a time to fix, as a number.` });
+      return;
+    }
+    const why = setPriorityTargets({ name: staffName, role }, p, respond, resolve);
     add(
       why
         ? { type: "error", title: why }
@@ -878,14 +950,19 @@ export function Deadlines({ add, staffName, role, nav }: Props) {
             body: "New jobs get these deadlines. Jobs already raised keep theirs.",
           },
     );
-    if (!why) setForm(start());
+    // Only the saved row goes back to the stored times; edits in the other rows stay.
+    if (!why) setForm((f) => ({ ...f, [p]: start()[p] }));
     redraw((n) => n + 1);
   };
   const set = (p: WOPriority, k: "respond" | "resolve", i: 0 | 1, v: string) =>
-    setForm((f) => ({
-      ...f,
-      [p]: { ...f[p], [k]: i === 0 ? [v, f[p][k][1]] : [f[p][k][0], v] },
-    }));
+    setForm((f) => {
+      const [value, unit] = f[p][k];
+      if (i === 0) return { ...f, [p]: { ...f[p], [k]: [v, unit] } };
+      // A new unit converts the number, so "15 min" becomes "0.25 hours", not 15 hours.
+      const min = toMin([value, unit]);
+      const next = Number.isNaN(min) ? value : String(+(v === "h" ? min / 60 : min).toFixed(2));
+      return { ...f, [p]: { ...f[p], [k]: [next, v] } };
+    });
   return (
     <div>
       <PageHead
@@ -978,7 +1055,7 @@ export function Approvers({ add, staffName, role }: Props) {
     .map((s) => s.name)
     .sort();
   const save = (dept: string, roles: Role[], names: string[], ok: string) => {
-    const why = setApprovers(staffName, dept, roles, names);
+    const why = setApprovers({ name: staffName, role }, dept, roles, names);
     add(why ? { type: "error", title: why } : { type: "success", title: ok });
     redraw((n) => n + 1);
   };
@@ -986,16 +1063,20 @@ export function Approvers({ add, staffName, role }: Props) {
     <div>
       <PageHead
         title="Who approves each department"
-        sub="Money decisions, such as discounts, refunds and purchases, wait for one of these people. Managers can always approve, and nobody approves their own request."
+        sub="Money decisions, such as discounts, refunds and purchases, wait for one of these people. Managers can always approve, and nobody approves their own request. Approvers that come with a post, such as Maintenance's head of department, follow whoever holds it."
       />
       <ReadOnly role={role} />
       <div
         className="overflow-hidden rounded-2xl border bg-white"
         style={{ borderColor: LINE }}
       >
-        {departmentsOn().map((d, i) => {
+        {/* Only the departments whose requests wait for approval; the others have nothing to approve. */}
+        {departmentsOn()
+          .filter((d) => APPROVAL_DEPARTMENTS.includes(d.name))
+          .map((d, i) => {
           const roles = approverRoles(d.name).filter((x) => x !== "MGT"),
-            named = approverPeople(d.name);
+            named = approverNames(d.name),
+            byPost = approversByPost(d.name);
           return (
             <div
               key={d.id}
@@ -1073,7 +1154,17 @@ export function Approvers({ add, staffName, role }: Props) {
                   People by name
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {!named.length && (
+                  {byPost && (
+                    <span
+                      className="rounded-full px-2.5 py-1 text-xs"
+                      style={{ backgroundColor: "#F1F4F4", color: TEXT }}
+                      title="Set by their post, so it follows whoever holds it"
+                    >
+                      {byPost.label}
+                      {byPost.people.length ? `: ${byPost.people.join(", ")}` : ""}
+                    </span>
+                  )}
+                  {!named.length && !byPost && (
                     <span className="text-xs" style={{ color: INK }}>
                       None
                     </span>
@@ -1115,7 +1206,7 @@ export function Approvers({ add, staffName, role }: Props) {
                       >
                         <option value="">+ Person</option>
                         {people
-                          .filter((p) => !named.includes(p))
+                          .filter((p) => !named.includes(p) && !byPost?.people.includes(p))
                           .map((p) => (
                             <option key={p}>{p}</option>
                           ))}

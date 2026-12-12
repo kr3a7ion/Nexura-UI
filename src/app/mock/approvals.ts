@@ -15,17 +15,25 @@ export type Approval = {
   apply: (approvedBy: string) => boolean; // false when the change can no longer be made, for example the guest has left
 };
 
-// Who may approve each department's requests. Roles & Permissions changes this.
+// Who may approve each department's requests. Properties & Settings changes this (mock/settings.ts).
 const APPROVERS: Record<string, Role[]> = { "Front Office": ["MGT"] };
 export const approverRoles = (dept: string) => APPROVERS[dept] ?? ["MGT"];
 export const setApproverRoles = (dept: string, roles: Role[]) => { APPROVERS[dept] = roles.includes("MGT") ? roles : ["MGT", ...roles]; };
-// A department can also name people who approve its requests, for when a role is too wide: the Maintenance role covers
-// technicians, but only its head of department approves its purchases.
-const PEOPLE: Record<string, () => string[]> = {};
-export const setApproverPeople = (dept: string, who: () => string[]) => { PEOPLE[dept] = who; };
-export const approverPeople = (dept: string) => PEOPLE[dept]?.() ?? [];
-/** Name a department's approvers from the staff list (Admin, Roles & Permissions). Managers can always approve as well. */
-export const setApproverNames = (dept: string, names: string[]) => { const list = [...new Set(names)]; PEOPLE[dept] = () => list; };
+/** The departments whose requests wait for approval; only these have approvers to set. */
+export const APPROVAL_DEPARTMENTS = ["Front Office", "Access & Security", "Maintenance", "Restaurant & POS", "Finance", "Store House"];
+// A department can also have people who approve because of the post they hold, for when a role is too wide: the
+// Maintenance role covers technicians, but only its head of department approves its purchases. This list follows the
+// post, so a new head of department approves from the day they start.
+const BY_POST: Record<string, { label: string; who: () => string[] }> = {};
+export const setApproverPeople = (dept: string, who: () => string[], label = "Department leads") => { BY_POST[dept] = { label, who }; };
+/** Who approves because of their post, if the department has such a rule. Settings shows it, but can't remove it. */
+export const approversByPost = (dept: string) => BY_POST[dept] ? { label: BY_POST[dept].label, people: BY_POST[dept].who() } : null;
+// People named one by one on Properties & Settings, on top of those approving by post.
+const NAMED: Record<string, string[]> = {};
+export const approverNames = (dept: string) => NAMED[dept] ?? [];
+/** Name extra approvers for a department. Managers, and anyone approving by post, still can. */
+export const setApproverNames = (dept: string, names: string[]) => { NAMED[dept] = [...new Set(names)]; };
+export const approverPeople = (dept: string) => [...new Set([...(BY_POST[dept]?.who() ?? []), ...approverNames(dept)])];
 // A named approver who is on leave or gone does not approve; managers still can.
 export const canApprove = (role: Role, dept: string, name?: string) => approverRoles(dept).includes(role) || (!!name && approverPeople(dept).includes(name) && atWork(name));
 

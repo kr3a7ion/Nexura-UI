@@ -12,7 +12,7 @@ import { getVersion, isRead, markRead, noticesFor, subscribe, type Notice } from
 import { inboxUnread } from "./mock/inbox";
 import { TITLE_MAX } from "./mock/announcements";
 import { staffAll, staffRecord } from "./mock/staff";
-import type { DepartmentId } from "./suite/departments";
+import { roleOpens, type DepartmentId } from "./suite/departments";
 
 type Add = (t: Omit<Toast, "id">) => void;
 type Props = { add: Add; staffName: string; role: Role; nav?: (screen: string, label: string, param?: string) => void; param?: string };
@@ -182,7 +182,7 @@ export function AnnouncementsScreen({ add, staffName, role }: Props) {
 }
 
 function PostDialog({ role, onClose, onPost }: { staffName: string; role: Role; onClose: () => void; onPost: (title: string, body: string, to: "everyone" | DepartmentId[]) => void }) {
-  const teams = teamDepartments().filter(d => role === "MGT" || d.roles.includes(role));
+  const teams = teamDepartments().filter(d => roleOpens(role, d));
   const [to, setTo] = useState<string>(role === "MGT" ? "everyone" : teams[0]?.id ?? "");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
