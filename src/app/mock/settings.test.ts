@@ -31,6 +31,9 @@ describe("role access", () => {
     expect(roleReaches("IT", "error-log")).toBe(false);
     expect(roleReaches("IT", "audit-log")).toBe(true);
     setRoleScreen(GM, "IT", "error-log", true);
+    setRoleScreen(GM, "HK", "my-store-requests", false);
+    expect(roleReaches("HK", "my-store-requests")).toBe(false);
+    expect(roleReaches("FD", "my-store-requests")).toBe(true);
     expect(roleReaches("IT", "error-log")).toBe(true);
   });
 
@@ -63,6 +66,15 @@ describe("who is told", () => {
     const got = noticesFor("Chioma Nwosu", "FD").find(n => n.title === "Door alarm: room 214");
     expect(got?.level).toBe("Urgent");
     expect(settingsLog()[0]).toMatchObject({ area: "Who is told", what: "A door alarm goes off" });
+  });
+
+  test("a level set in Settings beats the one the sender suggests; left alone, the sender's level is used", () => {
+    setCurrentUser("Chioma Nwosu", "FD");
+    notify("workOrder.raised", { title: "Default", level: "Urgent" });
+    expect(noticesFor("Bola", "MX").find(n => n.title === "Default")?.level).toBe("Urgent");
+    setEventRoute(GM, "workOrder.raised", "Low", ["MX"]);
+    notify("workOrder.raised", { title: "Set", level: "Urgent" });
+    expect(noticesFor("Bola", "MX").find(n => n.title === "Set")?.level).toBe("Low");
   });
 
   test("an Urgent event can't be left with no roles", () => {

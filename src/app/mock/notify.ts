@@ -88,7 +88,9 @@ export type NoticeEvent = keyof typeof ROUTES;
 
 // Plain names for each event and the department it comes from, for the who-is-told screen.
 // "people" says the event also goes to the people involved by name (the guest's housekeeper, the person who asked), whatever the roles.
-export const EVENT_NAMES: Record<NoticeEvent, { name: string; dept: string; people?: true }> = {
+// "bySeverity" says the event's level normally follows what happened (the job's priority, how dangerous a fault is)
+// until Properties & Settings sets one; from then on the set level is used.
+export const EVENT_NAMES: Record<NoticeEvent, { name: string; dept: string; people?: true; bySeverity?: true }> = {
   "booking.made": { name: "A booking is made", dept: "Front Office" },
   "guest.checkedIn": { name: "A guest checks in", dept: "Front Office" },
   "guest.checkedOut": { name: "A guest checks out", dept: "Front Office" },
@@ -102,17 +104,17 @@ export const EVENT_NAMES: Record<NoticeEvent, { name: string; dept: string; peop
   "inspection.passed": { name: "A room passes inspection", dept: "Housekeeping" },
   "inspection.failed": { name: "A room fails inspection", dept: "Housekeeping", people: true },
   "room.backFromMaintenance": { name: "A room comes back from maintenance", dept: "Housekeeping" },
-  "fault.reported": { name: "A fault is reported", dept: "Maintenance" },
+  "fault.reported": { name: "A fault is reported", dept: "Maintenance", bySeverity: true },
   "fault.madeJob": { name: "A fault becomes a job", dept: "Maintenance", people: true },
   "fault.turnedDown": { name: "A fault is turned down", dept: "Maintenance", people: true },
-  "workOrder.raised": { name: "A job is raised", dept: "Maintenance" },
+  "workOrder.raised": { name: "A job is raised", dept: "Maintenance", bySeverity: true },
   "room.outOfOrder": { name: "A room goes out of order", dept: "Maintenance" },
-  "workOrder.assigned": { name: "A job is given to someone", dept: "Maintenance", people: true },
+  "workOrder.assigned": { name: "A job is given to someone", dept: "Maintenance", people: true, bySeverity: true },
   "workOrder.reopened": { name: "A job is reopened", dept: "Maintenance", people: true },
   "workOrder.completed": { name: "A job is finished", dept: "Maintenance" },
   "workOrder.verified": { name: "A job is checked and passed", dept: "Maintenance", people: true },
   "workOrder.closed": { name: "A job is closed", dept: "Maintenance", people: true },
-  "workOrder.late": { name: "A job runs late", dept: "Maintenance", people: true },
+  "workOrder.late": { name: "A job runs late", dept: "Maintenance", people: true, bySeverity: true },
   "ppm.dueSoon": { name: "Planned maintenance is due soon", dept: "Maintenance" },
   "permit.requested": { name: "A work permit is asked for", dept: "Maintenance", people: true },
   "permit.issued": { name: "A work permit is issued", dept: "Maintenance", people: true },
@@ -167,6 +169,8 @@ export const route = (event: NoticeEvent): Route => TABLE[event];
 export const recordRoute = (event: NoticeEvent, r: Route) => { TABLE[event] = { level: r.level, roles: [...new Set(r.roles)] }; };
 /** Back to the starting table (tests). */
 export const resetRoutes = () => { TABLE = copy(); };
+/** Has Settings changed this event's level from where it started? Then that level beats the one the sender suggests. */
+const levelSet = (event: NoticeEvent) => TABLE[event].level !== ROUTES[event].level;
 
 // Who is signed in on this device, so nobody is told about what they did themselves.
 // shortcut: one user per tab; the server takes this from the session.
@@ -183,7 +187,7 @@ export const getVersion = () => version;
 
 export const notify = (event: NoticeEvent, n: { title: string; body?: string; people?: string[]; roles?: Role[]; level?: Level; link?: Notice["link"]; by?: string }) => {
   const r = route(event);
-  const notice: Notice = { id: nextId++, event, level: n.level ?? r.level, title: n.title, body: n.body ?? "",
+  const notice: Notice = { id: nextId++, event, level: levelSet(event) ? r.level : n.level ?? r.level, title: n.title, body: n.body ?? "",
     roles: [...new Set([...r.roles, ...(n.roles ?? [])])], people: n.people ?? [], by: n.by ?? me.name, at: Date.now(), link: n.link, readBy: [] };
   LIST = [notice, ...LIST];
   changed();

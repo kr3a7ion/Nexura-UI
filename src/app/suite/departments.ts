@@ -179,8 +179,10 @@ const PARKED: Record<string, DepartmentId> = {
 /** Departments in use at this hotel (setup can switch some off). */
 export const departmentsOn = () => DEPARTMENTS.filter(d => isOn(d));
 export const roleReaches = (role: Role, screen: string) => {
-  if (role === "MGT" || ANYONE.has(screen)) return true;
+  if (role === "MGT") return true;
+  // A screen switched off for the role is refused even if anyone may usually open it.
   if (isScreenHidden(role, screen)) return false;
+  if (ANYONE.has(screen)) return true;
   const listed = (d: Department) => d.home === screen || PARKED[screen] === d.id || d.screens.some(g => g.items.some(i => i.screen === screen));
   return !DEPARTMENTS.some(listed) || departmentsForRole(role).some(listed);
 };

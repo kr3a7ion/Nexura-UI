@@ -20,6 +20,7 @@ import { ALL_ROLES, ROLE_NAMES, isScreenHidden } from "./mock/roleAccess";
 import {
   EVENT_NAMES,
   LEVEL_ORDER,
+  ROUTES,
   route,
   type Level,
   type NoticeEvent,
@@ -781,6 +782,10 @@ export function WhoIsTold({ add, staffName, role }: Props) {
             )}
             <p className="m-0 mt-1.5 text-xs" style={{ color: INK }}>
               {LEVEL_MEANS[level]}
+              {ev.bySeverity &&
+                (level === ROUTES[picked].level
+                  ? ` Left at ${ROUTES[picked].level}, each notice follows how serious it is (the job's priority or the fault's danger).`
+                  : " Every notice uses this level, however serious it is.")}
             </p>
             <p
               className="m-0 mb-1.5 mt-4 text-[13px] font-semibold"
