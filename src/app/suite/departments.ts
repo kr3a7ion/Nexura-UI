@@ -155,7 +155,7 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "properties-settings", name: "Properties & Settings", icon: GearSix, accent: "#475569",
     roles: ["MGT", "IT"], home: "dept-properties-settings", flow: [],
-    screens: [group("Multi-Branch", [["Branch Overview", "branch-overview"], ["Branch Comparison", "branch-comparison"], ["Central Sync Status", "sync-status"], ["Store requests", "my-store-requests"]]), group("Configuration", [["Hotel Configuration", "hotel-config"], ["Sync Settings", "settings-sync"], ["Print Settings", "print-settings"], ["Print Templates", "print-templates" as Screen], ["My Preferences", "my-preferences"]])],
+    screens: [group("Rules", [["Role access", "settings-roles"], ["Who is told", "settings-told"], ["Approvers", "settings-approvers"], ["Deadlines", "settings-deadlines"]]), group("Multi-Branch", [["Branch Overview", "branch-overview"], ["Branch Comparison", "branch-comparison"], ["Central Sync Status", "sync-status"], ["Store requests", "my-store-requests"]]), group("Configuration", [["Hotel Configuration", "hotel-config"], ["Sync Settings", "settings-sync"], ["Print Settings", "print-settings"], ["Print Templates", "print-templates" as Screen], ["My Preferences", "my-preferences"]])],
   },
 ];
 

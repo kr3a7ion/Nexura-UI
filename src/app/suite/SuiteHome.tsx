@@ -9,6 +9,7 @@ import { BUSINESS_DATE, propertyLabel } from "../constants";
 import { BG, BORDER, ERROR, MUTED, PRIMARY, SUBTLE, SUCCESS, TEXT, WARNING, display } from "../constants";
 import { Badge, EmptyState, PageHeader, StatCard } from "../UIKit";
 import { DEPARTMENT_HOME } from "../mock/departmentHome";
+import { settingsLog } from "../mock/settings";
 import { homeToday } from "../mock/suiteHome";
 import { ARRIVALS } from "../mock/frontOffice";
 import { ROOMS } from "../mock/property";
@@ -31,7 +32,7 @@ const META: Record<DepartmentId, { description: string; live: string }> = {
   fleet: { description: "Dispatch, drivers, vehicles and fuel.", live: "3 trips active" },
   reports: { description: "Hotel performance and operating insights.", live: "6 live reports" },
   "it-system": { description: "Devices, users, backups and system health.", live: "All systems healthy" },
-  "properties-settings": { description: "Branches, hotel setup and preferences.", live: "3 branches synced" },
+  "properties-settings": { description: "Role access, who is told, deadlines and approvers.", live: "" },
 };
 
 // The wired departments count from their own data; the others keep their placeholder until their walk-through.
@@ -39,6 +40,7 @@ const live = (id: DepartmentId) => {
   if (id === "front-office") { const n = ARRIVALS.length; return `${n} arrival${n === 1 ? "" : "s"} to come`; }
   if (id === "housekeeping") { const n = ROOMS.filter(r => roomState(r.id) === "Ready").length; return `${n} room${n === 1 ? "" : "s"} ready`; }
   if (id === "it-system") { const items = itAttention(), u = items.filter(i => i.level === "Urgent").length; return !items.length ? "Nothing needs IT" : u ? `${u} urgent, ${items.length - u} to look at` : `${items.length} to look at`; }
+  if (id === "properties-settings") { const c = settingsLog()[0]; return c ? `Last change: ${c.what}` : "No rule changed yet"; }
   if (id === "maintenance") { const n = workOrders().filter(w => isOpen(w) && isUrgent(w)).length; return n ? `${n} P1 or P2` : "Nothing urgent"; }
   return META[id].live;
 };

@@ -76,14 +76,14 @@ New and changed modules:
   - `mock/departmentHome.ts`: the Properties & Settings entry goes.
 - Test: a journey.
 
-- [ ] Build the home and screens from the picked concepts with `suite/kit.tsx`.
-- [ ] Journey:
+- [x] Build the home and screens from the picked concepts with `suite/kit.tsx`.
+- [x] Journey:
   1. Sign in as a manager.
   2. Take Store House from HK.
   3. Sign in as fatima.musa: Store House isn't in the sidebar.
   4. Put it back.
   5. Change who is told about a door alarm, fire one, and check Front Office's bell.
-- [ ] Run the checks. Take before and after screenshots. Commit.
+- [x] Run the checks. Take before and after screenshots. Commit.
 
 ### Task 3: Review and fixes
 
