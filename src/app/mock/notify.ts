@@ -15,7 +15,7 @@ export type Notice = {
   readBy: string[];
 };
 
-// Who is told about each event, and how loudly. Properties & Settings will edit this table.
+// Who is told about each event, and how loudly, when the hotel starts. Properties & Settings changes the copy below (route).
 export const ROUTES = {
   "booking.made":          { level: "Normal", roles: ["RSV", "FD"] },
   "guest.checkedIn":       { level: "Low",    roles: ["HK"] },
@@ -86,6 +86,92 @@ export const ROUTES = {
 } satisfies Record<string, { level: Level; roles: Role[] }>;
 export type NoticeEvent = keyof typeof ROUTES;
 
+// Plain names for each event and the department it comes from, for the who-is-told screen.
+// "people" says the event also goes to the people involved by name (the guest's housekeeper, the person who asked), whatever the roles.
+// "bySeverity" says the event's level normally follows what happened (the job's priority, how dangerous a fault is)
+// until Properties & Settings sets one; from then on the set level is used.
+export const EVENT_NAMES: Record<NoticeEvent, { name: string; dept: string; people?: true; bySeverity?: true }> = {
+  "booking.made": { name: "A booking is made", dept: "Front Office" },
+  "guest.checkedIn": { name: "A guest checks in", dept: "Front Office" },
+  "guest.checkedOut": { name: "A guest checks out", dept: "Front Office" },
+  "guest.moved": { name: "A guest moves room", dept: "Front Office" },
+  "arrival.rushRoom": { name: "An arrival needs a room fast", dept: "Front Office" },
+  "arrival.noShow": { name: "An arrival doesn't come", dept: "Front Office" },
+  "dnd.overridden": { name: "Do not disturb is overridden", dept: "Front Office" },
+  "foundItem.logged": { name: "A found item is logged", dept: "Front Office" },
+  "approval.requested": { name: "A request needs approval", dept: "Approvals", people: true },
+  "approval.decided": { name: "A request is approved or declined", dept: "Approvals", people: true },
+  "inspection.passed": { name: "A room passes inspection", dept: "Housekeeping" },
+  "inspection.failed": { name: "A room fails inspection", dept: "Housekeeping", people: true },
+  "room.backFromMaintenance": { name: "A room comes back from maintenance", dept: "Housekeeping" },
+  "fault.reported": { name: "A fault is reported", dept: "Maintenance", bySeverity: true },
+  "fault.madeJob": { name: "A fault becomes a job", dept: "Maintenance", people: true },
+  "fault.turnedDown": { name: "A fault is turned down", dept: "Maintenance", people: true },
+  "workOrder.raised": { name: "A job is raised", dept: "Maintenance", bySeverity: true },
+  "room.outOfOrder": { name: "A room goes out of order", dept: "Maintenance" },
+  "workOrder.assigned": { name: "A job is given to someone", dept: "Maintenance", people: true, bySeverity: true },
+  "workOrder.reopened": { name: "A job is reopened", dept: "Maintenance", people: true },
+  "workOrder.completed": { name: "A job is finished", dept: "Maintenance" },
+  "workOrder.verified": { name: "A job is checked and passed", dept: "Maintenance", people: true },
+  "workOrder.closed": { name: "A job is closed", dept: "Maintenance", people: true },
+  "workOrder.late": { name: "A job runs late", dept: "Maintenance", people: true, bySeverity: true },
+  "ppm.dueSoon": { name: "Planned maintenance is due soon", dept: "Maintenance" },
+  "permit.requested": { name: "A work permit is asked for", dept: "Maintenance", people: true },
+  "permit.issued": { name: "A work permit is issued", dept: "Maintenance", people: true },
+  "fuel.low": { name: "Diesel runs low", dept: "Maintenance" },
+  "fuel.delivered": { name: "Diesel is delivered", dept: "Maintenance" },
+  "fuel.variance": { name: "Diesel doesn't add up", dept: "Maintenance", people: true },
+  "power.mainsOff": { name: "The mains go off", dept: "Maintenance" },
+  "power.mainsOn": { name: "The mains come back", dept: "Maintenance" },
+  "genset.started": { name: "A generator starts", dept: "Maintenance" },
+  "genset.stopped": { name: "A generator stops", dept: "Maintenance" },
+  "genset.fault": { name: "A generator faults", dept: "Maintenance" },
+  "genset.outOfRange": { name: "A generator reading is out of range", dept: "Maintenance", people: true },
+  "power.load": { name: "Power load is too high", dept: "Maintenance" },
+  "meter.flagged": { name: "A meter reading looks wrong", dept: "Maintenance" },
+  "stock.low": { name: "Maintenance stock runs low", dept: "Maintenance" },
+  "incident.reported": { name: "An incident is reported", dept: "Maintenance", people: true },
+  "store.requested": { name: "A department asks the store", dept: "Store House" },
+  "store.issued": { name: "The store issues items", dept: "Store House", people: true },
+  "store.declined": { name: "The store turns a request down", dept: "Store House", people: true },
+  "order.ready": { name: "A restaurant order is ready", dept: "Restaurant & POS" },
+  "restaurant.roomCharge": { name: "A meal is charged to a room", dept: "Restaurant & POS" },
+  "audit.closed": { name: "The night audit closes the day", dept: "Finance" },
+  "handover.submitted": { name: "A shift handover is sent", dept: "Communications", people: true },
+  "handover.acknowledged": { name: "A shift handover is read", dept: "Communications", people: true },
+  "announcement.posted": { name: "An announcement is posted", dept: "Communications", people: true },
+  "leave.requested": { name: "Someone asks for leave", dept: "HR & Staff" },
+  "leave.decided": { name: "Leave is approved or declined", dept: "HR & Staff", people: true },
+  "hr.left": { name: "Someone leaves the hotel", dept: "HR & Staff" },
+  "trip.toSignOff": { name: "A trip needs a department to sign", dept: "Fleet", people: true },
+  "trip.toFleet": { name: "A trip goes to Fleet", dept: "Fleet" },
+  "trip.decided": { name: "A trip is approved or declined", dept: "Fleet", people: true },
+  "trip.dispatched": { name: "A driver sets off", dept: "Fleet", people: true },
+  "trip.back": { name: "A driver is back", dept: "Fleet", people: true },
+  "trip.cancelled": { name: "A trip is cancelled", dept: "Fleet", people: true },
+  "door.alarm": { name: "A door alarm goes off", dept: "Access & Security" },
+  "staffkey.overdue": { name: "A staff key isn't returned", dept: "Access & Security" },
+  "staffkey.stopped": { name: "A staff key is stopped", dept: "Access & Security" },
+  "key.lost": { name: "A guest key is lost", dept: "Access & Security" },
+  "key.revoked": { name: "A guest key is cancelled", dept: "Access & Security" },
+  "lock.offline": { name: "A lock goes offline", dept: "IT & System" },
+  "backup.failed": { name: "A backup fails", dept: "IT & System" },
+  "device.lost": { name: "A device is lost", dept: "IT & System" },
+};
+
+// The table in use. It starts as ROUTES; Properties & Settings changes it through mock/settings.ts.
+type Route = { level: Level; roles: Role[] };
+const copy = (): Record<NoticeEvent, Route> => Object.fromEntries(Object.entries(ROUTES).map(([k, v]) => [k, { level: v.level as Level, roles: [...v.roles] as Role[] }])) as Record<NoticeEvent, Route>;
+let TABLE = copy();
+/** Who is told about an event and how loudly, as set now. */
+export const route = (event: NoticeEvent): Route => TABLE[event];
+/** Low level: change one row. Use mock/settings.ts, which checks and logs it. */
+export const recordRoute = (event: NoticeEvent, r: Route) => { TABLE[event] = { level: r.level, roles: [...new Set(r.roles)] }; };
+/** Back to the starting table (tests). */
+export const resetRoutes = () => { TABLE = copy(); };
+/** Has Settings changed this event's level from where it started? Then that level beats the one the sender suggests. */
+const levelSet = (event: NoticeEvent) => TABLE[event].level !== ROUTES[event].level;
+
 // Who is signed in on this device, so nobody is told about what they did themselves.
 // shortcut: one user per tab; the server takes this from the session.
 let me = { name: "", role: "MGT" as Role };
@@ -100,9 +186,9 @@ export const subscribe = (l: () => void) => { listeners.add(l); return () => { l
 export const getVersion = () => version;
 
 export const notify = (event: NoticeEvent, n: { title: string; body?: string; people?: string[]; roles?: Role[]; level?: Level; link?: Notice["link"]; by?: string }) => {
-  const route = ROUTES[event];
-  const notice: Notice = { id: nextId++, event, level: n.level ?? route.level, title: n.title, body: n.body ?? "",
-    roles: [...route.roles, ...(n.roles ?? [])], people: n.people ?? [], by: n.by ?? me.name, at: Date.now(), link: n.link, readBy: [] };
+  const r = route(event);
+  const notice: Notice = { id: nextId++, event, level: levelSet(event) ? r.level : n.level ?? r.level, title: n.title, body: n.body ?? "",
+    roles: [...new Set([...r.roles, ...(n.roles ?? [])])], people: n.people ?? [], by: n.by ?? me.name, at: Date.now(), link: n.link, readBy: [] };
   LIST = [notice, ...LIST];
   changed();
   return notice;

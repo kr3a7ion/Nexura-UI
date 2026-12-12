@@ -4,6 +4,7 @@ import {
   Package, Shield, Users, Wrench, Car,
 } from "@phosphor-icons/react";
 import type { Role, Screen } from "../constants";
+import { departmentChange, isScreenHidden } from "../mock/roleAccess";
 
 export type DepartmentId =
   | "front-office"
@@ -154,7 +155,7 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "properties-settings", name: "Properties & Settings", icon: GearSix, accent: "#475569",
     roles: ["MGT", "IT"], home: "dept-properties-settings", flow: [],
-    screens: [group("Multi-Branch", [["Branch Overview", "branch-overview"], ["Branch Comparison", "branch-comparison"], ["Central Sync Status", "sync-status"], ["Store requests", "my-store-requests"]]), group("Configuration", [["Hotel Configuration", "hotel-config"], ["Sync Settings", "settings-sync"], ["Print Settings", "print-settings"], ["Print Templates", "print-templates" as Screen], ["My Preferences", "my-preferences"]])],
+    screens: [group("Rules", [["Role access", "settings-roles"], ["Who is told", "settings-told"], ["Approvers", "settings-approvers"], ["Deadlines", "settings-deadlines"]]), group("Multi-Branch", [["Branch Overview", "branch-overview"], ["Branch Comparison", "branch-comparison"], ["Central Sync Status", "sync-status"], ["Store requests", "my-store-requests"]]), group("Configuration", [["Hotel Configuration", "hotel-config"], ["Sync Settings", "settings-sync"], ["Print Settings", "print-settings"], ["Print Templates", "print-templates" as Screen], ["My Preferences", "my-preferences"]])],
   },
 ];
 
@@ -178,9 +179,21 @@ const PARKED: Record<string, DepartmentId> = {
 /** Departments in use at this hotel (setup can switch some off). */
 export const departmentsOn = () => DEPARTMENTS.filter(d => isOn(d));
 export const roleReaches = (role: Role, screen: string) => {
-  if (role === "MGT" || ANYONE.has(screen)) return true;
+  if (role === "MGT") return true;
+  // A screen switched off for the role is refused even if anyone may usually open it.
+  if (isScreenHidden(role, screen)) return false;
+  if (ANYONE.has(screen)) return true;
   const listed = (d: Department) => d.home === screen || PARKED[screen] === d.id || d.screens.some(g => g.items.some(i => i.screen === screen));
   return !DEPARTMENTS.some(listed) || departmentsForRole(role).some(listed);
 };
-export const departmentsForRole = (role: Role) =>
-  DEPARTMENTS.filter(department => isOn(department) && (role === "MGT" || department.roles.includes(role)));
+/** Does the role open this department? Starts from the department's roles; Properties & Settings can give or take it. Managers open every one. */
+export const roleOpens = (role: Role, d: Department) => {
+  if (role === "MGT") return true;
+  return departmentChange(role, d.id) ?? d.roles.includes(role);
+};
+/** The departments a role opens, with any screens settings switched off for it left out of the menu. */
+export const departmentsForRole = (role: Role): Department[] =>
+  DEPARTMENTS.filter(d => isOn(d) && roleOpens(role, d)).map(d => role === "MGT" ? d : {
+    ...d,
+    screens: d.screens.map(g => ({ ...g, items: g.items.filter(i => !isScreenHidden(role, i.screen)) })).filter(g => g.items.length > 0),
+  });

@@ -1,7 +1,8 @@
 // Announcements (PRD E4): a manager tells everyone, or a team lead tells their own team. Each one reaches the
 // inbox as a notice, and the poster can see who has seen it.
 import { EMPTY_HOTEL, type Role } from "../constants";
-import { DEPARTMENTS, type DepartmentId } from "../suite/departments";
+import { ALL_ROLES } from "./roleAccess";
+import { DEPARTMENTS, roleOpens, type DepartmentId } from "../suite/departments";
 import { markRead, noticesFor, notify } from "./notify";
 import { staffRecord } from "./staff";
 import { teamDepartments } from "./messages";
@@ -12,9 +13,10 @@ export const TITLE_MAX = 120;
 
 let LIST: Announcement[] = [];
 let nextId = 1;
-const rolesOf = (ids: DepartmentId[]): Role[] => [...new Set(DEPARTMENTS.filter(d => ids.includes(d.id)).flatMap(d => d.roles))].filter(r => r !== "MGT");
+// Roles follow Properties & Settings: a role given a department hears its announcements.
+const rolesOf = (ids: DepartmentId[]): Role[] => ALL_ROLES.filter(r => r !== "MGT" && DEPARTMENTS.some(d => ids.includes(d.id) && roleOpens(r, d)));
 /** The teams this person's sign-in role works in. */
-const ownTeams = (role: Role) => teamDepartments().filter(d => d.roles.includes(role)).map(d => d.id);
+const ownTeams = (role: Role) => teamDepartments().filter(d => roleOpens(role, d)).map(d => d.id);
 
 export const postAnnouncement = (by: By, a: { title: string; body: string; to: "everyone" | DepartmentId[] }): Announcement | string => {
   const me = staffRecord(by.name);

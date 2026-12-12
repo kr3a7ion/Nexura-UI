@@ -19,9 +19,9 @@ export type Lock = { room: string; battery: number; online: boolean; faultRaised
 export const lowBattery = () => lockSettings().lowBattery;
 
 // Who approves the desk's remote unlocks: managers, and Security's supervisors and managers at work (not every officer).
-// HR can name others on Roles & Permissions, which replaces the Security leads.
+// Properties & Settings can name others as well; the Security leads keep approving.
 setApproverRoles("Access & Security", ["MGT"]);
-setApproverPeople("Access & Security", () => leadsOf("Security"));
+setApproverPeople("Access & Security", () => leadsOf("Security"), "Security supervisors and managers");
 export const canUnlockDirectly = (role: Role | string) => role === "MGT" || role === "SEC";
 export const canSeeDoorHistory = canUnlockDirectly;
 

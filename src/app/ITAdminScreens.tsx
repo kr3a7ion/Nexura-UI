@@ -809,7 +809,8 @@ const KINDS: DeviceKind[] = [
   "Key encoder",
   "Kitchen screen",
 ];
-const SHOW = ["All", "Needs a look", "Lost", "Retired"] as const;
+// "In use" leaves retired devices out; they have their own filter.
+const SHOW = ["In use", "Needs a look", "Lost", "Retired"] as const;
 type Ask = { kind: "add" } | { kind: "give" | "lost" | "retire"; d: Device };
 
 function DeviceDialog({
@@ -995,7 +996,7 @@ function DeviceDialog({
 
 export function DeviceManagement({ add, staffName, role, param }: Props) {
   const [, redraw] = useState(0);
-  const [show, setShow] = useState<(typeof SHOW)[number]>("All");
+  const [show, setShow] = useState<(typeof SHOW)[number]>("In use");
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState<string | undefined>(
     param && device(param) ? param : undefined,
@@ -1006,7 +1007,7 @@ export function DeviceManagement({ add, staffName, role, param }: Props) {
   const rows = devices().filter((d) => {
     const s = deviceState(d);
     if (
-      show === "All"
+      show === "In use"
         ? s === "Retired"
         : show === "Needs a look"
           ? !["Not seen", "Old version", "To collect"].includes(s)
@@ -1203,7 +1204,7 @@ export function DeviceManagement({ add, staffName, role, param }: Props) {
 }
 
 // ─── Activity log ──────────────────────────────────────────────────────────────────────────────────────────
-const SOURCES = ["All", "Notices", "Doors", "Keys"] as const;
+const SOURCES = ["All", "Notices", "Doors", "Keys", "Settings"] as const;
 const SHOWN_MAX = 300;
 
 export function AuditLog({ add, role }: Props) {
