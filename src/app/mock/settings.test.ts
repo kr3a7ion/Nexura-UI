@@ -129,3 +129,33 @@ describe("a fresh start", () => {
     expect(activity({ source: "Settings" })[0]).toMatchObject({ who: GM.name, what: "Housekeeping: Store House: Opens it" });
   });
 });
+
+describe("hotel details", () => {
+  test("a manager changes the hotel's details; each changed field is logged; bad input is refused", async () => {
+    const { hotelDetails, setHotelDetails } = await import("./settings");
+    const { PROPERTY_PROFILE } = await import("../constants");
+    const keep = hotelDetails();
+    expect(setHotelDetails(IT, { ...keep, name: "X" })).toMatch(/only managers/i);
+    expect(setHotelDetails(GM, { ...keep, checkOutTime: "25:00" })).toMatch(/check-out/i);
+    expect(setHotelDetails(GM, { ...keep, quietHours: "22:00" })).toMatch(/quiet hours/i);
+    expect(setHotelDetails(GM, { ...keep, email: "nope" })).toMatch(/email/i);
+    expect(setHotelDetails(GM, { ...keep, name: "  " })).toMatch(/name, address and city/i);
+    expect(settingsLog()).toHaveLength(0);
+    expect(setHotelDetails(GM, { ...keep, name: "Grand Palms Ikoyi", checkOutTime: "12:00" })).toBeNull();
+    expect(PROPERTY_PROFILE.name).toBe("Grand Palms Ikoyi");
+    expect(PROPERTY_PROFILE.checkOutTime).toBe("12:00");
+    expect(settingsLog().map(c => c.what).sort()).toEqual(["Check-out time", "Hotel name"]);
+    setHotelDetails(GM, keep);
+  });
+});
+
+describe("printouts", () => {
+  test("print templates show the hotel details saved in Settings", async () => {
+    const { hotelDetails, setHotelDetails } = await import("./settings");
+    const { HOTEL_PRINT_DETAILS } = await import("./printTemplates");
+    const keep = hotelDetails();
+    setHotelDetails(GM, { ...keep, legalName: "Palms Ltd", tin: "999-1", email: "desk@palms.ng" });
+    expect(HOTEL_PRINT_DETAILS).toMatchObject({ legalEntity: "Palms Ltd", tin: "999-1", email: "desk@palms.ng", address: keep.address });
+    setHotelDetails(GM, keep);
+  });
+});

@@ -1,3 +1,5 @@
+import { PROPERTY_PROFILE } from "../constants";
+
 export type PrintTemplateId = "folio" | "receipt" | "registration" | "kitchen" | "trip" | "audit";
 
 export const PRINT_TEMPLATE_OPTIONS: Array<{ id: PrintTemplateId; name: string; paper: string; description: string }> = [
@@ -9,13 +11,14 @@ export const PRINT_TEMPLATE_OPTIONS: Array<{ id: PrintTemplateId; name: string; 
   { id: "audit", name: "Night Audit Report", paper: "A4", description: "Daily occupancy, revenue and exceptions" },
 ];
 
+// The hotel's identity on every printout comes from Hotel Configuration (PROPERTY_PROFILE), read at print time.
 export const HOTEL_PRINT_DETAILS = {
-  hotel: "Grand Palms Hotel Ikoyi",
-  legalEntity: "Nexura Hospitality Services Limited",
-  address: "17 Alexander Avenue, Ikoyi, Lagos",
-  phone: "+234 1 700 4410",
-  email: "accounts@grandpalms.ng",
-  tin: "21009483-0001",
+  get hotel() { return `${PROPERTY_PROFILE.name}${PROPERTY_PROFILE.name.includes(PROPERTY_PROFILE.city) ? "" : ` ${PROPERTY_PROFILE.city}`}`; },
+  get legalEntity() { return PROPERTY_PROFILE.legalName; },
+  get address() { return PROPERTY_PROFILE.address; },
+  get phone() { return PROPERTY_PROFILE.phone; },
+  get email() { return PROPERTY_PROFILE.email; },
+  get tin() { return PROPERTY_PROFILE.tin; },
   bank: "Access Bank · Nexura Hospitality Services Ltd · 0123456789",
 };
 

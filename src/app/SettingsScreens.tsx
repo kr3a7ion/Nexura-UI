@@ -5,7 +5,8 @@
 // anyone else who opens these screens sees them read-only.
 import { useRef, useState } from "react";
 import type { Role, Screen, Toast } from "./constants";
-import { TEXT, display } from "./constants";
+import { PROPERTY_PROFILE, TEXT, display } from "./constants";
+import { ROOMS } from "./mock/property";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import { LINE, MainButton, PageHead, Panel, PlainButton } from "./suite/kit";
 import { DragArea, DragCard, DropZone, Segmented } from "./ui";
@@ -36,6 +37,9 @@ import { isEmployed, staffAll } from "./mock/staff";
 import {
   canEditSettings,
   fmtMinutes,
+  hotelDetails,
+  setHotelDetails,
+  type HotelDetails,
   setApprovers,
   setEventRoute,
   setPriorityTargets,
@@ -205,6 +209,18 @@ export function SettingsHome({ role, nav }: Props) {
           now: `${p1.name}: respond in ${hours(p1.respondMin)}, fix in ${hours(p1.resolveMin)}. ${(["P2", "P3", "P4"] as WOPriority[]).map((p) => `${PRIORITIES[p].name} ${hours(PRIORITIES[p].resolveMin)}`).join(", ")}.`,
           screen: "settings-deadlines",
           label: "Deadlines",
+        },
+      ],
+    },
+    {
+      name: "The hotel",
+      rows: [
+        {
+          name: "Hotel details",
+          what: "Name, address, contacts and the day's times",
+          now: `${PROPERTY_PROFILE.name}, ${PROPERTY_PROFILE.city}. Check-in ${PROPERTY_PROFILE.checkInTime}, check-out ${PROPERTY_PROFILE.checkOutTime}, quiet hours ${PROPERTY_PROFILE.quietHours}.`,
+          screen: "hotel-config",
+          label: "Hotel Configuration",
         },
       ],
     },
@@ -1239,6 +1255,106 @@ export function Approvers({ add, staffName, role }: Props) {
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+// ── Hotel details (Hotel Configuration)
+// Only details the app uses: the name and city show in the sidebar and on registration cards, the times on arrivals,
+// stays and check-out. Rooms come from first-run setup and Room Types, so they are listed here, not edited.
+const DETAIL_FIELDS: { key: keyof HotelDetails; label: string; hint?: string; type?: string }[] = [
+  { key: "name", label: "Hotel name", hint: "Shown in the sidebar and on every printout" },
+  { key: "legalName", label: "Legal name" },
+  { key: "tin", label: "Tax number (TIN)" },
+  { key: "address", label: "Address" },
+  { key: "city", label: "City" },
+  { key: "phone", label: "Phone", type: "tel" },
+  { key: "email", label: "Email", type: "email" },
+];
+
+export function HotelConfiguration({ add, staffName, role, nav }: Props) {
+  const can = canEditSettings(role);
+  const [form, setForm] = useState<HotelDetails>(hotelDetails);
+  const [quietFrom, quietTo] = form.quietHours.split("–");
+  const saved = hotelDetails();
+  const changed = (Object.keys(saved) as (keyof HotelDetails)[]).filter((k) => saved[k] !== form[k].trim());
+  const set = (k: keyof HotelDetails, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const save = () => {
+    const why = setHotelDetails({ name: staffName, role }, form);
+    add(why ? { type: "error", title: why } : { type: "success", title: "Hotel details saved", body: `${changed.length} ${changed.length === 1 ? "change" : "changes"}, logged under Settings.` });
+    if (!why) setForm(hotelDetails());
+  };
+  const floors = [...new Set(ROOMS.map((r) => r.floor))].sort((a, b) => a - b);
+  const input = "h-10 w-full rounded-[10px] border bg-white px-3 text-sm disabled:bg-[#F6F9F9]";
+  const inputStyle = { borderColor: "#C9D6D4", color: TEXT };
+  return (
+    <div>
+      <PageHead
+        title="Hotel details"
+        sub="The hotel's name, contacts and the times of its day. First-run setup filled these in; a change shows on the next screen and is logged."
+        actions={can && (
+          <>
+            {changed.length > 0 && <PlainButton onClick={() => setForm(hotelDetails())}>Undo changes</PlainButton>}
+            <MainButton disabled={!changed.length} onClick={save}>
+              {changed.length ? `Save ${changed.length} ${changed.length === 1 ? "change" : "changes"}` : "Saved"}
+            </MainButton>
+          </>
+        )}
+      />
+      <ReadOnly role={role} />
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
+        <Panel title="The property">
+          <div className="grid gap-3 sm:grid-cols-2">
+            {DETAIL_FIELDS.map((f) => (
+              <label key={f.key} className={`flex flex-col gap-1 text-[13px] ${f.key === "address" ? "sm:col-span-2" : ""}`} style={{ color: INK }}>
+                <span className="font-semibold" style={{ color: TEXT }}>{f.label}{saved[f.key] !== form[f.key].trim() && <span className="ml-1.5 text-xs font-normal" style={{ color: "#8A4B00" }}>changed</span>}</span>
+                <input type={f.type ?? "text"} value={form[f.key]} disabled={!can} onChange={(e) => set(f.key, e.target.value)} className={input} style={inputStyle} />
+                {f.hint && <span className="text-xs">{f.hint}</span>}
+              </label>
+            ))}
+          </div>
+        </Panel>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Panel title="The day's times">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1 text-[13px]" style={{ color: INK }}>
+                <span className="font-semibold" style={{ color: TEXT }}>Check-in from</span>
+                <input type="time" value={form.checkInTime} disabled={!can} onChange={(e) => set("checkInTime", e.target.value)} className={input} style={inputStyle} />
+                <span className="text-xs">Shown on the arrivals list</span>
+              </label>
+              <label className="flex flex-col gap-1 text-[13px]" style={{ color: INK }}>
+                <span className="font-semibold" style={{ color: TEXT }}>Check-out by</span>
+                <input type="time" value={form.checkOutTime} disabled={!can} onChange={(e) => set("checkOutTime", e.target.value)} className={input} style={inputStyle} />
+                <span className="text-xs">Shown on stays and extensions</span>
+              </label>
+              <fieldset className="m-0 flex flex-col gap-1 border-0 p-0 text-[13px] sm:col-span-2" style={{ color: INK }}>
+                <legend className="mb-1 p-0 font-semibold" style={{ color: TEXT }}>Quiet hours</legend>
+                <div className="flex items-center gap-2">
+                  <input type="time" aria-label="Quiet hours from" value={quietFrom ?? ""} disabled={!can} onChange={(e) => set("quietHours", `${e.target.value}–${quietTo ?? ""}`)} className={input} style={inputStyle} />
+                  <span>to</span>
+                  <input type="time" aria-label="Quiet hours to" value={quietTo ?? ""} disabled={!can} onChange={(e) => set("quietHours", `${quietFrom ?? ""}–${e.target.value}`)} className={input} style={inputStyle} />
+                </div>
+                <span className="text-xs">Printed on the guest's registration card</span>
+              </fieldset>
+            </div>
+          </Panel>
+          <Panel title="Rooms by floor" actions={nav && <PlainButton onClick={() => nav("room-types", "Room Types")}>Open room types</PlainButton>}>
+            <p className="m-0 mb-2 text-xs" style={{ color: INK }}>{ROOMS.length} rooms, from first-run setup. Room types and prices are changed on Room Types.</p>
+            <ul className="m-0 list-none p-0">
+              {floors.map((fl) => {
+                const rooms = ROOMS.filter((r) => r.floor === fl);
+                const types = [...new Set(rooms.map((r) => r.type))];
+                return (
+                  <li key={fl} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t py-2 text-[13px] first:border-t-0" style={{ borderColor: SOFT }}>
+                    <b style={{ color: TEXT }}>{fl === 0 ? "Ground floor" : `Floor ${fl}`}</b>
+                    <span style={{ color: INK }}>{rooms.length} {rooms.length === 1 ? "room" : "rooms"}, {rooms[0].id}–{rooms[rooms.length - 1].id} · {types.join(", ")}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Panel>
+        </div>
       </div>
     </div>
   );
