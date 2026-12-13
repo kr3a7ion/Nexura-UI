@@ -7,7 +7,7 @@ import {
   ClipboardList, CalendarCheck, AlertCircle, Clock,
   RefreshCw, Hash, FileText, CreditCard, Truck, Phone,
   Edit3, Eye, Trash2, Download, Send, MessageSquare, Star,
-  Shield, Server, Activity,
+  Server, Activity,
   MinusCircle, PlusCircle, ShoppingCart, MapPin, Mail,
   UserCheck, BookOpen,
   ArrowDownToLine, ArrowUpFromLine, XCircle, Archive, Info,
@@ -19,7 +19,7 @@ import {
   PieChart, Pie, Cell,
 } from "recharts";
 import {
-  type Role, type Toast, fmtN, uid,
+  type Toast, fmtN, uid,
   mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
   stC, roomStC, resStC,
   STAFF, BRANCHES, FOLIO_CHARGES,
@@ -51,9 +51,6 @@ import { roomTypeNames } from "./mock/property";
 import { hkRooms } from "./mock/housekeeping";
 import { roomState } from "./mock/rooms";
 import { assignRoom, roomsForBooking } from "./mock/hotel";
-import { approverRoles, setApproverRoles, approverPeople, setApproverNames } from "./mock/approvals";
-import { DEPARTMENTS } from "./suite/departments";
-import { staffAll, isEmployed } from "./mock/staff";
 
 export function Av({ gender = "M", size = 36 }: { gender?: "M" | "F"; size?: number }) {
   const isFemale = gender === "F";
@@ -68,187 +65,6 @@ export function Av({ gender = "M", size = 36 }: { gender?: "M" | "F"; size?: num
         <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
         {isFemale && <path d="M8.5 6 C9 3.5 15 3.5 15.5 6" fill="none" stroke={fg} strokeWidth="1.5" strokeLinecap="round" />}
       </svg>
-    </div>
-  );
-}
-
-export function RolesPermissions({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const ROLES = [
-    { code:"MGT", name:"Management",       seeded:true,  count:3  },
-    { code:"ORG", name:"Organisation",     seeded:true,  count:1  },
-    { code:"FD",  name:"Front Desk",       seeded:true,  count:8  },
-    { code:"RSV", name:"Reservations",     seeded:true,  count:4  },
-    { code:"HK",  name:"Housekeeping",     seeded:true,  count:12 },
-    { code:"MX",  name:"Maintenance",      seeded:true,  count:5  },
-    { code:"RT",  name:"Restaurant / POS", seeded:true,  count:6  },
-    { code:"FIN", name:"Finance",          seeded:true,  count:3  },
-    { code:"IT",  name:"IT Admin",         seeded:true,  count:2  },
-    { code:"CS",  name:"Customer Service", seeded:true,  count:4  },
-    { code:"RO",  name:"Read Only",        seeded:true,  count:1  },
-    { code:"FLT", name:"Fleet",            seeded:false, count:2  },
-    { code:"DRV", name:"Driver",           seeded:false, count:3  },
-  ];
-
-  const MODULES = [
-    { key:"dashboard",    label:"Dashboard",               group:"Core"      },
-    { key:"reservations", label:"Reservations",            group:"Core"      },
-    { key:"front-desk",   label:"Front Desk / Check-in",   group:"Core"      },
-    { key:"housekeeping", label:"Housekeeping",             group:"Operations"},
-    { key:"maintenance",  label:"Maintenance",              group:"Operations"},
-    { key:"restaurant",   label:"Restaurant & POS",         group:"Operations"},
-    { key:"guest-msg",    label:"Guest Messaging",          group:"Comms"     },
-    { key:"internal-chat",label:"Internal Chat",            group:"Comms"     },
-    { key:"finance",      label:"Finance & Billing",        group:"Finance"   },
-    { key:"reports",      label:"Reports & Analytics",      group:"Finance"   },
-    { key:"inventory",    label:"Inventory",                group:"Operations"},
-    { key:"hr",           label:"HR & Staff",               group:"HR"        },
-    { key:"leave",        label:"Leave Management",         group:"HR"        },
-    { key:"payroll",      label:"Payroll (View)",           group:"HR"        },
-    { key:"payroll-edit", label:"Payroll (Edit)",           group:"HR"        },
-    { key:"multi-branch", label:"Multi-Branch",             group:"IT Admin"  },
-    { key:"it-admin",     label:"IT Admin",                 group:"IT Admin"  },
-    { key:"audit-log",    label:"Audit Log",                group:"IT Admin"  },
-    { key:"fleet",        label:"Fleet Operations",         group:"Fleet"     },
-    { key:"settings",     label:"System Settings",          group:"IT Admin"  },
-    { key:"approve-fo",   label:"Approve Front Office requests", group:"Approvals" },
-  ];
-
-  // permission matrix: role code → set of module keys
-  const MATRIX_INIT: Record<string, Set<string>> = {
-    MGT: new Set(MODULES.map(m=>m.key)),
-    ORG: new Set(["dashboard","reports","finance","hr","payroll","payroll-edit","multi-branch","settings"]),
-    FD:  new Set(["dashboard","reservations","front-desk","guest-msg","internal-chat"]),
-    RSV: new Set(["dashboard","reservations","front-desk","reports"]),
-    HK:  new Set(["dashboard","housekeeping","internal-chat","inventory"]),
-    MX:  new Set(["dashboard","maintenance","internal-chat","inventory"]),
-    RT:  new Set(["dashboard","restaurant","internal-chat","inventory"]),
-    FIN: new Set(["dashboard","finance","reports","audit-log"]),
-    IT:  new Set(["dashboard","it-admin","audit-log","multi-branch","settings","hr"]),
-    CS:  new Set(["dashboard","front-desk","guest-msg","internal-chat","reports"]),
-    RO:  new Set(["dashboard","reports"]),
-    FLT: new Set(["dashboard","fleet","internal-chat"]),
-    DRV: new Set(["dashboard","fleet"]),
-  };
-
-  // Who approves Front Office requests lives with the approvals, so the dashboards and this matrix agree.
-  for (const r of Object.keys(MATRIX_INIT)) { if (approverRoles("Front Office").includes(r as Role)) MATRIX_INIT[r].add("approve-fo"); else MATRIX_INIT[r].delete("approve-fo"); }
-  const [matrix, setMatrix] = useState(MATRIX_INIT);
-  const [selectedRole, setSelectedRole] = useState("FD");
-  const [previewUser, setPreviewUser]   = useState("Ada Okonkwo");
-  const [unsavedRole, setUnsavedRole]   = useState<string|null>(null);
-
-  const toggle = (role: string, mod: string) => {
-    const roleData = ROLES.find(r=>r.code===role);
-    if (roleData?.seeded && role==="RO") { add({ type:"error", title:"Read Only role cannot be modified" }); return; }
-    setMatrix(prev => {
-      const s = new Set(prev[role]);
-      s.has(mod) ? s.delete(mod) : s.add(mod);
-      return { ...prev, [role]: s };
-    });
-    setUnsavedRole(role);
-  };
-
-  const save = () => {
-    setApproverRoles("Front Office", Object.keys(matrix).filter(r => matrix[r].has("approve-fo")) as Role[]);
-    add({ type:"success", title:`Permissions saved — ${ROLES.find(r=>r.code===selectedRole)?.name}` });
-    setUnsavedRole(null);
-  };
-
-  const groups = Array.from(new Set(MODULES.map(m=>m.group)));
-  const previewPerms = matrix[selectedRole] ?? new Set();
-
-  return (
-    <div>
-      <PageHeader title="Roles & Permissions" sub="13 system roles · module-level permission matrix · effective-permission preview" actions={
-        <div className="flex gap-2">
-          {unsavedRole === selectedRole && <BtnP label="Save changes" icon={CheckCircle2} onClick={save} />}
-          <BtnO label="Create role" icon={Plus} onClick={() => add({ type:"info", title:"Custom role creation" })} />
-        </div>
-      } />
-
-      <div className="px-4 py-3 rounded-xl mb-5 text-xs" style={{ backgroundColor:"#FFFBEB", border:"1px solid #FDE68A", color:"#92400E" }}>
-        <span className="font-semibold">Note:</span> Nav visibility is UX convenience only — permission enforcement happens server-side. Removing a module from a role here hides the nav item but the server independently validates every request.
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Roles defined"   value={String(ROLES.length)}                      sub="3 custom, 10 system-seeded" icon={Shield}        accent={PRIMARY} />
-        <StatCard label="Total staff"     value={String(ROLES.reduce((s,r)=>s+r.count,0))}  sub="Across all roles"           icon={Users}         accent={TEAL}    />
-        <StatCard label="Seeded roles"    value={String(ROLES.filter(r=>r.seeded).length)}  sub="Cannot be deleted"          icon={Lock}          accent={ORANGE}  />
-        <StatCard label="Custom roles"    value={String(ROLES.filter(r=>!r.seeded).length)} sub="User-defined"                icon={Edit3}         accent={SUCCESS} />
-      </div>
-
-      <div className="flex gap-4">
-        {/* Role list */}
-        <div className="w-44 flex-shrink-0 bg-white rounded-xl border p-2" style={{ borderColor: BORDER, boxShadow:"0 1px 4px rgba(13,27,46,0.07)" }}>
-          <div className="text-xs font-semibold uppercase tracking-wider px-2 py-1.5 mb-1" style={{ color: SUBTLE }}>Roles</div>
-          {ROLES.map(r => (
-            <button key={r.code} onClick={()=>setSelectedRole(r.code)} className="w-full text-left px-3 py-2.5 rounded-lg mb-0.5 transition-colors" style={{ backgroundColor: selectedRole===r.code?PRIMARY:"transparent" }}>
-              <div className="text-xs font-semibold" style={{ color: selectedRole===r.code?"white":TEXT }}>{r.name}</div>
-              <div className="text-xs" style={{ color: selectedRole===r.code?"rgba(255,255,255,0.7)":SUBTLE }}>{r.code} · {r.count} staff</div>
-            </button>
-          ))}
-        </div>
-
-        {/* Permission matrix */}
-        <div className="flex-1 bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow:"0 1px 4px rgba(13,27,46,0.07)" }}>
-          <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: BORDER }}>
-            <div>
-              <h3 className="text-sm font-semibold" style={{ color: TEXT }}>{ROLES.find(r=>r.code===selectedRole)?.name} — Permission Matrix</h3>
-              {ROLES.find(r=>r.code===selectedRole)?.seeded && <div className="text-xs mt-0.5" style={{ color: SUBTLE }}>System-seeded role · core defaults protected</div>}
-            </div>
-            {unsavedRole===selectedRole && <button onClick={save} className="text-xs font-semibold px-3 py-1.5 rounded-xl text-white" style={{ backgroundColor: PRIMARY }}>Save changes</button>}
-          </div>
-          <div className="p-4">
-            {groups.map(group => (
-              <div key={group} className="mb-4">
-                <div className="text-xs font-semibold uppercase tracking-wider mb-2 px-3" style={{ color: MUTED }}>{group}</div>
-                <div className="space-y-1">
-                  {MODULES.filter(m=>m.group===group).map(mod => {
-                    const enabled = previewPerms.has(mod.key);
-                    return (
-                      <div key={mod.key} className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-[#F8FAFC]">
-                        <div>
-                          <span className="text-sm" style={{ color: TEXT }}>{mod.label}</span>
-                          <span className="ml-2 text-xs" style={{ color: SUBTLE, fontFamily: mono }}>{mod.key}</span>
-                        </div>
-                        <button aria-label={mod.key} role="switch" aria-checked={!!(enabled)} onClick={() => toggle(selectedRole, mod.key)} className="relative w-10 h-5 rounded-full transition-colors flex-shrink-0" style={{ backgroundColor: enabled?TEAL:"#CBD5E1" }}>
-                          <div className="absolute w-4 h-4 bg-white rounded-full top-0.5 transition-all shadow" style={{ left: enabled?22:2 }} />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Effective permissions preview */}
-        <div className="w-56 flex-shrink-0 bg-white rounded-xl border p-4" style={{ borderColor: BORDER, boxShadow:"0 1px 4px rgba(13,27,46,0.07)" }}>
-          <div className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: MUTED }}>Effective permissions</div>
-          <div className="mb-3">
-            <label className="text-xs block mb-1.5" style={{ color: MUTED }}>Preview for user</label>
-            <select aria-label="Preview for user" value={previewUser} onChange={e=>setPreviewUser(e.target.value)} className="w-full px-2 py-1.5 rounded-xl border text-xs outline-none bg-white" style={{ borderColor: BORDER }}>
-              {["Ada Okonkwo","John Abubakar","Emeka Obi","Bello Musa"].map(u=><option key={u}>{u}</option>)}
-            </select>
-          </div>
-          <div className="text-xs font-semibold mb-2" style={{ color: TEXT }}>{ROLES.find(r=>r.code===selectedRole)?.name}</div>
-          <div className="space-y-1">
-            {MODULES.map(m => {
-              const has = previewPerms.has(m.key);
-              return (
-                <div key={m.key} className="flex items-center gap-2 text-xs py-0.5">
-                  <div className="w-3.5 h-3.5 rounded flex items-center justify-center flex-shrink-0" style={{ backgroundColor: has?"#DCFCE7":"#FEE2E2" }}>
-                    <span style={{ color: has?SUCCESS:ERROR, fontSize: 12 }}>{has?"✓":"✕"}</span>
-                  </div>
-                  <span className="truncate" style={{ color: has?TEXT:SUBTLE }}>{m.label}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-      <DepartmentApprovers add={add} />
     </div>
   );
 }
@@ -2831,28 +2647,4 @@ export function ComplaintDashboard() {
       </div>
     </div>
   );
-}
-
-/** Who approves each department's requests, by name. A role is often too wide (the Maintenance role covers technicians,
- *  the Front Office role covers every desk clerk), so a department names the people; managers can always approve too. */
-function DepartmentApprovers({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const [, redraw] = useState(0);
-  const [pick, setPick] = useState<Record<string, string>>({});
-  const people = staffAll().filter(s => isEmployed(s.name)).map(s => s.name).sort();
-  const set = (dept: string, names: string[], ok: string) => { setApproverNames(dept, names); add({ type: "success", title: ok }); redraw(n => n + 1); };
-  return <div className="mt-5 bg-white rounded-xl border p-5" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
-    <h3 className="text-sm font-semibold" style={{ color: TEXT }}>Who approves each department's requests</h3>
-    <p className="mt-1 mb-4 text-sm" style={{ color: MUTED }}>Name the people, usually the head of department. Managers can always approve. Nobody approves their own request.</p>
-    {DEPARTMENTS.map(d => { const named = approverPeople(d.name); return <div key={d.id} className="flex flex-wrap items-center gap-2 py-2.5" style={{ borderTop: `1px solid ${BORDER}` }}>
-      <span className="w-44 text-sm font-medium" style={{ color: TEXT }}>{d.name}</span>
-      {named.length ? named.map(n => <span key={n} className="flex items-center gap-1 rounded-lg border px-2 py-1 text-sm" style={{ borderColor: BORDER, color: TEXT }}>{n}
-        <button aria-label={`Remove ${n} as an approver for ${d.name}`} className="px-1" style={{ color: MUTED }} onClick={() => set(d.name, named.filter(x => x !== n), `${n} no longer approves ${d.name} requests`)}>×</button></span>)
-        : <span className="text-sm" style={{ color: MUTED }}>Managers only</span>}
-      <span className="ml-auto flex items-center gap-2">
-        <select aria-label={`Approver to add for ${d.name}`} value={pick[d.name] ?? ""} onChange={e => setPick({ ...pick, [d.name]: e.target.value })} className="rounded-lg border px-2 py-1.5 text-sm" style={{ borderColor: BORDER, color: TEXT }}>
-          <option value="">Choose a person</option>{people.filter(p => !named.includes(p)).map(p => <option key={p}>{p}</option>)}</select>
-        <BtnO label={`Add approver for ${d.name}`} onClick={() => pick[d.name] && set(d.name, [...named, pick[d.name]], `${pick[d.name]} now approves ${d.name} requests`)} />
-      </span>
-    </div>; })}
-  </div>;
 }

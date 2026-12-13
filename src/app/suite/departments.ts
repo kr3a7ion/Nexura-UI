@@ -126,7 +126,7 @@ export const DEPARTMENTS: Department[] = [
   },
   {
     id: "hr", name: "HR & Staff", icon: Users, accent: "#BE185D",
-    // Shift scheduler, Payroll and Roles & Permissions stay off the menu until they run on the data (plan, decision 1).
+    // Shift scheduler and Payroll stay off the menu until they run on the data (plan, decision 1). Role access lives in Properties & Settings.
     roles: ["MGT"], home: "dept-hr", flow: [],
     screens: [group("People", [["Staff", "staff-directory"], ["Attendance", "attendance"], ["Staff accounts", "user-management"], ["Leave", "leave-management"], ["Department team", "department-levels"], ["Store requests", "my-store-requests"]])],
   },
@@ -172,7 +172,7 @@ const ANYONE = new Set(["my-store-requests", "department-levels", "vehicle-reque
 /** Screens taken off a department's menu until they run on the data: still that department's, never open to all. */
 const PARKED: Record<string, DepartmentId> = {
   "guest-messaging": "communications", "complaint-management": "communications", "complaint-dashboard": "communications", "shift-handover": "communications", "internal-chat": "communications",
-  "shift-scheduler": "hr", "payroll": "hr", "roles-permissions": "hr",
+  "shift-scheduler": "hr", "payroll": "hr",
   "system-health": "it-system",
   "driver-roster": "fleet", "driver-access-log": "fleet", "fleet-costing": "fleet",
 };

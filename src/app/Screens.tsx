@@ -3,7 +3,7 @@ export { Badge, EmptyState, ScreenLoading, ScreenError, ToastC, LiveClock, SyncP
 export { DashboardMgmt, DashboardRole } from "./DashboardScreens";
 export { HKBoard, TableManagement, StockDashboard, RoomTypeManagement, RateCalendar, AvailabilityBoard } from "./OperationsScreens";
 export { CheckInWizard, PlaceholderScreen, ArrivalsScreen, DeparturesScreen, ShiftHandover, GuestMessaging, LostFound, DNDLog, InvoiceReceipts, AccountsPayable } from "./FrontDeskScreens";
-export { RolesPermissions, ShiftScheduler, ReservationSearch, ReservationDetail, RoomAssignmentBoard, GuestProfileDetail, TaxConfiguration, AccountingExport, CreditNotes, ComplaintManagement, ComplaintDashboard } from "./AdminScreens";
+export { ShiftScheduler, ReservationSearch, ReservationDetail, RoomAssignmentBoard, GuestProfileDetail, TaxConfiguration, AccountingExport, CreditNotes, ComplaintManagement, ComplaintDashboard } from "./AdminScreens";
 export { WalkInReg, InspectionLog, LinenSupplies, HousekeepingSchedule, DiningReservations, PayrollSummary, GroupBookings, Waitlist, RateManagement, CancellationRefund, HKMyTasks, VendorContacts, StockTransactions } from "./PropertyScreens";
 export { ReportsHome, DailyReport, OccupancyReports, RevenueReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports } from "./ReportsScreens";
 export { ITHome, ITLocks, DeviceManagement, BackupRestore, AuditLog, ErrorLog } from "./ITAdminScreens";

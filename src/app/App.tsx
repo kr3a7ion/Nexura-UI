@@ -108,7 +108,6 @@ import {
   InvoiceReceipts, AccountsPayable, RevenueReports, TaxConfiguration, AccountingExport, CreditNotes,
   ComplaintManagement, ComplaintDashboard,
   StockDashboard, StockTransactions,
-  RolesPermissions,
   ShiftScheduler, PayrollSummary, LeaveManagement,
   BranchOverview, BranchComparison, CentralSyncStatus, PrintSettings,
   ReportsHome, DailyReport, OccupancyReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports,
@@ -251,7 +250,6 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "purchase-orders") return <PurchaseOrdersScreen add={add} staffName={staffName} role={role} />;
   // HR
   if (screen === "staff-directory") return <StaffScreen add={add} staffName={staffName} role={role} />;
-  if (screen === "roles-permissions") return <RolesPermissions add={add} />;
   if (screen === "attendance") return <AttendanceTimeline add={add} staffName={staffName} role={role} />;
   if (screen === "leave-management") return <LeaveManagement add={add} staffName={staffName} />;
   if (screen === "shift-scheduler") return <ShiftScheduler add={add} />;
