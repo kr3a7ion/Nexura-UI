@@ -148,3 +148,14 @@ describe("hotel details", () => {
     setHotelDetails(GM, keep);
   });
 });
+
+describe("printouts", () => {
+  test("print templates show the hotel details saved in Settings", async () => {
+    const { hotelDetails, setHotelDetails } = await import("./settings");
+    const { HOTEL_PRINT_DETAILS } = await import("./printTemplates");
+    const keep = hotelDetails();
+    setHotelDetails(GM, { ...keep, legalName: "Palms Ltd", tin: "999-1", email: "desk@palms.ng" });
+    expect(HOTEL_PRINT_DETAILS).toMatchObject({ legalEntity: "Palms Ltd", tin: "999-1", email: "desk@palms.ng", address: keep.address });
+    setHotelDetails(GM, keep);
+  });
+});
