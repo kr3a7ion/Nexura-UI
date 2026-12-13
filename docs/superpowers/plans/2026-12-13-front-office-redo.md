@@ -26,8 +26,12 @@ A. The desk's day as a timeline. An hour line from 06:00 to midnight with a
    check-out time, each saying if the room is ready or money is owed.
 
 B. Three lanes: Arriving, In house, Leaving. Drag an arrival onto a room in
-   the "Ready rooms" list to give it that room (calls `setBookingRoom`);
-   drag a leaving card to start check-out. Swipe on phones.
+   the "Ready rooms" list to give it that room. The drop calls `assignRoom`
+   in `mock/hotel.ts`, which checks the room is free for every night of the
+   stay and not out of order; a refused drop springs back with the reason.
+   The "Ready rooms" list itself comes from `roomsForBooking` for the card
+   being dragged, so a room booked on a later night is never offered.
+   Drag a leaving card to start check-out. Swipe on phones.
 
 C. Room rack. Every room by floor, coloured by what it needs today
    (occupied, arriving, leaving, ready, being cleaned). Clicking a room opens
