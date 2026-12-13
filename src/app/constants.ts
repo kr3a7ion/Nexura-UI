@@ -55,10 +55,15 @@ export const MUTED = "#475569";
 export const SUBTLE = "#64748B";
 export const BG = "#F0F4F8";
 
+// The hotel's details. First-run setup writes them; Properties & Settings, Hotel Configuration, changes them.
 export const PROPERTY_PROFILE = {
   name: "Grand Palms Hotel",
+  legalName: "Grand Palms Hospitality Ltd",
+  tin: "12345678-0001",
   city: "Abuja",
-  address: "Abuja",
+  address: "Plot 14, Wuse 2, Abuja",
+  phone: "+234 803 123 4567",
+  email: "info@grandpalms.ng",
   quietHours: "22:00–07:00",
   checkInTime: "14:00",
   checkOutTime: "11:00",

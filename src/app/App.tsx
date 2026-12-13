@@ -1,7 +1,7 @@
 // Lean shell: sidebar, header, notification panel, Router, App root.
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
 import { accessVersion } from "./mock/roleAccess";
-import { Approvers, Deadlines, RoleAccess, SettingsHome, WhoIsTold } from "./SettingsScreens";
+import { Approvers, Deadlines, HotelConfiguration, RoleAccess, SettingsHome, WhoIsTold } from "./SettingsScreens";
 import { CityLedger, FinanceFolios, NightAuditScreen, PaymentsToday, RefundsAndWriteOffs } from "./FinanceScreens";
 import { businessDay } from "./mock/day";
 import { KitchenBoard, MenuSetup, PosTerminal, RoomChargesToday, RoomServiceOrders, TakingsToday } from "./RestaurantScreens";
@@ -112,7 +112,7 @@ import {
   BranchOverview, BranchComparison, CentralSyncStatus, PrintSettings,
   ReportsHome, DailyReport, OccupancyReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports,
   ITHome, ITLocks, SchemaUpdateStatus, DeviceManagement, BackupRestore, AuditLog, ErrorLog,
-  HotelConfig, DoorLockSettings, MyPreferences, SyncSettings,
+  DoorLockSettings, MyPreferences, SyncSettings,
   NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog,
   PowerDiesel,
 } from "./Screens";
@@ -279,7 +279,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "audit-log") return <AuditLog {...it} />;
   if (screen === "error-log") return <ErrorLog {...it} />;
   // Settings
-  if (screen === "hotel-config") return <HotelConfig add={add} />;
+  if (screen === "hotel-config") return <HotelConfiguration {...it} />;
   if (screen === "door-lock-settings") return <DoorLockSettings add={add} role={role} staffName={staffName} />;
   if (screen === "my-preferences") return <MyPreferences add={add} />;
   if (screen === "settings-sync") return <SyncSettings add={add} />;

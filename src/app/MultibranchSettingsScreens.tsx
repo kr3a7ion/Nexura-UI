@@ -1,5 +1,5 @@
 // Batch 18 — Multi-branch & Settings (8 screens)
-// BranchOverview, BranchComparison, CentralSyncStatus, HotelConfig,
+// BranchOverview, BranchComparison, CentralSyncStatus,
 // SyncSettings, DoorLockSettings, MyPreferences, PrintSettings
 import { LockRulesCard } from "./AccessScreens";
 import { useState } from "react";
@@ -7,8 +7,8 @@ import {
   Building2, RefreshCw, Download, Globe, Wifi, WifiOff,
   CheckCircle2, AlertTriangle, XCircle, Clock, ArrowUpRight,
   ArrowDownRight, Settings, Lock, Key, Shield, Bell,
-  Monitor, Printer, ChevronDown, Eye, EyeOff, Plus,
-  Trash2, Edit3, RotateCcw, AlertCircle, Info,
+  Monitor, Printer, ChevronDown, Eye, EyeOff,
+  Trash2, RotateCcw, AlertCircle, Info,
   TrendingUp, TrendingDown, Users, DollarSign, BedDouble,
   MapPin, Activity, Zap, Database, LayoutDashboard,
   Calendar, Phone, Mail, FileText, CreditCard,
@@ -409,109 +409,6 @@ export function CentralSyncStatus({ add }: { add: (t: Omit<Toast, "id">) => void
           ))}
         </div>
       </SectionCard>
-    </div>
-  );
-}
-
-// ─── 4. HotelConfig ──────────────────────────────────────────────────────────
-
-export function HotelConfig({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const [tab, setTab] = useState<"identity" | "operations" | "policies" | "rooms">("identity");
-  const TABS = ["identity", "operations", "policies", "rooms"] as const;
-  const TAB_LABELS: Record<typeof TABS[number], string> = { identity: "Property Identity", operations: "Operational Settings", policies: "Policies", rooms: "Rooms & Floors" };
-
-  return (
-    <div>
-      <PageHeader title="Hotel Configuration" sub="Property identity, operational settings, policies, and room configuration"
-        actions={<button onClick={() => add({ type: "success", title: "Configuration saved" })} className="px-4 py-2 rounded-xl text-xs font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Save changes</button>}
-      />
-
-      {/* Tabs */}
-      <div className="flex gap-1 p-1 rounded-xl mb-5 w-fit" style={{ backgroundColor: "#F1F5F9" }}>
-        {TABS.map(t => (
-          <button key={t} onClick={() => setTab(t)} className="px-4 py-2 rounded-lg text-xs font-medium transition-colors" style={{ backgroundColor: tab === t ? "white" : "transparent", color: tab === t ? TEXT : MUTED, boxShadow: tab === t ? "0 1px 3px rgba(0,0,0,0.1)" : "none" }}>
-            {TAB_LABELS[t]}
-          </button>
-        ))}
-      </div>
-
-      {tab === "identity" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <SectionCard title="Property Details">
-            <Inp label="Hotel name" defaultValue="Grand Palms Hotel" />
-            <Inp label="Legal entity name" defaultValue="Grand Palms Hospitality Ltd" />
-            <Inp label="Tax identification number (TIN)" defaultValue="12345678-0001" />
-            <Inp label="Address" defaultValue="Plot 14, Wuse 2, Abuja, FCT" />
-            <Inp label="Phone" defaultValue="+234 803 123 4567" />
-            <Inp label="Email" defaultValue="info@grandpalms.ng" />
-          </SectionCard>
-          <SectionCard title="Localisation">
-            <Sel label="Timezone" options={["Africa/Lagos", "UTC", "Africa/Abuja"]} />
-            <Sel label="Currency" options={["NGN — Nigerian Naira (₦)", "USD — US Dollar ($)", "EUR — Euro (€)"]} />
-            <Sel label="Date Format" options={["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"]} />
-            <Sel label="Time Format" options={["12-hour (AM/PM)", "24-hour"]} />
-            <div className="mt-3 pt-3 border-t text-xs" style={{ borderColor: BORDER, color: MUTED }}>
-              Timezone affects business-date roll, timestamps in audit log, and all printed documents.
-            </div>
-          </SectionCard>
-        </div>
-      )}
-
-      {tab === "operations" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <SectionCard title="Operating Hours">
-            <Inp label="Business date roll time" defaultValue="02:00" type="time" />
-            <Inp label="Standard check-in time" defaultValue="14:00" type="time" />
-            <Inp label="Standard check-out time" defaultValue="12:00" type="time" />
-            <Inp label="Late check-out cutoff" defaultValue="18:00" type="time" />
-            <div className="mt-2 text-xs" style={{ color: MUTED }}>Business date rolls at 02:00 — the night audit must complete before this time.</div>
-          </SectionCard>
-          <SectionCard title="Service Charge & Tax">
-            <Inp label="Service Charge Rate (%)" defaultValue="10" type="number" />
-            <div className="p-3 rounded-xl text-xs" style={{ backgroundColor: "#EFF6FF", color: PRIMARY }}>
-              VAT and consumption tax rates are configured in <strong>Tax Configuration</strong> (Finance → Tax Config). Service charge is the hotel-level rate applied before tax.
-            </div>
-          </SectionCard>
-        </div>
-      )}
-
-      {tab === "policies" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <SectionCard title="Cancellation & No-Show">
-            <Sel label="Cancellation policy" options={["24 hours notice — full refund", "48 hours notice — full refund", "72 hours notice — full refund", "Non-refundable"]} />
-            <Inp label="No-Show Charge (% of first night)" defaultValue="100" type="number" />
-            <Inp label="Late Cancellation Charge (% of first night)" defaultValue="50" type="number" />
-          </SectionCard>
-          <SectionCard title="Deposit & Credit">
-            <Inp label="Deposit Required (% of total stay)" defaultValue="30" type="number" />
-            <Inp label="Credit limit (₦)" defaultValue="500000" type="number" />
-            <Sel label="Late checkout fee policy" options={["₦5,000 / hour", "50% of one night's ADR", "Full night charge", "No charge"]} />
-            <Inp label="Max. Advance Booking (days)" defaultValue="365" type="number" />
-          </SectionCard>
-        </div>
-      )}
-
-      {tab === "rooms" && (
-        <SectionCard title="Room & Floor Configuration">
-          <div className="mb-3 text-xs" style={{ color: MUTED }}>Room types are configured in <strong>Reservations → Room Types</strong>. This section defines physical floor and wing layout.</div>
-          {[
-            { floor: "Floor 1", rooms: "101–115", wing: "Main", notes: "Standard rooms" },
-            { floor: "Floor 2", rooms: "201–220", wing: "Main", notes: "Deluxe rooms" },
-            { floor: "Floor 3", rooms: "301–315", wing: "Main", notes: "Deluxe rooms" },
-            { floor: "Floor 4", rooms: "401–410", wing: "Executive", notes: "Executive rooms" },
-            { floor: "Floor 5", rooms: "501–508", wing: "Executive", notes: "Suites" },
-          ].map(f => (
-            <div key={f.floor} className="flex items-center justify-between py-2 border-b last:border-b-0" style={{ borderColor: BORDER }}>
-              <div className="text-xs font-semibold" style={{ color: TEXT }}>{f.floor}</div>
-              <div className="text-xs" style={{ color: MUTED, fontFamily: mono }}>{f.rooms}</div>
-              <div className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#F1F5F9", color: MUTED }}>{f.wing}</div>
-              <div className="text-xs" style={{ color: SUBTLE }}>{f.notes}</div>
-              <button aria-label="Edit" className="text-xs" style={{ color: PRIMARY }}><Edit3 size={12} /></button>
-            </div>
-          ))}
-          <div className="mt-3"><BtnO label="Add Floor / Wing" icon={Plus} onClick={() => add({ type: "info", title: "Add floor" })} /></div>
-        </SectionCard>
-      )}
     </div>
   );
 }

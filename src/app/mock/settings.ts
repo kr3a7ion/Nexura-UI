@@ -1,14 +1,14 @@
 // Properties & Settings: the one place the hotel's rules are changed. Each change is checked here, made in the module
 // that owns the rule, and written to the change log with who, when, and the before and after.
 // shortcut: kept in memory; the hotel server stores the rules and the log.
-import type { Role } from "../constants";
+import { PROPERTY_PROFILE, type Role } from "../constants";
 import { DEPARTMENTS, roleOpens, type DepartmentId } from "../suite/departments";
 import { approverNames, approverRoles, setApproverNames, setApproverRoles } from "./approvals";
 import { now, PRIORITIES, setTarget, type WOPriority } from "./maintenance";
 import { EVENT_NAMES, recordRoute, route, type Level, type NoticeEvent, ROUTES } from "./notify";
 import { isScreenHidden, recordDepartment, recordScreen, ROLE_NAMES } from "./roleAccess";
 
-export type SettingArea = "Role access" | "Who is told" | "Deadlines" | "Approvers";
+export type SettingArea = "Role access" | "Who is told" | "Deadlines" | "Approvers" | "Hotel details";
 export type SettingChange = { at: Date; by: string; area: SettingArea; what: string; before: string; after: string };
 
 let LOG: SettingChange[] = [];
@@ -94,5 +94,36 @@ export const setApprovers = (by: Editor, dept: string, roles: Role[], people: st
   setApproverNames(dept, people);
   const after = show();
   if (before !== after) log({ by: by.name, area: "Approvers", what: dept, before, after });
+  return null;
+};
+
+// ── Hotel details
+export type HotelDetails = Pick<typeof PROPERTY_PROFILE, "name" | "legalName" | "tin" | "address" | "city" | "phone" | "email" | "checkInTime" | "checkOutTime" | "quietHours">;
+const DETAIL_NAMES: Record<keyof HotelDetails, string> = {
+  name: "Hotel name", legalName: "Legal name", tin: "Tax number (TIN)", address: "Address", city: "City", phone: "Phone", email: "Email",
+  checkInTime: "Check-in time", checkOutTime: "Check-out time", quietHours: "Quiet hours",
+};
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+/** The hotel's details as set now. */
+export const hotelDetails = (): HotelDetails => {
+  const p = PROPERTY_PROFILE;
+  return { name: p.name, legalName: p.legalName, tin: p.tin, address: p.address, city: p.city, phone: p.phone, email: p.email, checkInTime: p.checkInTime, checkOutTime: p.checkOutTime, quietHours: p.quietHours };
+};
+/** Change the hotel's details. The name shows in the sidebar, on registration cards and printouts; the times on
+ *  arrivals, stays and check-out. Each field that changes gets its own line in the change log. */
+export const setHotelDetails = (by: Editor, input: HotelDetails): string | null => {
+  if (!canEditSettings(by.role)) return NOT_ALLOWED;
+  const d = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, String(v).trim()])) as HotelDetails;
+  if (!d.name || !d.address || !d.city) return "Enter the hotel's name, address and city.";
+  if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return "Enter the email as name@example.com, or leave it empty.";
+  if (!TIME.test(d.checkInTime) || !TIME.test(d.checkOutTime)) return "Enter check-in and check-out as times, such as 14:00.";
+  const [from, to] = d.quietHours.split("–");
+  if (!TIME.test(from ?? "") || !TIME.test(to ?? "")) return "Enter quiet hours as two times, such as 22:00 to 07:00.";
+  const was = hotelDetails();
+  (Object.keys(DETAIL_NAMES) as (keyof HotelDetails)[]).forEach(k => {
+    if (was[k] === d[k]) return;
+    PROPERTY_PROFILE[k] = d[k];
+    log({ by: by.name, area: "Hotel details", what: DETAIL_NAMES[k], before: was[k] || "empty", after: d[k] || "empty" });
+  });
   return null;
 };
