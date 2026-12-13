@@ -22,7 +22,7 @@ export type Screen =
   | "night-audit" | "tax-config" | "refund-processing" | "folio-void"
   | "finance-folio" | "invoices" | "credit-notes" | "daily-summary" | "accounts-payable" | "revenue-reports" | "accounting-export"
   | "stock-dashboard" | "products" | "suppliers" | "stock-transactions" | "purchase-orders"
-  | "staff-directory" | "roles-permissions" | "attendance" | "shift-scheduler" | "payroll" | "staff-profile"
+  | "staff-directory" | "attendance" | "shift-scheduler" | "payroll" | "staff-profile"
   | "branch-overview" | "branch-comparison" | "sync-status"
   | "rp-daily" | "rp-occupancy" | "rp-revenue" | "rp-department" | "rp-guest" | "rp-inventory" | "rp-staff"
   | "settings-roles" | "settings-told" | "settings-deadlines" | "settings-approvers"
