@@ -213,6 +213,8 @@ Added 18 December 2026.
   4. **Board**, Screen 3. It already exists, so new boards (dispatch, vehicle requests, leave) reuse it.
   5. **Calendar**. The tape chart's grid of nights (Screen 1) reused for reservation grids, rate calendars, rosters and schedules: one column per day, today highlighted, and a bar per booking or shift.
   6. **Settings**. Groups of fields in titled cards, and a save bar that appears only when something changed and says how many changes (as Hotel Configuration already does).
+  - **A department home** follows B4: at most four figures across the top, then the department's working picture in one of the layouts above (named in F3 as, for example, "Home (Board)").
+  - **A report** is a List with one chart above the table.
   - Acceptance: each department's redo PR lists every screen it touched with the layout it uses, and the screen imports that layout from `suite/`, not a local copy.
 
 - **F2. Rules for every inner screen.**
@@ -224,28 +226,28 @@ Added 18 December 2026.
   - **States:** every list and board shows an empty state that says what goes there and how to add the first one. Every form shows its errors in words. A refusal from the data (for example, "Room 204 is not clean yet") is shown as written.
   - **Sizes:** each screen fits at 1024, 1280 and 1440 px with no sideways scroll. On a 390 px phone, tables become stacked rows and nothing scrolls sideways.
   - **Motion** follows B6.
-  - Acceptance: the screenshot sweep (`scripts/sweep.py`) shows 135 screens with no errors and no sideways scroll at 1440 and 390 px.
+  - Acceptance: the screenshot sweep (`scripts/sweep.py`) shows 135 screens with no errors and no sideways scroll at 1440, 1024 and 390 px. The sweep measures 1440 and 1024 today, so the first F PR adds a 390 px pass to it.
 
 - **F3. The screens, by department.** "Done" means it is already on the guide. "Shared" means one screen is used by several departments and is redone once, in the first department listed.
 
   | Department | Screens left, with their layout | Done |
   |---|---|---|
-  | Front Office, part 1: Reservations | Reservation Grid (Calendar), New Reservation (Form), Group Bookings (Detail), Waitlist (List), Rate Management (Settings), Reservation Lookup (List), Cancellation and Refund (Form), Room Types (List), Rate Calendar (Calendar), Availability Board (Calendar), Management Overview (List of figures) | Home |
+  | Front Office, part 1: Reservations | Reservation Grid (Calendar), New Reservation (Form), Group Bookings (Detail), Waitlist (List), Rate Management (Settings), Reservation Lookup (List), Cancellation and Refund (Form), Room Types (List), Rate Calendar (Calendar), Availability Board (Calendar), Management Overview (List) | Home |
   | Front Office, part 2: Guest Journey | Check-In full page (Form, keeps its seven steps), Check-Out (Form), Arrivals (List), Departures (List), Guest Profiles (Detail), Room Assignment (Calendar), Walk-In (Form), Folio Management (Detail), Fault Reports (List, shared) | In-house guests, check-in drawer |
-  | Housekeeping | Home, My Tasks (List), Schedule (Calendar), Inspection Log (List), Lost and Found (List), Linen and Supplies (List), Do Not Disturb Log (List) | Board |
-  | Maintenance | Home, Fault Reports (List), Asset Register (Detail), Planned Work (Calendar), Vendor Contacts (List), Roster (Calendar), Shift Handover (Form), Permits to Work (List), Safety (List), Maintenance Store (List), Power and Diesel (List, shared), Maintenance Setup (Settings) | Work order board |
-  | Access and Security | Home, Guest Keys (List), Door Passcodes (List), Key Log (List), Locks and Doors (List), Staff Keys (List), Door History (List), Door Lock Settings (Settings) | none |
+  | Housekeeping | Home (List of today's rooms), My Tasks (List), Schedule (Calendar), Inspection Log (List), Lost and Found (List), Linen and Supplies (List), Do Not Disturb Log (List) | Board |
+  | Maintenance | Home (Board), Fault Reports (List), Asset Register (Detail), Planned Work (Calendar), Vendor Contacts (List), Roster (Calendar), Shift Handover (Form), Permits to Work (List), Safety (List), Maintenance Store (List), Power and Diesel (List, shared), Maintenance Setup (Settings) | Work order board |
+  | Access and Security | Home (List of doors and keys), Guest Keys (List), Door Passcodes (List), Key Log (List), Locks and Doors (List), Staff Keys (List), Door History (List), Door Lock Settings (Settings) | none |
   | Restaurant and POS | Dining Reservations (List), Room Service Orders (Board), Menu (List), Room Charges (List), Takings (List) | Home, till, kitchen |
   | Finance | Night Audit (Form, a checklist), Payments, City Ledger, Folios, Invoices and Receipts, Credit Notes, Refunds and Write-offs, Accounts Payable, Revenue Reports (all List), Tax Configuration and Accounting Export (Settings) | Home |
   | Store House | Requests (Board), Products (List), Suppliers (List), Purchase Orders (List, with a Form to create), Stores (Detail) | Home |
   | Every department | Store Requests (List, shared, redone with Store House) | none |
-  | HR and Staff | Home, Staff (Detail), Attendance (Calendar), Staff Accounts (List, shared with IT), Leave (Board), Department Team (List) | none |
-  | Communications | Home, Inbox (Detail), Announcements (List) | none |
-  | Fleet | Home, Vehicle Requests (Board), Dispatch (Board), Trips (List), Vehicles (Detail), Fuel (List) | none |
-  | Reports and Insights | Home, and the seven reports: Daily, Occupancy, Revenue, Departments, Guests, Stock, Staff (List of figures with one chart each) | none |
-  | IT and System | Home, Devices, Locks, Activity Log, Error Log (List), Server and Backups and Schema and App Updates (Settings) | none |
-  | Properties and Settings | Home, Role Access, Who Is Told, Approvers, Deadlines, Hotel Configuration, Sync Settings, Print Settings, Print Templates, My Preferences (Settings), Branch Overview, Branch Comparison, Central Sync Status (List) | none |
-  | Outside the suite | Owner portal, Platform Admin console, first-run setup | none |
+  | HR and Staff | Home (List of who is on today), Staff (Detail), Attendance (Calendar), Staff Accounts (List, shared with IT), Leave (Board), Department Team (List) | none |
+  | Communications | Home (Detail), Inbox (Detail), Announcements (List) | none |
+  | Fleet | Home (Board), Vehicle Requests (Board), Dispatch (Board), Trips (List), Vehicles (Detail), Fuel (List) | none |
+  | Reports and Insights | Home (List of reports), and the seven reports: Daily, Occupancy, Revenue, Departments, Guests, Stock, Staff (each a report: List with one chart) | none |
+  | IT and System | Home (List of system health), Devices, Locks, Activity Log, Error Log (List), Server and Backups and Schema and App Updates (Settings) | none |
+  | Properties and Settings | Home (List of rules and recent changes), Role Access, Who Is Told, Approvers, Deadlines, Hotel Configuration, Sync Settings, Print Settings, Print Templates, My Preferences (Settings), Branch Overview, Branch Comparison, Central Sync Status (List) | none |
+  | Outside the suite | Owner portal (Detail), Platform Admin console (List), first-run setup (Form, keeps its steps) | none |
 
 - **F4. Order and size of the work.**
   - **One department per PR.** Front Office is split into two PRs (Reservations, then Guest Journey), because it has 20 screens.
