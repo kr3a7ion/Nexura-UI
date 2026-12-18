@@ -14,7 +14,7 @@ const statusLabel = { Dirty: "Dirty", "In Progress": "In progress", Clean: "Awai
 const statusColors = {
   Dirty: { bg: STATUS.dirty.pill, text: STATUS.dirty.ink },
   "In Progress": { bg: TONE.info.bg, text: TONE.info.ink },
-  Clean: { bg: STATUS.ready.pill, text: STATUS.ready.ink },
+  Clean: { bg: TONE.violet.bg, text: TONE.violet.ink },
   Inspected: { bg: STATUS.inspected.pill, text: STATUS.inspected.ink },
 };
 
