@@ -23,7 +23,7 @@ import {
   type Status,
 } from "../../tokens";
 import { Initials, NUM, StatusPill } from "../glass";
-import { MainButton, PageHead, PlainButton } from "../kit";
+import { Figure, MainButton, PageHead, PlainButton } from "../kit";
 
 type Nav = (screen: Screen, label: string, param?: string) => void;
 const naira = (n: number) => `₦${Math.round(n).toLocaleString()}`;
@@ -37,55 +37,6 @@ const initials = (name: string) =>
     .slice(0, 2)
     .toUpperCase();
 
-function Figure({
-  label,
-  value,
-  note,
-  tone,
-  onClick,
-}: {
-  label: string;
-  value: string;
-  note: string;
-  tone: Status;
-  onClick?: () => void;
-}) {
-  const body = (
-    <>
-      <p
-        className="m-0 text-[13px] font-semibold"
-        style={{ color: INK.secondary }}
-      >
-        {label}
-      </p>
-      <p
-        className="m-0 mt-1 text-[26px] font-bold leading-8"
-        style={{ color: INK.primary, fontFamily: display, ...NUM }}
-      >
-        {value}
-      </p>
-      <div className="mt-2">
-        <StatusPill status={tone} label={note} />
-      </div>
-    </>
-  );
-  const cls = "rounded-2xl border bg-white px-5 py-4 text-left",
-    style = { borderColor: SURFACE.line, boxShadow: CARD_SHADOW };
-  return onClick ? (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`${cls} transition-transform duration-150 hover:-translate-y-px`}
-      style={style}
-    >
-      {body}
-    </button>
-  ) : (
-    <section aria-label={label} className={cls} style={style}>
-      {body}
-    </section>
-  );
-}
 
 export default function InventoryHome({
   nav,

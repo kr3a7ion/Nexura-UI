@@ -124,21 +124,19 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
           {COLS.map((col, ci) => {
             const colRooms = filtered.filter(r => r.hkSt === col.id).sort((a, b) => Number(b.priority) - Number(a.priority) || Number(vip.has(b.id)) - Number(vip.has(a.id)));
             return (
-              <BoardColumn key={col.id} id={col.id} title={col.label} tone={col.tone} count={colRooms.length} hint={col.empty}>
+              <BoardColumn key={col.id} id={col.id} title={col.label} tone={col.tone} count={colRooms.length} hint={col.empty} cardMin={col.id === "Inspected" ? 112 : 150}>
                 {(col.id === "Inspected" && !allReady ? colRooms.slice(0, READY_SHOWN) : colRooms).map(r => {
                   const sel = selected.includes(r.id);
                   // Ready rooms are done: a short card, so the column of finished rooms stays easy to scan.
                   if (col.id === "Inspected") return (
                     <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, Ready`} ring={sel ? BRAND_COLOR.solid : undefined}>
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="flex items-center gap-2" onPointerDown={e => e.stopPropagation()}>
-                          <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 accent-[#2D5BFF]" />
-                          <span className="whitespace-nowrap text-[15px] font-bold" style={{ color: INK.primary, fontFamily: display, ...NUM }}>Rm {r.id}</span>
-                        </label>
-                        <div className="flex gap-1">{vip.has(r.id) && <StatusPill status="vip" />}{r.guestState !== "Vacant" && <StatusPill status={GUEST[r.guestState]} label={r.guestState} />}</div>
-                      </div>
-                      {r.note && <p className="m-0 mt-1.5 text-[12px]" style={{ color: INK.secondary }}>{r.note}</p>}
-                      <BoardProgress done={4} total={4} tone="done" label={`Ready · ${r.type}`} />
+                      <label className="flex items-center gap-2" onPointerDown={e => e.stopPropagation()}>
+                        <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 accent-[#2D5BFF]" />
+                        <span className="whitespace-nowrap text-[17px] font-bold" style={{ color: INK.primary, fontFamily: display, ...NUM }}>Rm {r.id}</span>
+                      </label>
+                      <div className="mt-1.5 flex flex-wrap gap-1">{vip.has(r.id) && <StatusPill status="vip" />}{r.guestState !== "Vacant" && <StatusPill status={GUEST[r.guestState]} label={r.guestState} />}</div>
+                      {r.note && <p className="m-0 mt-1.5 line-clamp-2 text-[12px]" style={{ color: INK.secondary }} title={r.note}>{r.note}</p>}
+                      <div className="mt-auto"><BoardProgress done={4} total={4} tone="done" label={r.type} /></div>
                     </BoardCard>
                   );
                   return (
@@ -161,6 +159,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
                           {r.note && <span className="text-[12px]" style={{ color: INK.secondary }}>{r.note}</span>}
                         </div>
                       )}
+                      <div className="mt-auto" />
                       <BoardProgress done={ci + 1} total={4} tone={col.tone} label="Turnover" />
                       <div className="mt-2.5 flex gap-1.5" onPointerDown={e => e.stopPropagation()}>
                         {col.next && (
@@ -173,7 +172,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
                   );
                 })}
                 {col.id === "Inspected" && colRooms.length > READY_SHOWN && (
-                  <button type="button" onClick={() => setAllReady(v => !v)} className="h-9 rounded-[10px] text-[13px] font-semibold" style={{ color: BOARD.done.ink }}>
+                  <button type="button" onClick={() => setAllReady(v => !v)} className="col-span-full h-9 rounded-[10px] text-[13px] font-semibold" style={{ color: BOARD.done.ink }}>
                     {allReady ? "Show fewer" : `Show all ${colRooms.length} ready rooms`}
                   </button>
                 )}

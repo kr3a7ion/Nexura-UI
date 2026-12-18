@@ -2,7 +2,7 @@
 // so screens look and behave the same. Change a value here, not on a screen.
 import { toCsv } from "./mock/csv";
 import React from "react";
-import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { BORDER, ERROR, MUTED, PRIMARY, SUBTLE, TEXT, TEAL_INK, display } from "./constants";
 
 export const UI = {
@@ -182,23 +182,37 @@ export const downloadText = (name: string, text: string) => {
 /** How far (px) the mouse moves with the button down before a drag starts. 10 is the usual desktop value; raise it
  *  here, once, if staff start drags by accident. Touch uses a short press instead. */
 export const DRAG_START_PX = 10;
-/** Wraps an area with draggable cards and drop zones. `onDrop` returns why not (shown by the caller) or nothing. */
-export function DragArea({ onDrop, children }: { onDrop: (item: string, target: string) => void; children: React.ReactNode }) {
+/** True inside a DragArea that draws a floating copy of the card being dragged. */
+const FloatingDrag = React.createContext(false);
+
+/** Wraps an area with draggable cards and drop zones. `onDrop` returns why not (shown by the caller) or nothing.
+ *  Give `overlay` when cards sit inside a scrolling box (the till's menu): the card then stays in place, dimmed, and
+ *  `overlay(id)` is drawn above the page under the pointer, so it is never cut off by the box's edge. */
+export function DragArea({ onDrop, children, overlay }: { onDrop: (item: string, target: string) => void; children: React.ReactNode; overlay?: (item: string) => React.ReactNode }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_START_PX } }), // a click, or a hand that shakes a little, stays a click
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }), // a scroll stays a scroll
     useSensor(KeyboardSensor),
   );
-  return <DndContext sensors={sensors} onDragEnd={(e: DragEndEvent) => { if (e.over) onDrop(String(e.active.id), String(e.over.id)); }}>{children}</DndContext>;
+  const [active, setActive] = React.useState<string | null>(null);
+  return <DndContext sensors={sensors} onDragStart={e => setActive(String(e.active.id))} onDragCancel={() => setActive(null)}
+    onDragEnd={(e: DragEndEvent) => { setActive(null); if (e.over) onDrop(String(e.active.id), String(e.over.id)); }}>
+    <FloatingDrag.Provider value={!!overlay}>{children}</FloatingDrag.Provider>
+    {overlay && <DragOverlay dropAnimation={null}>{active ? <div className="cursor-grabbing" style={{ boxShadow: "0 12px 28px rgba(15,23,42,0.18)", borderRadius: 12 }}>{overlay(active)}</div> : null}</DragOverlay>}
+  </DndContext>;
 }
 
 /** A card that can be picked up. `label` is read out to screen readers, e.g. "Peter Okafor, Standard". */
 export function DragCard({ id, label, children, className = "", style }: { id: string; label: string; children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id });
+  const floating = React.useContext(FloatingDrag);
+  const moving = floating
+    ? { opacity: isDragging ? 0.4 : 1, transition: "opacity 150ms" }
+    : { transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, zIndex: isDragging ? 40 : undefined,
+      boxShadow: isDragging ? "0 12px 28px rgba(15,23,42,0.18)" : style?.boxShadow, transition: isDragging ? "box-shadow 150ms" : "transform 180ms ease-out, box-shadow 150ms" };
   return <div ref={setNodeRef} {...listeners} {...attributes} aria-roledescription="draggable card" aria-label={label}
     className={`touch-manipulation ${isDragging ? "cursor-grabbing" : "cursor-grab"} ${className}`}
-    style={{ ...style, transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, zIndex: isDragging ? 40 : undefined,
-      boxShadow: isDragging ? "0 12px 28px rgba(15,23,42,0.18)" : style?.boxShadow, transition: isDragging ? "box-shadow 150ms" : "transform 180ms ease-out, box-shadow 150ms" }}>
+    style={{ ...style, ...moving }}>
     {children}</div>;
 }
 

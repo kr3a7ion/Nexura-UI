@@ -26,7 +26,7 @@ import {
   type Status,
 } from "../../tokens";
 import { NUM, StatusPill } from "../glass";
-import { MainButton, PageHead, PlainButton } from "../kit";
+import { Figure, MainButton, PageHead, PlainButton } from "../kit";
 
 type Nav = (screen: Screen, label: string, param?: string) => void;
 const naira = (n: number) => `₦${Math.round(n).toLocaleString()}`;
@@ -49,41 +49,6 @@ const ACCOUNT_TONE: Record<string, Status> = {
   "Over limit": "vip",
 };
 
-function Figure({
-  label,
-  value,
-  note,
-  tone,
-}: {
-  label: string;
-  value: string;
-  note: string;
-  tone: Status;
-}) {
-  return (
-    <section
-      aria-label={label}
-      className="rounded-2xl border bg-white px-5 py-4"
-      style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}
-    >
-      <p
-        className="m-0 text-[13px] font-semibold"
-        style={{ color: INK.secondary }}
-      >
-        {label}
-      </p>
-      <p
-        className="m-0 mt-1 text-[26px] font-bold leading-8"
-        style={{ color: INK.primary, fontFamily: display, ...NUM }}
-      >
-        {value}
-      </p>
-      <div className="mt-2">
-        <StatusPill status={tone} label={note} />
-      </div>
-    </section>
-  );
-}
 
 const th =
   "h-11 px-4 text-left text-[12px] font-semibold uppercase tracking-[0.05em] whitespace-nowrap";
