@@ -457,8 +457,8 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
       <div className="flex items-center gap-2 mb-4">
         <button
           onClick={() => { setStatusF("All"); setQ(""); }}
+          className="text-xs px-3 py-1.5 rounded-full border font-semibold transition-colors"
           style={statusF === "All" ? CHIP.on : CHIP.off}>
-          style={{ borderColor: statusF === "All" ? BRAND_COLOR.solid : BORDER, backgroundColor: statusF === "All" ? BRAND_COLOR.solid : "white", color: statusF === "All" ? "white" : MUTED }}>
           All
         </button>
         {QUICK.map(q2 => {
