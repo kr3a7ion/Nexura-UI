@@ -111,3 +111,24 @@ export const logFoundItem = (i: Omit<FoundItem, "id" | "status" | "claimedBy">) 
   notify("foundItem.logged", { title: `Found item: ${item.desc}`, body: `Held in ${item.storage} as ${item.id}.`, link: { screen: "lost-found", label: "Lost & Found" } });
   return item;
 };
+
+// ── The board (design guide Screen 3) ─────────────────────────────────────────────────────────────
+/** A room's turnover, in order. The board shows how far along it is: Dirty is step 1 of 4, Ready step 4. */
+export const TURNOVER: HKStatus[] = ["Dirty", "In Progress", "Clean", "Inspected"];
+const STEP_NAME: Record<HKStatus, string> = { Dirty: "dirty", "In Progress": "cleaning", Clean: "inspection", Inspected: "ready" };
+/** Rooms with a VIP in them tonight or arriving today, so the board can flag them. */
+export const vipRooms = () => new Set([...STAYS.filter(s => s.vip).map(s => s.room), ...ARRIVALS.filter(a => a.vip && a.room).map(a => a.room)]);
+/** A card dropped on a column. Rooms move on one step at a time, or back to Dirty to be cleaned again.
+ *  Clean to Ready goes through the inspection checklist, so it answers "inspect" instead of moving the room.
+ *  Returns null when moved, "inspect", or why not. */
+export const boardMove = (id: string, to: HKStatus): null | "inspect" | string => {
+  const r = hkRooms().find(x => x.id === id); if (!r) return "There is no such room.";
+  const from = TURNOVER.indexOf(r.hkSt), next = TURNOVER.indexOf(to);
+  if (from === next) return null;
+  if (to === "Dirty") { updateRoom(id, { hkSt: "Dirty", awaitingInspection: false }); return null; }
+  if (next !== from + 1) return from === 3 ? `Room ${id} is ready. Drop it on Dirty to have it cleaned again.` : `Room ${id} moves one step at a time. Next for it: ${STEP_NAME[TURNOVER[from + 1]]}.`;
+  if (to === "In Progress" && r.dnd) return `Room ${id} has Do not disturb on. Clean it when the guest lifts it.`;
+  if (to === "Inspected") return "inspect";
+  updateRoom(id, { hkSt: to, ...(to === "Clean" ? { awaitingInspection: true } : {}) });
+  return null;
+};

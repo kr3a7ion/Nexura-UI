@@ -1,6 +1,6 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
-import { SwipeRow } from "./ui";
+import { DragArea, SwipeRow } from "./ui";
 import { staffAll } from "./mock/staff";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -32,17 +32,23 @@ import {
   INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
-  DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel } from "./constants";
+  DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel, display } from "./constants";
 
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, Av } from "./UIKit";
 import { DateInput } from "./DateInput";
-import { hkRooms, updateRoom, hkAttendants } from "./mock/housekeeping";
+import { hkRooms, updateRoom, hkAttendants, boardMove, vipRooms, TURNOVER, type HKStatus } from "./mock/housekeeping";
+import { BoardCard, BoardColumn, BoardProgress } from "./suite/board";
+import { Initials, NUM, StatusPill } from "./suite/glass";
+import { MainButton, PageHead, PlainButton } from "./suite/kit";
+import { BOARD, BRAND_COLOR, INK, STATUS, SURFACE, type Status } from "./tokens";
 import { inHouseGuests, gridBookings, reservations, bookedOn } from "./mock/frontOffice";
 import { ROOM_TYPES, replaceRoomTypes } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
 import { ReportFaultDialog } from "./FaultScreens";
 
 
+/** Ready rooms shown before "Show all": enough to see what is free, short enough to keep the board on one screen. */
+const READY_SHOWN = 8;
 export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; staffName: string }) {
   const [faultRoom, setFaultRoom] = useState<string | null>(null);
   const [rooms, setRooms] = useState(hkRooms);
@@ -51,127 +57,130 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
   const [attFilter, setAttFilter] = useState("All");
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkTarget, setBulkTarget] = useState("");
-  // Colour marks the column only; text stays in the body colours.
+  const [allReady, setAllReady] = useState(false);
+  // The guide's four columns: to do, under way, being checked, done. The button on a card and a drop do the same move.
   const COLS = [
-    { id: "Dirty", label: "Dirty", color: "#D97706", next: "Start cleaning", done: "cleaning started" },
-    { id: "In Progress", label: "In progress", color: "#2563EB", next: "Mark clean", done: "marked clean" },
-    { id: "Clean", label: "Clean", color: "#059669", next: "Inspect", done: "" },
-    { id: "Inspected", label: "Ready", color: "#7C3AED", next: "", done: "" },
+    { id: "Dirty", label: "Dirty", tone: "todo", next: "Start cleaning", empty: "No dirty rooms" },
+    { id: "In Progress", label: "Cleaning", tone: "doing", next: "Mark clean", empty: "Nobody is cleaning" },
+    { id: "Clean", label: "Inspection", tone: "check", next: "Inspect", empty: "Nothing waiting for inspection" },
+    { id: "Inspected", label: "Ready", tone: "done", next: "", empty: "No rooms ready yet" },
   ] as const;
+  const vip = vipRooms();
   const FLOORS = ["All", ...Array.from(new Set(rooms.map(r => String(r.floor))))];
   const filtered = rooms.filter(r =>
     (!search || r.id.includes(search) || (r.attendant || "").toLowerCase().includes(search.toLowerCase())) &&
     (floorFilter === "All" || String(r.floor) === floorFilter) &&
     (attFilter === "All" || r.attendant === attFilter)
   );
-  const moveTo = (roomId: string, ci: number) => {
-    // Clean rooms are passed through the inspection checklist, not with one click.
-    if (COLS[ci].id === "Clean") { nav?.("hk-inspection", "Inspection Log", roomId); return; }
-    updateRoom(roomId, { hkSt: COLS[ci + 1].id, ...(COLS[ci + 1].id === "Clean" ? { awaitingInspection: true } : {}) });
+  const DONE_WORD: Record<string, string> = { "In Progress": "cleaning started", Clean: "marked clean, waiting for inspection", Dirty: "sent back to be cleaned" };
+  const move = (roomId: string, to: HKStatus) => {
+    const r = boardMove(roomId, to);
+    if (r === "inspect") { nav?.("hk-inspection", "Inspection Log", roomId); return; }
+    if (r) { add({ type: "warning", title: r }); return; }
     setRooms(hkRooms());
-    add({ type: "success", title: `Room ${roomId} ${COLS[ci].done}` });
+    if (DONE_WORD[to]) add({ type: "success", title: `Room ${roomId} ${DONE_WORD[to]}` });
   };
   const bulkMove = () => {
     if (!bulkTarget || selected.length === 0) return;
-    selected.forEach(id => updateRoom(id, { hkSt: bulkTarget as "Dirty" }));
+    selected.forEach(id => updateRoom(id, { hkSt: bulkTarget as HKStatus, ...(bulkTarget === "Clean" ? { awaitingInspection: true } : bulkTarget === "Dirty" ? { awaitingInspection: false } : {}) }));
     setRooms(hkRooms());
     add({ type: "success", title: `${selected.length} rooms moved to ${COLS.find(c => c.id === bulkTarget)?.label.toLowerCase()}` });
     setSelected([]); setBulkTarget("");
   };
   const toggleSel = (id: string) => setSelected(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
-  const guestStateColor = (gs: string) => gs === "Departure" ? ERROR : gs === "Arrival" ? TEAL_INK : MUTED;
-  const flag = (text: string, bg: string, color: string) => <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: bg, color }}>{text}</span>;
+  const GUEST: Record<string, Status> = { Departure: "dirty", Arrival: "checkedIn", Stayover: "group", Vacant: "outOfOrder" };
+  const dirty = rooms.filter(r => r.hkSt === "Dirty").length, pri = rooms.filter(r => r.priority && r.hkSt !== "Inspected").length, waiting = rooms.filter(r => r.hkSt === "Clean").length;
+  const chip = (on: boolean) => on ? { backgroundImage: BRAND_COLOR.gradient, color: "white", borderColor: "transparent" } : { backgroundColor: "white", color: INK.secondary, borderColor: SURFACE.line };
   return (
     <div>
-      <PageHeader title="Housekeeping Board" sub="Rooms by cleaning status. Move a room on with the button on its card."
-        actions={<><BtnO label="Print report" icon={Download} onClick={() => window.print()} /><BtnP label="Assign rooms" icon={Plus} onClick={() => nav?.("hk-schedule", "Schedule")} /></>} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        {COLS.map(c => { const n = rooms.filter(r => r.hkSt === c.id).length; const pri = rooms.filter(r => r.hkSt === c.id && r.priority).length; return (
-          <div key={c.id} className="bg-white rounded-xl p-4 border" style={{ borderColor: BORDER }}>
-            <div className="flex items-center gap-2 text-sm" style={{ color: MUTED }}><span className="w-2 h-2 rounded-full" style={{ backgroundColor: c.color }} />{c.label}</div>
-            <div className="mt-1 flex items-baseline gap-2"><span className="text-2xl font-semibold" style={{ color: TEXT }}>{n}</span>{pri > 0 && <span className="text-xs" style={{ color: ERROR }}>{pri} priority</span>}</div>
-          </div>
-        ); })}
-      </div>
-      <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <div className="relative"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Room or attendant" aria-label="Room or attendant" className="pl-8 pr-3 h-9 text-sm rounded-lg border bg-white outline-none w-52" style={{ borderColor: BORDER }} /></div>
+      <PageHead title="Housekeeping board" sub={`${dirty} to clean · ${pri} priority · ${waiting} waiting for inspection. Drag a card to the next column, or use its button.`}
+        actions={<><PlainButton onClick={() => window.print()} className="inline-flex items-center gap-1.5"><Download size={15} strokeWidth={1.75} />Print</PlainButton><MainButton onClick={() => nav?.("hk-schedule", "Schedule")} className="inline-flex items-center gap-1.5"><Plus size={16} strokeWidth={2} />Assign rooms</MainButton></>} />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="relative"><Search size={15} strokeWidth={1.75} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: INK.caption }} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Room or attendant" aria-label="Room or attendant" className="h-9 w-52 rounded-full border bg-white pl-9 pr-3 text-sm outline-none focus:border-[#2D5BFF]" style={{ borderColor: SURFACE.line, color: INK.primary }} /></div>
         <div className="flex items-center gap-1.5" role="group" aria-label="Floor">
-          <span className="text-sm" style={{ color: MUTED }}>Floor</span>
-          {FLOORS.map(f => <button key={f} onClick={() => setFloorFilter(f)} aria-pressed={floorFilter === f} className="text-sm h-9 min-w-9 px-2.5 rounded-lg border" style={{ backgroundColor: floorFilter === f ? PRIMARY : "white", color: floorFilter === f ? "white" : TEXT, borderColor: floorFilter === f ? PRIMARY : BORDER }}>{f}</button>)}
+          <span className="text-sm" style={{ color: INK.secondary }}>Floor</span>
+          {FLOORS.map(f => <button key={f} onClick={() => setFloorFilter(f)} aria-pressed={floorFilter === f} className="h-9 min-w-9 rounded-full border px-3 text-[13px] font-semibold transition-colors duration-150" style={chip(floorFilter === f)}>{f}</button>)}
         </div>
-        <label className="flex items-center gap-1.5 text-sm" style={{ color: MUTED }}>Attendant
-          <select aria-label="Filter" value={attFilter} onChange={e => setAttFilter(e.target.value)} className="text-sm h-9 px-2 rounded-lg border bg-white outline-none" style={{ borderColor: BORDER, color: TEXT }}>
+        <label className="flex items-center gap-1.5 text-sm" style={{ color: INK.secondary }}>Attendant
+          <select aria-label="Filter" value={attFilter} onChange={e => setAttFilter(e.target.value)} className="h-9 rounded-full border bg-white px-3 text-sm outline-none" style={{ borderColor: SURFACE.line, color: INK.primary }}>
             {["All", ...hkAttendants()].map(a => <option key={a}>{a}</option>)}
           </select>
         </label>
-        {selected.length > 0 ? (
+        {selected.length > 0 && (
           <div className="ml-auto flex items-center gap-2">
-            <span className="text-sm" style={{ color: MUTED }}>{selected.length} selected</span>
-            <select aria-label="Move selected rooms to" value={bulkTarget} onChange={e => setBulkTarget(e.target.value)} className="text-sm h-9 px-2 rounded-lg border bg-white outline-none" style={{ borderColor: BORDER }}>
+            <span className="text-sm" style={{ color: INK.secondary }}>{selected.length} selected</span>
+            <select aria-label="Move selected rooms to" value={bulkTarget} onChange={e => setBulkTarget(e.target.value)} className="h-9 rounded-[10px] border bg-white px-2 text-sm outline-none" style={{ borderColor: SURFACE.line }}>
               <option value="">Move to…</option>
               {COLS.filter(c => c.id !== "Inspected").map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
-            <button onClick={bulkMove} disabled={!bulkTarget} className="text-sm h-9 px-3 rounded-lg font-semibold text-white disabled:opacity-40" style={{ backgroundColor: PRIMARY }}>Move</button>
-            <button onClick={() => setSelected([])} className="text-sm h-9 px-3 rounded-lg border" style={{ color: TEXT, borderColor: BORDER }}>Clear</button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-3 ml-auto text-sm" style={{ color: MUTED }}>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ backgroundColor: ERROR }} />Departure</span>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ backgroundColor: TEAL_INK }} />Arrival</span>
-            <span className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full" style={{ backgroundColor: MUTED }} />Stayover or vacant</span>
+            <MainButton onClick={bulkMove} disabled={!bulkTarget} className="h-9">Move</MainButton>
+            <PlainButton onClick={() => setSelected([])}>Clear</PlainButton>
           </div>
         )}
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-        {COLS.map((col, ci) => {
-          const colRooms = filtered.filter(r => r.hkSt === col.id);
-          return (
-            <section key={col.id} aria-label={col.label} className="rounded-xl border overflow-hidden" style={{ borderColor: BORDER, borderTop: `3px solid ${col.color}` }}>
-              <div className="px-4 py-3 border-b flex items-center justify-between bg-white" style={{ borderColor: BORDER }}>
-                <h2 className="text-sm font-semibold" style={{ color: TEXT }}>{col.label}</h2>
-                <span className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor: "#F1F5F9", color: TEXT }}>{colRooms.length}</span>
-              </div>
-              <div className="p-2 space-y-2 min-h-64" style={{ backgroundColor: "#F8FAFC" }}>
-                {colRooms.length === 0 && (
-                  <div className="flex items-center justify-center h-20 text-sm rounded-xl border-2 border-dashed" style={{ color: MUTED, borderColor: BORDER }}>No rooms</div>
-                )}
-                {colRooms.map(r => (
-                  <article key={r.id} className="bg-white rounded-xl border p-3" style={{ borderColor: selected.includes(r.id) ? PRIMARY : r.priority ? "#FDBA74" : BORDER, borderWidth: selected.includes(r.id) || r.priority ? 2 : 1 }}>
-                    <div className="flex items-start justify-between gap-2">
-                      <label className="flex items-center gap-2">
-                        <input type="checkbox" checked={selected.includes(r.id)} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="w-4 h-4" />
-                        <span className="text-lg font-semibold" style={{ color: TEXT }}>{r.id}</span>
-                      </label>
-                      <span className="text-xs pt-1" style={{ color: MUTED }}>{r.since}</span>
-                    </div>
-                    <div className="text-sm mt-0.5" style={{ color: MUTED }}>{r.type} · Floor {r.floor}</div>
-                    <div className="flex items-center justify-between text-sm mt-1.5">
-                      <span className="flex items-center gap-1.5 font-medium" style={{ color: guestStateColor(r.guestState) }}><span className="w-2 h-2 rounded-full" style={{ backgroundColor: guestStateColor(r.guestState) }} />{r.guestState}</span>
-                      <span style={{ color: r.attendant ? TEXT : ERROR }}>{r.attendant ?? "Unassigned"}</span>
-                    </div>
-                    {(r.priority || r.dnd || r.awaitingInspection) && (
-                      <div className="flex flex-wrap gap-1 mt-2">
-                        {r.priority && flag("Priority", "#FFF7ED", ORANGE_INK)}
-                        {r.dnd && flag("Do not disturb", "#F1F5F9", TEXT)}
-                        {r.awaitingInspection && flag("Awaiting inspection", "#EEF2FF", "#4338CA")}
+      <DragArea onDrop={(id, col) => move(id, col as HKStatus)}>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {COLS.map((col, ci) => {
+            const colRooms = filtered.filter(r => r.hkSt === col.id).sort((a, b) => Number(b.priority) - Number(a.priority) || Number(vip.has(b.id)) - Number(vip.has(a.id)));
+            return (
+              <BoardColumn key={col.id} id={col.id} title={col.label} tone={col.tone} count={colRooms.length} hint={col.empty}>
+                {(col.id === "Inspected" && !allReady ? colRooms.slice(0, READY_SHOWN) : colRooms).map(r => {
+                  const sel = selected.includes(r.id);
+                  // Ready rooms are done: a short card, so the column of finished rooms stays easy to scan.
+                  if (col.id === "Inspected") return (
+                    <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, Ready`} ring={sel ? BRAND_COLOR.solid : undefined}>
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-2" onPointerDown={e => e.stopPropagation()}>
+                          <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 accent-[#2D5BFF]" />
+                          <span className="whitespace-nowrap text-[15px] font-bold" style={{ color: INK.primary, fontFamily: display, ...NUM }}>Rm {r.id}</span>
+                        </label>
+                        <div className="flex gap-1">{vip.has(r.id) && <StatusPill status="vip" />}{r.guestState !== "Vacant" && <StatusPill status={GUEST[r.guestState]} label={r.guestState} />}</div>
                       </div>
-                    )}
-                    {r.note && <p className="text-xs mt-2" style={{ color: MUTED }}>{r.note}</p>}
-                    <div className="flex gap-1.5 mt-3">
-                      {col.next && (
-                        <button onClick={() => moveTo(r.id, ci)} disabled={r.dnd && ci === 0} title={r.dnd && ci === 0 ? "Guest has asked not to be disturbed" : undefined} className="flex-1 text-sm h-9 rounded-lg border font-medium disabled:opacity-40" style={{ color: TEXT, borderColor: BORDER }}>
-                          {col.next}
-                        </button>
+                      {r.note && <p className="m-0 mt-1.5 text-[12px]" style={{ color: INK.secondary }}>{r.note}</p>}
+                      <BoardProgress done={4} total={4} tone="done" label={`Ready · ${r.type}`} />
+                    </BoardCard>
+                  );
+                  return (
+                    <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, ${col.label}, ${r.attendant ?? "unassigned"}`} ring={sel ? BRAND_COLOR.solid : r.priority ? STATUS.dirty.ink : undefined}>
+                      <div className="flex items-start justify-between gap-2">
+                        <label className="flex items-center gap-2" onPointerDown={e => e.stopPropagation()}>
+                          <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 accent-[#2D5BFF]" />
+                          <span className="text-[17px] font-bold" style={{ color: INK.primary, fontFamily: display, ...NUM }}>Rm {r.id}</span>
+                        </label>
+                        <div className="flex flex-wrap justify-end gap-1">{vip.has(r.id) && <StatusPill status="vip" />}<StatusPill status={GUEST[r.guestState]} label={r.guestState} /></div>
+                      </div>
+                      <p className="m-0 mt-0.5 text-[12px]" style={{ color: INK.secondary }}>{r.type} · Floor {r.floor} · since {r.since}</p>
+                      <div className="mt-2 flex items-center gap-2 text-[13px]">
+                        {r.attendant ? <><Initials text={r.attendant.split(" ").map(w => w[0]).join("").slice(0, 2)} size={24} /><span style={{ color: INK.primary }}>{r.attendant}</span></> : <span className="font-semibold" style={{ color: STATUS.dirty.ink }}>Nobody assigned</span>}
+                      </div>
+                      {(r.priority || r.dnd || r.note) && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {r.priority && <StatusPill status="dirty" label="Priority" />}
+                          {r.dnd && <StatusPill status="outOfOrder" label="Do not disturb" />}
+                          {r.note && <span className="text-[12px]" style={{ color: INK.secondary }}>{r.note}</span>}
+                        </div>
                       )}
-                      <button onClick={() => setFaultRoom(r.id)} aria-label={`Report a fault in room ${r.id}`} title="Report a fault" className="h-9 w-9 flex items-center justify-center rounded-lg border" style={{ color: MUTED, borderColor: BORDER }}><Wrench size={15} /></button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+                      <BoardProgress done={ci + 1} total={4} tone={col.tone} label="Turnover" />
+                      <div className="mt-2.5 flex gap-1.5" onPointerDown={e => e.stopPropagation()}>
+                        {col.next && (
+                          <button onClick={() => move(r.id, TURNOVER[ci + 1])} disabled={r.dnd && ci === 0} title={r.dnd && ci === 0 ? "The guest has asked not to be disturbed" : undefined}
+                            className="h-9 flex-1 rounded-[10px] border text-[13px] font-semibold disabled:opacity-40" style={{ color: INK.primary, borderColor: SURFACE.line }}>{col.next}</button>
+                        )}
+                        <button onClick={() => setFaultRoom(r.id)} aria-label={`Report a fault in room ${r.id}`} title="Report a fault" className="flex h-9 w-9 items-center justify-center rounded-[10px] border" style={{ color: INK.secondary, borderColor: SURFACE.line }}><Wrench size={15} strokeWidth={1.75} /></button>
+                      </div>
+                    </BoardCard>
+                  );
+                })}
+                {col.id === "Inspected" && colRooms.length > READY_SHOWN && (
+                  <button type="button" onClick={() => setAllReady(v => !v)} className="h-9 rounded-[10px] text-[13px] font-semibold" style={{ color: BOARD.done.ink }}>
+                    {allReady ? "Show fewer" : `Show all ${colRooms.length} ready rooms`}
+                  </button>
+                )}
+              </BoardColumn>
+            );
+          })}
+        </div>
+      </DragArea>
       {faultRoom && <ReportFaultDialog room={faultRoom} reportedBy={staffName} dept="Housekeeping" onClose={() => setFaultRoom(null)}
         onReported={rep => { add({ type: "success", title: `${rep.id} sent to Maintenance`, body: "You will be told when they decide." }); setFaultRoom(null); }} />}
     </div>

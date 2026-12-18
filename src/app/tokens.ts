@@ -48,3 +48,13 @@ export const STATUS: Record<Status, { name: string; pill: string; ink: string; b
 };
 
 export const RADIUS = { card: 16, control: 10, pill: 9999 } as const;
+
+/** The four columns of a work board (design guide Screen 3): to do, under way, being checked, done.
+ *  `tint` is the column's 6–8% background, `ink` its heading and count, `bar` the cards' progress bar. */
+export type BoardTone = "todo" | "doing" | "check" | "done";
+export const BOARD: Record<BoardTone, { tint: string; ink: string; bar: string }> = {
+  todo:  { tint: "#FFF4EF", ink: STATUS.dirty.ink, bar: STATUS.dirty.bar },
+  doing: { tint: "#F0F4FF", ink: STATUS.checkedIn.ink, bar: "linear-gradient(90deg, #2D5BFF 0%, #38BDF8 100%)" },
+  check: { tint: "#FFF8EB", ink: "#92400E", bar: "linear-gradient(90deg, #F59E0B 0%, #FBBF24 100%)" },
+  done:  { tint: "#EEFBF6", ink: STATUS.ready.ink, bar: STATUS.ready.bar },
+};
