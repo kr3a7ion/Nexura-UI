@@ -10,6 +10,9 @@ import type { Department } from "./departments";
 
 const LINE = "rgba(255, 255, 255, 0.08)";
 const SOFT = INK.onDarkSoft;
+// Sidebar section headings use the brand's light accent so they read as labels for the links below, never as links.
+const HEADING = "#9DB4FF";
+const HEADING_RULE = "rgba(157, 180, 255, 0.22)";
 
 type Props = {
   collapsed: boolean;
@@ -67,8 +70,14 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
                       const items = group.items.filter(item => opens(item.screen));
                       if (!items.length) return null;
                       return (
-                        <div key={group.label} className="pt-1.5">
-                          {department.screens.length > 1 && <div className="px-3.5 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.04em]" style={{ color: "#8C92B5", fontFamily: "Inter, sans-serif" }}>{group.label}</div>}
+                        <div key={group.label} className="pt-1.5 first:pt-0.5">
+                          {department.screens.length > 1 && (
+                            // A section heading, not a link: accent caps with a rule after it, no hover, no pointer.
+                            <div className="flex cursor-default select-none items-center gap-2 pb-1 pl-3.5 pr-2 pt-2 text-[11px] font-bold tracking-[0.02em]" style={{ color: HEADING, fontFamily: "Inter, sans-serif" }}>
+                              <span className="flex-none">{group.label}</span>
+                              <span aria-hidden="true" className="h-px flex-1" style={{ backgroundColor: HEADING_RULE }} />
+                            </div>
+                          )}
                           {items.map(item => {
                             const active = screen === item.screen;
                             return <button key={`${group.label}-${item.screen}`} onClick={() => onOpenScreen(item.screen, item.label)} aria-current={active ? "page" : undefined}
