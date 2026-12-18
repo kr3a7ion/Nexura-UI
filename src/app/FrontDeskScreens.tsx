@@ -33,6 +33,7 @@ import {
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, stampNow, display } from "./constants";
+import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
 
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
@@ -177,10 +178,10 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
     "";
 
   // ── Design tokens (boarding-pass palette) ───────────────────────────────
-  const CK_BG  = "#F8FAFC";
-  const CK_BD  = "#E2E8F0";
-  const CK_DSH = "#CBD5E1";
-  const CK_MUT = "#475569";
+  const CK_BG  = SURFACE.subtle;
+  const CK_BD  = SURFACE.line;
+  const CK_DSH = TONE.neutral.line;
+  const CK_MUT = INK.secondary;
 
   // ── Micro-components ────────────────────────────────────────────────────
 
@@ -222,14 +223,14 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                     {ARRIVALS.map(a => (
                       <button key={a.id} onClick={() => selectReservation(a.id)}
                         className="w-full flex items-center gap-4 p-4 rounded-xl text-left transition-all"
-                        style={{ border: selRes === a.id ? `2px solid ${PRIMARY}` : `1px solid ${CK_BD}`, backgroundColor: selRes === a.id ? `${PRIMARY}08` : "white" }}>
+                        style={{ border: selRes === a.id ? `2px solid ${BRAND_COLOR.solid}` : `1px solid ${CK_BD}`, backgroundColor: selRes === a.id ? `${BRAND_COLOR.solid}08` : "white" }}>
                         <div className="w-10 h-10 rounded-full flex items-center justify-center text-white flex-shrink-0"
-                          style={{ backgroundColor: a.vip ? ORANGE : PRIMARY }}><Ph.User size={18} weight="bold" /></div>
-                        <div className="w-1 self-stretch rounded-full flex-shrink-0" style={{ backgroundColor: selRes === a.id ? PRIMARY : CK_DSH }} />
+                          style={{ backgroundColor: a.vip ? ORANGE : BRAND_COLOR.solid }}><Ph.User size={18} weight="bold" /></div>
+                        <div className="w-1 self-stretch rounded-full flex-shrink-0" style={{ backgroundColor: selRes === a.id ? BRAND_COLOR.solid : CK_DSH }} />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-sm font-semibold" style={{ color: TEXT }}>{a.guest}</span>
-                            {a.vip && <span className="flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full font-semibold" style={{ backgroundColor: "#FEF3C7", color: "#92400E" }}><Ph.Star size={9} color={ORANGE_INK} weight="fill" />VIP</span>}
+                            {a.vip && <span className="flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full font-semibold" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}><Ph.Star size={9} color={ORANGE_INK} weight="fill" />VIP</span>}
                           </div>
                           <div className="text-xs mt-0.5 flex items-center gap-2 flex-wrap" style={{ color: CK_MUT }}>
                             <span style={{ fontFamily: mono }}>{a.id}</span><span>·</span>
@@ -242,7 +243,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                           <div className="text-sm font-bold" style={{ color: TEXT, fontFamily: mono }}>₦{(a.rate * a.nights).toLocaleString()}</div>
                           <div className="text-xs" style={{ color: CK_MUT }}>{a.nights}n total</div>
                         </div>
-                        {selRes === a.id && <Ph.CheckCircle size={18} weight="fill" style={{ color: PRIMARY, flexShrink: 0 }} />}
+                        {selRes === a.id && <Ph.CheckCircle size={18} weight="fill" style={{ color: BRAND_COLOR.solid, flexShrink: 0 }} />}
                       </button>
                     ))}
                   </div>
@@ -252,9 +253,9 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               {/* ── Step 2: Verify Guest ───────────────────────────────────── */}
               {step === 2 && selData && (<>
                 {selData.vip && (
-                  <div className="flex items-center gap-2.5 p-3.5 rounded-xl" style={{ backgroundColor: "#FEF3C7", border: "1px solid #FDE68A" }}>
+                  <div className="flex items-center gap-2.5 p-3.5 rounded-xl" style={{ backgroundColor: TONE.warning.bg, border: `1px solid ${TONE.warning.line}` }}>
                     <Ph.Star size={14} weight="fill" style={{ color: ORANGE_INK, flexShrink: 0 }} />
-                    <span className="text-sm font-medium" style={{ color: "#92400E" }}>VIP Guest — Ensure room is fully prepared. {selData.requests}</span>
+                    <span className="text-sm font-medium" style={{ color: TONE.warning.ink }}>VIP Guest — Ensure room is fully prepared. {selData.requests}</span>
                   </div>
                 )}
                 <section>
@@ -277,11 +278,11 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                     <p className="text-xs mb-3" style={{ color: CK_MUT }}>{idCaptured ? "passport-front.jpg · 1.8 MB" : "JPG, PNG or PDF · Max 5 MB"}</p>
                     <button onClick={() => { setIdCaptured(true); add({ type: "success", title: "ID document captured", body: "Image quality verified" }); }}
                       className="px-4 text-sm font-medium bg-white"
-                      style={{ height: 40, borderRadius: 10, color: TEXT, border: "1px solid #CBD5E1" }}>
+                      style={{ height: 40, borderRadius: 10, color: TEXT, border: `1px solid ${TONE.neutral.line}` }}>
                       {idCaptured ? "Replace document" : "Choose a file or scan"}
                     </button>
                   </div>
-                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs mt-3" style={{ backgroundColor: idCaptured ? "#F0FDF4" : `${PRIMARY}08`, color: idCaptured ? SUCCESS : PRIMARY, border: `1px solid ${idCaptured ? `${SUCCESS}30` : `${PRIMARY}22`}` }}>
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs mt-3" style={{ backgroundColor: idCaptured ? TONE.success.bg : `${BRAND_COLOR.solid}08`, color: idCaptured ? SUCCESS : BRAND_COLOR.solid, border: `1px solid ${idCaptured ? `${SUCCESS}30` : `${BRAND_COLOR.solid}22`}` }}>
                     {idCaptured ? <Ph.CheckCircle size={12} weight="fill" /> : <Ph.WarningCircle size={12} />}{idCaptured ? "Document verified and attached to the guest profile." : "Document capture required. Reservation cannot proceed without verified ID."}
                   </div>
                 </section>
@@ -290,7 +291,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               {/* ── Step 3: Assign Room ────────────────────────────────────── */}
               {step === 3 && selData && (<>
                 {selData.type !== "Suite" && (
-                  <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold" style={{ backgroundColor: "#F5F3FF", border: "1px solid #DDD6FE", color: "#7C3AED" }}>
+                  <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold" style={{ backgroundColor: TONE.violet.bg, border: `1px solid ${TONE.violet.line}`, color: TONE.violet.ink }}>
                     <Ph.Star size={12} />A bigger room can be given as an upgrade. It needs a manager to approve it.
                   </div>
                 )}
@@ -303,15 +304,15 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                     return (
                       <button key={r.id} onClick={() => handleRoomSelection(r.id)} disabled={!ready(r)}
                         className="rounded-xl overflow-hidden text-left disabled:opacity-50 disabled:cursor-not-allowed"
-                        style={{ border: sel ? `2px solid ${PRIMARY}` : `1px solid ${CK_BD}`, backgroundColor: sel ? `${PRIMARY}06` : "white" }}>
-                        <div className="px-4 py-3 flex items-center justify-between" style={{ backgroundColor: sel ? `${PRIMARY}10` : CK_BG }}>
-                          <span className="text-xl font-black" style={{ color: sel ? PRIMARY : TEXT }}>{r.id}</span>
-                          {sel && <Ph.CheckCircle size={16} weight="fill" style={{ color: PRIMARY }} />}
+                        style={{ border: sel ? `2px solid ${BRAND_COLOR.solid}` : `1px solid ${CK_BD}`, backgroundColor: sel ? `${BRAND_COLOR.solid}06` : "white" }}>
+                        <div className="px-4 py-3 flex items-center justify-between" style={{ backgroundColor: sel ? `${BRAND_COLOR.solid}10` : CK_BG }}>
+                          <span className="text-xl font-black" style={{ color: sel ? BRAND_COLOR.solid : TEXT }}>{r.id}</span>
+                          {sel && <Ph.CheckCircle size={16} weight="fill" style={{ color: BRAND_COLOR.solid }} />}
                         </div>
                         <div className="px-4 pb-3 pt-1.5 space-y-1">
                           <div className="text-xs font-semibold" style={{ color: TEXT }}>{r.type} · Floor {r.floor}</div>
-                          <Badge label={r.hkSt} colors={hkC[r.hkSt] ?? { bg: "#F3F4F6", text: "#374151" }} />
-                          {isUpgrade && rateDiff > 0 && <div className="text-xs font-semibold" style={{ color: "#7C3AED" }}>+₦{rateDiff.toLocaleString()}/n upgrade</div>}
+                          <Badge label={r.hkSt} colors={hkC[r.hkSt] ?? { bg: TONE.neutral.bg, text: INK.secondary }} />
+                          {isUpgrade && rateDiff > 0 && <div className="text-xs font-semibold" style={{ color: TONE.violet.ink }}>+₦{rateDiff.toLocaleString()}/n upgrade</div>}
                           {!ready(r) ? <div className="text-xs" style={{ color: MUTED }}>Not ready yet</div> : r.type === selData.type && <div className="text-xs font-medium" style={{ color: SUCCESS }}>Matching type</div>}
                         </div>
                       </button>
@@ -331,7 +332,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                     <div className="flex items-center gap-3 px-4 py-3 border-t" style={{ borderColor: CK_DSH }}>
                       <button onClick={() => setTermsAccepted(!termsAccepted)} aria-label="Confirm guest accepts the hotel terms"
                         className="w-5 h-5 rounded flex items-center justify-center flex-shrink-0 transition-all"
-                        style={{ border: `2px solid ${termsAccepted ? PRIMARY : CK_DSH}`, backgroundColor: termsAccepted ? PRIMARY : "white" }}>
+                        style={{ border: `2px solid ${termsAccepted ? BRAND_COLOR.solid : CK_DSH}`, backgroundColor: termsAccepted ? BRAND_COLOR.solid : "white" }}>
                         {termsAccepted && <Ph.CheckCircle size={13} color="white" weight="fill" />}
                       </button>
                       <button onClick={() => setTermsAccepted(!termsAccepted)} className="text-sm text-left" style={{ color: TEXT }}>Guest has read and accepts the hotel terms and conditions</button>
@@ -367,7 +368,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                       <div className="flex justify-between"><span style={{ color: CK_MUT }}>Room × {selData.nights}n</span><span style={{ fontFamily: mono }}>₦{subtotal.toLocaleString()}</span></div>
                       <div className="flex justify-between"><span style={{ color: CK_MUT }}>VAT (7.5%)</span><span style={{ fontFamily: mono }}>₦{vat.toLocaleString()}</span></div>
                       <div className="flex justify-between font-bold border-t pt-2" style={{ borderColor: CK_DSH, color: TEXT }}><span>Total</span><span style={{ fontFamily: mono }}>₦{total.toLocaleString()}</span></div>
-                      <div className="flex justify-between text-base font-black" style={{ color: PRIMARY }}><span>Deposit due</span><span style={{ fontFamily: mono }}>₦{selData.deposit.toLocaleString()}</span></div>
+                      <div className="flex justify-between text-base font-black" style={{ color: BRAND_COLOR.solid }}><span>Deposit due</span><span style={{ fontFamily: mono }}>₦{selData.deposit.toLocaleString()}</span></div>
                     </div>
                   </div>
                 </section>
@@ -377,12 +378,12 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                     {["Cash", "POS / Card", "Bank Transfer", "Corporate Account"].map(m => (
                       <button key={m} onClick={() => setPayMethod(m)}
                         className="w-full flex items-center gap-3 p-3.5 rounded-xl text-left transition-all"
-                        style={{ border: payMethod === m ? `2px solid ${PRIMARY}` : `1px solid ${CK_BD}`, backgroundColor: payMethod === m ? `${PRIMARY}08` : "white" }}>
+                        style={{ border: payMethod === m ? `2px solid ${BRAND_COLOR.solid}` : `1px solid ${CK_BD}`, backgroundColor: payMethod === m ? `${BRAND_COLOR.solid}08` : "white" }}>
                         <div className="w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0"
-                          style={{ borderColor: payMethod === m ? PRIMARY : CK_DSH }}>
-                          {payMethod === m && <div className="w-2 h-2 rounded-full" style={{ backgroundColor: PRIMARY }} />}
+                          style={{ borderColor: payMethod === m ? BRAND_COLOR.solid : CK_DSH }}>
+                          {payMethod === m && <div className="w-2 h-2 rounded-full" style={{ backgroundColor: SURFACE.sidebar }} />}
                         </div>
-                        <div className="w-1 self-stretch rounded-full" style={{ backgroundColor: payMethod === m ? PRIMARY : CK_DSH }} />
+                        <div className="w-1 self-stretch rounded-full" style={{ backgroundColor: payMethod === m ? BRAND_COLOR.solid : CK_DSH }} />
                         <span className="text-sm font-medium" style={{ color: TEXT }}>{m}</span>
                       </button>
                     ))}
@@ -392,7 +393,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                       <FL req>Cash received (₦)</FL>
                       <CkIn label="Cash received" type="number" val={cashReceived} set={setCashReceived} placeholder={selData.deposit.toLocaleString()} />
                       {cashNum > 0 && (
-                        <div className="px-3 py-2 rounded-lg text-sm font-bold" style={{ backgroundColor: cashNum >= selData.deposit ? "#F0FDF4" : "#FEF2F2", color: cashNum >= selData.deposit ? SUCCESS : ERROR }}>
+                        <div className="px-3 py-2 rounded-lg text-sm font-bold" style={{ backgroundColor: cashNum >= selData.deposit ? TONE.success.bg : TONE.danger.bg, color: cashNum >= selData.deposit ? SUCCESS : ERROR }}>
                           {cashNum >= selData.deposit ? `Change due: ₦${change.toLocaleString()}` : `Shortfall: ₦${(selData.deposit - cashNum).toLocaleString()}`}
                         </div>
                       )}
@@ -414,16 +415,16 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               {step === 6 && selData && (<>
                 <section>
                   <SecLabel>Credential type</SecLabel>
-                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg mb-4 text-xs font-semibold" style={{ backgroundColor: "#D1FAE5", border: "1px solid #A7F3D0", color: "#065F46" }}>
+                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg mb-4 text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, border: `1px solid ${TONE.success.line}`, color: TONE.success.ink }}>
                     <Ph.WifiHigh size={13} />Connected — TTLock API reachable · Encoder: USB active
                   </div>
                   <div className="grid grid-cols-3 gap-3">
                     {(["card", "pin", "both"] as const).map(ct => (
                       <button key={ct} onClick={() => setCredType(ct)}
                         className="p-4 rounded-xl text-center transition-all"
-                        style={{ border: credType === ct ? `2px solid ${PRIMARY}` : `1px solid ${CK_BD}`, backgroundColor: credType === ct ? `${PRIMARY}08` : "white" }}>
-                        <Ph.Key size={18} className="mx-auto mb-2" style={{ color: credType === ct ? PRIMARY : CK_MUT }} />
-                        <div className="text-xs font-bold mb-0.5" style={{ color: credType === ct ? PRIMARY : TEXT }}>
+                        style={{ border: credType === ct ? `2px solid ${BRAND_COLOR.solid}` : `1px solid ${CK_BD}`, backgroundColor: credType === ct ? `${BRAND_COLOR.solid}08` : "white" }}>
+                        <Ph.Key size={18} className="mx-auto mb-2" style={{ color: credType === ct ? BRAND_COLOR.solid : CK_MUT }} />
+                        <div className="text-xs font-bold mb-0.5" style={{ color: credType === ct ? BRAND_COLOR.solid : TEXT }}>
                           {ct === "card" ? "Key card" : ct === "pin" ? "Door passcode" : "Card and passcode"}
                         </div>
                         <div className="text-xs" style={{ color: SUBTLE }}>{ct === "card" ? "Physical" : ct === "pin" ? "Digital" : "Recommended"}</div>
@@ -447,7 +448,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                       {!encoded ? (
                         <button onClick={() => { setEncoded(true); add({ type: "success", title: `${cardCount} card${cardCount > 1 ? "s" : ""} encoded`, body: `Room ${selRoom ?? selData.room} · Valid until check-out` }); }}
                           className="w-full py-3 rounded-xl text-sm font-bold text-white transition-opacity hover:opacity-90"
-                          style={{ backgroundColor: PRIMARY }}>Encode {cardCount} Card{cardCount > 1 ? "s" : ""}</button>
+                          style={MAIN_FILL}>Encode {cardCount} Card{cardCount > 1 ? "s" : ""}</button>
                       ) : (
                         <div className="space-y-2">
                           {Array.from({ length: cardCount }).map((_, i) => (
@@ -469,10 +470,10 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                           const pin = newPasscode(selRoom ?? selData?.room ?? ""); // secure, the length Door Lock Settings asks for, unique on that lock
                           setPinCode(pin); setPinGen(true); setPinRevealed(true);
                           add({ type: "success", title: "Passcode generated. Show it to the guest now." });
-                        }} className="w-full py-3 rounded-xl text-sm font-bold text-white hover:opacity-90" style={{ backgroundColor: PRIMARY }}>Generate passcode</button>
+                        }} className="w-full py-3 rounded-xl text-sm font-bold text-white hover:opacity-90" style={MAIN_FILL}>Generate passcode</button>
                       ) : (
                         <div className="space-y-3">
-                          <div className="rounded-xl p-5 text-center" style={{ backgroundColor: PRIMARY }}>
+                          <div className="rounded-xl p-5 text-center" style={{ backgroundColor: SURFACE.sidebar }}>
                             <div className="text-3xl font-bold tracking-[0.3em] text-white" style={{ fontFamily: mono }}>
                               {pinRevealed ? pinCode : `${pinCode.slice(0,2)}••${pinCode.slice(-2)}`}
                             </div>
@@ -493,7 +494,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                     </div>
                   </section>
                 )}
-                <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs" style={{ backgroundColor: "#FFFBEB", border: "1px solid #FDE68A", color: "#92400E" }}>
+                <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs" style={{ backgroundColor: TONE.warning.bg, border: `1px solid ${TONE.warning.line}`, color: TONE.warning.ink }}>
                   <Ph.Warning size={11} />If offline, credentials are queued and will sync when connection is restored.
                 </div>
               </>)}
@@ -501,7 +502,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               {/* ── Step 7: Receipt ────────────────────────────────────────── */}
               {step === 7 && selData && (
                 <div className="text-center py-2">
-                  <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5" style={{ backgroundColor: "#D1FAE5" }}>
+                  <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5" style={{ backgroundColor: TONE.success.bg }}>
                     <Ph.CheckCircle size={32} weight="fill" style={{ color: SUCCESS }} />
                   </div>
                   <p className="text-sm font-medium mb-2" style={{ color: SUCCESS }}>Check-in complete</p>
@@ -513,14 +514,14 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                       <button key={l} onClick={() => add({ type: "success", title: l })}
                         className="flex flex-col items-center gap-2 p-4 rounded-xl transition-all hover:shadow-md"
                         style={{ border: `1.5px dashed ${CK_DSH}`, backgroundColor: "white" }}>
-                        <Ic size={20} style={{ color: PRIMARY }} />
+                        <Ic size={20} style={{ color: BRAND_COLOR.solid }} />
                         <span className="text-xs font-semibold text-center" style={{ color: TEXT }}>{l}</span>
                       </button>
                     ))}
                   </div>
                   <button onClick={doReset}
                     className="text-sm px-6 py-2.5 rounded-xl font-bold text-white"
-                    style={{ backgroundColor: PRIMARY }}>New check-in</button>
+                    style={MAIN_FILL}>New check-in</button>
                 </div>
               )}
 
@@ -535,7 +536,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               {step < 7 ? (
                 <button onClick={() => setStep(s => s + 1)} disabled={!canNext}
                   className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 text-sm font-semibold text-white disabled:opacity-40"
-                  style={{ backgroundColor: PRIMARY, height: 40, borderRadius: 10 }}>
+                  style={{ backgroundColor: BRAND_COLOR.solid, height: 40, borderRadius: 10 }}>
                   {`Continue to ${STEP_SHORT[step].toLowerCase()}`}
                 </button>
               ) : (
@@ -570,10 +571,10 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   <div className="text-xs space-y-1" style={{ color: TEAL_INK }}>{selData.notes!.map((n, i) => <p key={i}>{n.kind}: {n.text} ({n.by})</p>)}</div>
                 )}
                 {approvedUpgradeRoom && selectedRoomData && (
-                  <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: "#F5F3FF", border: "1px solid #DDD6FE" }}>
-                    <Ph.ShieldCheck size={14} weight="fill" style={{ color: "#7C3AED", flexShrink: 0 }} />
+                  <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.violet.bg, border: `1px solid ${TONE.violet.line}` }}>
+                    <Ph.ShieldCheck size={14} weight="fill" style={{ color: TONE.violet.ink, flexShrink: 0 }} />
                     <div>
-                      <p className="font-semibold" style={{ color: "#6D28D9" }}>Upgrade</p>
+                      <p className="font-semibold" style={{ color: TONE.violet.ink }}>Upgrade</p>
                       <p className="mt-0.5" style={{ color: CK_MUT }}>{selectedRoomData.type} at ₦{nightlyRate.toLocaleString()}/night</p>
                     </div>
                   </div>
@@ -583,17 +584,17 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   <Row label="VAT 7.5%" value={`₦${vat.toLocaleString()}`} />
                   <Row label="Total" value={`₦${total.toLocaleString()}`} strong />
                 </div>
-                <div className="px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: "#EFF4FF", borderRadius: UI.radius.control }}>
+                <div className="px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: TONE.info.bg, borderRadius: UI.radius.control }}>
                   <span className="text-sm" style={{ color: TEAL_INK }}>Deposit due now</span>
                   <span className="text-sm font-semibold" style={{ color: TEAL_INK }}>₦{selData.deposit.toLocaleString()}</span>
                 </div>
                 {step >= 6 && encoded && (
-                  <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold" style={{ backgroundColor: "#D1FAE5", color: "#065F46" }}>
+                  <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>
                     <Ph.CheckCircle size={12} weight="fill" />{cardCount} card{cardCount > 1 ? "s" : ""} encoded
                   </div>
                 )}
                 {step >= 6 && pinGen && (
-                  <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold" style={{ backgroundColor: "#D1FAE5", color: "#065F46" }}>
+                  <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>
                     <Ph.CheckCircle size={12} weight="fill" />PIN activated
                   </div>
                 )}
@@ -687,34 +688,34 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
     <div>
       <PageHeader title="Today's Arrivals" sub={`${fmtDate(BUSINESS_DATE)} · Check-in from ${PROPERTY_PROFILE.checkInTime}`} actions={<><BtnO label="Print manifest" icon={Ph.FileText} onClick={() => window.print()} /><BtnP label="Quick check-in" icon={Ph.Key} onClick={() => nav && nav("check-in", "Check-In")} /></>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Expected" value={String(arrivals.length)} sub="Booked to arrive today" icon={Ph.CalendarCheck} accent={PRIMARY} />
+        <StatCard label="Expected" value={String(arrivals.length)} sub="Booked to arrive today" icon={Ph.CalendarCheck} accent={BRAND_COLOR.solid} />
         <StatCard label="Arrived" value={String(arrived)} sub="Checked in" icon={Ph.CheckCircle} accent={SUCCESS} />
         <StatCard label="Still to come" value={String(pending.length)} sub={`${pending.filter(a => !a.room).length} without a room, ${notReady} room${notReady === 1 ? "" : "s"} not ready`} icon={Ph.Clock} accent={WARNING} />
         <StatCard label="No-show" value={String(noShows)} sub={`${pending.filter(a => a.risk).length} at risk`} icon={Ph.WarningCircle} accent={noShows > 0 ? ERROR : ORANGE} />
       </div>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <div className="relative w-full sm:w-64"><Ph.MagnifyingGlass size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={arSearch} onChange={e => setArSearch(e.target.value)} placeholder="Search guest or reservation…" aria-label="Search guest or reservation" className="w-full pl-7 pr-8 py-2 text-xs rounded-xl border bg-white outline-none" style={{ borderColor: BORDER }} /></div>
-        {["All", "VIP", "Unassigned", "Room not ready", "No-show risk", "Checked in"].map(f => <button key={f} onClick={() => setArTab(f)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all" style={{ backgroundColor: arTab === f ? PRIMARY : "white", color: arTab === f ? "white" : MUTED, borderColor: arTab === f ? PRIMARY : BORDER }}>{f}</button>)}
+        {["All", "VIP", "Unassigned", "Room not ready", "No-show risk", "Checked in"].map(f => <button key={f} onClick={() => setArTab(f)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all" style={arTab === f ? CHIP.on : CHIP.off}>{f}</button>)}
         <span className="ml-auto text-xs font-medium" style={{ color: SUBTLE }}>{filtered.length} results</span>
       </div>
       <div className="bg-white rounded-xl border overflow-x-auto" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
         <table className="w-full min-w-[1040px]">
-          <thead><tr style={{ backgroundColor: "#F8FAFC" }}>{["ETA / res#", "Guest", "Room", "Nights", "Rate / night", "Balance", "Status", "Actions"].map((h,i) => <th key={i} className={`px-4 py-3 text-left text-xs font-semibold whitespace-nowrap ${h === "Actions" ? "sticky right-0 bg-[#F8FAFC]" : ""}`} style={{ color: MUTED }}>{h}</th>)}</tr></thead>
+          <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["ETA / res#", "Guest", "Room", "Nights", "Rate / night", "Balance", "Status", "Actions"].map((h,i) => <th key={i} className={`px-4 py-3 text-left text-xs font-semibold whitespace-nowrap ${h === "Actions" ? "sticky right-0 bg-[var(--bg-surface-subtle)]" : ""}`} style={{ color: MUTED }}>{h}</th>)}</tr></thead>
           <tbody>
             {filtered.map(a => {
               const open = expecting(a);
               const rd = a.room ? readiness(a.room) : null;
               return (
-                <tr key={a.id} className="border-t hover:bg-[#F8FAFC] transition-colors" style={{ borderColor: BORDER, opacity: open ? 1 : 0.55 }}>
+                <tr key={a.id} className="border-t hover:bg-[var(--bg-surface-subtle)] transition-colors" style={{ borderColor: BORDER, opacity: open ? 1 : 0.55 }}>
                   <td className="px-4 py-3">
                     <div className="text-sm font-semibold" style={{ color: TEXT }}>{a.eta || "No time given"}</div>
                     <div className="text-xs" style={{ color: MUTED }}>{a.id}</div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: a.vip ? ORANGE : PRIMARY }}><Ph.User size={14} weight="bold" /></div>
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: a.vip ? ORANGE : BRAND_COLOR.solid }}><Ph.User size={14} weight="bold" /></div>
                       <div>
-                        <div className="flex items-center gap-1.5"><span className="text-sm font-semibold" style={{ color: TEXT }}>{a.guest}</span>{a.vip && <Ph.Star size={10} weight="fill" style={{ color: ORANGE_INK }} />}{a.risk && open && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: "#FEF2F2", color: ERROR }}>No-show risk</span>}</div>
+                        <div className="flex items-center gap-1.5"><span className="text-sm font-semibold" style={{ color: TEXT }}>{a.guest}</span>{a.vip && <Ph.Star size={10} weight="fill" style={{ color: ORANGE_INK }} />}{a.risk && open && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: TONE.danger.bg, color: ERROR }}>No-show risk</span>}</div>
                         {a.requests && <div className="text-xs mt-0.5 max-w-[260px] truncate" title={a.requests} style={{ color: MUTED }}>{a.requests}</div>}
                         {(a.notes ?? []).map((n, i) => <div key={i} className="text-xs mt-0.5 max-w-[260px] truncate" title={n.text} style={{ color: TEAL_INK }}>{n.kind}: {n.text}</div>)}
                       </div>
@@ -727,17 +728,17 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
                   <td className="px-4 py-3 text-sm font-semibold" style={{ color: TEXT }}>{a.nights}n</td>
                   <td className="px-4 py-3 text-sm" style={{ color: TEXT }}>₦{a.rate.toLocaleString()}</td>
                   <td className="px-4 py-3">
-                    {a.balance > 0 ? <span className="text-xs font-bold px-2 py-0.5 rounded-lg" style={{ backgroundColor: "#FEF2F2", color: ERROR }}>₦{a.balance.toLocaleString()}</span> : <span className="text-xs font-semibold" style={{ color: SUCCESS }}>Settled</span>}
+                    {a.balance > 0 ? <span className="text-xs font-bold px-2 py-0.5 rounded-lg" style={{ backgroundColor: TONE.danger.bg, color: ERROR }}>₦{a.balance.toLocaleString()}</span> : <span className="text-xs font-semibold" style={{ color: SUCCESS }}>Settled</span>}
                   </td>
-                  <td className="px-4 py-3"><Badge label={a.status} colors={resStC[a.status] ?? { bg: "#F3F4F6", text: "#374151" }} /></td>
+                  <td className="px-4 py-3"><Badge label={a.status} colors={resStC[a.status] ?? { bg: TONE.neutral.bg, text: INK.secondary }} /></td>
                   <td className="sticky right-0 w-[220px] border-l bg-white px-4 py-3" style={{ borderColor: BORDER }}>
                     {open && (
                       <div className="flex w-[200px] flex-wrap items-center gap-1.5">
-                        <button onClick={() => openArrivalAction("assign", a)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: PRIMARY, borderColor: BORDER }}>{a.room ? "Change room" : "Assign room"}</button>
+                        <button onClick={() => openArrivalAction("assign", a)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: BRAND_COLOR.solid, borderColor: BORDER }}>{a.room ? "Change room" : "Assign room"}</button>
                         {rd && !rd.ready && !rd.priority && rd.label !== "Out of order" && <button onClick={() => { rushRoom(a.room, a.guest); add({ type: "success", title: `Room ${a.room} is next for Housekeeping`, body: `${a.guest} is on the way.` }); refresh(n => n + 1); }} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: WARNING_INK, borderColor: BORDER }}>Clean it next</button>}
                         <button onClick={() => openArrivalAction("note", a)} className="w-8 h-8 rounded-xl border flex items-center justify-center" style={{ color: MUTED, borderColor: BORDER }} title="Add note" aria-label="Add note"><Ph.NotePencil size={14} /></button>
                         <button onClick={() => openArrivalAction("noshow", a)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: ERROR, borderColor: `${ERROR}30` }}>No-show</button>
-                        <button onClick={() => nav && nav("check-in", "Check-In", a.id)} className="text-xs px-3 py-1.5 rounded-xl font-bold text-white hover:opacity-90 transition-all whitespace-nowrap" style={{ backgroundColor: PRIMARY }}>Check in</button>
+                        <button onClick={() => nav && nav("check-in", "Check-In", a.id)} className="text-xs px-3 py-1.5 rounded-xl font-bold text-white hover:opacity-90 transition-all whitespace-nowrap" style={MAIN_FILL}>Check in</button>
                       </div>
                     )}
                   </td>
@@ -825,34 +826,34 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
     <div>
       <PageHeader title="Today's Departures" sub={`${fmtDate(BUSINESS_DATE)} · Standard check-out ${PROPERTY_PROFILE.checkOutTime}`} actions={<><BtnO label="Print list" icon={Ph.FileText} onClick={() => add({ type: "info", title: "Departure list sent to printer" })} /><BtnP label={`Express check-out${selectedEligible.length ? ` (${selectedEligible.length})` : ""}`} icon={Ph.ArrowRight} onClick={() => setShowBulkConfirm(true)} /></>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Expected" value={String(dep.length)} sub="Departures today" icon={Ph.ArrowRight} accent={PRIMARY} />
+        <StatCard label="Expected" value={String(dep.length)} sub="Departures today" icon={Ph.ArrowRight} accent={BRAND_COLOR.solid} />
         <StatCard label="Departed" value={String(departed)} sub="Rooms released" icon={Ph.CheckCircle} accent={SUCCESS} />
         <StatCard label="Pending" value={String(dep.length - departed)} sub={`${eligibleForExpress.length} express-ready`} icon={Ph.Clock} accent={WARNING} />
         <StatCard label="Overstay" value={String(dep.filter(item => item.overstay && item.status !== "Departed").length)} sub="Past checkout time" icon={Ph.Warning} accent={ERROR} />
       </div>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
         <div className="relative w-full sm:w-64"><Ph.MagnifyingGlass size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={depSearch} onChange={e => setDepSearch(e.target.value)} placeholder="Guest, room, or reservation…" aria-label="Guest, room, or reservation" className="w-full pl-7 pr-8 py-2 text-xs rounded-xl border bg-white outline-none" style={{ borderColor: BORDER }} />{depSearch && <button onClick={() => setDepSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }}><Ph.XCircle size={13} /></button>}</div>
-        {["All", "Pending", "Outstanding", "Late", "Overstay", "Departed"].map(filter => <button key={filter} onClick={() => setDepFilter(filter)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all" style={{ backgroundColor: depFilter === filter ? PRIMARY : "white", color: depFilter === filter ? "white" : MUTED, borderColor: depFilter === filter ? PRIMARY : BORDER }}>{filter}</button>)}
+        {["All", "Pending", "Outstanding", "Late", "Overstay", "Departed"].map(filter => <button key={filter} onClick={() => setDepFilter(filter)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all" style={depFilter === filter ? CHIP.on : CHIP.off}>{filter}</button>)}
         <span className="ml-auto text-xs" style={{ color: SUBTLE }}>{filteredDep.length} results</span>
       </div>
       <div className="bg-white rounded-xl border overflow-x-auto" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
-        <table className="w-full min-w-[1050px]">
-          <thead><tr style={{ backgroundColor: "#F8FAFC" }}>{["", "Room", "Guest", "Checkout time", "Balance", "Payment on file", "HK status", "Late CO", "Actions"].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
+        <table className="w-full min-w-[980px]">
+          <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["", "Room", "Guest", "Checkout time", "Balance", "Payment on file", "HK status", "Late CO", "Actions"].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
           <tbody>
             {filteredDep.map(d => {
               const done = d.status === "Departed";
-              const rowBg = d.overstay && !done ? "#FFF7ED" : done ? "#F0FDF4" : "transparent";
+              const rowBg = d.overstay && !done ? TONE.warning.bg : done ? TONE.success.bg : "transparent";
               return (
                 <tr key={d.room} className="border-t transition-colors" style={{ borderColor: BORDER, backgroundColor: rowBg, opacity: done ? 0.6 : 1 }}>
                   <td className="px-4 py-3">
-                    {!done && d.balance === 0 ? <button onClick={() => setSelectedRooms(rooms => rooms.includes(d.room) ? rooms.filter(room => room !== d.room) : [...rooms, d.room])} role="checkbox" aria-checked={selectedRooms.includes(d.room)} aria-label={`Select room ${d.room}`} className="w-5 h-5 rounded flex items-center justify-center" style={{ border: `2px solid ${selectedRooms.includes(d.room) ? PRIMARY : BORDER}`, backgroundColor: selectedRooms.includes(d.room) ? PRIMARY : "white" }}>{selectedRooms.includes(d.room) && <Ph.Check size={11} color="white" weight="bold" />}</button> : <span className="text-xs" style={{ color: SUBTLE }}>—</span>}
+                    {!done && d.balance === 0 ? <button onClick={() => setSelectedRooms(rooms => rooms.includes(d.room) ? rooms.filter(room => room !== d.room) : [...rooms, d.room])} role="checkbox" aria-checked={selectedRooms.includes(d.room)} aria-label={`Select room ${d.room}`} className="w-5 h-5 rounded flex items-center justify-center" style={{ border: `2px solid ${selectedRooms.includes(d.room) ? BRAND_COLOR.solid : BORDER}`, backgroundColor: selectedRooms.includes(d.room) ? BRAND_COLOR.solid : "white" }}>{selectedRooms.includes(d.room) && <Ph.Check size={11} color="white" weight="bold" />}</button> : <span className="text-xs" style={{ color: SUBTLE }}>—</span>}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-black text-white" style={{ backgroundColor: d.overstay && !done ? ERROR : PRIMARY }}>{d.room}</div>
+                    <div className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-black text-white" style={{ backgroundColor: d.overstay && !done ? ERROR : BRAND_COLOR.solid }}>{d.room}</div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: PRIMARY }}><Ph.User size={14} weight="bold" /></div>
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: SURFACE.sidebar }}><Ph.User size={14} weight="bold" /></div>
                       <div>
                         <div className="text-sm font-semibold" style={{ color: TEXT }}>{d.guest}</div>
                         <div className="text-xs" style={{ color: MUTED }}>{d.nights} night{d.nights !== 1 ? "s" : ""}</div>
@@ -864,18 +865,18 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
                     {d.overstay && !done && <div className="text-xs font-semibold" style={{ color: ERROR }}>Overstay</div>}
                   </td>
                   <td className="px-4 py-3">
-                    {d.balance > 0 ? <span className="text-xs font-bold px-2 py-1 rounded-lg" style={{ backgroundColor: "#FEF2F2", color: ERROR }}>₦{d.balance.toLocaleString()}</span> : <span className="flex items-center gap-1 text-xs font-semibold" style={{ color: SUCCESS }}><CheckCircle2 size={11} />Settled</span>}
+                    {d.balance > 0 ? <span className="text-xs font-bold px-2 py-1 rounded-lg" style={{ backgroundColor: TONE.danger.bg, color: ERROR }}>₦{d.balance.toLocaleString()}</span> : <span className="flex items-center gap-1 text-xs font-semibold" style={{ color: SUCCESS }}><CheckCircle2 size={11} />Settled</span>}
                   </td>
                   <td className="px-4 py-3 text-sm" style={{ color: MUTED }}>{d.method}</td>
-                  <td className="px-4 py-3"><Badge label={d.hkSt} colors={hkC[d.hkSt] ?? { bg: "#F3F4F6", text: "#374151" }} /></td>
-                  <td className="px-4 py-3">{d.lateFlag && <Badge label={`Late, ${d.checkout}`} colors={{ bg: "#FEF3C7", text: "#92400E" }} />}</td>
+                  <td className="px-4 py-3"><Badge label={d.hkSt} colors={hkC[d.hkSt] ?? { bg: TONE.neutral.bg, text: INK.secondary }} /></td>
+                  <td className="px-4 py-3">{d.lateFlag && <Badge label={`Late, ${d.checkout}`} colors={{ bg: TONE.warning.bg, text: TONE.warning.ink }} />}</td>
                   <td className="px-4 py-3">
                     {!done && (
-                      <div className="flex gap-1.5">
-                        <button onClick={() => { add({ type: "info", title: "Check-out initiated", body: `Room ${d.room} · ${d.guest}` }); nav && nav("check-out", "Check-Out", d.id); }} className="text-xs px-3 py-1.5 rounded-xl font-bold text-white hover:opacity-90 transition-all whitespace-nowrap" style={{ backgroundColor: PRIMARY }}>Check out</button>
-                        <button onClick={() => openDepartureAction("charge", d)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: PRIMARY, borderColor: BORDER }}>Post charge</button>
+                      <div className="flex max-w-[210px] flex-wrap gap-1.5">
+                        <button onClick={() => { add({ type: "info", title: "Check-out initiated", body: `Room ${d.room} · ${d.guest}` }); nav && nav("check-out", "Check-Out", d.id); }} className="text-xs px-3 py-1.5 rounded-xl font-bold text-white hover:opacity-90 transition-all whitespace-nowrap" style={MAIN_FILL}>Check out</button>
+                        <button onClick={() => openDepartureAction("charge", d)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: BRAND_COLOR.solid, borderColor: BORDER }}>Post charge</button>
                         {!d.lateFlag && !d.overstay && (
-                          <button onClick={() => openDepartureAction("late", d)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold hover:bg-[#F4F4F5] transition-all whitespace-nowrap" style={{ color: MUTED, borderColor: BORDER }}>Late check-out</button>
+                          <button onClick={() => openDepartureAction("late", d)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold hover:bg-[var(--bg-surface-subtle)] transition-all whitespace-nowrap" style={{ color: MUTED, borderColor: BORDER }}>Late check-out</button>
                         )}
                       </div>
                     )}
@@ -892,11 +893,11 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
         <>
           <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowBulkConfirm(false)} />
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-lg overflow-hidden" style={{ border: `1.5px solid ${BORDER}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: "1px solid #E2E8F0" }}><p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Bulk check-out</p></div>
+            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}><p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Bulk check-out</p></div>
             <div className="p-6 space-y-4">
               {selectedEligible.length === 0 ? <div className="text-center py-5"><Ph.CheckSquare size={28} className="mx-auto mb-2" style={{ color: SUBTLE }} /><p className="text-sm font-semibold" style={{ color: TEXT }}>Select one or more zero-balance rooms.</p><p className="text-xs mt-1" style={{ color: MUTED }}>{eligibleForExpress.length} departure{eligibleForExpress.length === 1 ? "" : "s"} currently eligible.</p></div> : <>
-                <div className="space-y-2">{selectedEligible.map(item => <div key={item.id} className="flex items-center justify-between p-3 rounded-xl" style={{ backgroundColor: "#F8FAFC", border: `1px solid ${BORDER}` }}><div><p className="text-sm font-bold" style={{ color: TEXT }}>Room {item.room} · {item.guest}</p><p className="text-xs" style={{ color: MUTED }}>Zero balance · {item.method} on file</p></div><Ph.CheckCircle size={16} weight="fill" style={{ color: SUCCESS }} /></div>)}</div>
-                <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: "#FFFBEB", color: "#92400E", border: "1px solid #FDE68A" }}><Ph.Warning size={14} className="flex-shrink-0" />The stays end and the rooms go on the Housekeeping board to be cleaned.</div>
+                <div className="space-y-2">{selectedEligible.map(item => <div key={item.id} className="flex items-center justify-between p-3 rounded-xl" style={{ backgroundColor: SURFACE.subtle, border: `1px solid ${BORDER}` }}><div><p className="text-sm font-bold" style={{ color: TEXT }}>Room {item.room} · {item.guest}</p><p className="text-xs" style={{ color: MUTED }}>Zero balance · {item.method} on file</p></div><Ph.CheckCircle size={16} weight="fill" style={{ color: SUCCESS }} /></div>)}</div>
+                <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink, border: `1px solid ${TONE.warning.line}` }}><Ph.Warning size={14} className="flex-shrink-0" />The stays end and the rooms go on the Housekeeping board to be cleaned.</div>
               </>}
               <div className="flex gap-3"><button onClick={() => setShowBulkConfirm(false)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ color: MUTED, borderColor: BORDER }}>Cancel</button><button disabled={selectedEligible.length === 0} onClick={() => { const rooms = selectedEligible.map(item => item.room); selectedEligible.forEach(item => checkOut(item.id, staffName)); setDep(list => list.map(item => rooms.includes(item.room) ? { ...item, status: "Departed", hkSt: "Dirty", checkout: "Now" } : item)); setSelectedRooms([]); setShowBulkConfirm(false); add({ type: "success", title: `${rooms.length} express check-out${rooms.length === 1 ? "" : "s"} complete`, body: `Rooms ${rooms.join(", ")} are on the Housekeeping board to be cleaned.` }); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: SUCCESS }}>Confirm express check-out</button></div>
             </div>
@@ -907,7 +908,7 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
         <>
           <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setDepAction(null)} />
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-lg overflow-hidden" style={{ border: `1.5px solid ${BORDER}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: "1px solid #E2E8F0" }}><p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>{depAction.type === "late" ? "Set a late check-out" : "Post a late charge"}</p><p className="text-sm mt-0.5" style={{ color: MUTED }}>{activeDeparture.guest} · Room {activeDeparture.room}</p></div>
+            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}><p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>{depAction.type === "late" ? "Set a late check-out" : "Post a late charge"}</p><p className="text-sm mt-0.5" style={{ color: MUTED }}>{activeDeparture.guest} · Room {activeDeparture.room}</p></div>
             <div className="p-6 space-y-4">
               {depAction.type === "late" ? <>
                 <div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>New checkout</label><input aria-label="New checkout" type="time" value={lateTime} onChange={e => setLateTime(e.target.value)} className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${BORDER}` }} /></div><p className="text-xs self-end" style={{ color: MUTED }}>Post a late charge separately if one applies.</p></div>
@@ -915,10 +916,10 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
               </> : <>
                 <div><label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Description *</label><input value={chargeDesc} onChange={e => setChargeDesc(e.target.value)} placeholder="Minibar, room service, damages…" aria-label="Minibar, room service, damages" className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${BORDER}` }} /></div>
                 <div><label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Amount (₦) *</label><input type="number" value={chargeAmount} onChange={e => setChargeAmount(e.target.value)} placeholder="0" aria-label="0" className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${BORDER}`, fontFamily: mono }} /></div>
-                {(parseInt(chargeAmount) || 0) > 0 && <div className="flex justify-between p-3 rounded-xl text-sm" style={{ backgroundColor: "#EFF6FF", color: PRIMARY }}><span>Total incl. VAT</span><span className="font-black" style={{ fontFamily: mono }}>₦{Math.round((parseInt(chargeAmount) || 0) * 1.075).toLocaleString()}</span></div>}
+                {(parseInt(chargeAmount) || 0) > 0 && <div className="flex justify-between p-3 rounded-xl text-sm" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}><span>Total incl. VAT</span><span className="font-black" style={{ fontFamily: mono }}>₦{Math.round((parseInt(chargeAmount) || 0) * 1.075).toLocaleString()}</span></div>}
               </>}
               <div className="flex gap-3"><button onClick={() => setDepAction(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ color: MUTED, borderColor: BORDER }}>Cancel</button>
-                {depAction.type === "late" ? <button disabled={!lateReason.trim()} onClick={() => { const d = activeDeparture; setLateCheckout(d.id, lateTime); setDep(list => list.map(item => item.id === d.id ? { ...item, lateFlag: true, checkout: lateTime, overstay: false } : item)); add({ type: "success", title: `Late check-out set for room ${d.room}`, body: `${lateTime} · ${lateReason}` }); setDepAction(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: ORANGE }}>Set late check-out</button> : <button disabled={!chargeDesc.trim() || (parseInt(chargeAmount) || 0) <= 0} onClick={() => { const total = Math.round((parseInt(chargeAmount) || 0) * 1.075); setDep(list => list.map(item => item.id === activeDeparture.id ? { ...item, balance: item.balance + total } : item)); add({ type: "success", title: "Charge posted", body: `Room ${activeDeparture.room} · ₦${total.toLocaleString()} incl. VAT` }); setDepAction(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: PRIMARY }}>Post charge</button>}
+                {depAction.type === "late" ? <button disabled={!lateReason.trim()} onClick={() => { const d = activeDeparture; setLateCheckout(d.id, lateTime); setDep(list => list.map(item => item.id === d.id ? { ...item, lateFlag: true, checkout: lateTime, overstay: false } : item)); add({ type: "success", title: `Late check-out set for room ${d.room}`, body: `${lateTime} · ${lateReason}` }); setDepAction(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: ORANGE }}>Set late check-out</button> : <button disabled={!chargeDesc.trim() || (parseInt(chargeAmount) || 0) <= 0} onClick={() => { const total = Math.round((parseInt(chargeAmount) || 0) * 1.075); setDep(list => list.map(item => item.id === activeDeparture.id ? { ...item, balance: item.balance + total } : item)); add({ type: "success", title: "Charge posted", body: `Room ${activeDeparture.room} · ₦${total.toLocaleString()} incl. VAT` }); setDepAction(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={MAIN_FILL}>Post charge</button>}
               </div>
             </div>
           </div>
