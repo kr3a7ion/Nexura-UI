@@ -32,6 +32,7 @@ import {
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel } from "./constants";
+import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
 
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, LiveClock, SyncPill, Av } from "./UIKit";
 import { hkRooms } from "./mock/housekeeping";
@@ -56,7 +57,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
   const t = tonight(), occupied = t.sold, roomRevenue = t.revenue;
   const trend = nights(29, 0).map(n => ({ day: String(n.date.getDate()), occ: pct(n.sold, n.toSell) }));
   const d = today(), revenue = [["Rooms", d.roomRevenue], ...Object.entries(d.other)] as [string, number][], revTotal = revenue.reduce((a, [, v]) => a + v, 0);
-  const CAT_COLORS = [PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, SUBTLE];
+  const CAT_COLORS = [BRAND_COLOR.solid, TEAL, ORANGE, SUCCESS, WARNING, SUBTLE];
   const revCat = revenue.map(([name, v], i) => ({ name, value: pct(v, revTotal) ?? 0, color: CAT_COLORS[i % CAT_COLORS.length] }));
   const cards = departmentCards(departmentsOn().map(x => x.id));
   const overdue = workOrders().filter(isOverdue), low = lowStock();
@@ -89,9 +90,9 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
         </div>} />
 
       <div className="grid grid-cols-2 xl:grid-cols-3 gap-4 mb-5">
-        <StatCard label="Occupancy tonight" value={t.occupancy === null ? "—" : `${t.occupancy}%`} sub={`${occupied} of ${t.toSell} rooms that can be sold`} icon={Building2} accent={PRIMARY} />
+        <StatCard label="Occupancy tonight" value={t.occupancy === null ? "—" : `${t.occupancy}%`} sub={`${occupied} of ${t.toSell} rooms that can be sold`} icon={Building2} accent={BRAND_COLOR.solid} />
         <StatCard label="Room revenue tonight" value={`₦${roomRevenue.toLocaleString()}`} sub={`Average rate ${t.rate === null ? "—" : `₦${t.rate.toLocaleString()}`}, per room ${t.revPerRoom === null ? "—" : `₦${t.revPerRoom.toLocaleString()}`}`} icon={DollarSign} accent={SUCCESS} />
-        <StatCard label="Arrivals today" value={String(ARRIVALS.length)} sub={unassigned ? `${unassigned} still need a room` : "All have rooms"} icon={ArrowDownToLine} accent={PRIMARY} />
+        <StatCard label="Arrivals today" value={String(ARRIVALS.length)} sub={unassigned ? `${unassigned} still need a room` : "All have rooms"} icon={ArrowDownToLine} accent={BRAND_COLOR.solid} />
         <StatCard label="Departures today" value={String(leaving)} sub={`${STAYS.length - leaving} guests staying on`} icon={ArrowUpFromLine} accent={MUTED} />
         <StatCard label="Guests in house" value={String(STAYS.length)} sub={`${STAYS.filter(st => st.vip).length} VIP`} icon={Users} accent={ORANGE} />
         <StatCard label="Open complaints" value={String(complaints)} sub={complaints ? `From ${guestsWithComplaints} guest${guestsWithComplaints === 1 ? "" : "s"}` : "None open"} icon={AlertTriangle} accent={ERROR} />
@@ -117,7 +118,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
               <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 12, fill: SUBTLE }} axisLine={false} tickLine={false} />
               <Tooltip contentStyle={{ border: `1px solid ${BORDER}`, borderRadius: 8, fontSize: 12 }}
                 formatter={(v: any) => [`${v}%`, "Occupancy"]} />
-              <Area type="monotone" dataKey="occ" name="Occupancy" stroke={PRIMARY} strokeWidth={2} fill={PRIMARY + "18"} dot={false} />
+              <Area type="monotone" dataKey="occ" name="Occupancy" stroke={BRAND_COLOR.solid} strokeWidth={2} fill={BRAND_COLOR.solid + "18"} dot={false} />
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -176,13 +177,13 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
           </div>
           <div className="divide-y" style={{ borderColor: BORDER }}>
             {cards.map(c => (
-                <button key={c.id} onClick={() => go("rp-department", "Departments")} className="flex w-full items-center gap-4 px-5 py-3.5 text-left hover:bg-[#F0F4F8]">
+                <button key={c.id} onClick={() => go("rp-department", "Departments")} className="flex w-full items-center gap-4 px-5 py-3.5 text-left hover:bg-[var(--bg-surface-subtle)]">
                   <div className="flex-1 min-w-0">
                     <div className="text-xs font-semibold" style={{ color: TEXT }}>{c.name}</div>
                     <div className="truncate text-xs" style={{ color: MUTED }}>{c.note}</div>
                   </div>
                   <div className="text-sm font-bold flex-shrink-0" style={{ color: TEXT, fontFamily: "'Inter', system-ui, sans-serif" }}>{c.figures[0].value} <span className="text-xs font-normal" style={{ color: MUTED }}>{c.figures[0].label}</span></div>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0" style={c.warn ? { backgroundColor: "#FEE2E2", color: "#991B1B" } : { backgroundColor: "#DCFCE7", color: "#166534" }}>{c.warn ? "Look" : "OK"}</span>
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0" style={c.warn ? { backgroundColor: TONE.danger.bg, color: TONE.danger.ink } : { backgroundColor: TONE.success.bg, color: TONE.success.ink }}>{c.warn ? "Look" : "OK"}</span>
                 </button>))}
           </div>
         </div>
@@ -215,14 +216,14 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
             <div className="flex items-center gap-2 px-4 py-3 border-b" style={{ borderColor: BORDER }}>
               <AlertTriangle size={13} style={{ color: ERROR }} />
               <div className="text-sm font-semibold" style={{ color: TEXT }}>Alerts</div>
-              <span className="ml-auto text-xs font-bold px-1.5 py-0.5 rounded-full" style={{ backgroundColor: "#FEE2E2", color: "#991B1B" }}>{ALERTS.length}</span>
+              <span className="ml-auto text-xs font-bold px-1.5 py-0.5 rounded-full" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>{ALERTS.length}</span>
             </div>
             <div className="divide-y" style={{ borderColor: BORDER }}>
               {ALERTS.map(a => {
                 const Icon = a.icon;
                 return (
                   <button key={a.label} onClick={() => go(a.screen as any, a.sl)}
-                    className="w-full flex items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F0F4F8]">
+                    className="w-full flex items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-surface-subtle)]">
                     <div className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor: `${a.color}14` }}>
                       <Icon size={12} style={{ color: a.color }} />
                     </div>
@@ -240,15 +241,15 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
           {/* Night audit status card */}
           <div className="bg-white rounded-xl border p-4" style={{ borderColor: BORDER }}>
             <div className="flex items-center gap-2 mb-3">
-              <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor: auditRunning ? `${TEAL}14` : "#FEF3C7" }}>
-                <RefreshCw size={13} style={{ color: auditRunning ? TEAL : "#92400E" }} className={auditRunning ? "animate-spin" : ""} />
+              <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor: auditRunning ? `${TEAL}14` : TONE.warning.bg }}>
+                <RefreshCw size={13} style={{ color: auditRunning ? TEAL : TONE.warning.ink }} className={auditRunning ? "animate-spin" : ""} />
               </div>
               <div>
                 <div className="text-xs font-semibold" style={{ color: TEXT }}>Night Audit</div>
                 <div className="text-xs" style={{ color: SUBTLE }}>Business date: {fmtDate(BUSINESS_DATE)}</div>
               </div>
               <span className="ml-auto text-xs font-semibold px-2 py-0.5 rounded-full"
-                style={{ backgroundColor: auditRunning ? `${TEAL}14` : "#FEF3C7", color: auditRunning ? TEAL : "#92400E" }}>
+                style={{ backgroundColor: auditRunning ? `${TEAL}14` : TONE.warning.bg, color: auditRunning ? TEAL : TONE.warning.ink }}>
                 {auditRunning ? "Running…" : "Pending"}
               </span>
             </div>
@@ -258,7 +259,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
             {!auditRunning ? (
               <button onClick={() => { setAuditRunning(true); add({ type: "info", title: "Night audit started", body: `Processing business date ${fmtDate(BUSINESS_DATE)}…` }); setTimeout(() => { setAuditRunning(false); add({ type: "success", title: "Night audit complete", body: "Business date rolled to 25 Jun 2026." }); }, 4000); }}
                 className="w-full py-2 rounded-xl text-xs font-semibold text-white transition-all hover:opacity-90"
-                style={{ backgroundColor: PRIMARY }}>
+                style={MAIN_FILL}>
                 Run Night Audit
               </button>
             ) : (
@@ -274,14 +275,14 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
       <div className="bg-white rounded-xl border mt-4" style={{ borderColor: BORDER }}>
         <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: BORDER }}>
           <div className="flex items-center gap-2">
-            <Car size={14} style={{ color: PRIMARY }} />
+            <Car size={14} style={{ color: BRAND_COLOR.solid }} />
             <div className="text-sm font-semibold" style={{ color: TEXT }}>Fleet &amp; Transport</div>
           </div>
           <button onClick={() => go("dispatch-board", "Dispatch")} className="text-xs font-semibold" style={{ color: TEAL_INK }}>Dispatch →</button>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-0 divide-x" style={{ borderColor: BORDER }}>
           {[
-            { label:"Out now",           value:String(trips().filter(isOut).length), sub:"trips on the road", color:PRIMARY },
+            { label:"Out now",           value:String(trips().filter(isOut).length), sub:"trips on the road", color:BRAND_COLOR.solid },
             { label:"Waiting",           value:String(trips().filter(t => t.status === "waiting-department" || t.status === "waiting-fleet").length), sub:"requests to approve", color:ERROR },
             { label:"Vehicles free",     value:`${fleetStates.filter(x => x === "Available").length}/${fleetStates.length}`, sub:`${fleetStates.filter(x => x === "Maintenance").length} in the workshop`, color:SUCCESS },
             { label:"Papers due",        value:String(papers.length), sub:"expired or within 30 days", color:WARNING_INK },
@@ -529,7 +530,7 @@ export function DashboardRole({ role, nav }: { role: Role; nav?: (s: string, lab
                   { label:"Lost & Found",       screen:"lost-found",      color:SUBTLE   },
                 ].map(a => (
                   <button key={a.label} onClick={() => go(a.screen, a.label)}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium border transition-colors hover:bg-[#F0F4F8]"
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium border transition-colors hover:bg-[var(--bg-surface-subtle)]"
                     style={{ borderColor: BORDER, color: TEXT }}>
                     {a.label}
                     <span style={{ color: a.color }}>→</span>
@@ -915,7 +916,7 @@ export function DashboardRole({ role, nav }: { role: Role; nav?: (s: string, lab
                 { label:"Credit Notes",       screen:"credit-notes"        },
               ].map(a => (
                 <button key={a.label} onClick={() => go(a.screen, a.label)}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium border mb-1.5 last:mb-0 hover:bg-[#F0F4F8] transition-colors"
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium border mb-1.5 last:mb-0 hover:bg-[var(--bg-surface-subtle)] transition-colors"
                   style={{ borderColor: BORDER, color: TEXT }}>
                   {a.label}<span style={{ color: TEAL_INK }}>→</span>
                 </button>
@@ -1050,7 +1051,7 @@ export function DashboardRole({ role, nav }: { role: Role; nav?: (s: string, lab
                 { label:"Cancellation &amp; Refund", screen:"cancellation" },
               ].map(a => (
                 <button key={a.label} onClick={() => go(a.screen, a.label)}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium border mb-1.5 last:mb-0 transition-colors hover:bg-[#F0F4F8]"
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium border mb-1.5 last:mb-0 transition-colors hover:bg-[var(--bg-surface-subtle)]"
                   style={{ borderColor: BORDER, color: TEXT }}>
                   <span dangerouslySetInnerHTML={{ __html: a.label }} />
                   <span style={{ color: TEAL_INK }}>→</span>
@@ -1347,7 +1348,7 @@ export function DashboardRole({ role, nav }: { role: Role; nav?: (s: string, lab
                 { label:"Announcements",     screen:"announcements"  },
               ].map(a => (
                 <button key={a.label} onClick={() => go(a.screen, a.label)}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium border mb-1.5 last:mb-0 hover:bg-[#F0F4F8] transition-colors"
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium border mb-1.5 last:mb-0 hover:bg-[var(--bg-surface-subtle)] transition-colors"
                   style={{ borderColor: BORDER, color: TEXT }}>
                   {a.label}<span style={{ color: TEAL_INK }}>→</span>
                 </button>

@@ -169,7 +169,7 @@ export function RevenueReports({ add }: Props) {
         actions={<><Segmented label="How many days" options={SPANS} value={span} onChange={setSpan} />
           <MainButton onClick={() => exported(add, "revenue", revenueCsv(n), "Revenue")}>Export to CSV</MainButton></>} />
       <Panel label="Revenue by day">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse">
             <thead><tr style={{ color: MUTED_INK }}><th className={th}>Day</th><th className={`${th} text-right`}>Rooms</th>{r.cats.map(c => <th key={c} className={`${th} text-right`}>{c}</th>)}<th className={`${th} text-right`}>Total</th><th className={th}><span className="sr-only">Share of the best day</span></th></tr></thead>
             <tbody>{rows.map((x, i) => (

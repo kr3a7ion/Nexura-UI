@@ -27,6 +27,7 @@ import {
   USERS_DATA, DEVICES, RATE_PLANS, PAYROLL_DATA,
   ShiftProposalStore, type ShiftProposal,
 stampNow, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel, ROOMS } from "./constants";
+import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp } from "./UIKit";
 import { absences, parseDay, TODAY } from "./mock/roster";
 import { Card, Dialog, Row, DragArea, DragCard, DropZone } from "./ui";
@@ -382,11 +383,11 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const srcColors: Record<string, { bg: string; text: string; dot: string }> = {
-    "Phone":   { bg: "#F3E8FF", text: "#7C3AED", dot: "#A855F7" },
-    "Email":   { bg: "#DBEAFE", text: "#1D4ED8", dot: "#3B82F6" },
-    "Walk-in": { bg: "#DBE4FF", text: "#1D4ED8", dot: "#3B82F6" },
-    "Online":  { bg: "#DCFCE7", text: "#166534", dot: "#22C55E" },
-    "OTA":     { bg: "#FEF3C7", text: "#92400E", dot: "#F59E0B" },
+    "Phone":   { bg: TONE.violet.bg, text: TONE.violet.ink, dot: TONE.violet.ink },
+    "Email":   { bg: TONE.info.line, text: TONE.info.ink, dot: TONE.info.ink },
+    "Walk-in": { bg: TONE.info.line, text: TONE.info.ink, dot: TONE.info.ink },
+    "Online":  { bg: TONE.success.bg, text: TONE.success.ink, dot: TONE.success.ink },
+    "OTA":     { bg: TONE.warning.bg, text: TONE.warning.ink, dot: TONE.warning.ink },
   };
 
   const QUICK = [
@@ -416,16 +417,16 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
   });
 
   const kpi = [
-    { label: "Total",      value: ALL_RES.length,                                        color: PRIMARY,    icon: BookOpen,      sub: "all reservations"  },
-    { label: "Confirmed",  value: ALL_RES.filter(r => r.status === "Confirmed").length,  color: "#1D4ED8",  icon: CalendarCheck, sub: "arriving soon"     },
-    { label: "Checked In", value: ALL_RES.filter(r => r.status === "Checked In").length, color: "#1D4ED8",  icon: KeyRound,      sub: "currently in-house"},
-    { label: "No Shows",   value: ALL_RES.filter(r => r.status === "No Show").length,    color: "#991B1B",  icon: XCircle,       sub: "requires action"   },
+    { label: "Total",      value: ALL_RES.length,                                        color: BRAND_COLOR.solid,    icon: BookOpen,      sub: "all reservations"  },
+    { label: "Confirmed",  value: ALL_RES.filter(r => r.status === "Confirmed").length,  color: TONE.info.ink,  icon: CalendarCheck, sub: "arriving soon"     },
+    { label: "Checked In", value: ALL_RES.filter(r => r.status === "Checked In").length, color: TONE.info.ink,  icon: KeyRound,      sub: "currently in-house"},
+    { label: "No Shows",   value: ALL_RES.filter(r => r.status === "No Show").length,    color: TONE.danger.ink,  icon: XCircle,       sub: "requires action"   },
   ];
 
   const typeColors: Record<string, { bg: string; text: string }> = {
-    Standard: { bg: "#F1F5F9", text: "#475569" },
-    Deluxe:   { bg: "#EFF6FF", text: "#1D4ED8" },
-    Suite:    { bg: "#FDF4FF", text: "#7C3AED" },
+    Standard: { bg: TONE.neutral.bg, text: INK.secondary },
+    Deluxe:   { bg: TONE.info.bg, text: TONE.info.ink },
+    Suite:    { bg: TONE.violet.bg, text: TONE.violet.ink },
   };
 
   const actionBtn = (label: string, color: string, onClick: () => void) => (
@@ -456,8 +457,8 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
       <div className="flex items-center gap-2 mb-4">
         <button
           onClick={() => { setStatusF("All"); setQ(""); }}
-          className="text-xs px-3 py-1.5 rounded-full border font-semibold transition-colors"
-          style={{ borderColor: statusF === "All" ? PRIMARY : BORDER, backgroundColor: statusF === "All" ? PRIMARY : "white", color: statusF === "All" ? "white" : MUTED }}>
+          style={statusF === "All" ? CHIP.on : CHIP.off}>
+          style={{ borderColor: statusF === "All" ? BRAND_COLOR.solid : BORDER, backgroundColor: statusF === "All" ? BRAND_COLOR.solid : "white", color: statusF === "All" ? "white" : MUTED }}>
           All
         </button>
         {QUICK.map(q2 => {
@@ -474,7 +475,7 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
         {hasActiveFilters && (
           <button onClick={() => { setQ(""); setStatusF("All"); setSourceF("All"); setTypeF("All"); setDateFrom(""); setDateTo(""); }}
             className="text-xs px-3 py-1.5 rounded-full border ml-auto flex items-center gap-1"
-            style={{ color: ERROR, borderColor: `${ERROR}30`, backgroundColor: "#FEF2F2" }}>
+            style={{ color: ERROR, borderColor: `${ERROR}30`, backgroundColor: TONE.danger.bg }}>
             <X size={11} />Clear filters
           </button>
         )}
@@ -482,14 +483,14 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
 
       <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER }}>
         {/* Filter bar */}
-        <div className="p-4 border-b" style={{ borderColor: BORDER, backgroundColor: "#F9FAFB" }}>
+        <div className="p-4 border-b" style={{ borderColor: BORDER, backgroundColor: SURFACE.subtle }}>
           <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 mb-3">
             <div className="lg:col-span-2 relative">
               <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} />
               <input value={q} onChange={e => setQ(e.target.value)}
                 placeholder="Guest name, reservation ID, room number…" aria-label="Guest name, reservation ID, room number"
                 className="pl-9 pr-4 py-2.5 w-full border rounded-lg text-sm outline-none transition-colors"
-                style={{ borderColor: q ? PRIMARY : BORDER, boxShadow: q ? `0 0 0 2px ${PRIMARY}15` : undefined }} />
+                style={{ borderColor: q ? BRAND_COLOR.solid : BORDER, boxShadow: q ? `0 0 0 2px ${BRAND_COLOR.solid}15` : undefined }} />
             </div>
             <select aria-label="Booking source" value={sourceF} onChange={e => setSourceF(e.target.value)}
               className="px-3 py-2.5 border rounded-lg text-sm outline-none"
@@ -498,7 +499,7 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
             </select>
             <button onClick={() => setShowAdvanced(!showAdvanced)}
               className="flex items-center justify-center gap-1.5 px-3 py-2.5 border rounded-lg text-sm font-medium"
-              style={{ borderColor: showAdvanced ? PRIMARY : BORDER, color: showAdvanced ? PRIMARY : MUTED, backgroundColor: showAdvanced ? "#EFF6FF" : "white" }}>
+              style={{ borderColor: showAdvanced ? BRAND_COLOR.solid : BORDER, color: showAdvanced ? BRAND_COLOR.solid : MUTED, backgroundColor: showAdvanced ? TONE.info.bg : "white" }}>
               <Filter size={13} />{showAdvanced ? "Hide Filters" : "More Filters"}
             </button>
           </div>
@@ -531,7 +532,7 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px]">
             <thead>
-              <tr style={{ backgroundColor: "#F8FAFC", borderBottom: `1.5px solid ${BORDER}` }}>
+              <tr style={{ backgroundColor: SURFACE.subtle, borderBottom: `1.5px solid ${BORDER}` }}>
                 {["ID","Guest","Room · Type","Source","Check-in → Check-out","Nights · Rate","Status","Actions"].map((h, i) => (
                   <th key={i} className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{ color: MUTED }}>{h}</th>
                 ))}
@@ -539,15 +540,15 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
             </thead>
             <tbody>
               {filtered.map((r, idx) => {
-                const src = srcColors[r.source] ?? { bg: "#F1F5F9", text: "#475569", dot: "#64748B" };
-                const stC = resStC[r.status] ?? { bg: "#F4F4F5", text: "#374151" };
-                const tC = typeColors[r.type] ?? { bg: "#F1F5F9", text: "#475569" };
+                const src = srcColors[r.source] ?? { bg: TONE.neutral.bg, text: INK.secondary, dot: INK.caption };
+                const stC = resStC[r.status] ?? { bg: SURFACE.subtle, text: INK.secondary };
+                const tC = typeColors[r.type] ?? { bg: TONE.neutral.bg, text: INK.secondary };
                 return (
                   <tr key={r.id}
                     className="border-t cursor-pointer transition-colors"
-                    style={{ borderColor: "#F1F5F9", backgroundColor: idx % 2 === 0 ? "white" : "#FAFAFA" }}
-                    onMouseEnter={e => (e.currentTarget.style.backgroundColor = "#F0F9FF")}
-                    onMouseLeave={e => (e.currentTarget.style.backgroundColor = idx % 2 === 0 ? "white" : "#FAFAFA")}
+                    style={{ borderColor: TONE.neutral.bg, backgroundColor: idx % 2 === 0 ? "white" : SURFACE.subtle }}
+                    onMouseEnter={e => (e.currentTarget.style.backgroundColor = TONE.info.bg)}
+                    onMouseLeave={e => (e.currentTarget.style.backgroundColor = idx % 2 === 0 ? "white" : SURFACE.subtle)}
                     onClick={() => nav && nav("reservation-detail", r.guest, r.id)}>
 
                     {/* ID */}
@@ -559,8 +560,8 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                          style={{ backgroundColor: `${PRIMARY}14` }}>
-                          <User size={15} style={{ color: PRIMARY }} />
+                          style={{ backgroundColor: `${BRAND_COLOR.solid}14` }}>
+                          <User size={15} style={{ color: BRAND_COLOR.solid }} />
                         </div>
                         <div>
                           <p className="text-sm font-semibold leading-tight" style={{ color: TEXT }}>{r.guest}</p>
@@ -571,7 +572,7 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                     {/* Room + Type */}
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-bold" style={{ color: PRIMARY }}>Rm {r.room}</span>
+                        <span className="text-sm font-bold" style={{ color: BRAND_COLOR.solid }}>Rm {r.room}</span>
                         <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: tC.bg, color: tC.text }}>{r.type}</span>
                       </div>
                     </td>
@@ -612,9 +613,9 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                     <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
                       <div className="flex items-center gap-1.5">
                         {actionBtn("View", TEAL, () => nav && nav("reservation-detail", r.guest, r.id))}
-                        {r.status === "Confirmed" && actionBtn("Check In", "#166534", () => nav ? nav("check-in","Check-In") : add({ type:"success",title:"Check-in started",body:r.guest }))}
-                        {r.status === "Checked In" && actionBtn("Check Out", "#92400E", () => nav ? nav("check-out","Check-Out") : add({ type:"info",title:"Check-out started",body:r.guest }))}
-                        {r.status === "No Show" && actionBtn("Void", "#991B1B", () => add({ type:"warning",title:"Marked No-Show",body:r.guest }))}
+                        {r.status === "Confirmed" && actionBtn("Check In", TONE.success.ink, () => nav ? nav("check-in","Check-In") : add({ type:"success",title:"Check-in started",body:r.guest }))}
+                        {r.status === "Checked In" && actionBtn("Check Out", TONE.warning.ink, () => nav ? nav("check-out","Check-Out") : add({ type:"info",title:"Check-out started",body:r.guest }))}
+                        {r.status === "No Show" && actionBtn("Void", TONE.danger.ink, () => add({ type:"warning",title:"Marked No-Show",body:r.guest }))}
                       </div>
                     </td>
                   </tr>
@@ -629,7 +630,7 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
         <div className="flex items-center justify-between px-5 py-3 border-t text-xs" style={{ borderColor: BORDER, color: MUTED }}>
           <span>{filtered.length} of {ALL_RES.length} reservations shown</span>
           <button onClick={() => add({ type:"info",title:"Exported to CSV",body:`${filtered.length} records` })}
-            className="flex items-center gap-1.5 font-semibold" style={{ color: PRIMARY }}>
+            className="flex items-center gap-1.5 font-semibold" style={{ color: BRAND_COLOR.solid }}>
             <Download size={12} />Export CSV
           </button>
         </div>

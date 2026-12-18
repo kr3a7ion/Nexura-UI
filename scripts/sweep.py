@@ -1,5 +1,5 @@
 """Screen sweep: signs in as the manager, opens Suite Home, every department home and every screen in each
-department's menu, and checks each one at 1440 and 1024 wide. A problem fails the run (exit code 1).
+department's menu, and checks each one at 1440, 1024 and 390 (phone) wide. A problem fails the run (exit code 1).
 
     python3 scripts/sweep.py                       # app on http://localhost:5173 (pnpm dev)
     python3 scripts/sweep.py --url http://localhost:5199 --out /tmp/sweep
@@ -57,11 +57,17 @@ async def sweep(url, out, user, password, chrome):
             await pg.set_viewport_size({"width": 1024, "height": 768}); await pg.wait_for_timeout(250)
             try: n = await pg.evaluate(JS)
             except Exception: n = {}
+            await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(250)
+            try: ph = await pg.evaluate(JS)
+            except Exception: ph = {}
             await pg.set_viewport_size({"width": 1440, "height": 900})
+            # Phone width folds the sidebar to icons; open it again so the next screen can be found by name.
+            expand = pg.get_by_role("button", name="Expand the sidebar")
+            if await expand.count(): await expand.click(); await pg.wait_for_timeout(250)
             name = re.sub(r"[^a-z0-9]+", "-", f"{dept}-{label}".lower()).strip("-")
             try: await pg.screenshot(path=str(out / f"{name}.png"))
             except Exception: pass
-            rows.append({"dept": dept, "screen": label, "file": name, "errors": e, **m, "hscroll": m.get("hscroll") or n.get("hscroll"), "over1024": n.get("over")})
+            rows.append({"dept": dept, "screen": label, "file": name, "errors": e, **m, "hscroll": m.get("hscroll") or n.get("hscroll") or ph.get("hscroll"), "over1024": n.get("over"), "hscroll390": ph.get("hscroll")})
 
         await sign_in()
         await measure("Suite", "Suite Home")

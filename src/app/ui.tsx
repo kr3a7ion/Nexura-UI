@@ -4,6 +4,7 @@ import { toCsv } from "./mock/csv";
 import React from "react";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { BORDER, ERROR, MUTED, PRIMARY, SUBTLE, TEXT, TEAL_INK, display } from "./constants";
+import { CARD_SHADOW, MAIN_FILL } from "./tokens";
 
 export const UI = {
   controlHeight: 44,      // inputs, selects, main buttons
@@ -16,7 +17,7 @@ export const UI = {
 } as const;
 
 // Inputs and selects share one look.
-export const controlClass = "w-full px-3.5 text-sm outline-none bg-white transition-shadow focus:shadow-[0_0_0_3px_rgba(15,118,110,0.18)]";
+export const controlClass = "w-full px-3.5 text-sm outline-none bg-white transition-shadow focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]";
 export const controlStyle = (error?: boolean): React.CSSProperties => ({
   height: UI.controlHeight, borderRadius: UI.radius.control, color: TEXT,
   border: `1px solid ${error ? ERROR : "#CBD5E1"}`,
@@ -41,7 +42,7 @@ export function Card({ title, sub, actions, children, footer, flush }: {
   title?: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; flush?: boolean;
 }) {
   return (
-    <section className="bg-white overflow-hidden" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
+    <section className="bg-white overflow-hidden" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card, boxShadow: CARD_SHADOW }}>
       {(title || actions) && (
         <header className="flex items-start justify-between gap-4 px-6 pt-5 pb-4" style={{ borderBottom: flush ? `1px solid ${BORDER}` : undefined }}>
           <div>
@@ -78,12 +79,12 @@ export function Stepper({ steps, current, onStep }: { steps: string[]; current: 
               aria-label={done ? `${label}, done. Go back to this step` : label}
               className="flex items-center gap-2 min-w-0 rounded-lg disabled:cursor-default">
               <span className="flex items-center justify-center rounded-full text-sm font-semibold flex-shrink-0"
-                style={{ width: 28, height: 28, backgroundColor: active ? PRIMARY : done ? "#DBE4FF" : "white", color: active ? "white" : done ? TEAL_INK : MUTED, border: active || done ? "none" : `1px solid #CBD5E1` }}>
+                style={{ width: 28, height: 28, ...(active ? MAIN_FILL : {}), backgroundColor: active ? undefined : done ? "#DBE4FF" : "white", color: active ? "white" : done ? TEAL_INK : MUTED, border: active || done ? "none" : `1px solid #CBD5E1` }}>
                 {done ? "✓" : n}
               </span>
               <span className="text-sm whitespace-nowrap truncate" style={{ color: active ? TEXT : done ? TEXT : MUTED, fontWeight: active ? 600 : 400 }}>{label}</span>
             </button>
-            {n < steps.length && <span className="flex-1 h-px min-w-4" style={{ backgroundColor: done ? "#5EEAD4" : BORDER }} />}
+            {n < steps.length && <span className="flex-1 h-px min-w-4" style={{ backgroundColor: done ? "#A5B8FF" : BORDER }} />}
           </li>
         );
       })}
