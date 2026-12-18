@@ -37,13 +37,14 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
   return (
     <aside className="relative z-20 flex h-full flex-shrink-0 flex-col overflow-hidden transition-[width] duration-200 motion-reduce:transition-none" style={{ width: collapsed ? 72 : 240, backgroundColor: SURFACE.sidebar, fontFamily: display }}>
       <div className="flex h-[68px] flex-shrink-0 items-center gap-2.5 px-[18px]">
-        <Mark size={32} />
-        {!collapsed && <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-[15px] font-bold" style={{ color: INK.onDark }}>{PROPERTY_PROFILE.name}</div>
-          <div className="truncate text-xs" style={{ color: SOFT, fontFamily: "Inter, sans-serif" }}>Business day {day}</div>
-        </div>}
+        <Mark size={26} />
+        {!collapsed && <span className="flex-1 text-[20px] font-bold" style={{ color: INK.onDark, letterSpacing: "-0.01em" }}>{BRAND.name}</span>}
         {!collapsed && <button aria-label="Collapse the sidebar" onClick={() => onCollapse(true)} className="flex h-8 w-8 flex-none items-center justify-center rounded-lg hover:bg-[#1E2142]" style={{ color: SOFT }}><CaretLeft size={14} weight="bold" /></button>}
       </div>
+      {!collapsed && <div className="mx-3 mb-1 rounded-[10px] px-3 py-2 leading-tight" style={{ backgroundColor: SURFACE.sidebarHover }}>
+        <div className="text-[13px] font-semibold" style={{ color: INK.onDark }}>{PROPERTY_PROFILE.name}</div>
+        <div className="mt-0.5 text-[12px]" style={{ color: SOFT, fontFamily: "Inter, sans-serif" }}>Business day {day}</div>
+      </div>}
 
       <nav aria-label="Departments" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-2" style={{ scrollbarWidth: "none" }}>
         {collapsed && <button aria-label="Expand the sidebar" onClick={() => onCollapse(false)} className="mb-1 flex h-10 w-full items-center justify-center rounded-[10px] hover:bg-[#1E2142]" style={{ color: SOFT }}><CaretRight size={14} weight="bold" /></button>}

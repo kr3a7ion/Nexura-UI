@@ -33,16 +33,18 @@ export const BRAND_COLOR = {
 export const CARD_SHADOW = "0 4px 20px -2px rgba(17, 19, 40, 0.05)";
 
 /** The statuses a room or booking can show. Each has a soft pill, a text colour that reads on that pill, and a bar gradient.
- *  `label` is the text colour to put ON the bar: white only where the bar is dark enough (PRD B5). */
+ *  `label` is the text colour to put ON the bar: white only where the bar is dark enough (PRD B5).
+ *  The guide's bars are kept in hue; where its stops were too light for their label, the stop is darkened so every
+ *  label reads at 4.5:1 or better from end to end (checked in, VIP, group, out of order, ready). */
 export type Status = "ready" | "checkedIn" | "dirty" | "vip" | "group" | "inspected" | "outOfOrder";
 export const STATUS: Record<Status, { name: string; pill: string; ink: string; bar: string; label: string }> = {
-  ready:      { name: "Ready",        pill: "#E6FBF6", ink: "#00745C", bar: "linear-gradient(90deg, #00C9A7 0%, #2D9CDB 100%)", label: "#063B33" },
-  checkedIn:  { name: "Checked in",   pill: "#EFF4FF", ink: "#2D5BFF", bar: "linear-gradient(90deg, #3B82F6 0%, #06B6D4 100%)", label: "#FFFFFF" },
-  dirty:      { name: "Dirty",        pill: "#FFF1EB", ink: "#C2410C", bar: "linear-gradient(90deg, #FF6B35 0%, #FF9F43 100%)", label: "#3D1403" },
-  vip:        { name: "VIP",          pill: "#FFF0F6", ink: "#E11D48", bar: "linear-gradient(90deg, #FF2E93 0%, #FF5E62 100%)", label: "#FFFFFF" },
-  group:      { name: "Group",        pill: "#F3EFFE", ink: "#7C3AED", bar: "linear-gradient(90deg, #7C3AED 0%, #A855F7 100%)", label: "#FFFFFF" },
+  ready:      { name: "Ready",        pill: "#E6FBF6", ink: "#00745C", bar: "linear-gradient(90deg, #00C9A7 0%, #38BDF8 100%)", label: "#042F2A" },
+  checkedIn:  { name: "Checked in",   pill: "#EFF4FF", ink: "#1D4ED8", bar: "linear-gradient(90deg, #2563EB 0%, #0E7490 100%)", label: "#FFFFFF" },
+  dirty:      { name: "Dirty",        pill: "#FFF1EB", ink: "#B93A0A", bar: "linear-gradient(90deg, #FF6B35 0%, #FF9F43 100%)", label: "#3D1403" },
+  vip:        { name: "VIP",          pill: "#FFF0F6", ink: "#BE123C", bar: "linear-gradient(90deg, #C2185B 0%, #E11D48 100%)", label: "#FFFFFF" },
+  group:      { name: "Group",        pill: "#F3EFFE", ink: "#6D28D9", bar: "linear-gradient(90deg, #7C3AED 0%, #9333EA 100%)", label: "#FFFFFF" },
   inspected:  { name: "Inspected",    pill: "#ECFDF5", ink: "#047857", bar: "linear-gradient(90deg, #10B981 0%, #34D399 100%)", label: "#053D2B" },
-  outOfOrder: { name: "Out of order", pill: "#F1F5F9", ink: "#475569", bar: "linear-gradient(90deg, #64748B 0%, #94A3B8 100%)", label: "#FFFFFF" },
+  outOfOrder: { name: "Out of order", pill: "#F1F5F9", ink: "#475569", bar: "linear-gradient(90deg, #475569 0%, #64748B 100%)", label: "#FFFFFF" },
 };
 
 export const RADIUS = { card: 16, control: 10, pill: 9999 } as const;

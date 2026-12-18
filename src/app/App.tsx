@@ -53,7 +53,7 @@ import { FieldApp } from "./FieldApp";
 import { GuestPortal } from "./GuestPortal";
 import { Sidebar } from "./suite/Sidebar";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
-import { BRAND_COLOR, INK, SURFACE } from "./tokens";
+import { BRAND_COLOR, INK, STATUS, SURFACE } from "./tokens";
 import { liveCounts, mainActionFor } from "./suite/live";
 import FrontOfficeHome from "./suite/home/front-officeHome";
 import AccessSecurityHome from "./suite/home/access-securityHome";
@@ -592,7 +592,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="relative z-30 flex-shrink-0 bg-white" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
           <div className="flex h-[68px] items-center gap-3 px-4 lg:px-6">
-            <button onClick={() => setCommandOpen(true)} title="Search (Ctrl K or /)" className="flex h-10 w-full max-w-[380px] min-w-0 items-center gap-2.5 rounded-full border px-4 text-left text-[13px]" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle, color: INK.caption }}><MagnifyingGlass size={16} className="flex-none" /><span className="truncate">Quick search rooms, guests, screens</span><span className="ml-auto hidden rounded-md border bg-white px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap md:inline" style={{ borderColor: SURFACE.line, color: INK.caption }}>Ctrl K</span></button>
+            <button onClick={() => setCommandOpen(true)} title="Search (Ctrl K or /)" className="flex h-10 w-full max-w-[380px] min-w-0 items-center gap-2.5 rounded-full border px-4 text-left text-[13px]" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle, color: INK.caption }}><MagnifyingGlass size={16} className="flex-none" /><span className="truncate">Search rooms, guests, screens</span><span className="ml-auto hidden rounded-md border bg-white px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap md:inline" style={{ borderColor: SURFACE.line, color: INK.caption }}>Ctrl K</span></button>
             <div className="ml-auto hidden items-center gap-2 lg:flex" aria-label="Today at the hotel">
               {liveCounts().map(c => <span key={c.label} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-semibold" style={{ backgroundColor: c.bg, color: c.ink, borderColor: "rgba(255, 255, 255, 0.7)", boxShadow: "inset 0 0 0 1px rgba(17, 19, 40, 0.04)", fontVariantNumeric: "tabular-nums" }}>{c.value} {c.label}</span>)}
             </div>
@@ -606,7 +606,18 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
         </header>
 
         {currentFlow.length > 0 && (
-          <div className="flex flex-shrink-0 items-center gap-2 overflow-x-auto border-b bg-white px-6 py-2" style={{ borderColor: BORDER }}><span className="mr-2 text-xs font-bold uppercase tracking-wider" style={{ color: SUBTLE }}>Flow</span>{currentFlow.map((step, index) => { const active = index === activeFlowIndex; const complete = activeFlowIndex > index; return <button key={`${step.screen}-${index}`} onClick={() => nav(step.screen, step.label)} className="flex items-center gap-2 whitespace-nowrap text-xs font-semibold" style={{ color: active ? currentDepartment?.accent : complete ? SUCCESS : MUTED }}><span className="flex h-6 w-6 items-center justify-center rounded-full text-xs" style={{ backgroundColor: active ? `${currentDepartment?.accent}18` : complete ? "#ECFDF5" : BG }}>{complete ? <CheckCircle size={13} weight="fill" /> : index + 1}</span>{step.label}{index < currentFlow.length - 1 && <CaretRight size={11} style={{ color: BORDER }} />}</button>; })}</div>
+          <nav aria-label={`${currentDepartment?.name} flow`} className="flex flex-shrink-0 items-center gap-1.5 overflow-x-auto border-b bg-white px-4 py-2 lg:px-6" style={{ borderColor: SURFACE.line }}>
+            <span className="mr-1.5 text-[11px] font-semibold uppercase tracking-[0.04em]" style={{ color: INK.caption }}>Flow</span>
+            {currentFlow.map((step, index) => {
+              const active = index === activeFlowIndex, complete = activeFlowIndex > index;
+              return <span key={`${step.screen}-${index}`} className="flex items-center gap-1.5">
+                <button onClick={() => nav(step.screen, step.label)} aria-current={active ? "step" : undefined} className="flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full pl-1 pr-3 text-[12px] font-semibold"
+                  style={active ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF" } : { backgroundColor: complete ? STATUS.inspected.pill : SURFACE.subtle, color: complete ? STATUS.inspected.ink : INK.secondary }}>
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full text-[11px]" style={{ backgroundColor: active ? "rgba(255, 255, 255, 0.25)" : "#FFFFFF", fontVariantNumeric: "tabular-nums" }}>{complete ? <CheckCircle size={12} weight="fill" /> : index + 1}</span>{step.label}</button>
+                {index < currentFlow.length - 1 && <CaretRight size={10} style={{ color: INK.muted }} aria-hidden="true" />}
+              </span>;
+            })}
+          </nav>
         )}
 
         <main data-suite-content className="flex-1 overflow-y-auto p-4 pb-8 md:p-6" style={{ scrollbarWidth: "none", backgroundColor: SURFACE.canvas }}>
