@@ -271,10 +271,12 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
                   <StatusPill status={t.line.state === "Ready" ? "inspected" : "checkedIn"} label={placeOf(t.orderId)} />
                   <span className="flex shrink-0 items-center gap-1 text-[12px] font-semibold" style={{ color: late ? STATUS.vip.ink : INK.caption, ...NUM }}><Clock size={12} strokeWidth={1.75} aria-hidden="true" />{age(t.at)}</span>
                 </div>
-                <p className="m-0 mt-2 text-[22px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{t.line.qty} ×</p>
-                <b className="mt-1 line-clamp-2 text-sm leading-5" style={{ color: INK.primary }}>{menuItem(t.line.itemId)?.name}</b>
-                {t.line.note && <p className="m-0 mt-1 line-clamp-2 text-[12px]" style={{ color: INK.secondary }}>{t.line.note}</p>}
-                <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+                <div>
+                  <p className="m-0 text-[30px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{t.line.qty}<span className="ml-1 text-[18px]" style={{ color: INK.caption }}>×</span></p>
+                  <b className="mt-1.5 line-clamp-2 block text-[15px] leading-5" style={{ color: INK.primary }}>{menuItem(t.line.itemId)?.name}</b>
+                  {t.line.note && <p className="m-0 mt-1 line-clamp-2 text-[12px]" style={{ color: INK.secondary }}>{t.line.note}</p>}
+                </div>
+                <div className="flex items-center justify-between gap-2">
                   {late ? <StatusPill status="vip" label="Late" /> : <span />}
                   <span className="shrink-0" onPointerDown={e => e.stopPropagation()}>
                     {col === "New" && <PlainButton onClick={() => move(id, "Cooking")}>Start</PlainButton>}

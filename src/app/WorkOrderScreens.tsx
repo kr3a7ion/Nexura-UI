@@ -14,7 +14,7 @@ import {
 } from "./mock/maintenance";
 import { BoardCard, BoardColumn, BoardProgress } from "./suite/board";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
-import { Initials, StatusPill } from "./suite/glass";
+import { Initials, NUM, StatusPill } from "./suite/glass";
 import { BRAND_COLOR, INK, STATUS, SURFACE, type Status } from "./tokens";
 import { takenFor, claimFor, item as itemOf, type Line } from "./mock/stores";
 import { MaterialsCard, LinesEditor } from "./StoreScreens";
@@ -290,19 +290,22 @@ function WorkBoard({ orders, add, staffName, open, refresh }: { orders: WorkOrde
                 return (
                   <BoardCard key={w.id} id={w.id} label={`${w.id}, ${w.title}, ${statusLabel(w)}`} drag={col.id !== "done"} ring={late ? STATUS.vip.ink : undefined}>
                     <div className="flex items-start justify-between gap-2">
-                      <span className="whitespace-nowrap text-[12px] font-semibold" style={{ color: INK.caption }}>{w.id}</span>
+                      <span className="whitespace-nowrap text-[12px] font-semibold" style={{ color: INK.caption, ...NUM }}>{w.id}</span>
                       <StatusPill status={PRI_TONE[w.priority]} label={priorityLabel(w.priority)} />
                     </div>
-                    <button type="button" onPointerDown={e => e.stopPropagation()} onClick={() => open(w.id)} className="mt-1 block text-left text-[14px] font-semibold leading-5 hover:underline" style={{ color: INK.primary }}>{w.title}</button>
-                    <p className="m-0 mt-0.5 text-[12px]" style={{ color: INK.secondary }}>
-                      {w.location}{w.outOfOrder && isOpen(w) ? " · room out of order" : ""}{w.guestImpact && isOpen(w) ? " · guest affected" : ""}
-                    </p>
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[12px]">
-                      <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">{who ? <><Initials text={initialsOf(who)} size={22} /><span style={{ color: INK.primary }}>{who}</span></> : <span className="font-semibold" style={{ color: STATUS.dirty.ink }}>Nobody yet</span>}</span>
-                      {isOpen(w) && <span className="shrink-0" style={{ color: late ? STATUS.vip.ink : INK.secondary, fontWeight: late ? 600 : 400 }}>{w.status === "On hold" ? "Clock stopped" : `${deadline(w).label} ${fmtWhen(deadline(w).at)}`}</span>}
+                    <div className="space-y-1.5">
+                      <button type="button" onPointerDown={e => e.stopPropagation()} onClick={() => open(w.id)} className="block text-left text-[16px] font-bold leading-snug hover:underline" style={{ color: INK.primary, fontFamily: display }}>{w.title}</button>
+                      <p className="m-0 text-[12px]" style={{ color: INK.secondary }}>
+                        {w.location}{w.outOfOrder && isOpen(w) ? " · room out of order" : ""}{w.guestImpact && isOpen(w) ? " · guest affected" : ""}
+                      </p>
+                      <div className="flex items-center gap-1.5 text-[13px]">
+                        {who ? <><Initials text={initialsOf(who)} size={24} /><span className="font-semibold" style={{ color: INK.primary }}>{who}</span></> : <span className="font-semibold" style={{ color: STATUS.dirty.ink }}>Nobody yet</span>}
+                      </div>
+                      {isOpen(w) && <p className="m-0 text-[12px]" style={{ color: late ? STATUS.vip.ink : INK.secondary, fontWeight: late ? 600 : 400 }}>
+                        {late ? `${isLateToRespond(w) ? "Not accepted in time" : "Overdue"} · ` : ""}{w.status === "On hold" ? "Clock stopped" : `${deadline(w).label} ${fmtWhen(deadline(w).at)}`}
+                      </p>}
                     </div>
-                    {late && <p className="m-0 mt-1.5 text-[12px] font-semibold" style={{ color: STATUS.vip.ink }}>{isLateToRespond(w) ? "Not accepted in time" : "Overdue"}</p>}
-                    <div className="mt-auto"><BoardProgress done={bar.done} total={bar.total} tone={col.id} label={bar.label} /></div>
+                    <BoardProgress done={bar.done} total={bar.total} tone={col.id} label={bar.label} />
                   </BoardCard>
                 );
               })}

@@ -132,41 +132,46 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
                     <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, Ready`} ring={sel ? BRAND_COLOR.solid : undefined}>
                       <label className="flex items-center gap-2" onPointerDown={e => e.stopPropagation()}>
                         <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 accent-[#2D5BFF]" />
-                        <span className="whitespace-nowrap text-[17px] font-bold" style={{ color: INK.primary, fontFamily: display, ...NUM }}>Rm {r.id}</span>
+                        <span className="whitespace-nowrap text-[22px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{r.id}</span>
                       </label>
-                      <div className="mt-1.5 flex flex-wrap gap-1">{vip.has(r.id) && <StatusPill status="vip" />}{r.guestState !== "Vacant" && <StatusPill status={GUEST[r.guestState]} label={r.guestState} />}</div>
-                      {r.note && <p className="m-0 mt-1.5 line-clamp-2 text-[12px]" style={{ color: INK.secondary }} title={r.note}>{r.note}</p>}
-                      <div className="mt-auto"><BoardProgress done={4} total={4} tone="done" label={r.type} /></div>
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap gap-1">{vip.has(r.id) && <StatusPill status="vip" />}{r.guestState !== "Vacant" && <StatusPill status={GUEST[r.guestState]} label={r.guestState} />}</div>
+                        {r.note && <p className="m-0 line-clamp-2 text-[12px]" style={{ color: INK.secondary }} title={r.note}>{r.note}</p>}
+                      </div>
+                      <BoardProgress done={4} total={4} tone="done" label={r.type} />
                     </BoardCard>
                   );
                   return (
                     <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, ${col.label}, ${r.attendant ?? "unassigned"}`} ring={sel ? BRAND_COLOR.solid : r.priority ? STATUS.dirty.ink : undefined}>
                       <div className="flex items-start justify-between gap-2">
-                        <label className="flex items-center gap-2" onPointerDown={e => e.stopPropagation()}>
-                          <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 accent-[#2D5BFF]" />
-                          <span className="text-[17px] font-bold" style={{ color: INK.primary, fontFamily: display, ...NUM }}>Rm {r.id}</span>
+                        <label className="flex items-baseline gap-2" onPointerDown={e => e.stopPropagation()}>
+                          <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 self-center accent-[#2D5BFF]" />
+                          <span className="text-[28px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{r.id}</span>
                         </label>
                         <div className="flex flex-wrap justify-end gap-1">{vip.has(r.id) && <StatusPill status="vip" />}<StatusPill status={GUEST[r.guestState]} label={r.guestState} /></div>
                       </div>
-                      <p className="m-0 mt-0.5 text-[12px]" style={{ color: INK.secondary }}>{r.type} · Floor {r.floor} · since {r.since}</p>
-                      <div className="mt-2 flex items-center gap-2 text-[13px]">
-                        {r.attendant ? <><Initials text={r.attendant.split(" ").map(w => w[0]).join("").slice(0, 2)} size={24} /><span style={{ color: INK.primary }}>{r.attendant}</span></> : <span className="font-semibold" style={{ color: STATUS.dirty.ink }}>Nobody assigned</span>}
-                      </div>
-                      {(r.priority || r.dnd || r.note) && (
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {r.priority && <StatusPill status="dirty" label="Priority" />}
-                          {r.dnd && <StatusPill status="outOfOrder" label="Do not disturb" />}
-                          {r.note && <span className="text-[12px]" style={{ color: INK.secondary }}>{r.note}</span>}
+                      <div className="space-y-2">
+                        <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>{r.type} · Floor {r.floor} · since {r.since}</p>
+                        <div className="flex items-center gap-2 text-[14px]">
+                          {r.attendant ? <><Initials text={r.attendant.split(" ").map(w => w[0]).join("").slice(0, 2)} size={30} /><span className="font-semibold" style={{ color: INK.primary }}>{r.attendant}</span></> : <span className="font-semibold" style={{ color: STATUS.dirty.ink }}>Nobody assigned</span>}
                         </div>
-                      )}
-                      <div className="mt-auto" />
-                      <BoardProgress done={ci + 1} total={4} tone={col.tone} label="Turnover" />
-                      <div className="mt-2.5 flex gap-1.5" onPointerDown={e => e.stopPropagation()}>
-                        {col.next && (
-                          <button onClick={() => move(r.id, TURNOVER[ci + 1])} disabled={r.dnd && ci === 0} title={r.dnd && ci === 0 ? "The guest has asked not to be disturbed" : undefined}
-                            className="h-9 flex-1 rounded-[10px] border text-[13px] font-semibold disabled:opacity-40" style={{ color: INK.primary, borderColor: SURFACE.line }}>{col.next}</button>
+                        {(r.priority || r.dnd || r.note) && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {r.priority && <StatusPill status="dirty" label="Priority" />}
+                            {r.dnd && <StatusPill status="outOfOrder" label="Do not disturb" />}
+                            {r.note && <span className="line-clamp-2 text-[12px]" style={{ color: INK.secondary }} title={r.note}>{r.note}</span>}
+                          </div>
                         )}
-                        <button onClick={() => setFaultRoom(r.id)} aria-label={`Report a fault in room ${r.id}`} title="Report a fault" className="flex h-9 w-9 items-center justify-center rounded-[10px] border" style={{ color: INK.secondary, borderColor: SURFACE.line }}><Wrench size={15} strokeWidth={1.75} /></button>
+                      </div>
+                      <div>
+                        <BoardProgress done={ci + 1} total={4} tone={col.tone} label="Turnover" />
+                        <div className="mt-2.5 flex gap-1.5" onPointerDown={e => e.stopPropagation()}>
+                          {col.next && (
+                            <button onClick={() => move(r.id, TURNOVER[ci + 1])} disabled={r.dnd && ci === 0} title={r.dnd && ci === 0 ? "The guest has asked not to be disturbed" : undefined}
+                              className="h-9 flex-1 rounded-[10px] border text-[13px] font-semibold disabled:opacity-40" style={{ color: INK.primary, borderColor: SURFACE.line }}>{col.next}</button>
+                          )}
+                          <button onClick={() => setFaultRoom(r.id)} aria-label={`Report a fault in room ${r.id}`} title="Report a fault" className="flex h-9 w-9 items-center justify-center rounded-[10px] border" style={{ color: INK.secondary, borderColor: SURFACE.line }}><Wrench size={15} strokeWidth={1.75} /></button>
+                        </div>
                       </div>
                     </BoardCard>
                   );

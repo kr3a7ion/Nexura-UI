@@ -26,9 +26,10 @@ export function BoardColumn({ id, title, tone, count, hint, children, cardMin = 
 }
 
 /** A square white card with rounded corners: the project prefers square cards to stretched rectangles. It grows
- *  taller only if its content needs it. With `drag`, it can be picked up (mouse, touch, or Space and the arrow keys). */
+ *  taller only if its content needs it. Give it three children (who or what, the main facts, then progress and
+ *  actions): they spread top, middle and bottom so the square reads full rather than empty. With `drag`, it can be picked up (mouse, touch, or Space and the arrow keys). */
 export function BoardCard({ id, label, drag = true, children, ring }: { id: string; label: string; drag?: boolean; children: React.ReactNode; ring?: string }) {
-  const cls = "flex aspect-square min-w-0 flex-col rounded-2xl border bg-white p-3 transition-shadow duration-150 hover:shadow-[0_4px_14px_-4px_rgba(17,19,40,0.12)]";
+  const cls = "flex aspect-square min-w-0 flex-col justify-between gap-2 rounded-2xl border bg-white p-3 transition-shadow duration-150 hover:shadow-[0_4px_14px_-4px_rgba(17,19,40,0.12)]";
   const style: React.CSSProperties = { borderColor: ring ?? SURFACE.line, boxShadow: ring ? `0 0 0 1px ${ring}` : undefined };
   return drag ? <DragCard id={id} label={label} className={cls} style={style}>{children}</DragCard> : <article aria-label={label} className={cls} style={style}>{children}</article>;
 }
