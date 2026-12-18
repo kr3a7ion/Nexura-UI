@@ -4,14 +4,18 @@ import { Plus, Download, Search, AlertCircle, Activity, AlertTriangle, CheckCirc
 import type { Toast } from "./constants";
 import { BORDER, TEXT, MUTED, SUBTLE, ERROR, PRIMARY, TEAL_INK, ORANGE_INK, WARNING_INK, display, fmtDate } from "./constants";
 import { StatCard, PageHeader, BtnP, BtnO, EmptyState, Badge } from "./UIKit";
-import { UI, Card, Field, Row, Dialog, controlClass, controlStyle, downloadCsv } from "./ui";
+import { UI, Card, Field, Row, Dialog, controlClass, controlStyle, downloadCsv, DragArea } from "./ui";
 import { ROOMS } from "./mock/property";
 import { asset as assetOf, schedule, sheetFor, recordChecklist, everyLabel, type CheckResult } from "./mock/ppm";
 import {
   workOrders, workOrder, addWorkOrder, updateWorkOrder, moveWorkOrder, canMove, isOpen, isOverdue, isLateToRespond, respondDue, resolveDue, ageOf, fmtWhen, now,
   assignable, assignee, WO_CATEGORIES, PRIORITIES, HOLD_REASONS, priorityLabel, type WorkOrder, type WOPriority, type WOStatus,
-  slaRule, describeRule, recordPurchase, type Move,
+  slaRule, describeRule, recordPurchase, type Move, woBoardDrop, woColumn, woStage, type WOColumn,
 } from "./mock/maintenance";
+import { BoardCard, BoardColumn, BoardProgress } from "./suite/board";
+import { MainButton, PageHead, PlainButton } from "./suite/kit";
+import { Initials, StatusPill } from "./suite/glass";
+import { BRAND_COLOR, INK, STATUS, SURFACE, type Status } from "./tokens";
 import { takenFor, claimFor, item as itemOf, type Line } from "./mock/stores";
 import { MaterialsCard, LinesEditor } from "./StoreScreens";
 import { finishWorkOrder } from "./mock/hotel";
@@ -126,6 +130,7 @@ export function WorkOrders({ add, nav, staffName }: { add: Add; nav?: Nav; staff
   const [showNew, setShowNew] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkTech, setBulkTech] = useState<string | null>(null);
+  const [view, setView] = useState<"Board" | "List">("Board");
 
   const all = workOrders();
   const count = (fl: Filter) => all.filter(w => matches(w, fl)).length;
@@ -155,8 +160,8 @@ export function WorkOrders({ add, nav, staffName }: { add: Add; nav?: Nav; staff
 
   return (
     <div>
-      <PageHeader title="Work Orders" sub="Everything that needs fixing, from report to sign-off."
-        actions={<><BtnO label="Export" icon={Download} onClick={exportList} /><BtnP label="New work order" icon={Plus} onClick={() => setShowNew(true)} /></>} />
+      <PageHead title="Work orders" sub="Everything that needs fixing, from report to sign-off. Drag a job you are given to Being fixed to accept it."
+        actions={<><PlainButton onClick={exportList} className="inline-flex items-center gap-1.5"><Download size={15} strokeWidth={1.75} />Export</PlainButton><MainButton onClick={() => setShowNew(true)} className="inline-flex items-center gap-1.5"><Plus size={16} strokeWidth={2} />New work order</MainButton></>} />
 
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
         <StatCard label="Not started" value={String(all.filter(w => w.status === "Raised" || w.status === "Assigned").length)} sub={`${all.filter(w => w.status === "Raised").length} still need someone`} icon={AlertCircle} accent={PRIMARY} />
@@ -171,7 +176,11 @@ export function WorkOrders({ add, nav, staffName }: { add: Add; nav?: Nav; staff
           <input aria-label="Search work orders" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search ID, place or technician"
             className={controlClass} style={{ ...controlStyle(), paddingLeft: 34 }} />
         </div>
-        <div className="flex gap-2 flex-wrap" role="tablist" aria-label="Show">
+        <div className="flex rounded-full border bg-white p-0.5" role="group" aria-label="View" style={{ borderColor: SURFACE.line }}>
+          {(["Board", "List"] as const).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className="h-8 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-150"
+            style={view === v ? { backgroundImage: BRAND_COLOR.gradient, color: "white" } : { color: INK.secondary }}>{v}</button>)}
+        </div>
+        {view === "List" && <div className="flex gap-2 flex-wrap" role="tablist" aria-label="Show">
           {FILTERS.map(fl => (
             <button key={fl} role="tab" aria-selected={filter === fl} onClick={() => setFilter(fl)}
               className="px-3 text-sm font-medium whitespace-nowrap" style={{ height: 36, borderRadius: 10, border: `1px solid ${filter === fl ? UI.focus : "#CBD5E1"}`,
@@ -179,10 +188,12 @@ export function WorkOrders({ add, nav, staffName }: { add: Add; nav?: Nav; staff
               {fl} <span style={{ color: fl === "Overdue" && count(fl) ? ERROR : SUBTLE }}>{count(fl)}</span>
             </button>
           ))}
-        </div>
-        {selected.length > 0 && <div className="ml-auto"><BtnP label={`Assign ${selected.length} selected`} onClick={() => setBulkTech(assignable()[0])} /></div>}
+        </div>}
+        {view === "List" && selected.length > 0 && <div className="ml-auto"><BtnP label={`Assign ${selected.length} selected`} onClick={() => setBulkTech(assignable()[0])} /></div>}
       </div>
 
+      {view === "Board" ? <WorkBoard orders={all.filter(w => !search || `${w.id} ${w.title} ${w.location} ${assignee(w) ?? ""}`.toLowerCase().includes(search.toLowerCase()))}
+        add={add} staffName={staffName} open={id => nav?.("work-order-detail", id, id)} refresh={() => refresh(n => n + 1)} /> :
       <div className="bg-white overflow-x-auto" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
         <table className="w-full">
           <thead>
@@ -228,7 +239,7 @@ export function WorkOrders({ add, nav, staffName }: { add: Add; nav?: Nav; staff
           </tbody>
         </table>
         {visible.length === 0 && <EmptyState icon={filter === "On hold" ? PauseCircle : Wrench} message={filter === "Overdue" ? "Nothing is overdue." : "No work orders here."} cta="New work order" onCta={() => setShowNew(true)} />}
-      </div>
+      </div>}
 
       {bulkTech !== null && (
         <Dialog title={`Assign ${selected.length} work order${selected.length === 1 ? "" : "s"}`} onClose={() => setBulkTech(null)}
@@ -240,6 +251,67 @@ export function WorkOrders({ add, nav, staffName }: { add: Add; nav?: Nav; staff
       {showNew && <NewWorkOrderDialog reportedBy={staffName} onClose={() => setShowNew(false)}
         onCreated={w => { setShowNew(false); add({ type: "success", title: `Work order ${w.id} created`, body: w.outOfOrder ? `Room ${w.room} is now out of order.` : w.location }); refresh(n => n + 1); }} />}
     </div>
+  );
+}
+
+// ── The work board (design guide Screen 3) ─────────────────────────────────────────────────────────
+// The same jobs as the list, in four columns. Dropping an assigned job on "Being fixed" accepts it for the person
+// dropping it; every other step needs a note, a name or a check, so the drop opens the job with what to do there.
+const WO_COLS: { id: WOColumn; title: string; hint: string }[] = [
+  { id: "todo", title: "To do", hint: "Nothing waiting" }, { id: "doing", title: "Being fixed", hint: "Nobody is on a job" },
+  { id: "check", title: "To sign off", hint: "Nothing to verify" }, { id: "done", title: "Closed", hint: "Nothing closed yet" },
+];
+const PRI_TONE: Record<WOPriority, Status> = { P1: "vip", P2: "dirty", P3: "checkedIn", P4: "outOfOrder" };
+/** Closed jobs shown on the board; the List view has every one. */
+const CLOSED_SHOWN = 6;
+const initialsOf = (name: string) => name.split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+
+function WorkBoard({ orders, add, staffName, open, refresh }: { orders: WorkOrder[]; add: Add; staffName: string; open: (id: string) => void; refresh: () => void }) {
+  const drop = (id: string, col: string) => {
+    const before = workOrder(id) && woColumn(workOrder(id)!);
+    const r = woBoardDrop(id, col as WOColumn, staffName);
+    if (r === null) { if (before !== col) { add({ type: "success", title: `${id} accepted. It is yours now.` }); refresh(); } return; }
+    if (typeof r === "string") { add({ type: "warning", title: r }); return; }
+    add({ type: "info", title: r.open }); open(id);
+  };
+  // Most urgent first: overdue, then priority, then the oldest report.
+  const order = (a: WorkOrder, b: WorkOrder) => Number(isOverdue(b)) - Number(isOverdue(a)) || a.priority.localeCompare(b.priority) || a.reportedAt.getTime() - b.reportedAt.getTime();
+  return (
+    <DragArea onDrop={drop}>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {WO_COLS.map(col => {
+          const all = orders.filter(w => woColumn(w) === col.id);
+          const jobs = col.id === "done" ? [...all].sort((a, b) => (b.completedAt ?? b.reportedAt).getTime() - (a.completedAt ?? a.reportedAt).getTime()).slice(0, CLOSED_SHOWN) : [...all].sort(order);
+          return (
+            <BoardColumn key={col.id} id={col.id} title={col.title} tone={col.id} count={all.length} hint={col.hint}>
+              {jobs.map(w => {
+                const sheet = sheetFor(w), late = isOverdue(w), who = assignee(w);
+                const bar = sheet ? { done: w.checklist?.length ?? 0, total: sheet.items.length, label: "Checklist" } : { ...woStage(w), label: statusLabel(w) };
+                return (
+                  <BoardCard key={w.id} id={w.id} label={`${w.id}, ${w.title}, ${statusLabel(w)}`} drag={col.id !== "done"} ring={late ? STATUS.vip.ink : undefined}>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="whitespace-nowrap text-[12px] font-semibold" style={{ color: INK.caption }}>{w.id}</span>
+                      <StatusPill status={PRI_TONE[w.priority]} label={priorityLabel(w.priority)} />
+                    </div>
+                    <button type="button" onPointerDown={e => e.stopPropagation()} onClick={() => open(w.id)} className="mt-1 block text-left text-[14px] font-semibold leading-5 hover:underline" style={{ color: INK.primary }}>{w.title}</button>
+                    <p className="m-0 mt-0.5 text-[12px]" style={{ color: INK.secondary }}>
+                      {w.location}{w.outOfOrder && isOpen(w) ? " · room out of order" : ""}{w.guestImpact && isOpen(w) ? " · guest affected" : ""}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[12px]">
+                      <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap">{who ? <><Initials text={initialsOf(who)} size={22} /><span style={{ color: INK.primary }}>{who}</span></> : <span className="font-semibold" style={{ color: STATUS.dirty.ink }}>Nobody yet</span>}</span>
+                      {isOpen(w) && <span className="shrink-0" style={{ color: late ? STATUS.vip.ink : INK.secondary, fontWeight: late ? 600 : 400 }}>{w.status === "On hold" ? "Clock stopped" : `${deadline(w).label} ${fmtWhen(deadline(w).at)}`}</span>}
+                    </div>
+                    {late && <p className="m-0 mt-1.5 text-[12px] font-semibold" style={{ color: STATUS.vip.ink }}>{isLateToRespond(w) ? "Not accepted in time" : "Overdue"}</p>}
+                    <BoardProgress done={bar.done} total={bar.total} tone={col.id} label={bar.label} />
+                  </BoardCard>
+                );
+              })}
+              {col.id === "done" && all.length > CLOSED_SHOWN && <p className="m-0 px-1 text-center text-[12px]" style={{ color: INK.secondary }}>{all.length - CLOSED_SHOWN} older closed jobs are in the List view.</p>}
+            </BoardColumn>
+          );
+        })}
+      </div>
+    </DragArea>
   );
 }
 

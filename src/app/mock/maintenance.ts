@@ -384,3 +384,27 @@ export const escalate = () => {
     if (w.priority === "P1" && doubled < t) send("p1Double", holdersOf("Head of department"), `${w.id} P1 at twice its deadline`, "Urgent");
   }
 };
+
+// ── The work board (design guide Screen 3) ────────────────────────────────────────────────────────
+/** Which board column a job sits in: to do, being fixed, to sign off, closed. Cancelled jobs are not on the board. */
+export type WOColumn = "todo" | "doing" | "check" | "done";
+export const woColumn = (w: WorkOrder): WOColumn | null =>
+  w.status === "Raised" || w.status === "Assigned" ? "todo"
+  : w.status === "Accepted" || w.status === "In progress" || w.status === "On hold" ? "doing"
+  : w.status === "Completed" || w.status === "Verified" ? "check"
+  : w.status === "Closed" ? "done" : null;
+/** How far a job has come, for the card's bar: reported is 1 of 7, closed 7 of 7. On hold counts as being fixed. */
+const STAGES: WOStatus[] = ["Raised", "Assigned", "Accepted", "In progress", "Completed", "Verified", "Closed"];
+export const woStage = (w: WorkOrder) => ({ done: STAGES.indexOf(w.status === "On hold" ? "In progress" : w.status) + 1, total: STAGES.length });
+/** A card dropped on a column. Only accepting a job needs nothing more than the drop: the person who drops it takes it.
+ *  Every other step needs a name, a note or a check, so it answers "open" with what to do on the job's page.
+ *  Returns null when moved, { open } to send the person to the job, or why not. */
+export const woBoardDrop = (id: string, to: WOColumn, by: string): null | { open: string } | string => {
+  const w = workOrder(id); if (!w) return "There is no such work order.";
+  const from = woColumn(w);
+  if (from === to) return null;
+  if (to === "doing" && from === "todo") return w.status === "Raised" ? { open: `${w.id} needs a technician or a team first.` } : moveWorkOrder(id, "Accepted", { by });
+  if (to === "check" && from === "doing") return { open: `Say what was done on ${w.id} to complete it.` };
+  if (to === "done" && from === "check") return w.status === "Verified" ? { open: `Close ${w.id} from its page.` } : { open: `${w.id} is verified by a supervisor, with the materials used.` };
+  return { open: `${w.id} cannot jump there. Its page has the next step.` };
+};

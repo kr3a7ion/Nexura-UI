@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { INK, STATUS } from "./tokens";
+import { BOARD, INK, STATUS } from "./tokens";
 
 // PRD B5: every word on a status colour reads at 4.5:1 or better.
 const lum = (hex: string) => {
@@ -19,4 +19,8 @@ describe("status colours are readable", () => {
     });
   }
   test("caption text on white", () => expect(ratio(INK.caption, "#FFFFFF")).toBeGreaterThanOrEqual(4.5));
+});
+
+describe("board columns are readable", () => {
+  for (const [key, t] of Object.entries(BOARD)) test(key, () => expect(ratio(t.ink, t.tint)).toBeGreaterThanOrEqual(4.5));
 });
