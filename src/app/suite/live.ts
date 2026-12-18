@@ -2,13 +2,14 @@
 // signed-in role's main action.
 import type { Role } from "../constants";
 import { ARRIVALS, departures } from "../mock/frontOffice";
-import { ROOMS } from "../mock/property";
-import { staysTonight } from "../mock/rooms";
+import { roomsTonight } from "../mock/rooms";
 import { STATUS } from "../tokens";
 
 /** Occupancy tonight, arrivals still due today, and departures today, as the top bar's glass pills. */
 export const liveCounts = () => {
-  const occupancy = ROOMS.length ? Math.round((staysTonight().length / ROOMS.length) * 100) : 0;
+  // Same figure as the Front Office occupancy card: rooms sold tonight of the rooms that can be sold.
+  const { sold, toSell } = roomsTonight();
+  const occupancy = toSell ? Math.round((sold / toSell) * 100) : 0;
   return [
     { label: "occupancy", value: `${occupancy}%`, bg: STATUS.checkedIn.pill, ink: STATUS.checkedIn.ink },
     { label: ARRIVALS.length === 1 ? "arrival" : "arrivals", value: ARRIVALS.length, bg: STATUS.ready.pill, ink: STATUS.ready.ink },
