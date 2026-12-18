@@ -1,5 +1,6 @@
 // Communications screens (PRD E4, B): the Inbox in three panes (concept A) and Announcements.
 // Threads and alerts share one list; a thread opens as a conversation with a box to write in.
+import { BRAND_COLOR } from "./tokens";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Role, Toast } from "./constants";
 import { TEXT, display } from "./constants";
@@ -16,10 +17,10 @@ import { roleOpens, type DepartmentId } from "./suite/departments";
 
 type Add = (t: Omit<Toast, "id">) => void;
 type Props = { add: Add; staffName: string; role: Role; nav?: (screen: string, label: string, param?: string) => void; param?: string };
-const LINE = "#E1EAE8";
+const LINE = "#E6EAF5";
 const clock = (at: number) => new Date(at).toTimeString().slice(0, 5);
-const Main = (p: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className={`h-10 shrink-0 rounded-[10px] px-4 text-sm font-semibold text-white disabled:opacity-50 ${p.className ?? ""}`} style={{ backgroundColor: NEXURA_DEEP }} />;
-const Plain = (p: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className={`h-10 rounded-[10px] border bg-white px-4 text-sm font-semibold ${p.className ?? ""}`} style={{ borderColor: "#C9D6D4", color: NEXURA_DEEP }} />;
+const Main = (p: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className={`h-10 shrink-0 rounded-[10px] px-4 text-sm font-semibold text-white disabled:opacity-50 ${p.className ?? ""}`} style={{ backgroundImage: BRAND_COLOR.gradient }} />;
+const Plain = (p: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className={`h-10 rounded-[10px] border bg-white px-4 text-sm font-semibold ${p.className ?? ""}`} style={{ borderColor: "#D5DBEC", color: NEXURA_DEEP }} />;
 const useLive = () => { useSyncExternalStore(subscribe, getVersion); useSyncExternalStore(subscribeMessages, messagesVersion); };
 
 type Row = { key: string; kind: "thread" | "alert"; title: string; line: string; at: number; unread: number; notice?: Notice };
@@ -46,22 +47,22 @@ export function InboxScreen({ add, staffName, role, nav, param }: Props) {
   const open = (r: Row) => { setPicked(r.key); if (r.notice) markRead(r.notice.id, staffName); };
 
   return (
-    <div className="flex h-[calc(100vh-200px)] min-h-[520px] overflow-hidden rounded-2xl border bg-[#F6F9F9]" style={{ borderColor: "#D7E3E1" }}>
-      <section aria-label="Inbox list" className={`${sel ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r bg-white md:w-[360px]`} style={{ borderColor: "#D7E3E1" }}>
+    <div className="flex h-[calc(100vh-200px)] min-h-[520px] overflow-hidden rounded-2xl border bg-[#F4F6FC]" style={{ borderColor: "#E6EAF5" }}>
+      <section aria-label="Inbox list" className={`${sel ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r bg-white md:w-[360px]`} style={{ borderColor: "#E6EAF5" }}>
         <div className="px-4 pb-2.5 pt-4">
           <div className="flex items-baseline justify-between"><h1 className="m-0 text-2xl font-extrabold" style={{ fontFamily: display, letterSpacing: "-0.03em", color: TEXT }}>Inbox</h1>
             <span className="text-[13px]" style={{ color: NEXURA_INK }}>{unread ? `${unread} unread` : "All read"}</span></div>
           <div className="mt-3 flex gap-1.5">{(["All", "Messages", "Alerts"] as const).map(x => <button key={x} onClick={() => setShow(x)} aria-pressed={show === x} className="h-8 rounded-lg border px-3 text-[13px] font-semibold"
-            style={show === x ? { backgroundColor: NEXURA_DEEP, borderColor: NEXURA_DEEP, color: "white" } : { borderColor: "#C9D6D4", color: NEXURA_INK }}>{x}</button>)}
+            style={show === x ? { backgroundColor: NEXURA_DEEP, borderColor: NEXURA_DEEP, color: "white" } : { borderColor: "#D5DBEC", color: NEXURA_INK }}>{x}</button>)}
             <Main className="ml-auto !h-8 !px-3 text-[13px]" onClick={() => setComposing(true)} title="New message (N)">New message</Main></div>
           <input ref={search} aria-label="Search the inbox" value={q} onChange={e => setQ(e.target.value)} placeholder="Search  ( / )" className={`${controlClass} mt-3 h-9`} style={controlStyle()} />
         </div>
         <div className="flex-1 overflow-y-auto">
           {!rows.length && <p className="px-5 py-8 text-sm" style={{ color: NEXURA_INK }}>{q ? "Nothing matches. Clear the search." : "Nothing here yet. Messages and alerts for you appear as they arrive."}</p>}
           {rows.map(r => { const on = r.key === sel?.key; return (
-            <button key={r.key} onClick={() => open(r)} aria-current={on ? "true" : undefined} className="flex w-full gap-2.5 px-4 py-3 text-left" style={{ borderTop: "1px solid #EEF3F2", backgroundColor: on ? "#E8F3F2" : undefined, boxShadow: on ? `inset 3px 0 0 ${NEXURA_DEEP}` : undefined }}>
-              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" aria-label={r.unread ? "Unread" : undefined} style={{ backgroundColor: r.unread ? (r.kind === "alert" ? "#E8A23B" : "#1BA39C") : "transparent" }} />
-              <span className="min-w-0 flex-1"><span className="flex justify-between gap-2 text-[13px]"><b className="truncate" style={{ color: TEXT, fontWeight: r.unread ? 700 : 500 }}>{r.title}</b><span className="shrink-0" style={{ color: "#52625F" }}>{clock(r.at)}</span></span>
+            <button key={r.key} onClick={() => open(r)} aria-current={on ? "true" : undefined} className="flex w-full gap-2.5 px-4 py-3 text-left" style={{ borderTop: "1px solid #F1F4FA", backgroundColor: on ? "#EFF4FF" : undefined, boxShadow: on ? `inset 3px 0 0 ${NEXURA_DEEP}` : undefined }}>
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" aria-label={r.unread ? "Unread" : undefined} style={{ backgroundColor: r.unread ? (r.kind === "alert" ? "#E8A23B" : "#2D5BFF") : "transparent" }} />
+              <span className="min-w-0 flex-1"><span className="flex justify-between gap-2 text-[13px]"><b className="truncate" style={{ color: TEXT, fontWeight: r.unread ? 700 : 500 }}>{r.title}</b><span className="shrink-0" style={{ color: "#64748B" }}>{clock(r.at)}</span></span>
                 <span className="mt-0.5 block truncate text-[13px]" style={{ color: NEXURA_INK }}>{r.kind === "alert" ? `Alert. ${r.line}` : r.line}{r.unread > 1 ? ` (${r.unread} new)` : ""}</span></span>
             </button>); })}
         </div>
@@ -82,7 +83,7 @@ function AlertView({ n, nav }: { n: Notice; nav?: Props["nav"] }) {
     <div className="p-8">
       <p className="text-xs font-semibold" style={{ color: NEXURA_INK }}>{n.level} alert, {clock(n.at)}{n.by ? `, from ${n.by}` : ""}</p>
       <h2 className="mt-1 text-2xl font-bold" style={{ fontFamily: display, color: TEXT }}>{n.title}</h2>
-      {n.body && <p className="mt-3 max-w-xl text-[15px] leading-relaxed" style={{ color: "#2C403D" }}>{n.body}</p>}
+      {n.body && <p className="mt-3 max-w-xl text-[15px] leading-relaxed" style={{ color: "#334155" }}>{n.body}</p>}
       {n.link && nav && <Main className="mt-6" onClick={() => nav(n.link!.screen, n.link!.label, n.link!.param)}>Open {n.link.label}</Main>}
     </div>
   );
@@ -111,7 +112,7 @@ function Conversation({ threadId, title, staffName, role, add }: { threadId: str
         {!msgs.length && <p className="text-sm" style={{ color: NEXURA_INK }}>No messages yet. Say what you need below.</p>}
         {msgs.map(m => { const mine = m.by === staffName; return (
           <div key={m.id} className={`flex max-w-[70%] flex-col gap-1 ${mine ? "items-end self-end" : "self-start"}`}>
-            <span className="text-xs" style={{ color: "#52625F" }}>{mine ? "You" : m.by}, {clock(m.at)}</span>
+            <span className="text-xs" style={{ color: "#64748B" }}>{mine ? "You" : m.by}, {clock(m.at)}</span>
             <span className="whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed" style={mine ? { backgroundColor: NEXURA_DEEP, color: "white" } : { backgroundColor: "white", border: `1px solid ${LINE}`, color: TEXT }}>{m.text}</span>
           </div>); })}
         <div ref={end} />
@@ -168,9 +169,9 @@ export function AnnouncementsScreen({ add, staffName, role }: Props) {
       {!list.length && <p className="text-sm" style={{ color: NEXURA_INK }}>No announcements yet.</p>}
       <div className="space-y-3">{list.map(a => { const mine = a.by === staffName || role === "MGT", missing = mine ? notSeenBy(a.id, everyone) : []; return (
         <article key={a.id} className="rounded-2xl border bg-white px-5 py-4" style={{ borderColor: LINE }}>
-          <p className="text-xs" style={{ color: "#52625F" }}>{a.by}, {new Date(a.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}, to {a.to === "everyone" ? "everyone" : a.to.map(id => teamDepartments().find(d => d.id === id)?.name).join(", ")}</p>
+          <p className="text-xs" style={{ color: "#64748B" }}>{a.by}, {new Date(a.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}, to {a.to === "everyone" ? "everyone" : a.to.map(id => teamDepartments().find(d => d.id === id)?.name).join(", ")}</p>
           <h2 className="mt-1 text-lg font-bold" style={{ fontFamily: display, color: TEXT }}>{a.title}</h2>
-          {a.body && <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: "#2C403D" }}>{a.body}</p>}
+          {a.body && <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed" style={{ color: "#334155" }}>{a.body}</p>}
           {mine && <p className="mt-3 text-xs" style={{ color: NEXURA_INK }}>Seen by {seenBy(a.id).length}.{missing.length ? ` Not yet: ${missing.slice(0, 6).join(", ")}${missing.length > 6 ? ` and ${missing.length - 6} more` : ""}.` : " Everyone it was for has seen it."}</p>}
         </article>); })}</div>
       {posting && <PostDialog staffName={staffName} role={role} onClose={() => setPosting(false)} onPost={(title, body, to) => {

@@ -1,6 +1,6 @@
 # Product requirements: Nexura web suite
 
-Version 1, 10 December 2026. It brings together the project plans (`nexura-build-plan.md`, `nexura-phase-3-plan.md`, the phase 1–2 and maintenance plans) and the kickoff interview of 10 December.
+Version 2, 18 December 2026 (section B rewritten around the Electric Acid-Glass design guide). Version 1, 10 December 2026. It brings together the project plans (`nexura-build-plan.md`, `nexura-phase-3-plan.md`, the phase 1–2 and maintenance plans) and the kickoff interview of 10 December.
 
 ## Problem and context
 
@@ -28,7 +28,7 @@ Merged pull requests #1–#68 built a lot already. Every record lives in browser
 Two things are still missing:
 
 1. The other departments still show made-up screens.
-2. The look reads as "a web page with content", not as software staff use all day. A first UI pass (#64–#67) made it look generic, and its motion felt wrong. That pass is paused.
+2. The look reads as "a web page with content", not as software staff use all day. Two earlier passes (#64–#67 and the teal redo of December) did not land. On 18 December Gideon supplied a design guide and a reference image, and section B now follows them.
 
 ## Users and goals
 
@@ -68,36 +68,60 @@ Each requirement ends with how to observe that it works. "Journey" means the Pla
 - **A5.** Every pull request passes `tsc` (with only the known baseline error), `vitest`, the build, its journeys and the sweep with 0 problems before it merges. — Acceptance: the PR body lists all five results.
 - **A6.** A screen a person cannot open is hidden from their links and refused by the router. — Acceptance: a Housekeeping attendant who switches to the Stores screen sees "You can't open this screen".
 
-### B. The look: software, not a web page
+### B. The look: Electric Acid-Glass (light)
 
-The UI is redone **one department at a time**, in the same pass as that department's features. Sign-in and registration come first. Every redo starts from references (how real hotel and operations software lays out the same screen), found on Mobbin and 21st. The layout comes from those references; the colours and fonts stay Nexura's own.
+Rewritten 18 December 2026. Gideon's design guide is now the core of the look:
+`docs/design/electric-acid-glass-guide.md`,
+with the reference image `IMG_327404.jpg` in the project files beside it (images in this repo go through Git LFS, which this build can not reach). It replaces the teal and deep-teal
+direction of 10 December. Where this section and the guide differ, this section
+says why (Nigerian money, readability, real hotel data). Everything else follows the guide.
 
-- **B1. App frame.**
-  - One frame on every staff screen: a fixed sidebar with the department's screens, a top bar (property, business date, search, the bell, the user), and a work area that scrolls on its own while the frame stays put.
-  - No screen uses a landing-page hero or a marketing-style card grid.
-  - Acceptance: at 1440×900 and 1024×768, scrolling any list leaves the sidebar and top bar in place.
-- **B2. Dense work views.**
-  - Lists of records are tables or boards with column headers, sorting, a filter bar and row actions.
-  - Opening a record shows it in a side panel or detail view, without losing the list.
-  - Acceptance: on the redone Front Office and Store House screens, clicking a row opens its detail beside the list, and closing it returns to the same scroll position.
-- **B3. Toolbar and keyboard.**
-  - Each work screen has one toolbar holding the main action and its secondary actions.
-  - Common actions have shortcuts, shown in their tooltips: `/` search, `N` new, `Esc` close.
-  - Acceptance: on a redone screen, pressing `/` puts the cursor in search, and `Esc` closes an open panel.
-- **B4. Motion only answers an action.**
-  - There is no entrance animation on page load.
-  - Panels, dialogs and drag feedback animate in under 200 ms.
-  - Something can be dragged only where a handle shows it, and the drop target highlights.
-  - Everything respects reduced motion.
-  - Acceptance: with `prefers-reduced-motion: reduce`, nothing animates. Without it, no element animates on first load.
-- **B5. Hotel-specific, not generic.**
-  - Each department's home shows its own working picture: the room rack for Front Office, the room board for Housekeeping, the job board for Maintenance, stock by store for Store House, and the floor plan with open tables for the restaurant.
-  - It does not open on a row of generic stat cards.
-  - Acceptance: each redone home's first screenful shows that department's working picture.
-- **B6. One way to build things.**
-  - Every redone screen uses the shared pieces in `ui.tsx`, and the typography rules (Plus Jakarta Sans; 13/14/24 px; sentence case).
-  - The redo of each department is checked against the references it was based on, with screenshots before and after in the PR.
-  - Acceptance: the PR for each department's redo carries the reference links and before/after screenshots at 1440 px.
+The UI is still redone **one department at a time**, but two shared steps come first
+(B1 and B2), so every department after them is built from the same pieces.
+
+- **B1. Tokens before screens.**
+  - Today the app has about 180 different colour codes typed straight into 50 screen files. The guide's colours become named tokens in `src/styles/theme.css` (CSS variables) and one `src/app/tokens.ts`, and screens use the names, never a raw colour code.
+  - Surfaces: sidebar `#111328` (hover `#1E2142`), canvas `#F4F6FC`, cards `#FFFFFF`, subtle `#F8FAFC`, hairline `#E6EAF5`.
+  - Brand: primary action gradient `#2D5BFF → #7C3AED` (135°); logo gradient `#00D2FF → #7C3AED`.
+  - Text: primary `#0F172A`, secondary `#475569`, on-dark `#F8FAFC`. Muted `#94A3B8` is used only for placeholders and hour labels on the chart. Any text a person must read, such as a time or a caption, uses `#64748B`, because `#94A3B8` on white is about 2.6:1 and fails the 4.5:1 reading rule.
+  - Six statuses, each with a soft pill, a text colour and a bar gradient, exactly as the guide's table: Ready (vacant), Checked in, Dirty, VIP, Group, Inspected. An out-of-order room uses a seventh, grey status ("OOS"), which the guide shows in Housekeeping Live but does not colour.
+  - Acceptance: `grep -rE "#[0-9A-Fa-f]{6}" src/app --include=*.tsx` finds no colour codes in a redone screen's file. Changing `--bg-sidebar` in `theme.css` changes the sidebar on every screen.
+- **B2. The app shell.**
+  - Sidebar 240 px (72 px collapsed), dark `#111328`. The active item is a gradient pill. The sidebar keeps Nexura's department list and each department's screens, because Nexura has 13 departments and a role sees only its own. The guide's short list (Dashboard, Front Desk, Calendar...) is how the manager's view looks.
+  - Top bar 68 px, white: search with the `⌘K` / `Ctrl K` badge on the left. On the right: live counters as glass pills (occupancy, arrivals, departures from the records), the bell with a red dot when unread, and the role's main action as the gradient button (`+ New booking` at the front desk, `+ Create task` in Housekeeping, and so on).
+  - Content: 24 px outer padding, 20 px between cards. Cards: 16 px radius, the guide's soft shadow. Buttons and inputs 10 px radius. Pills and chart bars fully round.
+  - Logo: the infinity mark in the logo gradient, as in the image, replacing the N tile (see open question 7).
+  - Acceptance: at 1440×900 and 1280×800 every staff screen shows the dark sidebar, the 68 px top bar and the live counters, and the counters change when a guest checks in.
+  - Keyboard: the search badge is real. `Ctrl K` (`⌘K` on a Mac) and `/` put the cursor in search from any screen, `N` starts the screen's main action, and `Esc` closes an open drawer or dialog. Each shortcut shows in its button's tooltip. Today `useShortcuts` in `ui.tsx` handles `/`, `N` and `Esc`; `Ctrl K` / `⌘K` is added there.
+  - Acceptance: on any screen, pressing `Ctrl K` puts the cursor in the top-bar search, and pressing `Esc` with the check-in drawer open closes it.
+- **B3. Type and numbers.**
+  - Plus Jakarta Sans for headings, navigation, room numbers and KPI figures; Inter for tables, fields, badges and dates. Sizes from the guide: KPI 28/32 800, page title 20/28 700, card header 15/22 600, body and table 13/18, pill 11/14 600, caption 10/12 500.
+  - Every price, room count, percentage and hour uses `tabular-nums`. Money is in naira (₦) and stays whole numbers; the guide's `$` examples are read as ₦.
+  - Icons are Lucide (already installed) at 1.75 stroke, never emoji.
+  - Acceptance: on a redone screen, a column of amounts lines up digit under digit.
+- **B4. The guide's five screens, mapped to Nexura.**
+  1. **Front Office home** = the guide's Screen 1 (the image). Three cards on top: Live occupancy (ring, rooms sold of total), Front desk queue (pending check-ins with faces), Housekeeping live (dirty, in progress, inspected, out of order). Under them the **tape chart**, then **VIP arrivals and alerts** beside the **room status matrix**.
+     - The tape chart shows **nights**, one column per day for 14 days, with today highlighted and the dashed cyan "now" line inside today. The image mixes days and hours on one axis, which a hotel can't read; a booking lasts nights, not hours. Each bar is a real booking from the records, coloured by its status, with the guest's initials and name.
+     - The room matrix shows the hotel's real rooms (36 px tiles, by floor), each tile in its status gradient. Clicking a tile opens that room.
+  2. **Guest profile and folio** = Screen 2: guest list on the left, the selected guest in the gradient card; on the right the stay, the room, the stay progress line (Booked, Arrived, In house, Check-out) and the folio with its actions. Used by Front Office's In-house guests and Guest folios.
+  3. **Housekeeping and Maintenance boards** = Screen 3: drag-and-drop columns tinted 6–8 % from their status (To do, In progress, Inspection, Ready), white cards with the attendant's face and a checklist bar (for example 4/5 of the inspection). Housekeeping's room board and Maintenance's job board both use it.
+  4. **Check-in drawer** = Screen 4: a 440 px drawer from the right over a dimmed page, three steps (Guest, Room and key, Payment). The key step shows the card or PIN that Access and Security will encode (TTLock). It opens from any Check-in button without leaving the page.
+  5. **Ledger, rates and night audit** = Screen 5: tabs with a gradient underline, three KPI cards, then a 52 px-row table with right-aligned amounts. Finance, the Store House ledger and the restaurant's bills use it.
+  - Other departments' homes take these five as their pattern: a board (Screen 3), a master-detail (Screen 2), or a ledger (Screen 5), always with the top KPI cards and the department's own working picture.
+  - Acceptance: the Front Office home at 1440×900 matches the image's layout with the demo hotel's real rooms and guests, and every number on it comes from the records.
+- **B5. Readable on its colours.**
+  - White text sits only on the darker end of a gradient. Where a gradient starts light (Ready `#00C9A7`, Checked in `#06B6D4`, Inspected `#34D399`), the room number or label uses the status's dark text colour, or the tile uses a darker stop, so every label is at least 4.5:1 (3:1 for 18 px bold and up).
+  - Status is never shown by colour alone: each bar and pill also carries its word (Dirty, VIP, Ready...).
+  - Acceptance: an automated contrast check on the redone Front Office home finds no text under 4.5:1 except the placeholder and chart hour labels.
+- **B6. Motion only answers an action.** The guide's glass and glow are still, not moving.
+  - There is no entrance animation on page load. Drawers, dialogs and drag feedback animate in under 200 ms. A card can be dragged only where a handle shows it, and the drop target highlights. Everything respects reduced motion.
+  - Acceptance: with `prefers-reduced-motion: reduce`, nothing animates. Without it, nothing animates on first load.
+- **B7. One way to build things.**
+  - Shared pieces in one place: shell, KPI card, glass pill, status pill, gradient button, tape chart, room tile, board column and card, drawer, tabbed ledger. They live in `src/app/suite/` and replace `kit.tsx`'s teal pieces.
+  - Each department's redo PR carries before and after screenshots at 1440 px and names which of the guide's screens it follows.
+  - Acceptance: a redone screen imports its buttons, cards and pills from the shared pieces, not from local copies.
+
+**Order of the redo:** B1 tokens and B2 shell (one PR, which changes how every screen's frame looks at once), then Front Office (B4.1, B4.2, B4.4), then Housekeeping and Maintenance (B4.3), then Finance (B4.5), then Store House, Restaurant and POS (special attention), Access and Security, and the rest. Sign-in and registration move into the new colours in the B1 and B2 PR.
 
 ### C. Sign-in and registration (first)
 
@@ -196,10 +220,12 @@ Each department is planned in detail when it is next. It is done when:
 1. What does check-in do when the lock system can't be reached: queue the key, or hand out a pre-encoded card? (Decided with the backend.)
 2. Receipt printers: print through the browser, or straight from the server? (Decided with the backend.)
 3. Does C3 also let the owner bring in rooms and staff from a spreadsheet, or only type them in? Assumed type-in only for now.
-4. Which reference apps does Gideon like most? Each department's redo PR shows its references, so he can steer before the next one.
-
+4. Settled on 18 December: the design guide and its image are the reference (section B).
 5. E1 says each sale takes stock off the restaurant, bar or kitchen store. Today only items sold as they are (bottled water, beer) do; cooked dishes take nothing, because recipes are not modelled. The kitchen's ingredients move through store requests and counts. Recipes are a later decision.
 6. Stock lost on a count or an adjustment goes on the books without approval. It should probably follow the write-off rule (A2). This is to be decided with Finance.
+7. The guide uses orange for Dirty and gradients throughout, which the December direction ruled out ("no orange, no gradients"). Section B follows the newer guide. Gideon to confirm.
+8. Logo: the image shows an infinity mark; Gideon approved the white N on a tile in November. Which one stays?
+9. The tape chart runs by nights (one column per day), not the image's mixed hours and days. Gideon to confirm, or ask for an hourly "today" view beside it.
 
 ## Evaluation rubric
 
@@ -210,4 +236,4 @@ Each department is planned in detail when it is next. It is done when:
 | Scope holds together | One web suite; backend and Android clearly outside | A minor overlap with the backend | Backend or Android work inside a requirement |
 | Non-goals are explicit | Every deferred item is listed | Most are listed | A deferred item appears as a requirement |
 | Open questions are honest | Every unsettled choice is listed with who decides | Listed without who decides | An unsettled choice is written as decided |
-| Looks like software | Each redone screen meets B1–B5, with references and screenshots | Meets B1–B3 | Hero sections, generic stat-card rows, or load animations |
+| Follows the design guide | Each redone screen uses the B1 tokens and B2 shell, follows one of the guide's screens (B4), passes B5, with screenshots | Uses the tokens and shell, but a layout strays from the guide | Raw colour codes, the old teal frame, or text under 4.5:1 |

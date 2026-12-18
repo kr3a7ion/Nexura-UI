@@ -20,7 +20,7 @@ const percent = (n: number | null) => (n === null ? "—" : `${n}%`);
 const short = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const long = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 const th = "px-3 py-2 text-left text-xs font-semibold", td = "px-3 py-2 text-[13px]";
-const MUTED_INK = "#52625F";
+const MUTED_INK = "#64748B";
 // Prints only the report: the frame is hidden while the page prints (see the printing-area rule in styles/index.css).
 const printReport = () => { document.body.classList.add("printing-area"); window.print(); document.body.classList.remove("printing-area"); };
 const exported = (add: Props["add"], name: string, text: string, what: string, day = today().date) => { downloadText(`${name}-${dayKey(day)}.csv`, text); add({ type: "success", title: `${what} exported` }); };
@@ -28,10 +28,10 @@ const exported = (add: Props["add"], name: string, text: string, what: string, d
 /** Concept A: rooms sold night by night, closed by the audit, tonight, and on the books. */
 function NightsChart({ back, ahead }: { back: number; ahead: number }) {
   const rows = nights(back, ahead), top = Math.max(1, ...rows.map(r => r.toSell));
-  const style = (k: string): React.CSSProperties => k === "closed" ? { backgroundColor: NEXURA_DEEP } : k === "tonight" ? { backgroundColor: "#1BA39C" } : { backgroundColor: "white", boxShadow: "inset 0 0 0 2px #1BA39C" };
+  const style = (k: string): React.CSSProperties => k === "closed" ? { backgroundColor: NEXURA_DEEP } : k === "tonight" ? { backgroundColor: "#2D5BFF" } : { backgroundColor: "white", boxShadow: "inset 0 0 0 2px #2D5BFF" };
   return (
     <Panel label="Rooms sold by night">
-      <div className="flex h-[230px] items-end gap-[3px] border-b" style={{ borderColor: "#D7E3E1" }} role="img" aria-label={`Rooms sold for ${rows.length} nights; tonight ${rows.find(r => r.kind === "tonight")?.sold ?? 0}`}>
+      <div className="flex h-[230px] items-end gap-[3px] border-b" style={{ borderColor: "#E6EAF5" }} role="img" aria-label={`Rooms sold for ${rows.length} nights; tonight ${rows.find(r => r.kind === "tonight")?.sold ?? 0}`}>
         {rows.map(r => (
           <div key={r.date.toISOString()} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={`${short(r.date)}: ${r.sold} of ${r.toSell} rooms, ${percent(pct(r.sold, r.toSell))}`}>
             {rows.length <= 31 && <span className="text-[10px]" style={{ color: MUTED_INK }}>{percent(pct(r.sold, r.toSell))}</span>}
@@ -135,19 +135,19 @@ export function DailyReport({ add }: Props) {
       <PageHead title={`${long(day)}, ${r.live ? "open" : "closed"}`} sub={r.live ? "Today runs live until the night audit closes it, and month to date includes it. The other columns are closed days." : "A closed day, as the night audit saved it."}
         actions={<>
           <label htmlFor="rp-day" className="text-[13px]" style={{ color: NEXURA_INK }}>Day</label>
-          <select id="rp-day" value={pick} onChange={e => setPick(e.target.value)} className="h-10 rounded-[10px] border bg-white px-3 text-sm" style={{ borderColor: "#C9D6D4", color: TEXT }}>
+          <select id="rp-day" value={pick} onChange={e => setPick(e.target.value)} className="h-10 rounded-[10px] border bg-white px-3 text-sm" style={{ borderColor: "#D5DBEC", color: TEXT }}>
             {days.slice(0, 62).map((d, i) => <option key={dayKey(d)} value={dayKey(d)}>{i === 0 ? `Today, ${short(d)}` : short(d)}</option>)}</select>
           <PlainButton className="h-10" onClick={printReport}>Print</PlainButton>
           <MainButton onClick={() => exported(add, "daily-report", dailyReportCsv(day), "Daily report", day)}>Export to CSV</MainButton></>} />
       <section aria-label="The daily report" data-print-area className="overflow-x-auto rounded-2xl border bg-white" style={{ borderColor: LINE }}>
         <table className="w-full min-w-[760px] border-collapse text-sm">
-          <thead><tr className="text-xs" style={{ backgroundColor: "#EEF4F3", color: "#2C403D" }}>
+          <thead><tr className="text-xs" style={{ backgroundColor: "#EEF4F3", color: "#334155" }}>
             <th className="px-5 py-3 text-left font-semibold">Figure</th>
             {REPORT_COLUMNS.map((c, i) => <th key={c} className="px-4 py-3 text-right font-semibold" style={i === 0 ? { color: NEXURA_DEEP } : undefined}>{i === 0 ? (r.live ? "Today" : short(day)) : c}</th>)}</tr></thead>
           <tbody>{r.rows.map((row, i) => <Fragment key={row.figure}>
             {(i === 0 || r.rows[i - 1].group !== row.group) && <tr style={{ borderTop: `1px solid ${LINE}`, backgroundColor: "#FBFCFC" }}><td colSpan={6} className="px-5 pb-1.5 pt-3 text-[13px] font-bold" style={{ fontFamily: display, color: NEXURA_DEEP }}>{row.group}</td></tr>}
-            <tr style={{ borderTop: "1px solid #EEF3F2", fontWeight: ["Occupancy", "Total revenue"].includes(row.figure) ? 600 : 400 }}>
-              <td className="px-5 py-2" style={{ color: "#2C403D" }}>{row.figure}</td>
+            <tr style={{ borderTop: "1px solid #F1F4FA", fontWeight: ["Occupancy", "Total revenue"].includes(row.figure) ? 600 : 400 }}>
+              <td className="px-5 py-2" style={{ color: "#334155" }}>{row.figure}</td>
               {row.cells.map((v, j) => <td key={j} className="px-4 py-2 text-right" style={j === 0 ? { color: NEXURA_DEEP, fontWeight: 600, backgroundColor: "#F7FBFA" } : j === 4 ? { color: NEXURA_INK } : undefined}>{cell(row, v)}</td>)}
             </tr></Fragment>)}</tbody>
         </table>
@@ -176,7 +176,7 @@ export function RevenueReports({ add }: Props) {
               <tr key={x.date.toISOString()} style={{ borderTop: "1px solid #E6EEEC", color: TEXT }}>
                 <td className={td} style={{ fontWeight: i === 0 ? 700 : 400 }}>{i === 0 ? `Today, ${short(x.date)}` : short(x.date)}</td><td className={`${td} text-right`}>{naira(x.room)}</td>
                 {x.other.map((v, j) => <td key={j} className={`${td} text-right`}>{naira(v)}</td>)}<td className={`${td} text-right font-semibold`}>{naira(x.total)}</td>
-                <td className={`${td} w-[140px]`}><div className="h-2 rounded-full" style={{ width: `${Math.round((x.total / top) * 100)}%`, backgroundColor: i === 0 ? "#1BA39C" : NEXURA_DEEP }} /></td></tr>))}
+                <td className={`${td} w-[140px]`}><div className="h-2 rounded-full" style={{ width: `${Math.round((x.total / top) * 100)}%`, backgroundColor: i === 0 ? "#2D5BFF" : NEXURA_DEEP }} /></td></tr>))}
               <tr style={{ borderTop: `2px solid ${LINE}`, color: TEXT, fontWeight: 700 }}><td className={td}>Total</td><td className={`${td} text-right`}>{naira(sumOf(x => x.room))}</td>
                 {r.cats.map((c, j) => <td key={c} className={`${td} text-right`}>{naira(sumOf(x => x.other[j]))}</td>)}<td className={`${td} text-right`}>{naira(sumOf(x => x.total))}</td><td /></tr>
             </tbody>

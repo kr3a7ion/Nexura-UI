@@ -165,7 +165,7 @@ export function PlannedWork({ add, nav }: { add: Add; nav?: Nav }) {
           <Card key={cl.id} title={cl.name} sub={`${cl.items.length} steps. The technician fills this in on the job; critical steps must be recorded before it can be completed.`}>
             <ol className="space-y-1.5">{cl.items.map((i, n) => (
               <li key={i.id} className="text-sm" style={{ color: TEXT }}>{n + 1}. {i.task}{i.expected ? <span style={{ color: MUTED }}> (expect {i.expected})</span> : null}
-                {i.critical && <span className="ml-2"><Badge label="Critical" colors={{ bg: "#FEE2E2", text: "#991B1B" }} /></span>}{i.reading && <span className="ml-2"><Badge label="Reading" colors={{ bg: "#F0FDFA", text: TEAL_INK }} /></span>}</li>))}</ol>
+                {i.critical && <span className="ml-2"><Badge label="Critical" colors={{ bg: "#FEE2E2", text: "#991B1B" }} /></span>}{i.reading && <span className="ml-2"><Badge label="Reading" colors={{ bg: "#EFF4FF", text: TEAL_INK }} /></span>}</li>))}</ol>
           </Card>
         ))}
       </div>

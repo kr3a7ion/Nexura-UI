@@ -583,7 +583,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   <Row label="VAT 7.5%" value={`₦${vat.toLocaleString()}`} />
                   <Row label="Total" value={`₦${total.toLocaleString()}`} strong />
                 </div>
-                <div className="px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: "#F0FDFA", borderRadius: UI.radius.control }}>
+                <div className="px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: "#EFF4FF", borderRadius: UI.radius.control }}>
                   <span className="text-sm" style={{ color: TEAL_INK }}>Deposit due now</span>
                   <span className="text-sm font-semibold" style={{ color: TEAL_INK }}>₦{selData.deposit.toLocaleString()}</span>
                 </div>

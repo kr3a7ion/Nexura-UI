@@ -1,5 +1,6 @@
 // HR screens on the data (PRD E3, B): Attendance as today's shift timeline (concept B) and Staff as a list with the
 // record beside it, where HR edits a person, changes their sign-in role or marks them as left.
+import { BRAND_COLOR } from "./tokens";
 import { useMemo, useRef, useState } from "react";
 import type { Role, Toast } from "./constants";
 import { TEXT, display } from "./constants";
@@ -16,14 +17,14 @@ import { StatePill } from "./suite/home/hrHome";
 
 type Add = (t: Omit<Toast, "id">) => void;
 type Props = { add: Add; staffName: string; role: Role };
-const LINE = "#E1EAE8";
+const LINE = "#E6EAF5";
 const time = (d?: Date) => d ? d.toTimeString().slice(0, 5) : "";
 const Head = ({ title, sub, actions }: { title: string; sub: string; actions?: React.ReactNode }) => <div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div>
   <h1 className="m-0 text-[30px] font-extrabold leading-tight" style={{ fontFamily: display, letterSpacing: "-0.03em", color: TEXT }}>{title}</h1><p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{sub}</p></div>{actions}</div>;
-const Main = (p: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className={`h-10 rounded-[10px] px-4 text-sm font-semibold text-white disabled:opacity-50 ${p.className ?? ""}`} style={{ backgroundColor: NEXURA_DEEP }} />;
+const Main = (p: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className={`h-10 rounded-[10px] px-4 text-sm font-semibold text-white disabled:opacity-50 ${p.className ?? ""}`} style={{ backgroundImage: BRAND_COLOR.gradient }} />;
 const Plain = (p: React.ButtonHTMLAttributes<HTMLButtonElement> & { danger?: boolean }) => { const { danger, ...rest } = p;
-  return <button {...rest} className={`h-10 rounded-[10px] border bg-white px-4 text-sm font-semibold ${p.className ?? ""}`} style={{ borderColor: "#C9D6D4", color: danger ? "#9B1C1C" : NEXURA_DEEP }} />; };
-const Pair = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="flex justify-between gap-3 py-2 text-sm" style={{ borderTop: "1px solid #EEF3F2" }}><span style={{ color: NEXURA_INK }}>{k}</span><span className="text-right" style={{ color: TEXT }}>{v || "—"}</span></div>;
+  return <button {...rest} className={`h-10 rounded-[10px] border bg-white px-4 text-sm font-semibold ${p.className ?? ""}`} style={{ borderColor: "#D5DBEC", color: danger ? "#9B1C1C" : NEXURA_DEEP }} />; };
+const Pair = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="flex justify-between gap-3 py-2 text-sm" style={{ borderTop: "1px solid #F1F4FA" }}><span style={{ color: NEXURA_INK }}>{k}</span><span className="text-right" style={{ color: TEXT }}>{v || "—"}</span></div>;
 /** Today's date with the current time of day: when someone is clocked in or out. */
 const nowToday = () => { const n = now(), d = businessDay(); d.setHours(n.getHours(), n.getMinutes(), 0, 0); return d; };
 
@@ -55,18 +56,18 @@ export function AttendanceTimeline({ add, staffName, role }: Props) {
       <div className="flex overflow-hidden rounded-2xl border bg-white" style={{ borderColor: LINE }}>
         <div className="min-w-0 flex-1 overflow-x-auto">
           <div className="relative min-w-[760px] px-5 pb-4 pt-3">
-            <div className="mb-1.5 flex pl-[210px] text-[11px]" style={{ color: "#52625F" }}>
+            <div className="mb-1.5 flex pl-[210px] text-[11px]" style={{ color: "#64748B" }}>
               {Array.from({ length: 9 }, (_, i) => <span key={i} className="flex-1">{String(6 + i * 2).padStart(2, "0")}:00</span>)}
             </div>
-            <div aria-hidden="true" className="pointer-events-none absolute bottom-4 top-9 w-0.5" style={{ backgroundColor: "#1BA39C", left: `calc(20px + 210px + (100% - 250px) * ${(Math.min(Math.max(nowMin, FROM), TO) - FROM) / (TO - FROM)})` }} />
+            <div aria-hidden="true" className="pointer-events-none absolute bottom-4 top-9 w-0.5" style={{ backgroundColor: "#2D5BFF", left: `calc(20px + 210px + (100% - 250px) * ${(Math.min(Math.max(nowMin, FROM), TO) - FROM) / (TO - FROM)})` }} />
             {rows.map((r, i) => {
               const s = shiftTimes(staffRecord(r.name)), end = s ? (s.end <= s.start ? TO : s.end) : 0;
               const start = r.inAt ? minsOf(r.inAt) : s?.start ?? 0, stop = r.outAt ? minsOf(r.outAt) : Math.min(nowMin, end || TO);
               const on = picked === r.name;
               return (
                 <button key={r.name} onClick={() => setPicked(on ? undefined : r.name)} aria-pressed={on} aria-label={`${r.name}, ${r.dept}, ${r.state}`}
-                  className="flex h-10 w-full items-center text-left" style={{ borderTop: i ? "1px solid #EEF3F2" : undefined, backgroundColor: on ? "#F2F8F7" : undefined, boxShadow: on ? `inset 3px 0 0 ${NEXURA_DEEP}` : undefined }}>
-                  <span className="flex w-[210px] shrink-0 flex-col pl-2 leading-tight"><span className="truncate text-[13px] font-semibold" style={{ color: TEXT }}>{r.name}</span><span className="text-[11px]" style={{ color: "#52625F" }}>{r.dept}</span></span>
+                  className="flex h-10 w-full items-center text-left" style={{ borderTop: i ? "1px solid #F1F4FA" : undefined, backgroundColor: on ? "#F2F8F7" : undefined, boxShadow: on ? `inset 3px 0 0 ${NEXURA_DEEP}` : undefined }}>
+                  <span className="flex w-[210px] shrink-0 flex-col pl-2 leading-tight"><span className="truncate text-[13px] font-semibold" style={{ color: TEXT }}>{r.name}</span><span className="text-[11px]" style={{ color: "#64748B" }}>{r.dept}</span></span>
                   <span className="relative h-3.5 flex-1">
                     {s && r.state !== "On leave" && <span className="absolute top-0 h-3.5 rounded" style={{ left: pct(s.start), width: `calc(${pct(end)} - ${pct(s.start)})`, ...(r.state === "Absent" ? { backgroundColor: "white", boxShadow: "inset 0 0 0 1.5px #C0392B" } : { backgroundColor: "#CFE3E0" }) }} />}
                     {r.inAt && <span className="absolute top-0 h-3.5 rounded" style={{ left: pct(start), width: `calc(${pct(Math.max(stop, start))} - ${pct(start)})`, backgroundColor: r.state === "Late" ? "#E8A23B" : NEXURA_DEEP }} />}

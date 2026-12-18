@@ -31,7 +31,7 @@ type Add = (t: Omit<Toast, "id">) => void;
 type Nav = (s: string, label: string, param?: string) => void;
 
 export const WO_STATUS_C: Record<WOStatus | "Overdue", { bg: string; text: string }> = {
-  Raised: { bg: "#EEF2FF", text: "#4338CA" }, Assigned: { bg: "#F0FDFA", text: TEAL_INK }, Accepted: { bg: "#F0FDFA", text: TEAL_INK },
+  Raised: { bg: "#EEF2FF", text: "#4338CA" }, Assigned: { bg: "#EFF4FF", text: TEAL_INK }, Accepted: { bg: "#EFF4FF", text: TEAL_INK },
   "In progress": { bg: "#FEF3C7", text: "#92400E" }, "On hold": { bg: "#F5F3FF", text: "#5B21B6" },
   Completed: { bg: "#E0F2FE", text: "#075985" }, Verified: { bg: "#ECFDF5", text: "#047857" },
   Closed: { bg: "#DCFCE7", text: "#166534" }, Cancelled: { bg: "#F1F5F9", text: "#475569" }, Overdue: { bg: "#FEE2E2", text: "#991B1B" },

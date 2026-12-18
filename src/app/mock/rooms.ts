@@ -10,7 +10,7 @@ import { ROOMS } from "./property";
 export const ROOM_STATES = ["Occupied", "Arriving today", "Out of order", "Being cleaned", "Ready"] as const;
 export type RoomState = typeof ROOM_STATES[number];
 export const ROOM_STATE_COLOR: Record<RoomState, string> = {
-  Occupied: "#0F766E", "Arriving today": "#0369A1", "Out of order": "#DC2626", "Being cleaned": "#B45309", Ready: "#16A34A",
+  Occupied: "#1D4ED8", "Arriving today": "#0369A1", "Out of order": "#DC2626", "Being cleaned": "#B45309", Ready: "#16A34A",
 };
 
 export const roomState = (id: string): RoomState => {

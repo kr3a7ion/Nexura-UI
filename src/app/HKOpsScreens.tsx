@@ -81,7 +81,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
               <div key={r.id} className="px-5 py-3 flex items-center gap-4">
                 <span className="text-base font-semibold w-12" style={{ color: TEXT }}>{r.id}</span>
                 <div className="flex-1 min-w-0"><div className="text-sm" style={{ color: TEXT }}>{r.type} · cleaned by {r.attendant ?? "unassigned"} at {r.since}</div>{r.note && <div className="text-sm" style={{ color: MUTED }}>{r.note}</div>}</div>
-                {r.guestState === "Arrival" && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: "#F0FDFA", color: TEAL_INK }}>Guest arriving</span>}
+                {r.guestState === "Arrival" && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: "#EFF4FF", color: TEAL_INK }}>Guest arriving</span>}
                 <button onClick={() => open(r.id)} className="text-sm h-9 px-4 rounded-lg font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Inspect</button>
               </div>
             ))}

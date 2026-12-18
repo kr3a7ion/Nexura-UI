@@ -67,7 +67,7 @@ type Props = {
   param?: string;
 };
 
-const INK = "#52625F";
+const INK = "#64748B";
 const th = "px-3 py-2 text-left text-xs font-semibold",
   td = "px-3 py-2 text-[13px]";
 const clock = (d: Date) =>
@@ -79,7 +79,7 @@ const fileDay = () => dayKey(now());
 const LEVEL_PILL: Record<string, React.CSSProperties> = {
   Urgent: { backgroundColor: "#9B1C1C", color: "white" },
   High: { backgroundColor: "#FFF4E0", color: "#8A4B00" },
-  Normal: { backgroundColor: "#E8F3F2", color: NEXURA_DEEP },
+  Normal: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP },
   Low: { backgroundColor: "#F1F4F4", color: INK },
 };
 const LevelPill = ({ level }: { level: string }) => (
@@ -95,7 +95,7 @@ const TONE: Record<
   Tone,
   { line: string; ink: string; dot: string; word: string }
 > = {
-  ok: { line: LINE, ink: NEXURA_DEEP, dot: "#1BA39C", word: "All well" },
+  ok: { line: LINE, ink: NEXURA_DEEP, dot: "#2D5BFF", word: "All well" },
   warn: {
     line: "#F2C98A",
     ink: "#8A4B00",
@@ -106,7 +106,7 @@ const TONE: Record<
 };
 
 const DEVICE_PILL: Record<DeviceState, React.CSSProperties> = {
-  Seen: { backgroundColor: "#E8F3F2", color: NEXURA_DEEP },
+  Seen: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP },
   "Old version": { backgroundColor: "#FFF4E0", color: "#8A4B00" },
   "Not seen": { backgroundColor: "#FDECEC", color: "#9B1C1C" },
   "To collect": { backgroundColor: "#FFF4E0", color: "#8A4B00" },
@@ -206,7 +206,7 @@ export function ITHome({ add, staffName, role, nav }: Props) {
                 key={i.key}
                 className="animate-in fade-in slide-in-from-bottom-1 fill-mode-both duration-300"
                 style={{
-                  borderTop: n ? "1px solid #EEF3F2" : undefined,
+                  borderTop: n ? "1px solid #F1F4FA" : undefined,
                   animationDelay: `${Math.min(n, 8) * 40}ms`,
                 }}
                 twin={false}
@@ -347,7 +347,7 @@ function LayerRow({
       </dl>
       <p
         className="m-0 min-w-0 text-[13px] leading-relaxed lg:col-span-2 lg:col-start-2 lg:row-start-2 min-[1400px]:col-span-1 min-[1400px]:col-start-3 min-[1400px]:row-start-1"
-        style={{ color: "#2C403D" }}
+        style={{ color: "#334155" }}
       >
         {l.note}
       </p>
@@ -508,9 +508,9 @@ export function ITLocks({ add, role, nav, param }: Props) {
             boxShadow: "inset 0 0 0 1px #F2C98A",
           }
         : {
-            backgroundColor: "#E8F3F2",
+            backgroundColor: "#EFF4FF",
             color: NEXURA_DEEP,
-            boxShadow: "inset 0 0 0 1px #C9D6D4",
+            boxShadow: "inset 0 0 0 1px #D5DBEC",
           };
   // A battery reading is a whole number from 0 to 100.
   const batteryOk = test.battery !== "" && Number(test.battery) <= 100;
@@ -727,7 +727,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
                     <li
                       key={e.id}
                       className="flex justify-between gap-3 border-t py-1.5 text-[13px]"
-                      style={{ borderColor: "#EEF3F2", color: TEXT }}
+                      style={{ borderColor: "#F1F4FA", color: TEXT }}
                     >
                       <span className="min-w-0">
                         {e.kind}
@@ -767,7 +767,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
                   <li
                     key={d.id}
                     className="flex items-center justify-between gap-3 border-t py-2"
-                    style={{ borderColor: "#EEF3F2" }}
+                    style={{ borderColor: "#F1F4FA" }}
                   >
                     <span className="min-w-0">
                       <b

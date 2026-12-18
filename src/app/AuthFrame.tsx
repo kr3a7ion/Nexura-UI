@@ -7,8 +7,8 @@ import { BRAND } from "./brand/Brand";
 import type { LoginKind } from "./mock/staffLogin";
 
 const VERSION = "0.0.1";
-export const NEXURA_DEEP = "#0B3B38";
-export const NEXURA_INK = "#3E5653";
+export const NEXURA_DEEP = "#111328";
+export const NEXURA_INK = "#475569";
 
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine);
@@ -23,10 +23,12 @@ function useOnline() {
 /** "Good morning", "Good afternoon" or "Good evening", by the terminal's clock. */
 export const greeting = (d = new Date()) => d.getHours() < 12 ? "Good morning" : d.getHours() < 17 ? "Good afternoon" : "Good evening";
 
+/** The Nexura mark: an infinity loop in the logo gradient (design guide, PRD B2). */
 export function Mark({ size = 28 }: { size?: number }) {
-  return <svg role="img" aria-label="Nexura" viewBox="0 0 64 64" width={size} height={size}>
-    <rect width="64" height="64" rx="17" fill={NEXURA_DEEP} />
-    <path d="M21 45V19l22 26V19" fill="none" stroke="white" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+  const id = `nx-mark-${size}`;
+  return <svg role="img" aria-label="Nexura" viewBox="0 0 64 40" width={size * 1.4} height={size * 0.875}>
+    <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#00D2FF" /><stop offset="1" stopColor="#7C3AED" /></linearGradient></defs>
+    <path d="M32 20c-5-7-9.5-11-15-11a11 11 0 0 0 0 22c5.5 0 10-4 15-11s9.5-11 15-11a11 11 0 0 1 0 22c-5.5 0-10-4-15-11Z" fill="none" stroke={`url(#${id})`} strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
   </svg>;
 }
 
@@ -39,7 +41,7 @@ export function AuthChrome({ kind, label, children, status }: { kind: LoginKind;
       {/* Each echo steps up and to the right of the one in front of it. */}
       {[{ step: 2, opacity: 0.05 }, { step: 1, opacity: 0.1 }, { step: 0, opacity: 1 }].map(({ step, opacity }) => (
         <p key={step} aria-hidden="true" className="pointer-events-none absolute -left-3 m-0 select-none whitespace-nowrap font-extrabold leading-none"
-          style={{ fontFamily: display, fontSize: "clamp(96px, 26vw, 360px)", letterSpacing: "-0.06em", color: TEAL, opacity, bottom: `${step * 0.3 - 0.24}em`, transform: `translateX(${step * 0.14}em)` }}>{BRAND.name}</p>
+          style={{ fontFamily: display, fontSize: "clamp(96px, 26vw, 360px)", letterSpacing: "-0.06em", ...(step === 0 ? { backgroundImage: "linear-gradient(90deg, #00D2FF 0%, #2D5BFF 45%, #7C3AED 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" } : { color: "#2D5BFF" }), opacity, bottom: `${step * 0.3 - 0.24}em`, transform: `translateX(${step * 0.14}em)` }}>{BRAND.name}</p>
       ))}
       <header className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 px-6 py-6 sm:px-14 sm:py-8">
         <span className="flex items-center gap-2.5 text-sm" style={{ color: NEXURA_INK }}><Mark />{label ?? (kind === "staff" ? BRAND.product : "Owner sign-in")}</span>

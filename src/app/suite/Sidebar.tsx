@@ -1,14 +1,15 @@
-// The suite's sidebar (design concept B): white, every department listed, the open one shows its screens,
-// and "Nexura" set large at the foot, cropped by the edge, as on sign-in.
+// The suite's sidebar (design guide, PRD B2): a dark rail that anchors the light canvas. Every department the role
+// may open is listed; the open one shows its screens. The active item is a gradient pill.
 import { CaretLeft, CaretRight, SignOut, SquaresFour } from "@phosphor-icons/react";
-import { PROPERTY_PROFILE, TEAL, TEXT, display, type Role } from "../constants";
-import { Mark, NEXURA_DEEP, NEXURA_INK } from "../AuthFrame";
+import { PROPERTY_PROFILE, display, type Role } from "../constants";
+import { Mark } from "../AuthFrame";
+import { BRAND_COLOR, INK, SURFACE } from "../tokens";
 import { BRAND } from "../brand/Brand";
 import { businessDay } from "../mock/day";
 import type { Department } from "./departments";
 
-const LINE = "#D7E3E1";
-const ACTIVE_BG = "#E8F3F2";
+const LINE = "rgba(255, 255, 255, 0.08)";
+const SOFT = INK.onDarkSoft;
 
 type Props = {
   collapsed: boolean;
@@ -29,22 +30,24 @@ type Props = {
 };
 
 export function Sidebar({ collapsed, onCollapse, screen, departments, current, opens, onHome, onOpenDepartment, onOpenScreen, staffName, initials, role, roleLabels, onSwitchRole, onLogout }: Props) {
-  const row = (active: boolean) => ({ backgroundColor: active ? ACTIVE_BG : "transparent", color: active ? NEXURA_DEEP : NEXURA_INK, fontWeight: active ? 700 : 500 });
+  const row = (active: boolean) => active
+    ? { backgroundImage: BRAND_COLOR.gradient, boxShadow: BRAND_COLOR.shadow, color: "#FFFFFF", fontWeight: 600 }
+    : { color: SOFT, fontWeight: 500 };
   const day = businessDay().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   return (
-    <aside className="relative z-20 flex h-full flex-shrink-0 flex-col overflow-hidden bg-white transition-[width] duration-200" style={{ width: collapsed ? 68 : 280, borderRight: `1px solid ${LINE}` }}>
-      <div className="flex h-16 flex-shrink-0 items-center gap-3 px-[18px]">
+    <aside className="relative z-20 flex h-full flex-shrink-0 flex-col overflow-hidden transition-[width] duration-200 motion-reduce:transition-none" style={{ width: collapsed ? 72 : 240, backgroundColor: SURFACE.sidebar, fontFamily: display }}>
+      <div className="flex h-[68px] flex-shrink-0 items-center gap-2.5 px-[18px]">
         <Mark size={32} />
         {!collapsed && <div className="min-w-0 flex-1 leading-tight">
-          <div className="truncate text-[15px] font-bold" style={{ fontFamily: display, color: TEXT }}>{PROPERTY_PROFILE.name}</div>
-          <div className="truncate text-xs" style={{ color: NEXURA_INK }}>Business day {day}</div>
+          <div className="truncate text-[15px] font-bold" style={{ color: INK.onDark }}>{PROPERTY_PROFILE.name}</div>
+          <div className="truncate text-xs" style={{ color: SOFT, fontFamily: "Inter, sans-serif" }}>Business day {day}</div>
         </div>}
-        {!collapsed && <button aria-label="Collapse the sidebar" onClick={() => onCollapse(true)} className="flex h-8 w-8 flex-none items-center justify-center rounded-lg hover:bg-[#E8F3F2]" style={{ color: NEXURA_INK }}><CaretLeft size={14} weight="bold" /></button>}
+        {!collapsed && <button aria-label="Collapse the sidebar" onClick={() => onCollapse(true)} className="flex h-8 w-8 flex-none items-center justify-center rounded-lg hover:bg-[#1E2142]" style={{ color: SOFT }}><CaretLeft size={14} weight="bold" /></button>}
       </div>
 
-      <nav aria-label="Departments" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4" style={{ scrollbarWidth: "none" }}>
-        {collapsed && <button aria-label="Expand the sidebar" onClick={() => onCollapse(false)} className="mb-1 flex h-10 w-full items-center justify-center rounded-[10px] hover:bg-[#E8F3F2]" style={{ color: NEXURA_INK }}><CaretRight size={14} weight="bold" /></button>}
-        <button onClick={onHome} title={collapsed ? "Suite home" : undefined} className="flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm" style={row(screen === "suite-home")}>
+      <nav aria-label="Departments" className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 pt-2" style={{ scrollbarWidth: "none" }}>
+        {collapsed && <button aria-label="Expand the sidebar" onClick={() => onCollapse(false)} className="mb-1 flex h-10 w-full items-center justify-center rounded-[10px] hover:bg-[#1E2142]" style={{ color: SOFT }}><CaretRight size={14} weight="bold" /></button>}
+        <button onClick={onHome} title={collapsed ? "Suite home" : undefined} className="flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm hover:bg-[#1E2142]" style={row(screen === "suite-home")}>
           <SquaresFour size={18} className="flex-none" />{!collapsed && "Suite home"}
         </button>
         <div className="mt-1 space-y-px">
@@ -53,9 +56,9 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
             return (
               <div key={department.id}>
                 <button onClick={() => onOpenDepartment(department)} title={collapsed ? department.name : undefined} aria-current={open && screen === department.home ? "page" : undefined}
-                  className="flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm hover:bg-[#F2F7F6]" style={row(open && screen === department.home)}>
-                  <department.icon size={18} className="flex-none" style={{ color: open ? NEXURA_DEEP : NEXURA_INK }} />
-                  {!collapsed && <span className="truncate" style={{ fontWeight: open ? 700 : 500, color: open ? NEXURA_DEEP : NEXURA_INK }}>{department.name}</span>}
+                  className="flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm hover:bg-[#1E2142]" style={row(open && screen === department.home)}>
+                  <department.icon size={18} className="flex-none" style={{ color: open ? "#FFFFFF" : SOFT }} />
+                  {!collapsed && <span className="truncate" style={{ fontWeight: open ? 600 : 500, color: open ? "#FFFFFF" : SOFT }}>{department.name}</span>}
                 </button>
                 {open && !collapsed && (
                   <div role="group" aria-label={`${department.name} screens`} className="mb-2 ml-[22px] mt-0.5 border-l-2" style={{ borderColor: LINE }}>
@@ -64,12 +67,12 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
                       if (!items.length) return null;
                       return (
                         <div key={group.label} className="pt-1.5">
-                          {department.screens.length > 1 && <div className="px-3.5 pb-0.5 pt-1 text-xs font-medium" style={{ color: "#6B7F7C" }}>{group.label}</div>}
+                          {department.screens.length > 1 && <div className="px-3.5 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.04em]" style={{ color: "#8C92B5", fontFamily: "Inter, sans-serif" }}>{group.label}</div>}
                           {items.map(item => {
                             const active = screen === item.screen;
                             return <button key={`${group.label}-${item.screen}`} onClick={() => onOpenScreen(item.screen, item.label)} aria-current={active ? "page" : undefined}
-                              className="-ml-0.5 block w-full truncate rounded-r-lg border-l-2 px-3.5 py-[7px] text-left text-[13px]"
-                              style={{ borderColor: active ? NEXURA_DEEP : "transparent", backgroundColor: active ? ACTIVE_BG : "transparent", color: active ? NEXURA_DEEP : NEXURA_INK, fontWeight: active ? 600 : 400 }}>{item.label}</button>;
+                              className="-ml-0.5 block w-full truncate rounded-r-lg border-l-2 px-3.5 py-[7px] text-left text-[13px] hover:bg-[#1E2142]"
+                              style={{ borderColor: active ? "#7C9BFF" : "transparent", backgroundColor: active ? SURFACE.sidebarHover : "transparent", color: active ? "#FFFFFF" : SOFT, fontWeight: active ? 600 : 400, fontFamily: "Inter, sans-serif" }}>{item.label}</button>;
                           })}
                         </div>
                       );
@@ -82,26 +85,21 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
         </div>
       </nav>
 
-      <div className="relative z-10 flex-shrink-0 border-t bg-white px-3 py-3" style={{ borderColor: LINE }}>
+      <div className="relative z-10 flex-shrink-0 border-t px-3 py-3" style={{ borderColor: LINE }}>
         {collapsed
-          ? <button onClick={onLogout} title="Sign out" aria-label="Sign out" className="flex h-10 w-full items-center justify-center rounded-[10px] hover:bg-[#E8F3F2]" style={{ color: NEXURA_INK }}><SignOut size={16} /></button>
+          ? <button onClick={onLogout} title="Sign out" aria-label="Sign out" className="flex h-10 w-full items-center justify-center rounded-[10px] hover:bg-[#1E2142]" style={{ color: SOFT }}><SignOut size={16} /></button>
           : <>
             <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: NEXURA_DEEP }}>{initials}</span>
-              <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-[13px] font-semibold" style={{ color: TEXT }}>{staffName}</span><span className="block truncate text-xs" style={{ color: NEXURA_INK }}>{roleLabels[role]}</span></span>
-              <button onClick={onLogout} title="Sign out" aria-label="Sign out" className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-[#E8F3F2]" style={{ color: NEXURA_INK }}><SignOut size={15} /></button>
+              <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}>{initials}</span>
+              <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-[13px] font-semibold" style={{ color: INK.onDark }}>{staffName}</span><span className="block truncate text-xs" style={{ color: SOFT, fontFamily: "Inter, sans-serif" }}>{roleLabels[role]}</span></span>
+              <button onClick={onLogout} title="Sign out" aria-label="Sign out" className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-[#1E2142]" style={{ color: SOFT }}><SignOut size={15} /></button>
             </div>
-            <select aria-label="Switch role (demo)" value={role} onChange={event => onSwitchRole(event.target.value as Role)} className="mt-2 w-full cursor-pointer rounded-lg border px-2 py-1.5 text-xs outline-none" style={{ borderColor: LINE, color: NEXURA_INK }}>
+            <select aria-label="Switch role (demo)" value={role} onChange={event => onSwitchRole(event.target.value as Role)} className="mt-2 w-full cursor-pointer rounded-lg border px-2 py-1.5 text-xs outline-none" style={{ borderColor: "rgba(255, 255, 255, 0.14)", color: INK.onDark, backgroundColor: SURFACE.sidebarHover, fontFamily: "Inter, sans-serif" }}>
               {(Object.keys(roleLabels) as Role[]).map(item => <option key={item} value={item}>Demo role: {roleLabels[item]}</option>)}
             </select>
           </>}
       </div>
 
-      {/* The name. Decorative: the mark at the top carries "Nexura" for screen readers. */}
-      {!collapsed && <div aria-hidden="true" className="relative h-[92px] flex-shrink-0 overflow-hidden">
-        <p className="pointer-events-none absolute -left-2 m-0 select-none whitespace-nowrap font-extrabold leading-none"
-          style={{ fontFamily: display, fontSize: 132, letterSpacing: "-0.06em", color: TEAL, bottom: "-0.24em" }}>{BRAND.name}</p>
-      </div>}
     </aside>
   );
 }

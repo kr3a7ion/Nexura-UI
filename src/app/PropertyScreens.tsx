@@ -1776,19 +1776,19 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
 
       {/* ── Room available alert ─────────────────────────────────────────── */}
       {roomAvailType && matches.length > 0 && (
-        <div className="flex items-start gap-3 px-5 py-4 rounded-2xl mb-5" style={{ backgroundColor:"#CCFBF1", border:"1.5px solid #5EEAD4" }}>
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor:"#14B8A630" }}>
-            <CheckCircle2 size={18} style={{ color:"#0F766E" }} />
+        <div className="flex items-start gap-3 px-5 py-4 rounded-2xl mb-5" style={{ backgroundColor:"#DBE4FF", border:"1.5px solid #5EEAD4" }}>
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor:"#3B82F630" }}>
+            <CheckCircle2 size={18} style={{ color:"#1D4ED8" }} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-bold text-sm" style={{ color:"#0F766E" }}>
+            <p className="font-bold text-sm" style={{ color:"#1D4ED8" }}>
               {roomAvailType} room just freed up — {matches.length} guest{matches.length !== 1 ? "s" : ""} match
             </p>
-            <p className="text-xs mt-0.5" style={{ color:"#0F766E", opacity:0.8 }}>
+            <p className="text-xs mt-0.5" style={{ color:"#1D4ED8", opacity:0.8 }}>
               {matches.map(m => m.guest).join(", ")} · Click <strong>Promote</strong> on a highlighted row to convert immediately
             </p>
           </div>
-          <button aria-label="Close" onClick={() => setRoomAvailType(null)} style={{ color:"#0F766E", opacity:0.5 }}><X size={14} /></button>
+          <button aria-label="Close" onClick={() => setRoomAvailType(null)} style={{ color:"#1D4ED8", opacity:0.5 }}><X size={14} /></button>
         </div>
       )}
 
@@ -1841,7 +1841,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
           const maxP       = Math.max(...sorted.map(x => x.priority));
           return (
             <div key={e.id} className="flex items-center px-4 py-3.5"
-              style={{ borderBottom:`1px solid ${PASS_DASH}`, backgroundColor:isMatch ? "#F0FDFA" : "white", borderLeft:`3px solid ${isMatch ? "#14B8A6" : "transparent"}` }}>
+              style={{ borderBottom:`1px solid ${PASS_DASH}`, backgroundColor:isMatch ? "#EFF4FF" : "white", borderLeft:`3px solid ${isMatch ? "#3B82F6" : "transparent"}` }}>
 
               {/* Priority badge */}
               <div className="w-10 flex-shrink-0">
@@ -1869,7 +1869,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
               <div className="flex-1 min-w-0 pr-4">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="font-semibold text-sm" style={{ color:TEXT }}>{e.guest}</p>
-                  {isMatch && <span className="text-xs px-2 py-0.5 rounded-full font-bold animate-pulse" style={{ backgroundColor:"#14B8A6", color:"white" }}>Room open</span>}
+                  {isMatch && <span className="text-xs px-2 py-0.5 rounded-full font-bold animate-pulse" style={{ backgroundColor:"#3B82F6", color:"white" }}>Room open</span>}
                 </div>
                 <div className="flex items-center gap-3 mt-0.5 flex-wrap">
                   <span className="text-xs" style={{ color:PASS_MUTED, fontFamily:mono }}>{e.id}</span>
