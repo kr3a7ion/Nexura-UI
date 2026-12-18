@@ -326,3 +326,23 @@ export const endStay = (stayId: string) => {
   DEPARTED.push({ id: s.id, guest: s.guest, room: s.room, type: s.type, checkin: s.checkin, checkout: TODAY, status: "Checked Out", source: "Front desk", nights: s.nights, rate: roomPrice(s.type) });
   return s;
 };
+
+/** A stay's bill in brief for the guest panel (PRD B4.2): charges by kind with VAT, discount, paid and the balance.
+ *  Read from the same lines as the Folio screen, so the two always agree. */
+export const folioSummary = (stayId: string) => {
+  const s = STAYS.find(x => x.id === stayId);
+  const lines = (CHARGES[stayId] ?? []).filter(c => !c.reversed && !c.movedTo);
+  const byKind = new Map<string, number>();
+  for (const c of lines) byKind.set(c.cat, (byKind.get(c.cat) ?? 0) + c.amount + c.tax);
+  return {
+    kinds: [...byKind.entries()].map(([kind, total]) => ({ kind, total })).sort((a, b) => b.total - a.total),
+    charges: chargesTotal(stayId), discount: discountOf(stayId), paid: s?.paid ?? 0, balance: s ? balanceOf(s) : 0,
+  };
+};
+
+/** How far through the stay the guest is: nights spent of nights booked (0 on arrival day, all of them on departure day). */
+export const stayProgress = (s: Pick<Stay, "checkin" | "checkout">) => {
+  const { checkin, checkout } = stayDates(s), total = Math.max(1, Math.round((checkout.getTime() - checkin.getTime()) / 86_400_000));
+  const done = Math.min(total, Math.max(0, Math.round((BUSINESS_DATE.getTime() - checkin.getTime()) / 86_400_000)));
+  return { done, total };
+};
