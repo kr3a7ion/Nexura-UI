@@ -1,6 +1,6 @@
 # Product requirements: Nexura web suite
 
-Version 2, 18 December 2026 (section B rewritten around the Electric Acid-Glass design guide). Version 1, 10 December 2026. It brings together the project plans (`nexura-build-plan.md`, `nexura-phase-3-plan.md`, the phase 1–2 and maintenance plans) and the kickoff interview of 10 December.
+Version 2.1, 18 December 2026 (section G added from the Master guide v2.1; section B rewritten around the Electric Acid-Glass design guide). Version 1, 10 December 2026. It brings together the project plans (`nexura-build-plan.md`, `nexura-phase-3-plan.md`, the phase 1–2 and maintenance plans) and the kickoff interview of 10 December.
 
 ## Problem and context
 
@@ -257,6 +257,50 @@ Added 18 December 2026.
   - **Every PR carries:** before-and-after screenshots at 1440 px for each screen it touched, the 390 px phone check, `tsc`, the tests, the build, the department's journeys and the full sweep.
   - Acceptance: after the last PR, opening any of the 135 screens shows the F1 layout named for it in F3, and the grep above finds colour codes only in `tokens.ts`.
 
+### G. Guide v2.1: handshakes, the department triad and offline visibility
+
+Added 18 December 2026 from `docs/design/master-guide-v2.1.md`. The full comparison with today's app, and the time frame, are in `docs/design/gap-analysis-v2.1.md`. Where v2.1 and section B differ, v2.1 wins, except where B5 keeps a darker shade for readability.
+
+- **G1. v2.1 tokens.**
+  - Add the violet **Awaiting inspection** status. Move **Group** to indigo. Fold the green Inspected status into Ready.
+  - Add `--danger-solid` and the four network tokens.
+  - Sidebar headings use v2.1's spec. Icons are Lucide only.
+  - Acceptance: a Clean-but-not-inspected room shows a violet "Awaiting inspection" pill on the Housekeeping board, the Front Office matrix and the HK home. `grep -r "@phosphor-icons" src/app` finds nothing.
+- **G2. Offline visible.**
+  - The top bar shows the sync pill: `Local Server • Online`, `Cloud Syncing (n)`, `Offline — Working Locally` or `Local Server Unreachable`.
+  - When offline, an amber strip says how many changes are queued.
+  - An Urgent alert (door alarm, lock offline) also shows a persistent red banner until it is cleared.
+  - Acceptance: switching the demo to offline shows the amber strip with a count. Firing a forced-door alarm shows the red banner on every screen until Security clears it.
+- **G3. Handshake chips.**
+  - Every record that came from another department shows `From: <Department> • <time or room> ↗`. Clicking the chip opens the source record in a 440 px preview drawer.
+  - Acceptance: a work order raised by Housekeeping for room 204 shows `From: Housekeeping • Rm 204 ↗`, and clicking it opens the fault report in a drawer.
+- **G4. The handshake matrix (H1–H12 in the gap analysis).** Each event reaches the receiving department as v2.1 section 4 describes. Each event gets a test. Acceptance for the four new ones:
+  - A Rush request pins the room to the top of Dirty with a countdown.
+  - A P1 job marking room 305 out of order blocks it on the tape chart. If an arrival is assigned to it, a reassign banner shows.
+  - A dish whose stock is zero is dimmed "86'd" on the till.
+  - A staff key still out at shift end shows as `Unreturned master key` in the Security handover.
+- **G5. Department triad.**
+  - Front Office, Housekeeping, Maintenance, Restaurant, Access and Security, Store House, Finance and Fleet each get **Roster**, **Shift Handover** and **Setup**.
+  - All three are built once and driven by per-department config.
+  - The roster reads HR attendance and flags understaffed shifts amber.
+  - The handover carries over open items from the records, has a count step, and needs dual sign-off. Self-acknowledgement is blocked.
+  - Acceptance: Front Office's outgoing lead submits a handover, and the same person cannot acknowledge it. The incoming lead can. A night shift with nobody assigned shows `Night Shift: 0 Staff Assigned` in amber.
+- **G6. Approval status for the requester.**
+  - Whoever asked sees a live pill where they asked (folio, till, request): Pending approval, then Approved or Declined with the reason.
+  - Approve and Decline are hidden from the person who asked.
+  - Decline opens a dialog that needs a reason.
+  - Acceptance: an ₦8,000 void on a folio shows "Pending approval". After the manager declines with "Wrong item", the same folio line shows "Declined: Wrong item" without a reload.
+- **G7. Urgency bar.** Kitchen tickets over 20 minutes and Maintenance jobs (P1–P4) show a 4 px left-edge bar in the status colour and a live timer (`24m waiting`, `-1h 10m overdue`), instead of a fully red card. — Acceptance: a ticket at 24 minutes shows the bar and "24m waiting". Its body stays white.
+- **G8. Phone reflow per layout.** At 390 px:
+  - A List becomes stacked cards.
+  - A Detail shows the list first, and a tapped row opens full screen with `← Back`.
+  - A Board becomes pill tabs with one column at a time.
+  - A Calendar becomes a daily agenda with `< Today >`.
+  - The tape chart also gets an hourly "Today" view on desktop.
+  - Acceptance: the sweep's 390 px pass shows the Housekeeping board as tabs and Arrivals as cards.
+- **G9. Shared states.** Loading uses skeletons that match the content. Success shows a top-right toast for 4 s. A refusal shows the data's sentence in a banner with a next-action button (for example "Room 204 is not clean yet" with **Notify Housekeeping**). — Acceptance: a check-in to a dirty room shows that banner and button.
+- **G10. Portals.** Staff sign-in, first-run setup, owner portal and platform console follow v2.1 section 8 (sign-in layout per open question 11). The lockout shows a live `15:00` countdown. — Acceptance: after five wrong tries, the countdown runs down each second.
+
 ## Non-goals
 
 - The backend server, database, sync and installer (planned separately; the web app stays on in-memory records until then).
@@ -288,6 +332,8 @@ Added 18 December 2026.
 8. Logo: the image shows an infinity mark; Gideon approved the white N on a tile in November. Which one stays?
 9. The tape chart runs by nights (one column per day), not the image's mixed hours and days. Gideon to confirm, or ask for an hourly "today" view beside it.
 10. Settled on 18 December: the three boards went back to ordinary full-width cards, keeping the 20 px padding inside.
+11. Sign-in layout: v2.1 draws a centred 420 px card, and the split frame (form on the right) was approved in November. Gideon to choose; recommended: the centred card.
+12. Status colours: follow v2.1 (violet Awaiting inspection, indigo Group, no separate green Inspected)? Assumed yes in G1.
 
 ## Evaluation rubric
 
