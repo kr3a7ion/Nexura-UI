@@ -89,7 +89,7 @@ The UI is still redone **one department at a time**, but two shared steps come f
 - **B2. The app shell.**
   - Sidebar 240 px (72 px collapsed), dark `#111328`. The active item is a gradient pill. The sidebar keeps Nexura's department list and each department's screens, because Nexura has 13 departments and a role sees only its own. The guide's short list (Dashboard, Front Desk, Calendar...) is how the manager's view looks.
   - Top bar 68 px, white: search with the `⌘K` / `Ctrl K` badge on the left. On the right: live counters as glass pills (occupancy, arrivals, departures from the records), the bell with a red dot when unread, and the role's main action as the gradient button (`+ New booking` at the front desk, `+ Create task` in Housekeeping, and so on).
-  - Content: 24 px outer padding, 20 px between cards. Cards: 16 px radius, the guide's soft shadow. **Cards are square, not stretched rectangles** (Gideon, 18 Dec 2026): a card on a board, a ticket or a tile is at least as tall as it is wide, with rounded corners, and a column fits as many squares across as its width allows. A card grows taller only when its content needs it. Buttons and inputs 10 px radius. Pills and chart bars fully round.
+  - Content: 24 px outer padding, 20 px between cards. Cards: 16 px radius, the guide's soft shadow. Square cards were tried on the boards (Housekeeping, Work orders, kitchen) on 18 Dec 2026. Gideon then set them aside for the other screens: **inner screens use ordinary cards sized to their content** (see F2). Whether the three boards keep their squares is open question 10. Buttons and inputs 10 px radius. Pills and chart bars fully round.
   - Logo: the infinity mark in the logo gradient, as in the image, replacing the N tile (see open question 7).
   - Acceptance: at 1440×900 and 1280×800 every staff screen shows the dark sidebar, the 68 px top bar and the live counters, and the counters change when a guest checks in.
   - Keyboard: the search badge is real. `Ctrl K` (`⌘K` on a Mac) and `/` put the cursor in search from any screen, `N` starts the screen's main action, and `Esc` closes an open drawer or dialog. Each shortcut shows in its button's tooltip. Today `useShortcuts` in `ui.tsx` handles `/`, `N` and `Esc`; `Ctrl K` / `⌘K` is added there.
@@ -197,6 +197,64 @@ Each department is planned in detail when it is next. It is done when:
   - Role access, SLA targets, the who-is-told table, and approvers, editable by the admin.
   - Acceptance: removing "Stores" from the HK role hides it from every HK user's sidebar on their next screen change.
 
+### F. Inner screens: every remaining screen on the guide
+
+Added 18 December 2026.
+
+**Where things stand.**
+- Section B redid each department's front page and its busiest working screens: the Front Office home, In-house guests, the check-in drawer, the Housekeeping and Work order boards, the Finance home, the Store House home, and the restaurant's home, till and kitchen. That is about 15 of the app's 135 screens.
+- The other screens already have the new sidebar, top bar and colours, because those changed for the whole app at once. But their layouts are the old ones: older tables, tight padding, mixed headings, and about 1,780 raw colour codes typed into screen files instead of the B1 tokens. The biggest are `AdminScreens.tsx` (255), `FleetScreens.tsx` (157), `FrontDeskScreens.tsx` (152), `UIKit.tsx` (148), `DashboardScreens.tsx` (134) and `PropertyScreens.tsx` (133).
+- This section brings every remaining screen onto the guide, so the app looks like one product from the first screen to the last.
+
+- **F1. Six layouts, and every screen uses one.** A screen is not designed from scratch. It takes one of these layouts, built once in `src/app/suite/`:
+  1. **List**, the guide's Screen 5. Page heading, a one-line purpose and the main action; a filter bar with search and status chips that show their counts; then a table with 52 px rows, a sticky header, amounts right-aligned in `tabular-nums`, and status pills. Clicking a row opens its detail in a drawer. Above 50 rows, the table pages. Used by lookups, logs, registers and ledgers.
+  2. **Detail**, Screen 2. A list on the left and the chosen record on the right: its summary card, a progress line where the record moves through steps, and its actions. Used by guest profiles, folios, staff, vehicles and assets.
+  3. **Form**, from the check-in drawer (Screen 4). One column no wider than 640 px, fields grouped into titled cards, errors under the field they belong to, and a footer that stays in view with the total (where there is one) and the main button. Short forms (under about eight fields) open in the 440 px drawer, not a new page. Used by new reservation, walk-in, new purchase order, new staff and similar screens.
+  4. **Board**, Screen 3. It already exists, so new boards (dispatch, vehicle requests, leave) reuse it.
+  5. **Calendar**. The tape chart's grid of nights (Screen 1) reused for reservation grids, rate calendars, rosters and schedules: one column per day, today highlighted, and a bar per booking or shift.
+  6. **Settings**. Groups of fields in titled cards, and a save bar that appears only when something changed and says how many changes (as Hotel Configuration already does).
+  - Acceptance: each department's redo PR lists every screen it touched with the layout it uses, and the screen imports that layout from `suite/`, not a local copy.
+
+- **F2. Rules for every inner screen.**
+  - **Cards:** ordinary cards sized to their content, 16 px corners, 20 px padding inside, 20 px between cards and 24 px from the page edge. They are not forced square.
+  - **Colours** come only from the B1 tokens. Acceptance: `grep -cE "#[0-9A-Fa-f]{6}"` on a redone screen's file returns 0.
+  - **Headings:** every screen starts with the same page heading (title, a one-line purpose, the main action on the right). Card headers use the B3 card-header size.
+  - **One main action** per screen in the gradient button. Other actions are plain buttons. An action that deletes, voids or refunds is red and asks for confirmation.
+  - **Figures:** at most four KPI cards at the top, and only where the number changes what someone does next (for example, rooms left to clean). A screen with no such number has none.
+  - **States:** every list and board shows an empty state that says what goes there and how to add the first one. Every form shows its errors in words. A refusal from the data (for example, "Room 204 is not clean yet") is shown as written.
+  - **Sizes:** each screen fits at 1024, 1280 and 1440 px with no sideways scroll. On a 390 px phone, tables become stacked rows and nothing scrolls sideways.
+  - **Motion** follows B6.
+  - Acceptance: the screenshot sweep (`scripts/sweep.py`) shows 135 screens with no errors and no sideways scroll at 1440 and 390 px.
+
+- **F3. The screens, by department.** "Done" means it is already on the guide. "Shared" means one screen is used by several departments and is redone once, in the first department listed.
+
+  | Department | Screens left, with their layout | Done |
+  |---|---|---|
+  | Front Office, part 1: Reservations | Reservation Grid (Calendar), New Reservation (Form), Group Bookings (Detail), Waitlist (List), Rate Management (Settings), Reservation Lookup (List), Cancellation and Refund (Form), Room Types (List), Rate Calendar (Calendar), Availability Board (Calendar), Management Overview (List of figures) | Home |
+  | Front Office, part 2: Guest Journey | Check-In full page (Form, keeps its seven steps), Check-Out (Form), Arrivals (List), Departures (List), Guest Profiles (Detail), Room Assignment (Calendar), Walk-In (Form), Folio Management (Detail), Fault Reports (List, shared) | In-house guests, check-in drawer |
+  | Housekeeping | Home, My Tasks (List), Schedule (Calendar), Inspection Log (List), Lost and Found (List), Linen and Supplies (List), Do Not Disturb Log (List) | Board |
+  | Maintenance | Home, Fault Reports (List), Asset Register (Detail), Planned Work (Calendar), Vendor Contacts (List), Roster (Calendar), Shift Handover (Form), Permits to Work (List), Safety (List), Maintenance Store (List), Power and Diesel (List, shared), Maintenance Setup (Settings) | Work order board |
+  | Access and Security | Home, Guest Keys (List), Door Passcodes (List), Key Log (List), Locks and Doors (List), Staff Keys (List), Door History (List), Door Lock Settings (Settings) | none |
+  | Restaurant and POS | Dining Reservations (List), Room Service Orders (Board), Menu (List), Room Charges (List), Takings (List) | Home, till, kitchen |
+  | Finance | Night Audit (Form, a checklist), Payments, City Ledger, Folios, Invoices and Receipts, Credit Notes, Refunds and Write-offs, Accounts Payable, Revenue Reports (all List), Tax Configuration and Accounting Export (Settings) | Home |
+  | Store House | Requests (Board), Products (List), Suppliers (List), Purchase Orders (List, with a Form to create), Stores (Detail) | Home |
+  | Every department | Store Requests (List, shared, redone with Store House) | none |
+  | HR and Staff | Home, Staff (Detail), Attendance (Calendar), Staff Accounts (List, shared with IT), Leave (Board), Department Team (List) | none |
+  | Communications | Home, Inbox (Detail), Announcements (List) | none |
+  | Fleet | Home, Vehicle Requests (Board), Dispatch (Board), Trips (List), Vehicles (Detail), Fuel (List) | none |
+  | Reports and Insights | Home, and the seven reports: Daily, Occupancy, Revenue, Departments, Guests, Stock, Staff (List of figures with one chart each) | none |
+  | IT and System | Home, Devices, Locks, Activity Log, Error Log (List), Server and Backups and Schema and App Updates (Settings) | none |
+  | Properties and Settings | Home, Role Access, Who Is Told, Approvers, Deadlines, Hotel Configuration, Sync Settings, Print Settings, Print Templates, My Preferences (Settings), Branch Overview, Branch Comparison, Central Sync Status (List) | none |
+  | Outside the suite | Owner portal, Platform Admin console, first-run setup | none |
+
+- **F4. Order and size of the work.**
+  - **One department per PR.** Front Office is split into two PRs (Reservations, then Guest Journey), because it has 20 screens.
+  - **Order:** Front Office (two PRs), Housekeeping, Maintenance, Access and Security, Restaurant and POS, Finance, Store House (with the shared Store Requests), HR and Staff, Communications, Fleet, Reports and Insights, IT and System, Properties and Settings, then the screens outside the suite.
+  - **Last PR:** it removes the old shared pieces nothing uses any more (the teal parts of `UIKit.tsx` and `kit.tsx`). The goal is that `grep -rE "#[0-9A-Fa-f]{6}" src/app --include=*.tsx` finds colour codes only in `tokens.ts`.
+  - **Rules don't change in a redo.** Each screen keeps what it does, who may open it and every rule its data enforces. Only the layout and look change. Any behaviour bug found along the way is listed in the PR and fixed there, with a test.
+  - **Every PR carries:** before-and-after screenshots at 1440 px for each screen it touched, the 390 px phone check, `tsc`, the tests, the build, the department's journeys and the full sweep.
+  - Acceptance: after the last PR, opening any of the 135 screens shows the F1 layout named for it in F3, and the grep above finds colour codes only in `tokens.ts`.
+
 ## Non-goals
 
 - The backend server, database, sync and installer (planned separately; the web app stays on in-memory records until then).
@@ -205,7 +263,7 @@ Each department is planned in detail when it is next. It is done when:
 - Card or payment-gateway integration (payments are recorded, not processed).
 - A live TTLock connection (door events come from the demo panel).
 - The owner portal and the platform console beyond the separate owner sign-in (C2).
-- Redoing every screen at once (B is per department).
+- Redoing every screen at once (B and F go one department at a time).
 
 ## Constraints and assumptions
 
@@ -227,6 +285,7 @@ Each department is planned in detail when it is next. It is done when:
 7. The guide uses orange for Dirty and gradients throughout, which the December direction ruled out ("no orange, no gradients"). Section B follows the newer guide. Gideon to confirm.
 8. Logo: the image shows an infinity mark; Gideon approved the white N on a tile in November. Which one stays?
 9. The tape chart runs by nights (one column per day), not the image's mixed hours and days. Gideon to confirm, or ask for an hourly "today" view beside it.
+10. Square cards were set aside for the inner screens (F2). Should the three boards that already have them (Housekeeping, Work orders, kitchen) keep their squares, or go back to ordinary cards? Gideon to decide. Until then they stay as they are.
 
 ## Evaluation rubric
 
