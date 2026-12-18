@@ -124,7 +124,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
           {COLS.map((col, ci) => {
             const colRooms = filtered.filter(r => r.hkSt === col.id).sort((a, b) => Number(b.priority) - Number(a.priority) || Number(vip.has(b.id)) - Number(vip.has(a.id)));
             return (
-              <BoardColumn key={col.id} id={col.id} title={col.label} tone={col.tone} count={colRooms.length} hint={col.empty} cardMin={col.id === "Inspected" ? 112 : 150}>
+              <BoardColumn key={col.id} id={col.id} title={col.label} tone={col.tone} count={colRooms.length} hint={col.empty}>
                 {(col.id === "Inspected" && !allReady ? colRooms.slice(0, READY_SHOWN) : colRooms).map(r => {
                   const sel = selected.includes(r.id);
                   // Ready rooms are done: a short card, so the column of finished rooms stays easy to scan.

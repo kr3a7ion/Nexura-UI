@@ -89,7 +89,7 @@ The UI is still redone **one department at a time**, but two shared steps come f
 - **B2. The app shell.**
   - Sidebar 240 px (72 px collapsed), dark `#111328`. The active item is a gradient pill. The sidebar keeps Nexura's department list and each department's screens, because Nexura has 13 departments and a role sees only its own. The guide's short list (Dashboard, Front Desk, Calendar...) is how the manager's view looks.
   - Top bar 68 px, white: search with the `⌘K` / `Ctrl K` badge on the left. On the right: live counters as glass pills (occupancy, arrivals, departures from the records), the bell with a red dot when unread, and the role's main action as the gradient button (`+ New booking` at the front desk, `+ Create task` in Housekeeping, and so on).
-  - Content: 24 px outer padding, 20 px between cards. Cards: 16 px radius, the guide's soft shadow. Square cards were tried on the boards (Housekeeping, Work orders, kitchen) on 18 Dec 2026. Gideon then set them aside for the other screens: **inner screens use ordinary cards sized to their content** (see F2). Whether the three boards keep their squares is open question 10. Buttons and inputs 10 px radius. Pills and chart bars fully round.
+  - Content: 24 px outer padding, 20 px between cards. Cards: 16 px radius, the guide's soft shadow. Square cards were tried on the boards (Housekeeping, Work orders, kitchen) on 18 Dec 2026, and Gideon then dropped them everywhere: **cards are ordinary full-width cards sized to their content**, with 20 px padding inside (see F2). Buttons and inputs 10 px radius. Pills and chart bars fully round.
   - Logo: the infinity mark in the logo gradient, as in the image, replacing the N tile (see open question 7).
   - Acceptance: at 1440×900 and 1280×800 every staff screen shows the dark sidebar, the 68 px top bar and the live counters, and the counters change when a guest checks in.
   - Keyboard: the search badge is real. `Ctrl K` (`⌘K` on a Mac) and `/` put the cursor in search from any screen, `N` starts the screen's main action, and `Esc` closes an open drawer or dialog. Each shortcut shows in its button's tooltip. Today `useShortcuts` in `ui.tsx` handles `/`, `N` and `Esc`; `Ctrl K` / `⌘K` is added there.
@@ -287,7 +287,7 @@ Added 18 December 2026.
 7. The guide uses orange for Dirty and gradients throughout, which the December direction ruled out ("no orange, no gradients"). Section B follows the newer guide. Gideon to confirm.
 8. Logo: the image shows an infinity mark; Gideon approved the white N on a tile in November. Which one stays?
 9. The tape chart runs by nights (one column per day), not the image's mixed hours and days. Gideon to confirm, or ask for an hourly "today" view beside it.
-10. Square cards were set aside for the inner screens (F2). Should the three boards that already have them (Housekeeping, Work orders, kitchen) keep their squares, or go back to ordinary cards? Gideon to decide. Until then they stay as they are.
+10. Settled on 18 December: the three boards went back to ordinary full-width cards, keeping the 20 px padding inside.
 
 ## Evaluation rubric
 
