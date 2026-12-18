@@ -5,16 +5,17 @@ import { BG, BORDER, ERROR, MUTED, TEXT, TEAL_INK } from "../../constants";
 import { Badge, BtnO, BtnP, PageHeader, StatCard } from "../../UIKit";
 import { hkRooms } from "../../mock/housekeeping";
 import { DEPARTMENTS } from "../departments";
+import { STATUS, TONE } from "../../tokens";
 
 const accent = DEPARTMENTS.find(item => item.id === "housekeeping")!.accent;
 type Nav = (screen: Screen, label: string, param?: string) => void;
 
 const statusLabel = { Dirty: "Dirty", "In Progress": "In progress", Clean: "Awaiting inspection", Inspected: "Ready" } as const;
 const statusColors = {
-  Dirty: { bg: "#FEF3C7", text: "#92400E" },
-  "In Progress": { bg: "#EFF6FF", text: "#1D4ED8" },
-  Clean: { bg: "#EEF2FF", text: "#4338CA" },
-  Inspected: { bg: "#F0FDF4", text: "#166534" },
+  Dirty: { bg: STATUS.dirty.pill, text: STATUS.dirty.ink },
+  "In Progress": { bg: TONE.info.bg, text: TONE.info.ink },
+  Clean: { bg: STATUS.ready.pill, text: STATUS.ready.ink },
+  Inspected: { bg: STATUS.inspected.pill, text: STATUS.inspected.ink },
 };
 
 // Everything on this page is counted from the same rooms the board shows.
@@ -65,7 +66,7 @@ export default function HousekeepingHome({ nav }: { nav: Nav }) {
                     {r.note && <div className="text-xs max-w-[260px]" style={{ color: MUTED }}>{r.note}</div>}
                   </td>
                   <td className="px-4 py-3 text-sm" style={{ color: r.attendant ? TEXT : ERROR }}>{r.attendant ?? "Unassigned"}</td>
-                  <td className="px-4 py-3"><Badge label={r.dnd ? "Do not disturb" : statusLabel[r.hkSt]} colors={r.dnd ? { bg: "#F1F5F9", text: TEXT } : statusColors[r.hkSt]} /></td>
+                  <td className="px-4 py-3"><Badge label={r.dnd ? "Do not disturb" : statusLabel[r.hkSt]} colors={r.dnd ? { bg: TONE.neutral.bg, text: TEXT } : statusColors[r.hkSt]} /></td>
                 </tr>
               ))}</tbody>
             </table>

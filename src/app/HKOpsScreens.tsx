@@ -32,6 +32,7 @@ import {
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA,
 stampNow, ORANGE_INK, TEAL_INK, WARNING_INK, fmtDate, BUSINESS_DATE } from "./constants";
+import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
 import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, hkAttendants, attendantsToday, assignRoom, whyNotAssign } from "./mock/housekeeping";
 import { STAYS } from "./mock/frontOffice";
@@ -55,7 +56,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
     add(passed(rec) ? { type: "success", title: `Room ${room} passed and is ready for the next guest` } : { type: "warning", title: `Room ${room} failed: sent back to ${attendant} to clean again` });
     setRoom(null);
   };
-  const resultColors = (ok: boolean) => ok ? { bg: "#DCFCE7", text: "#166534" } : { bg: "#FEE2E2", text: "#991B1B" };
+  const resultColors = (ok: boolean) => ok ? { bg: TONE.success.bg, text: TONE.success.ink } : { bg: TONE.danger.bg, text: TONE.danger.ink };
   const attScores = hkAttendants().map(name => {
     const mine = logs.filter(l => l.attendant === name);
     const avg = mine.length ? Math.round(mine.reduce((s, l) => s + (CHECKLIST.length - l.failed.length) / CHECKLIST.length * 100, 0) / mine.length) : 0;
@@ -67,10 +68,10 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
       <PageHeader title="Inspection Log" sub={`A room passes with ${PASS_MARK} of ${CHECKLIST.length} checks; anything less goes back to the attendant.`}
         actions={<BtnP label="Inspect a room" icon={Plus} onClick={() => open(waiting[0]?.id ?? hkRooms()[0].id)} />} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Waiting for inspection" value={String(waiting.length)} sub="Clean, not yet checked" icon={ClipboardList} accent={PRIMARY} />
+        <StatCard label="Waiting for inspection" value={String(waiting.length)} sub="Clean, not yet checked" icon={ClipboardList} accent={BRAND_COLOR.solid} />
         <StatCard label="Inspected today" value={String(today.length)} sub={`${today.filter(passed).length} passed`} icon={CheckCircle2} accent={SUCCESS} />
         <StatCard label="Sent back today" value={String(today.filter(l => !passed(l)).length)} sub="To be cleaned again" icon={AlertTriangle} accent={ERROR} />
-        <StatCard label="Pass rate" value={`${logs.length ? Math.round(logs.filter(passed).length / logs.length * 100) : 0}%`} sub="All inspections" icon={Activity} accent={PRIMARY} />
+        <StatCard label="Pass rate" value={`${logs.length ? Math.round(logs.filter(passed).length / logs.length * 100) : 0}%`} sub="All inspections" icon={Activity} accent={BRAND_COLOR.solid} />
       </div>
 
       <section className="bg-white rounded-xl border mb-5" style={{ borderColor: BORDER }}>
@@ -81,8 +82,8 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
               <div key={r.id} className="px-5 py-3 flex items-center gap-4">
                 <span className="text-base font-semibold w-12" style={{ color: TEXT }}>{r.id}</span>
                 <div className="flex-1 min-w-0"><div className="text-sm" style={{ color: TEXT }}>{r.type} · cleaned by {r.attendant ?? "unassigned"} at {r.since}</div>{r.note && <div className="text-sm" style={{ color: MUTED }}>{r.note}</div>}</div>
-                {r.guestState === "Arrival" && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: "#EFF4FF", color: TEAL_INK }}>Guest arriving</span>}
-                <button onClick={() => open(r.id)} className="text-sm h-9 px-4 rounded-lg font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Inspect</button>
+                {r.guestState === "Arrival" && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.info.bg, color: TEAL_INK }}>Guest arriving</span>}
+                <button onClick={() => open(r.id)} className="text-sm h-9 px-4 rounded-lg font-semibold text-white" style={MAIN_FILL}>Inspect</button>
               </div>
             ))}
           </div>
@@ -93,11 +94,11 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
         {attScores.map(a => (
           <div key={a.name} className="bg-white rounded-xl border p-4" style={{ borderColor: BORDER }}>
             <div className="flex items-center gap-2.5 mb-3">
-              <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold text-white flex-shrink-0" style={{ backgroundColor: PRIMARY }}>{a.name.split(" ").map(n => n[0]).join("")}</div>
+              <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold text-white flex-shrink-0" style={{ backgroundColor: SURFACE.sidebar }}>{a.name.split(" ").map(n => n[0]).join("")}</div>
               <div className="flex-1 min-w-0"><div className="text-sm font-semibold truncate" style={{ color: TEXT }}>{a.name}</div><div className="text-xs" style={{ color: MUTED }}>{a.count} inspection{a.count === 1 ? "" : "s"}</div></div>
               <div className="text-xl font-semibold" style={{ color: TEXT }}>{a.avg}%</div>
             </div>
-            <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: "#E2E8F0" }}><div className="h-2 rounded-full" style={{ width: `${a.avg}%`, backgroundColor: a.avg >= 85 ? SUCCESS : a.avg >= 70 ? WARNING : ERROR }} /></div>
+            <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: SURFACE.line }}><div className="h-2 rounded-full" style={{ width: `${a.avg}%`, backgroundColor: a.avg >= 85 ? SUCCESS : a.avg >= 70 ? WARNING : ERROR }} /></div>
             {a.fails > 0 && <div className="text-sm mt-1.5" style={{ color: ERROR }}>{a.fails} sent back</div>}
           </div>
         ))}
@@ -105,7 +106,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
 
       <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER }}>
         <table className="w-full">
-          <thead><tr style={{ backgroundColor: "#F9FAFB" }}>{["", "Room", "Attendant", "Inspector", "Time", "Checks passed", "Result", ""].map((h, i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
+          <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["", "Room", "Attendant", "Inspector", "Time", "Checks passed", "Result", ""].map((h, i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
           <tbody>
             {logs.map(l => {
               const ok = passed(l);
@@ -122,7 +123,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
                     <td className="px-4 py-3">{!ok && hkRooms().find(r => r.id === l.room)?.hkSt === "Clean" && <button onClick={() => open(l.room)} className="text-sm h-9 px-3 rounded-lg border whitespace-nowrap" style={{ color: TEXT, borderColor: BORDER }}>Inspect again</button>}</td>
                   </tr>
                   {expanded === l.id && (
-                    <tr style={{ backgroundColor: "#F8FAFC" }}>
+                    <tr style={{ backgroundColor: SURFACE.subtle }}>
                       <td colSpan={8} className="px-6 py-4 border-t" style={{ borderColor: BORDER }}>
                         <ul className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">
                           {CHECKLIST.map((item, i) => { const bad = l.failed.includes(i); return (
@@ -168,7 +169,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
             <textarea id="ins-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full px-3 py-2 rounded-xl border text-sm outline-none resize-none" style={{ borderColor: BORDER }} />
             <div className="mt-4 flex items-center justify-between gap-3">
               <span className="text-sm" style={{ color: score >= PASS_MARK ? TEXT : ERROR }}>{score} of {CHECKLIST.length} · {score >= PASS_MARK ? "passes" : "goes back to the attendant"}</span>
-              <div className="flex gap-2"><BtnO label="Cancel" onClick={() => setRoom(null)} /><button onClick={submit} className="h-10 px-4 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY }}>{score >= PASS_MARK ? "Pass room" : "Send back"}</button></div>
+              <div className="flex gap-2"><BtnO label="Cancel" onClick={() => setRoom(null)} /><button onClick={submit} className="h-10 px-4 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: SURFACE.sidebar }}>{score >= PASS_MARK ? "Pass room" : "Send back"}</button></div>
             </div>
           </div>
         </>
@@ -196,7 +197,7 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
     { name: "Toilet Rolls (pack)", cat: "Amenities", floor: "All", current: 88, par: 120, reorder: 40, unit: "packs", soiled: 0, lost: 0 },
   ];
   const statusOf = (item: typeof ITEMS[0]) => item.current < item.reorder ? "Critical" : item.current < item.par * 0.6 ? "Low" : "Ok";
-  const sc = (s: string) => s === "Critical" ? { bg: "#FEE2E2", text: "#991B1B", bar: ERROR } : s === "Low" ? { bg: "#FEF3C7", text: "#92400E", bar: WARNING } : { bg: "#DCFCE7", text: "#166534", bar: SUCCESS };
+  const sc = (s: string) => s === "Critical" ? { bg: TONE.danger.bg, text: TONE.danger.ink, bar: ERROR } : s === "Low" ? { bg: TONE.warning.bg, text: TONE.warning.ink, bar: WARNING } : { bg: TONE.success.bg, text: TONE.success.ink, bar: SUCCESS };
   const filtered = floorFilter === "All" ? ITEMS : ITEMS.filter(i => i.floor === floorFilter || i.floor === "All");
   const exportCsv = () => {
     const rows = [["Item", "Category", "Current", "Par", "Reorder point", "Unit", "Soiled", "Lost", "Status"], ...ITEMS.map(i => [i.name, i.cat, i.current, i.par, i.reorder, i.unit, i.soiled, i.lost, statusOf(i)])];
@@ -215,25 +216,25 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
         <StatCard label="Ok items" value={String(ITEMS.filter(i=>statusOf(i)==="Ok").length)} sub="Adequately stocked" icon={CheckCircle2} accent={SUCCESS} />
       </div>
       <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
-        <div className="flex items-center gap-3 px-5 py-3 border-b flex-wrap" style={{ backgroundColor: "#F8FAFC", borderColor: BORDER }}>
+        <div className="flex items-center gap-3 px-5 py-3 border-b flex-wrap" style={{ backgroundColor: SURFACE.subtle, borderColor: BORDER }}>
           <span className="text-sm font-semibold" style={{ color: TEXT }}>Stock by item</span>
-          <div className="flex gap-1.5 ml-2">{["All","1","2","3"].map(f => <button key={f} onClick={() => setFloorFilter(f)} className="text-xs px-2.5 py-1.5 rounded-lg border" style={{ backgroundColor: floorFilter===f ? PRIMARY : "white", color: floorFilter===f ? "white" : MUTED, borderColor: floorFilter===f ? PRIMARY : BORDER }}>Floor {f}</button>)}</div>
+          <div className="flex gap-1.5 ml-2">{["All","1","2","3"].map(f => <button key={f} onClick={() => setFloorFilter(f)} className="text-xs px-2.5 py-1.5 rounded-lg border" style={floorFilter===f ? CHIP.on : CHIP.off}>Floor {f}</button>)}</div>
         </div>
         <table className="w-full">
-          <thead><tr style={{ backgroundColor: "#F9FAFB" }}>{["Item", "Category", "Current / par", "Soiled", "Lost", "Reorder point", "Status", ""].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
+          <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["Item", "Category", "Current / par", "Soiled", "Lost", "Reorder point", "Status", ""].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
           <tbody>
             {filtered.map(item => {
               const st = statusOf(item);
               const c = sc(st);
               const pct = Math.min((item.current / item.par) * 100, 100);
               return (
-                <tr key={item.name} className="border-t hover:bg-[#F8FAFC] transition-colors" style={{ borderColor: BORDER }}>
+                <tr key={item.name} className="border-t hover:bg-[var(--bg-surface-subtle)] transition-colors" style={{ borderColor: BORDER }}>
                   <td className="px-4 py-3 text-sm font-medium" style={{ color: TEXT }}>{item.name}</td>
                   <td className="px-4 py-3 text-xs" style={{ color: MUTED }}>{item.cat}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <span className="text-sm font-semibold w-10" style={{ color: TEXT }}>{item.current}</span>
-                      <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: "#E2E8F0", minWidth: 80 }}>
+                      <div className="flex-1 h-2 rounded-full overflow-hidden" style={{ backgroundColor: SURFACE.line, minWidth: 80 }}>
                         <div className="h-2 rounded-full" style={{ width: `${pct}%`, backgroundColor: c.bar }} />
                       </div>
                       <span className="text-sm whitespace-nowrap" style={{ color: MUTED }}>of {item.par} {item.unit}</span>
@@ -267,7 +268,7 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                 <div><label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Attendant</label><select aria-label="Attendant" value={issueAtt} onChange={e => setIssueAtt(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }}>{attendantsToday().map(a=><option key={a}>{a}</option>)}</select></div>
               </div>
             </div>
-            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowIssue(false)} /><button disabled={!issueItem} onClick={() => { add({ type: "success", title: `${issueQty}× ${issueItem} issued to ${issueAtt}` }); setShowIssue(false); setIssueItem(""); setIssueQty("1"); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: PRIMARY }}>Issue</button></div>
+            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowIssue(false)} /><button disabled={!issueItem} onClick={() => { add({ type: "success", title: `${issueQty}× ${issueItem} issued to ${issueAtt}` }); setShowIssue(false); setIssueItem(""); setIssueQty("1"); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: SURFACE.sidebar }}>Issue</button></div>
           </div>
         </>
       )}
@@ -306,7 +307,7 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
     <div>
       <PageHeader title="Housekeeping Schedule" sub="Who cleans which room this shift. Changes reach the board and My Tasks when you publish." actions={<><BtnO label="Balance workload" icon={RefreshCw} onClick={autoBalance} /><BtnP label={published ? "Published" : "Publish schedule"} icon={published ? CheckCircle2 : Send} onClick={() => { const refused = Object.values(assignments).map(who => whyNotAssign(who || null)).filter(Boolean); if (refused.length) { add({ type: "error", title: refused[0]!, body: "Nothing was published. Give those rooms to someone who is in." }); return; } Object.entries(assignments).forEach(([id, who]) => assignRoom(id, who || null)); setPublished(true); add({ type: "success", title: "Schedule published", body: "Field devices notified" }); }} /></>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Rooms scheduled" value={String(ROOMS.filter(r=>assignments[r]).length)} sub={`of ${ROOMS.length} total`} icon={CalendarDays} accent={PRIMARY} />
+        <StatCard label="Rooms scheduled" value={String(ROOMS.filter(r=>assignments[r]).length)} sub={`of ${ROOMS.length} total`} icon={CalendarDays} accent={BRAND_COLOR.solid} />
         <StatCard label="Unassigned" value={String(ROOMS.filter(r=>!assignments[r]).length)} sub="Need assignment" icon={AlertTriangle} accent={WARNING} />
         <StatCard label="Staff on duty" value={String(ATTENDANTS.length)} sub="This shift" icon={Users} accent={TEAL} />
         <StatCard label="Shift" value={shift.split(" ")[0]} sub={shift.split(" ")[1] ?? ""} icon={Clock} accent={ORANGE} />
@@ -314,7 +315,7 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
       {/* Shift selector */}
       <div className="flex items-center gap-3 mb-5">
         <span className="text-sm font-medium" style={{ color: MUTED }}>Shift</span>
-        {SHIFTS.map(s => <button key={s} onClick={() => setShift(s)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold" style={{ backgroundColor: shift===s ? PRIMARY : "white", color: shift===s ? "white" : MUTED, borderColor: shift===s ? PRIMARY : BORDER }}>{s}</button>)}
+        {SHIFTS.map(s => <button key={s} onClick={() => setShift(s)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold" style={shift===s ? CHIP.on : CHIP.off}>{s}</button>)}
       </div>
       {/* Attendant workload summary */}
       <div className="grid grid-cols-3 gap-4 mb-5">
@@ -324,11 +325,11 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
           return (
             <div key={a} className="bg-white rounded-xl border p-4" style={{ borderColor: BORDER }}>
               <div className="flex items-center gap-2.5 mb-2">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-white flex-shrink-0" style={{ backgroundColor: PRIMARY }}>{a.split(" ").map(x=>x[0]).join("")}</div>
+                <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-white flex-shrink-0" style={{ backgroundColor: SURFACE.sidebar }}>{a.split(" ").map(x=>x[0]).join("")}</div>
                 <div className="flex-1 min-w-0"><div className="text-sm font-semibold truncate" style={{ color: TEXT }}>{a}</div><div className="text-xs" style={{ color: MUTED }}>{n} rooms</div></div>
                 <div className="text-xl font-black" style={{ color: n > MAX_LOAD ? ERROR : n >= MAX_LOAD * 0.8 ? ORANGE : SUCCESS, fontFamily: mono }}>{n}</div>
               </div>
-              <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: "#E2E8F0" }}>
+              <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: SURFACE.line }}>
                 <div className="h-1.5 rounded-full" style={{ width: `${Math.min(pct,100)}%`, backgroundColor: n > MAX_LOAD ? ERROR : n >= MAX_LOAD * 0.8 ? ORANGE : SUCCESS }} />
               </div>
             </div>
@@ -337,23 +338,23 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
       </div>
       {/* Assignment grid */}
       <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
-        <div className="flex border-b" style={{ borderColor: BORDER, backgroundColor: "#F9FAFB" }}>
+        <div className="flex border-b" style={{ borderColor: BORDER, backgroundColor: SURFACE.subtle }}>
           <div className="w-48 flex-shrink-0 px-4 py-3 text-xs font-semibold" style={{ color: MUTED }}>Room</div>
           {ATTENDANTS.map(a => <div key={a} className="flex-1 text-center py-3 text-xs font-semibold" style={{ color: MUTED }}>{a}</div>)}
           <div className="w-32 flex-shrink-0 px-4 py-3 text-xs font-semibold" style={{ color: MUTED }}>Status</div>
         </div>
         {board.map(({ id: room, type, guestState, priority }) => (
-          <div key={room} className="flex items-center border-t hover:bg-[#F8FAFC]" style={{ borderColor: BORDER, minHeight: 48 }}>
+          <div key={room} className="flex items-center border-t hover:bg-[var(--bg-surface-subtle)]" style={{ borderColor: BORDER, minHeight: 48 }}>
             <div className="w-48 flex-shrink-0 px-4 py-2"><div className="text-sm font-semibold" style={{ color: TEXT }}>{room}{priority && <span className="ml-2 text-xs font-normal" style={{ color: ERROR }}>Priority</span>}</div><div className="text-xs" style={{ color: MUTED }}>{type} · {guestState}</div></div>
             {ATTENDANTS.map(a => (
               <div key={a} className="flex-1 flex justify-center py-2">
-                <button type="button" onClick={() => toggleAssign(room, a)} aria-pressed={assignments[room] === a} aria-label={`Assign room ${room} to ${a}`} className="rounded-lg border-2 flex items-center justify-center" style={{ width: 36, height: 36, borderColor: assignments[room] === a ? PRIMARY : "#CBD5E1", backgroundColor: assignments[room] === a ? PRIMARY : "transparent" }}>
+                <button type="button" onClick={() => toggleAssign(room, a)} aria-pressed={assignments[room] === a} aria-label={`Assign room ${room} to ${a}`} className="rounded-lg border-2 flex items-center justify-center" style={{ width: 36, height: 36, borderColor: assignments[room] === a ? BRAND_COLOR.solid : TONE.neutral.line, backgroundColor: assignments[room] === a ? BRAND_COLOR.solid : "transparent" }}>
                   {assignments[room] === a && <CheckCircle2 size={14} color="white" />}
                 </button>
               </div>
             ))}
             <div className="w-32 flex-shrink-0 px-4 py-2">
-              {assignments[room] ? <span className="text-xs px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: "#DCFCE7", color: "#166534" }}>Assigned</span> : <span className="text-xs px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: "#FEF3C7", color: "#92400E" }}>Unassigned</span>}
+              {assignments[room] ? <span className="text-xs px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>Assigned</span> : <span className="text-xs px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>Unassigned</span>}
             </div>
           </div>
         ))}
@@ -409,8 +410,8 @@ export function HKMyTasks({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
           <span className="text-sm font-semibold" style={{ color: TEXT }}>{completed} of {total} rooms cleaned</span>
           <span className="text-sm font-semibold" style={{ color: TEXT }}>{pct}%</span>
         </div>
-        <div className="h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: "#E2E8F0" }}>
-          <div className="h-2.5 rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: pct === 100 ? SUCCESS : PRIMARY }} />
+        <div className="h-2.5 rounded-full overflow-hidden" style={{ backgroundColor: SURFACE.line }}>
+          <div className="h-2.5 rounded-full transition-all duration-500" style={{ width: `${pct}%`, backgroundColor: pct === 100 ? SUCCESS : BRAND_COLOR.solid }} />
         </div>
         <div className="flex gap-4 mt-3">
           <span className="text-xs" style={{ color: MUTED }}><span className="font-semibold" style={{ color: TEXT }}>{total - completed}</span> remaining</span>
@@ -422,19 +423,19 @@ export function HKMyTasks({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
         {sorted.map(r => {
           const st = statuses[r.id] ?? r.hkSt;
           const waiting = requested.has(r.id) || (st === "Clean" && r.awaitingInspection);
-          const stC = hkC[st] ?? { bg: "#F4F4F5", text: "#374151" };
+          const stC = hkC[st] ?? { bg: SURFACE.subtle, text: INK.secondary };
           const isDND = dndRooms.has(r.id);
           return (
-            <div key={r.id} className="bg-white rounded-xl border p-5" style={{ borderColor: r.priority ? "#FDBA74" : BORDER, borderWidth: r.priority || isDND ? 2 : 1 }}>
+            <div key={r.id} className="bg-white rounded-xl border p-5" style={{ borderColor: r.priority ? TONE.warning.line : BORDER, borderWidth: r.priority || isDND ? 2 : 1 }}>
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-xl flex items-center justify-center text-xl font-semibold flex-shrink-0" style={{ backgroundColor: "#F1F5F9", color: TEXT }}>{r.id}</div>
+                  <div className="w-14 h-14 rounded-xl flex items-center justify-center text-xl font-semibold flex-shrink-0" style={{ backgroundColor: TONE.neutral.bg, color: TEXT }}>{r.id}</div>
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-lg font-semibold" style={{ color: TEXT }}>Room {r.id}</span>
-                      {r.priority && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: "#FFF7ED", color: ORANGE_INK }}>Priority</span>}
-                      {isDND && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: "#F1F5F9", color: TEXT }}>Do not disturb</span>}
-                      {waiting && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: "#EEF2FF", color: "#4338CA" }}>Awaiting inspection</span>}
+                      {r.priority && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.warning.bg, color: ORANGE_INK }}>Priority</span>}
+                      {isDND && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.neutral.bg, color: TEXT }}>Do not disturb</span>}
+                      {waiting && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.violet.bg, color: TONE.violet.ink }}>Awaiting inspection</span>}
                     </div>
                     <div className="text-sm mt-0.5" style={{ color: MUTED }}>{r.type} · Floor {r.floor} · {r.guestState}</div>
                     {r.note && <div className="text-sm mt-1" style={{ color: TEXT }}>{r.note}</div>}
@@ -444,11 +445,11 @@ export function HKMyTasks({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
               </div>
               {/* Primary action */}
               <div className="flex gap-2 flex-wrap mb-2">
-                {st === "Dirty" && <button onClick={() => setStatus(r.id, "In Progress")} disabled={isDND} title={isDND ? "Guest has asked not to be disturbed" : undefined} className="flex-1 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: PRIMARY, minHeight: 48 }}>Start cleaning</button>}
-                {st === "In Progress" && <button onClick={() => setStatus(r.id, "Clean")} className="flex-1 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY, minHeight: 48 }}>Mark clean</button>}
-                {st === "Clean" && !waiting && <button onClick={() => setShowInspect(r.id)} className="flex-1 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY, minHeight: 48 }}>Request inspection</button>}
-                {st === "Clean" && waiting && <div className="flex-1 rounded-xl text-sm text-center flex items-center justify-center" style={{ backgroundColor: "#F8FAFC", color: MUTED, minHeight: 48 }}>Waiting for the supervisor to inspect</div>}
-                {st === "Inspected" && <div className="flex-1 rounded-xl text-sm text-center flex items-center justify-center" style={{ backgroundColor: "#F0FDF4", color: "#166534", minHeight: 48 }}>Inspected and ready</div>}
+                {st === "Dirty" && <button onClick={() => setStatus(r.id, "In Progress")} disabled={isDND} title={isDND ? "Guest has asked not to be disturbed" : undefined} className="flex-1 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: BRAND_COLOR.solid, minHeight: 48 }}>Start cleaning</button>}
+                {st === "In Progress" && <button onClick={() => setStatus(r.id, "Clean")} className="flex-1 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: BRAND_COLOR.solid, minHeight: 48 }}>Mark clean</button>}
+                {st === "Clean" && !waiting && <button onClick={() => setShowInspect(r.id)} className="flex-1 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: BRAND_COLOR.solid, minHeight: 48 }}>Request inspection</button>}
+                {st === "Clean" && waiting && <div className="flex-1 rounded-xl text-sm text-center flex items-center justify-center" style={{ backgroundColor: SURFACE.subtle, color: MUTED, minHeight: 48 }}>Waiting for the supervisor to inspect</div>}
+                {st === "Inspected" && <div className="flex-1 rounded-xl text-sm text-center flex items-center justify-center" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink, minHeight: 48 }}>Inspected and ready</div>}
               </div>
               {/* Secondary actions */}
               <div className="flex gap-2 flex-wrap">
@@ -467,7 +468,7 @@ export function HKMyTasks({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-sm" style={{ border: `1px solid ${BORDER}` }}>
             <h3 className="text-base font-semibold mb-2" style={{ color: TEXT }}>Request inspection for room {showInspect}</h3>
             <p className="text-sm mb-4" style={{ color: MUTED }}>The supervisor is told room {showInspect} is clean and ready to check.</p>
-            <div className="flex gap-3"><BtnO label="Cancel" onClick={() => setShowInspect(null)} /><button onClick={() => { add({ type: "success", title: `Room ${showInspect}: inspection requested` }); updateRoom(showInspect, { awaitingInspection: true }); setRequested(p => new Set(p).add(showInspect)); setShowInspect(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Request</button></div>
+            <div className="flex gap-3"><BtnO label="Cancel" onClick={() => setShowInspect(null)} /><button onClick={() => { add({ type: "success", title: `Room ${showInspect}: inspection requested` }); updateRoom(showInspect, { awaitingInspection: true }); setRequested(p => new Set(p).add(showInspect)); setShowInspect(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: SURFACE.sidebar }}>Request</button></div>
           </div>
         </>
       )}
@@ -482,7 +483,7 @@ export function HKMyTasks({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
               const stay = STAYS.find(x => x.room === showFound);
               const item = logFoundItem({ desc: foundDesc.trim(), cat: "Personal", storage: "Housekeeping store A", room: showFound, guest: stay?.guest ?? "Unknown", guestRes: stay?.id ?? "", date: fmtDate(BUSINESS_DATE), loggedBy: staffName });
               add({ type: "success", title: `${item.id} logged: ${item.desc}` }); setShowFound(null);
-            }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: PRIMARY }}>Log item</button></div>
+            }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={MAIN_FILL}>Log item</button></div>
           </div>
         </>
       )}
