@@ -57,13 +57,29 @@ export function AuthChrome({ kind, label, children, status }: { kind: LoginKind;
   );
 }
 
+/** How much the form grows on a wide screen. The forms are drawn for a 1440 px wide window; wider than that, they grow
+ *  with the window (fields, text, buttons and margins together), up to 1.6 times on a very wide display. Narrower
+ *  windows keep the normal size. */
+const DESIGN_WIDTH = 1440, MAX_SCALE = 1.6;
+const scaleFor = (w: number) => Math.min(MAX_SCALE, Math.max(1, w / DESIGN_WIDTH));
+function useFormScale() {
+  const [scale, setScale] = useState(() => (typeof window === "undefined" ? 1 : scaleFor(window.innerWidth)));
+  useEffect(() => {
+    const on = () => setScale(scaleFor(window.innerWidth));
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return scale;
+}
+
 /** A form at the top of the frame, on the left (or the right for sign-in): a short heading, one line under it, then the fields. */
 export function AuthFrame({ kind, title, sub, children, status, label, align = "left" }: { kind: LoginKind; title: string; sub: string; children: ReactNode; status?: ReactNode; label?: string; align?: "left" | "right" }) {
+  const scale = useFormScale();
   return (
     <AuthChrome kind={kind} status={status} label={label}>
       {/* Sign-in sits on the right, in the middle of the space above the name, 112 px in from the edge (twice the frame margin). */}
       <div className={align === "right" ? "flex min-h-full items-center sm:pb-[14vw]" : undefined}>
-      <div className={`w-full max-w-[440px] px-6 pb-10 pt-6 sm:px-0 sm:pt-9 ${align === "right" ? "sm:ml-auto sm:mr-28" : "sm:ml-14"}`}>
+      <div className={`w-full max-w-[440px] px-6 pb-10 pt-6 sm:px-0 sm:pt-9 ${align === "right" ? "sm:ml-auto sm:mr-28" : "sm:ml-14"}`} style={scale > 1 ? { zoom: scale } : undefined}>
         <h1 className="m-0 text-[30px] font-bold leading-tight" style={{ fontFamily: display, letterSpacing: "-0.02em", color: TEXT }}>{title}</h1>
         <p className="mt-2 text-sm leading-relaxed" style={{ color: NEXURA_INK }}>{sub}</p>
         <div className="mt-6">{children}</div>

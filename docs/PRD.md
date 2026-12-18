@@ -89,7 +89,7 @@ The UI is still redone **one department at a time**, but two shared steps come f
 - **B2. The app shell.**
   - Sidebar 240 px (72 px collapsed), dark `#111328`. The active item is a gradient pill. The sidebar keeps Nexura's department list and each department's screens, because Nexura has 13 departments and a role sees only its own. The guide's short list (Dashboard, Front Desk, Calendar...) is how the manager's view looks.
   - Top bar 68 px, white: search with the `⌘K` / `Ctrl K` badge on the left. On the right: live counters as glass pills (occupancy, arrivals, departures from the records), the bell with a red dot when unread, and the role's main action as the gradient button (`+ New booking` at the front desk, `+ Create task` in Housekeeping, and so on).
-  - Content: 24 px outer padding, 20 px between cards. Cards: 16 px radius, the guide's soft shadow. Buttons and inputs 10 px radius. Pills and chart bars fully round.
+  - Content: 24 px outer padding, 20 px between cards. Cards: 16 px radius, the guide's soft shadow. **Cards are square, not stretched rectangles** (Gideon, 18 Dec 2026): a card on a board, a ticket or a tile is at least as tall as it is wide, with rounded corners, and a column fits as many squares across as its width allows. A card grows taller only when its content needs it. Buttons and inputs 10 px radius. Pills and chart bars fully round.
   - Logo: the infinity mark in the logo gradient, as in the image, replacing the N tile (see open question 7).
   - Acceptance: at 1440×900 and 1280×800 every staff screen shows the dark sidebar, the 68 px top bar and the live counters, and the counters change when a guest checks in.
   - Keyboard: the search badge is real. `Ctrl K` (`⌘K` on a Mac) and `/` put the cursor in search from any screen, `N` starts the screen's main action, and `Esc` closes an open drawer or dialog. Each shortcut shows in its button's tooltip. Today `useShortcuts` in `ui.tsx` handles `/`, `N` and `Esc`; `Ctrl K` / `⌘K` is added there.
@@ -120,6 +120,7 @@ The UI is still redone **one department at a time**, but two shared steps come f
   - Shared pieces in one place: shell, KPI card, glass pill, status pill, gradient button, tape chart, room tile, board column and card, drawer, tabbed ledger. They live in `src/app/suite/` and replace `kit.tsx`'s teal pieces.
   - Each department's redo PR carries before and after screenshots at 1440 px and names which of the guide's screens it follows.
   - Acceptance: a redone screen imports its buttons, cards and pills from the shared pieces, not from local copies.
+  - **Sign-in on wide screens:** the sign-in and registration forms are drawn for a 1440 px window and grow with wider windows, up to 1.6 times (2560 px and above). Narrower windows keep the normal size.
 
 **Order of the redo:** B1 tokens and B2 shell (one PR, which changes how every screen's frame looks at once), then Front Office (B4.1, B4.2, B4.4), then Housekeeping and Maintenance (B4.3), then Finance (B4.5), then Store House, Restaurant and POS (special attention), Access and Security, and the rest. Sign-in and registration move into the new colours in the B1 and B2 PR.
 

@@ -302,11 +302,11 @@ function WorkBoard({ orders, add, staffName, open, refresh }: { orders: WorkOrde
                       {isOpen(w) && <span className="shrink-0" style={{ color: late ? STATUS.vip.ink : INK.secondary, fontWeight: late ? 600 : 400 }}>{w.status === "On hold" ? "Clock stopped" : `${deadline(w).label} ${fmtWhen(deadline(w).at)}`}</span>}
                     </div>
                     {late && <p className="m-0 mt-1.5 text-[12px] font-semibold" style={{ color: STATUS.vip.ink }}>{isLateToRespond(w) ? "Not accepted in time" : "Overdue"}</p>}
-                    <BoardProgress done={bar.done} total={bar.total} tone={col.id} label={bar.label} />
+                    <div className="mt-auto"><BoardProgress done={bar.done} total={bar.total} tone={col.id} label={bar.label} /></div>
                   </BoardCard>
                 );
               })}
-              {col.id === "done" && all.length > CLOSED_SHOWN && <p className="m-0 px-1 text-center text-[12px]" style={{ color: INK.secondary }}>{all.length - CLOSED_SHOWN} older closed jobs are in the List view.</p>}
+              {col.id === "done" && all.length > CLOSED_SHOWN && <p className="col-span-full m-0 px-1 text-center text-[12px]" style={{ color: INK.secondary }}>{all.length - CLOSED_SHOWN} older closed jobs are in the List view.</p>}
             </BoardColumn>
           );
         })}

@@ -127,14 +127,15 @@ function TableTile({ t, onOpen }: { t: TableCard; onOpen?: () => void }) {
       )}
     </>
   );
-  const cls = `relative flex h-[118px] min-w-0 flex-col justify-between overflow-hidden rounded-xl p-3 text-left ${free ? "border-2 border-dashed" : "border"}`;
-  const style: React.CSSProperties = {
-    gridColumn: (t.col + 1) / 2,
-    gridRow: (t.row + 1) / 2,
+  const cls = `relative flex h-[118px] min-w-0 flex-col justify-between sm:[grid-column:var(--c)] sm:[grid-row:var(--r)] overflow-hidden rounded-xl p-3 text-left ${free ? "border-2 border-dashed" : "border"}`;
+  // The room's layout (column and row) applies from the sm breakpoint up; on a phone the tiles simply flow two across.
+  const style = {
+    "--c": (t.col + 1) / 2,
+    "--r": (t.row + 1) / 2,
     borderColor: free ? "#D5DBEC" : SURFACE.line,
     backgroundColor: free ? SURFACE.subtle : SURFACE.card,
     boxShadow: free ? undefined : CARD_SHADOW,
-  };
+  } as React.CSSProperties;
   return onOpen ? (
     <button
       type="button"
@@ -194,6 +195,16 @@ export default function RestaurantPosHome({ nav }: { nav: Nav }) {
         tone: "inspected" as Status,
         screen: "kitchen-display" as Screen,
         label: "Kitchen Display",
+      })),
+    ...rooms
+      .filter((r) => r.mood === "approval")
+      .map((r) => ({
+        key: `ra${r.id}`,
+        text: `Room service for room ${r.room} is waiting for a manager`,
+        tone: "vip" as Status,
+        screen: "pos-terminal" as Screen,
+        label: "POS Terminal",
+        param: r.id,
       })),
     ...rooms
       .filter((r) => r.mood === "ready")

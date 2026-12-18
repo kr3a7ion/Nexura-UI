@@ -237,6 +237,8 @@ const COLUMNS: { col: Column; title: string; tone: BoardTone; hint: string }[] =
   { col: "Cooking", title: "Cooking", tone: "doing", hint: "Nothing on the stove" },
   { col: "Ready", title: "Ready to serve", tone: "done", hint: "Nothing waiting at the pass" },
 ];
+/** Where a ticket goes, short enough for a pill: "Table T02" or "Room 202". */
+const placeOf = (orderId: string) => { const o = order(orderId); return o?.table ? `Table ${o.table}` : `Room ${o?.room ?? ""}`; };
 const columnOf = (t: Ticket): Column => t.line.state === "Ready" ? "Ready" : t.line.startedAt ? "Cooking" : "New";
 
 /** The kitchen's board (design guide Screen 3): drag a ticket to the next column, or use its button. A drop is only a
@@ -264,18 +266,16 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
         {COLUMNS.map(({ col, title, tone, hint }) => { const here = tickets.filter(t => columnOf(t) === col).sort((a, b) => a.at.getTime() - b.at.getTime());
           return <BoardColumn key={col} id={col} title={title} tone={tone} count={here.length} hint={hint}>
             {here.map(t => { const id = `${t.orderId}:${t.line.n}`, late = mins(t.at) > LATE_MINUTES && col !== "Ready";
-              const place = t.where[0].toUpperCase() + t.where.slice(1);
               return <BoardCard key={id} id={id} label={`${lineLabel(t.line)} for ${t.where}, ${title}${late ? ", late" : ""}`} ring={late ? STATUS.vip.ink : undefined}>
-                <div className="flex items-start justify-between gap-2">
-                  <b className="text-sm leading-5" style={{ color: INK.primary }}>{lineLabel(t.line)}</b>
+                <div className="flex items-center justify-between gap-2">
+                  <StatusPill status={t.line.state === "Ready" ? "inspected" : "checkedIn"} label={placeOf(t.orderId)} />
                   <span className="flex shrink-0 items-center gap-1 text-[12px] font-semibold" style={{ color: late ? STATUS.vip.ink : INK.caption, ...NUM }}><Clock size={12} strokeWidth={1.75} aria-hidden="true" />{age(t.at)}</span>
                 </div>
-                {t.line.note && <p className="m-0 mt-1 text-[13px]" style={{ color: INK.secondary }}>{t.line.note}</p>}
-                <div className="mt-2 flex items-center justify-between gap-2">
-                  <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <StatusPill status={t.line.state === "Ready" ? "inspected" : "checkedIn"} label={place} />
-                    {late && <StatusPill status="vip" label="Late" />}
-                  </span>
+                <p className="m-0 mt-2 text-[22px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{t.line.qty} ×</p>
+                <b className="mt-1 line-clamp-2 text-sm leading-5" style={{ color: INK.primary }}>{menuItem(t.line.itemId)?.name}</b>
+                {t.line.note && <p className="m-0 mt-1 line-clamp-2 text-[12px]" style={{ color: INK.secondary }}>{t.line.note}</p>}
+                <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+                  {late ? <StatusPill status="vip" label="Late" /> : <span />}
                   <span className="shrink-0" onPointerDown={e => e.stopPropagation()}>
                     {col === "New" && <PlainButton onClick={() => move(id, "Cooking")}>Start</PlainButton>}
                     {col === "Cooking" && <PlainButton onClick={() => move(id, "Ready")}>Ready</PlainButton>}
