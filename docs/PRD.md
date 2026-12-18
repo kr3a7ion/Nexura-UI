@@ -92,6 +92,8 @@ The UI is still redone **one department at a time**, but two shared steps come f
   - Content: 24 px outer padding, 20 px between cards. Cards: 16 px radius, the guide's soft shadow. Buttons and inputs 10 px radius. Pills and chart bars fully round.
   - Logo: the infinity mark in the logo gradient, as in the image, replacing the N tile (see open question 7).
   - Acceptance: at 1440×900 and 1280×800 every staff screen shows the dark sidebar, the 68 px top bar and the live counters, and the counters change when a guest checks in.
+  - Keyboard: the search badge is real. `Ctrl K` (`⌘K` on a Mac) and `/` put the cursor in search from any screen, `N` starts the screen's main action, and `Esc` closes an open drawer or dialog. Each shortcut shows in its button's tooltip. Today `useShortcuts` in `ui.tsx` handles `/`, `N` and `Esc`; `Ctrl K` / `⌘K` is added there.
+  - Acceptance: on any screen, pressing `Ctrl K` puts the cursor in the top-bar search, and pressing `Esc` with the check-in drawer open closes it.
 - **B3. Type and numbers.**
   - Plus Jakarta Sans for headings, navigation, room numbers and KPI figures; Inter for tables, fields, badges and dates. Sizes from the guide: KPI 28/32 800, page title 20/28 700, card header 15/22 600, body and table 13/18, pill 11/14 600, caption 10/12 500.
   - Every price, room count, percentage and hour uses `tabular-nums`. Money is in naira (₦) and stays whole numbers; the guide's `$` examples are read as ₦.
