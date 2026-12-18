@@ -127,7 +127,7 @@ function TableTile({ t, onOpen }: { t: TableCard; onOpen?: () => void }) {
       )}
     </>
   );
-  const cls = `relative flex h-[118px] min-w-0 flex-col justify-between sm:[grid-column:var(--c)] sm:[grid-row:var(--r)] overflow-hidden rounded-xl p-3 text-left ${free ? "border-2 border-dashed" : "border"}`;
+  const cls = `relative flex h-[132px] min-w-0 flex-col justify-between sm:[grid-column:var(--c)] sm:[grid-row:var(--r)] overflow-hidden rounded-2xl p-4 text-left ${free ? "border-2 border-dashed" : "border"}`;
   // The room's layout (column and row) applies from the sm breakpoint up; on a phone the tiles simply flow two across.
   const style = {
     "--c": (t.col + 1) / 2,
