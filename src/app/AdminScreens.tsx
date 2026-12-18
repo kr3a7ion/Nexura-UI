@@ -1419,7 +1419,7 @@ export function RoomAssignmentBoard({ add, nav }: { add: (t: Omit<Toast, "id">) 
   const rooms = hkRooms().map(r => ({ id: r.id, type: r.type, floor: r.floor, status: roomState(r.id), hkSt: r.hkSt as string,
     guest: STAYS.find(x => x.room === r.id)?.guest ?? arrivals.find(a => a.room === r.id)?.guest ?? null }));
   const floors = ["All", ...[...new Set(rooms.map(r => String(r.floor)))]];
-  const hkDot: Record<string, string> = { Inspected: SUCCESS, Clean: "#22C55E", "In Progress": WARNING, Dirty: ORANGE, DND: "#6B7280" };
+  const hkDot: Record<string, string> = { Inspected: SUCCESS, Clean: TONE.success.ink, "In Progress": WARNING, Dirty: ORANGE, DND: INK.caption };
   const whyNot = (arrivalId: string, roomId: string) => {
     const a = arrivals.find(x => x.id === arrivalId), r = rooms.find(x => x.id === roomId);
     if (!a || !r) return "That room or arrival is no longer here.";
@@ -1455,7 +1455,7 @@ export function RoomAssignmentBoard({ add, nav }: { add: (t: Omit<Toast, "id">) 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Unassigned" value={String(unassigned)} sub="Need a room" icon={AlertTriangle} accent={ERROR} />
         <StatCard label="Ready rooms" value={String(rooms.filter(r => r.status === "Ready").length)} sub="Clean or inspected, free" icon={BedDouble} accent={SUCCESS} />
-        <StatCard label="Arrivals today" value={String(arrivals.length)} sub="Expected" icon={CalendarCheck} accent={PRIMARY} />
+        <StatCard label="Arrivals today" value={String(arrivals.length)} sub="Expected" icon={CalendarCheck} accent={BRAND_COLOR.solid} />
         <StatCard label="Have a room" value={String(arrivals.length - unassigned)} sub="Ready for check-in when clean" icon={CheckCircle2} accent={TEAL} />
       </div>
       <DragArea onDrop={(item, target) => place(item, target)}>
@@ -1472,19 +1472,19 @@ export function RoomAssignmentBoard({ add, nav }: { add: (t: Omit<Toast, "id">) 
               return (
                 <DragCard key={a.id} id={a.id} label={`${a.guest}, ${a.type}${a.room ? `, room ${a.room}` : ", no room"}`}
                   className="bg-white rounded-xl border overflow-hidden hover:shadow-md"
-                  style={{ borderColor: isSel ? PRIMARY : a.room ? SUCCESS : BORDER, borderWidth: isSel || a.room ? 2 : 1 }}>
+                  style={{ borderColor: isSel ? BRAND_COLOR.solid : a.room ? SUCCESS : BORDER, borderWidth: isSel || a.room ? 2 : 1 }}>
                   <div className="flex items-center gap-3 p-4" onClick={() => setSelGuest(isSel ? null : a.id)}>
                     <GripVertical size={16} style={{ color: SUBTLE }} />
-                    <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: a.vip ? "#FFF7ED" : "#EFF6FF", color: a.vip ? ORANGE : PRIMARY }}><User size={19} /></div>
+                    <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: a.vip ? TONE.warning.bg : TONE.info.bg, color: a.vip ? ORANGE : BRAND_COLOR.solid }}><User size={19} /></div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5 mb-0.5"><span className="text-sm font-semibold" style={{ color: TEXT }}>{a.guest}</span>{a.vip && <Star size={10} fill={ORANGE} style={{ color: ORANGE_INK }} />}</div>
                       <div className="text-xs" style={{ color: MUTED }}>{a.id} · {a.type} · ETA {a.eta} · {a.nights}n</div>
                     </div>
-                    {a.room ? <Badge label={`Room ${a.room}`} colors={{ bg: "#DCFCE7", text: "#166534" }} /> : isSel ? <Badge label="Selected" colors={{ bg: "#DBEAFE", text: PRIMARY }} /> : null}
+                    {a.room ? <Badge label={`Room ${a.room}`} colors={{ bg: TONE.success.bg, text: TONE.success.ink }} /> : isSel ? <Badge label="Selected" colors={{ bg: TONE.info.line, text: BRAND_COLOR.solid }} /> : null}
                   </div>
                   <div className="px-4 pb-3 flex items-center gap-2">
-                    <button onPointerDown={e => e.stopPropagation()} onClick={() => nav?.("reservation-detail", a.id, a.id)} className="text-xs font-semibold" style={{ color: PRIMARY }}>View booking</button>
-                    {isSel && <span className="ml-auto text-xs font-semibold" style={{ color: PRIMARY }}>Now choose a {a.type} room</span>}
+                    <button onPointerDown={e => e.stopPropagation()} onClick={() => nav?.("reservation-detail", a.id, a.id)} className="text-xs font-semibold" style={{ color: BRAND_COLOR.solid }}>View booking</button>
+                    {isSel && <span className="ml-auto text-xs font-semibold" style={{ color: BRAND_COLOR.solid }}>Now choose a {a.type} room</span>}
                   </div>
                 </DragCard>
               );
@@ -1499,7 +1499,7 @@ export function RoomAssignmentBoard({ add, nav }: { add: (t: Omit<Toast, "id">) 
           <div className="flex items-center gap-2 mb-3 flex-wrap">
             <div className="text-sm font-semibold mr-auto" style={{ color: MUTED }}>Rooms by floor</div>
             <select aria-label="Room type" value={typeFilter} onChange={event => setTypeFilter(event.target.value)} className="text-xs px-2.5 py-1.5 rounded-lg border bg-white outline-none" style={{ borderColor: BORDER, color: MUTED }}><option>All</option>{roomTypeNames().map(t => <option key={t}>{t}</option>)}</select>
-            {floors.map(f => <button key={f} onClick={() => setFloorFilter(f)} className="text-xs px-2.5 py-1.5 rounded-lg border font-semibold" style={{ backgroundColor: floorFilter === f ? PRIMARY : "white", color: floorFilter === f ? "white" : MUTED, borderColor: floorFilter === f ? PRIMARY : BORDER }}>{f === "All" ? "All floors" : `Floor ${f}`}</button>)}
+            {floors.map(f => <button key={f} onClick={() => setFloorFilter(f)} className="text-xs px-2.5 py-1.5 rounded-lg border font-semibold" style={floorFilter === f ? CHIP.on : CHIP.off}>{f === "All" ? "All floors" : `Floor ${f}`}</button>)}
           </div>
           {grouped.map(([floor, list]) => (
             <div key={floor} className="mb-4">
@@ -1511,9 +1511,9 @@ export function RoomAssignmentBoard({ add, nav }: { add: (t: Omit<Toast, "id">) 
                     <DropZone key={r.id} id={r.id} onClick={() => selected ? place(selected.id, r.id) : setDetailRoom(r.id)}
                       className="bg-white rounded-xl border overflow-hidden cursor-pointer"
                       style={{ borderColor: match || justSet === r.id ? SUCCESS : BORDER, borderWidth: match || justSet === r.id ? 2 : 1,
-                        backgroundColor: justSet === r.id ? "#F0FDF4" : "white", transition: "background-color 600ms ease-out, border-color 200ms" }}>
-                      <div className="px-3 py-2 flex items-center justify-between" style={{ backgroundColor: ready ? "#EFF6FF" : roomStC[r.status]?.bg ?? "#F8FAFC" }}>
-                        <span className="text-base font-bold" style={{ color: ready ? PRIMARY : roomStC[r.status]?.text ?? TEXT }}>{r.id}</span>
+                        backgroundColor: justSet === r.id ? TONE.success.bg : "white", transition: "background-color 600ms ease-out, border-color 200ms" }}>
+                      <div className="px-3 py-2 flex items-center justify-between" style={{ backgroundColor: ready ? TONE.info.bg : roomStC[r.status]?.bg ?? SURFACE.subtle }}>
+                        <span className="text-base font-bold" style={{ color: ready ? BRAND_COLOR.solid : roomStC[r.status]?.text ?? TEXT }}>{r.id}</span>
                         <button aria-label={`View room ${r.id} details`} onPointerDown={e => e.stopPropagation()} onClick={event => { event.stopPropagation(); setDetailRoom(r.id); }} className="p-1 rounded-lg hover:bg-white"><Eye size={14} style={{ color: MUTED }} /></button>
                       </div>
                       <div className="px-3 py-2">

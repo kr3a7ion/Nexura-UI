@@ -103,9 +103,9 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
                 {AVAIL_ROOMS.map(r => (
                   <button key={r.id} onClick={() => setSelRoom({ id: r.id, type: r.type, rate: r.rate })}
                     className="text-left rounded-xl border overflow-hidden transition-all hover:shadow-md"
-                    style={{ borderColor: selRoom?.id === r.id ? PRIMARY : BORDER, borderWidth: selRoom?.id === r.id ? 2 : 1 }}>
-                    <div className="px-3 py-2" style={{ backgroundColor: selRoom?.id === r.id ? "#EFF6FF" : "#F9FAFB" }}>
-                      <div className="text-base font-black" style={{ color: selRoom?.id === r.id ? PRIMARY : TEXT }}>{r.id}</div>
+                    style={{ borderColor: selRoom?.id === r.id ? BRAND_COLOR.solid : BORDER, borderWidth: selRoom?.id === r.id ? 2 : 1 }}>
+                    <div className="px-3 py-2" style={{ backgroundColor: selRoom?.id === r.id ? TONE.info.bg : SURFACE.subtle }}>
+                      <div className="text-base font-black" style={{ color: selRoom?.id === r.id ? BRAND_COLOR.solid : TEXT }}>{r.id}</div>
                       <div className="text-xs" style={{ color: MUTED }}>{r.type} · Fl {r.floor}</div>
                     </div>
                     <div className="px-3 py-1.5">
@@ -116,7 +116,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
                 ))}
               </div>
               {selRoom && (
-                <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs" style={{ backgroundColor: "#EFF6FF", color: PRIMARY }}>
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}>
                   <CheckCircle2 size={13} />Room {selRoom.id} selected — {selRoom.type} · ₦{selRoom.rate.toLocaleString()}/night
                 </div>
               )}
@@ -151,7 +151,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
                   <AlertTriangle size={11} />{showOverride ? "Keep the standard rate" : "Ask for a different rate"}
                 </button>
                 {showOverride && (
-                  <div className="mt-3 p-3 rounded-lg border" style={{ borderColor: ORANGE, backgroundColor: "#FFF7ED" }}>
+                  <div className="mt-3 p-3 rounded-lg border" style={{ borderColor: ORANGE, backgroundColor: TONE.warning.bg }}>
                     <div className="text-xs mb-2" style={{ color: ORANGE_INK }}>The guest checks in at the standard rate now. The new rate goes on the bill once a manager approves it from their dashboard.</div>
                     <Inp label="New rate (₦ a night)" value={rateOverride} onChange={event => setRateOverride(event.target.value)} placeholder={String(selRoom?.rate ?? "")} />
                     <div className="mt-3"><Inp label="Why the rate should change *" value={overrideReason} onChange={event => setOverrideReason(event.target.value)} placeholder="Corporate agreement, service recovery, approved discount…" /></div>
@@ -159,14 +159,14 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
                 )}
               </div>
             </div>
-            <button onClick={registerWalkIn} className="w-full py-3 rounded-xl font-bold text-white text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all" style={{ backgroundColor: PRIMARY }}>
+            <button onClick={registerWalkIn} className="w-full py-3 rounded-xl font-bold text-white text-sm flex items-center justify-center gap-2 hover:opacity-90 transition-all" style={MAIN_FILL}>
               <CheckCircle2 size={16} />Register & Check In
             </button>
           </div>
           <div className="bg-white rounded-xl border p-5 h-fit" style={{ borderColor: BORDER }}>
             <h3 className="text-sm font-semibold mb-4" style={{ color: TEXT }}>Booking summary</h3>
             <div className="space-y-2.5 text-sm">
-              {[["Guest", guestName || "Not entered"], ["Room", selRoom ? `${selRoom.id} · ${selRoom.type}` : "Not selected"], ["Check-in", form.checkin ? fmtDate(form.checkin) : "Not selected"], ["Check-out", form.checkout || "Not selected"], ["Guests", `${form.adults || "0"} adult${form.adults === "1" ? "" : "s"} · ${form.children || "0"} children`], ["Nights", nights > 0 ? String(nights) : "Invalid dates"]].map(([k,v]) => (
+              {[["Guest", guestName || "Not entered"], ["Room", selRoom ? `${selRoom.id} · ${selRoom.type}` : "Not selected"], ["Check-in", form.checkin ? fmtDate(form.checkin) : "Not selected"], ["Check-out", form.checkout ? fmtDate(form.checkout) : "Not selected"], ["Guests", `${form.adults || "0"} adult${form.adults === "1" ? "" : "s"} · ${form.children || "0"} children`], ["Nights", nights > 0 ? String(nights) : "Invalid dates"]].map(([k,v]) => (
                 <div key={k} className="flex justify-between"><span style={{ color: MUTED }}>{k}</span><span className="font-medium" style={{ color: TEXT }}>{v}</span></div>
               ))}
               <div className="border-t my-2" style={{ borderColor: BORDER }} />
@@ -175,7 +175,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
               ))}
               <div className="border-t pt-2 mt-2 flex justify-between font-bold" style={{ borderColor: BORDER }}>
                 <span style={{ color: TEXT }}>Total</span>
-                <span style={{ color: PRIMARY, fontFamily: mono }}>₦{total.toLocaleString()}</span>
+                <span style={{ color: BRAND_COLOR.solid, fontFamily: mono }}>₦{total.toLocaleString()}</span>
               </div>
               <div className="flex justify-between text-xs"><span style={{ color: MUTED }}>Deposit</span><span className="font-semibold" style={{ color: TEXT, fontFamily: mono }}>₦{deposit.toLocaleString()}</span></div>
               <div className="flex justify-between text-xs"><span style={{ color: MUTED }}>Payment</span><span className="font-semibold" style={{ color: TEXT }}>{form.paymentMethod}</span></div>
@@ -183,8 +183,8 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
             {selRoom && (
               <div className="mt-4 pt-4 border-t" style={{ borderColor: BORDER }}>
                 <div className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: MUTED }}>Selected room</div>
-                <div className="p-3 rounded-xl" style={{ backgroundColor: "#EFF6FF" }}>
-                  <div className="text-xl font-black" style={{ color: PRIMARY }}>{selRoom.id}</div>
+                <div className="p-3 rounded-xl" style={{ backgroundColor: TONE.info.bg }}>
+                  <div className="text-xl font-black" style={{ color: BRAND_COLOR.solid }}>{selRoom.id}</div>
                   <div className="text-xs" style={{ color: MUTED }}>{selRoom.type}</div>
                 </div>
               </div>
@@ -193,7 +193,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
         </div>
       ) : (
         <div className="bg-white rounded-xl border p-12 text-center max-w-lg mx-auto" style={{ borderColor: BORDER }}>
-          <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: "#D1FAE5" }}><CheckCircle2 size={32} style={{ color: SUCCESS }} /></div>
+          <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: TONE.success.bg }}><CheckCircle2 size={32} style={{ color: SUCCESS }} /></div>
           <h2 className="text-lg font-bold mb-1" style={{ color: TEXT }}>Guest registered & checked in</h2>
           <p className="text-sm mb-1" style={{ color: MUTED }}>{guestName} · Room {selRoom?.id ?? "—"} · {nights} night{nights === 1 ? "" : "s"}</p>
           <p className="text-sm mb-1" style={{ color: MUTED, fontFamily: mono }}>Booking: {bookingId} created</p>

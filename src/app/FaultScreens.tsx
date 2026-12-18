@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { Plus, Wrench } from "lucide-react";
 import type { Role, Toast } from "./constants";
+import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
 import { BORDER, TEXT, MUTED, ERROR, TEAL_INK, ORANGE_INK } from "./constants";
 import { PageHeader, BtnP, BtnO, EmptyState, Badge } from "./UIKit";
 import { UI, Card, Field, Dialog, controlClass, controlStyle } from "./ui";
@@ -81,8 +82,8 @@ export function FaultReports({ add, nav, role, staffName, dept }: { add: Add; na
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold" style={{ color: TEXT }}>{r.title}</span>
           <Badge label={r.status} colors={STATUS_C[r.status]} />
-          {r.danger && <Badge label="Danger to people" colors={{ bg: "#FEE2E2", text: "#991B1B" }} />}
-          {r.guestCannotUse && <Badge label="Guest cannot use the room" colors={{ bg: "#FFEDD5", text: "#9A3412" }} />}
+          {r.danger && <Badge label="Danger to people" colors={{ bg: TONE.danger.bg, text: TONE.danger.ink }} />}
+          {r.guestCannotUse && <Badge label="Guest cannot use the room" colors={{ bg: TONE.warning.bg, text: TONE.warning.ink }} />}
         </div>
         <p className="mt-1 text-sm" style={{ color: TEXT }}>{r.location}. {r.desc}</p>
         <p className="mt-0.5 text-sm" style={{ color: MUTED }}>
