@@ -79,6 +79,8 @@ import { subscribe, getVersion, setCurrentUser, noticesFor, isRead, markRead, ty
 import { recordError } from "./mock/errors";
 import { inboxFor, inboxUnread, markAllInboxRead, markItemRead, type InboxItem } from "./mock/inbox";
 import { subscribeMessages, messagesVersion } from "./mock/messages";
+import { pendingArrival } from "./mock/quickCheckIn";
+import { CheckInDrawer } from "./suite/CheckInDrawer";
 import {
   departmentsForRole, roleReaches,
   type Department, type DepartmentId,
@@ -532,6 +534,14 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
     setCommandOpen(false);
   };
 
+  // A "Check in" button on any screen opens the slide-in check-in over that screen (design guide Screen 4).
+  // The menu and search still open the full seven-step Check-In screen.
+  const [checkInFor, setCheckInFor] = useState<string | null>(null);
+  const screenNav = (nextScreen: string, label: string, param = "") => {
+    if (nextScreen === "check-in" && opens("check-in") && (!param || pendingArrival(param))) { setCheckInFor(param); return; }
+    nav(nextScreen as SuiteScreen, label, param);
+  };
+
   const openDepartment = (department: Department) => {
     setCurrentDepartmentId(department.id);
     nav(department.home, department.name);
@@ -631,7 +641,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
             ) : (screen as string).startsWith("dept-") && !["dept-front-office", "dept-access-security", "dept-housekeeping", "dept-maintenance", "dept-restaurant-pos", "dept-finance", "dept-inventory", "dept-hr", "dept-communications", "dept-fleet", "dept-reports", "dept-it-system", "dept-properties-settings"].includes(screen as string) && currentDepartment ? (
               <DepartmentHome department={currentDepartment} nav={(nextScreen, label) => nav(nextScreen, label)} />
             ) : (
-              <Router screen={screen as Screen} add={add} role={role} nav={(nextScreen, label, param) => nav(nextScreen as SuiteScreen, label, param)} staffName={staffName} navParam={navParam} />
+              <Router screen={screen as Screen} add={add} role={role} nav={screenNav} staffName={staffName} navParam={navParam} />
             )}
             </ScreenErrorBoundary>
             </OpensContext.Provider>
@@ -639,6 +649,8 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
         </main>
       </div>
 
+      {checkInFor !== null && <CheckInDrawer key={checkInFor} arrivalId={checkInFor} staffName={staffName} onClose={() => setCheckInFor(null)}
+        openFull={id => { setCheckInFor(null); nav("check-in", "Check-In", id); }} openGuests={() => { setCheckInFor(null); nav("in-house-guests", "In-House Guests"); }} />}
       {askOpen && <AskStoreHouseDialog add={add} staffName={staffName} role={role} onClose={() => setAskOpen(false)} />}
       {incidentOpen && <IncidentDialog onClose={() => setIncidentOpen(false)} onSave={i => { const r = reportIncident(i, staffName); if (typeof r === "string") add({ type: "error", title: r }); else { add({ type: "success", title: `Incident ${r.id} reported. The managers and Maintenance leads have it.` }); setIncidentOpen(false); } }} />}
       <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>

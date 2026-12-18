@@ -1,0 +1,41 @@
+import { describe, expect, test } from "vitest";
+import { pendingArrival, paidAtCheckIn, quote, roomsForArrival, stepProblem, suggestedRoom, type QuickState } from "./quickCheckIn";
+import { roomPrice } from "./property";
+
+const base: QuickState = { idNumber: "A123", idSeen: true, signed: true, room: "502", ready: true, keys: "both", cards: 1, encoded: true, code: "123456", method: "Cash", cash: 85000, reference: "", po: "" };
+
+describe("slide-in check-in", () => {
+  test("offers only rooms free for the whole stay, the booked room first", () => {
+    const a = pendingArrival("BK-2855")!;
+    const rooms = roomsForArrival(a);
+    expect(rooms[0]).toMatchObject({ id: "502", booked: true });
+    expect(new Set(rooms.map(r => r.id)).size).toBe(rooms.length);
+  });
+  test("suggests a ready room of the booked type when none is booked", () => {
+    const a = pendingArrival("BK-2857")!;
+    const id = suggestedRoom(a);
+    if (id) expect(roomsForArrival(a).find(r => r.id === id)).toMatchObject({ ready: true, type: a.type });
+  });
+  test("a dearer room is charged at its own rate, plus 7.5% VAT", () => {
+    const a = pendingArrival("BK-2857")!;
+    const q = quote(a, "Suite");
+    expect(q.nightly).toBe(roomPrice("Suite"));
+    expect(q.upgrade).toBe(true);
+    expect(q.vat).toBe(Math.round(q.rooms * 0.075));
+    expect(quote(a, a.type)).toMatchObject({ nightly: a.rate, upgrade: false });
+  });
+  test("the deposit is not counted as paid when a company pays later", () => {
+    const a = pendingArrival("BK-2856")!;
+    expect(paidAtCheckIn(a, "Cash") - paidAtCheckIn(a, "Corporate")).toBe(a.rate);
+  });
+  test("each step says what is missing", () => {
+    expect(stepProblem(1, { ...base, idSeen: false }, 85000)).toMatch(/seen the ID/);
+    expect(stepProblem(2, { ...base, ready: false }, 85000)).toMatch(/not clean/);
+    expect(stepProblem(2, { ...base, keys: "pin", code: "" }, 85000)).toMatch(/passcode/);
+    expect(stepProblem(2, { ...base, encoded: false, cards: 2 }, 85000)).toMatch(/2 cards/);
+    expect(stepProblem(3, { ...base, cash: 1000 }, 85000)).toMatch(/deposit/);
+    expect(stepProblem(3, { ...base, method: "Corporate" }, 85000)).toMatch(/purchase order/);
+    expect(stepProblem(3, { ...base, method: "Card" }, 85000)).toMatch(/card terminal/);
+    expect([1, 2, 3].map(s => stepProblem(s as 1 | 2 | 3, base, 85000))).toEqual([null, null, null]);
+  });
+});
