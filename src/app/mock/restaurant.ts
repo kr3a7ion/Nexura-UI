@@ -212,10 +212,30 @@ export function chargeToRoom(orderId: string, room: string, confirmGuest: string
   return null;
 }
 
-// Demo: two tables seated with bills going.
-const seat = (table: string, covers: number, lines: [string, number][], sent: boolean) => {
-  const o = openOrder("Biodun Adeyemi", { table, covers }); if (typeof o === "string") return;
-  lines.forEach(([name, qty]) => addLine(o.id, MENU.find(m => m.name === name)!.id, qty, "Biodun Adeyemi"));
-  if (sent) sendToKitchen(o.id, "Biodun Adeyemi");
+// Demo: a lunch service under way. Each bill is opened `ago` minutes before the hotel clock, then sent to the kitchen
+// and moved along the board as far as `stage` says, so the floor, the kitchen and the home all have something to show.
+type Stage = "not sent" | "sent" | "cooking" | "ready";
+const BIODUN = "Biodun Adeyemi";
+const seat = (at: { table: string; covers: number } | { room: string }, lines: [string, number][], stage: Stage | "paid", ago: number, method: PayMethod = "Card") => {
+  const o = openOrder(BIODUN, at); if (typeof o === "string") return;
+  lines.forEach(([name, qty]) => addLine(o.id, MENU.find(m => m.name === name)!.id, qty, BIODUN));
+  const opened = new Date(now().getTime() - ago * 60000);
+  o.at = opened;
+  if (stage === "paid") { o.lines.forEach(l => { l.state = "Served"; }); payOrder(o.id, method, BIODUN); return; }
+  if (stage === "not sent") return;
+  sendToKitchen(o.id, BIODUN);
+  o.lines.forEach(l => {
+    l.sentAt = new Date(opened.getTime() + 3 * 60000);
+    if (stage !== "sent") moveTicket(o.id, l.n, stage === "ready" ? "Ready" : "Cooking", BIODUN);
+  });
 };
-export const seedDemoBills = () => { seat("T03", 4, [["Jollof Rice + Chicken", 2], ["Chapman", 2]], true); seat("T07", 2, [["Grilled Fish", 1], ["Lager beer", 2]], false); };
+export const seedDemoBills = () => {
+  seat({ table: "T05", covers: 2 }, [["Jollof Rice + Chicken", 2], ["Zobo", 2]], "paid", 95, "Cash");
+  seat({ table: "T11", covers: 4 }, [["Grilled Fish", 2], ["Fried Plantain", 2], ["Chapman", 4]], "paid", 80, "Card");
+  seat({ table: "T03", covers: 4 }, [["Jollof Rice + Chicken", 2], ["Chapman", 2]], "cooking", 18);
+  seat({ table: "T07", covers: 2 }, [["Grilled Fish", 1], ["Lager beer", 2]], "not sent", 4);
+  seat({ table: "T02", covers: 3 }, [["Suya", 1], ["Spring Rolls (6pc)", 1], ["Zobo", 3]], "sent", 27);
+  seat({ table: "T09", covers: 2 }, [["Egusi Soup + Pounded Yam", 1], ["Fried Plantain", 1]], "ready", 32);
+  const room = STAYS[0]?.room;
+  if (room) seat({ room }, [["Chocolate Cake", 1], ["Bottled Water", 2]], "sent", 9);
+};
