@@ -50,7 +50,8 @@ export const accountRows = () => accounts().map(a => {
 export const rateRows = () => {
   const stays = staysTonight();
   return [...ROOM_TYPES].sort((a, b) => a.order - b.order).map(t => {
-    const rooms = ROOMS.filter(r => r.type === t.name).length, sold = stays.filter(s => s.type === t.name);
+    // By the room's type today, not the type booked: a move or a renamed type keeps the count right.
+    const ids = new Set(ROOMS.filter(r => r.type === t.name).map(r => r.id)), rooms = ids.size, sold = stays.filter(s => ids.has(s.room));
     return { code: t.code, name: t.name, base: t.base, rooms, sold: sold.length, average: sold.length ? Math.round(sold.reduce((n, s) => n + nightlyRate(s), 0) / sold.length) : 0 };
   });
 };

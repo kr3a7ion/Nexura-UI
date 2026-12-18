@@ -23,5 +23,6 @@ describe("finance ledger", () => {
   });
   test("every room is counted under its type", () => {
     expect(rateRows().reduce((n, r) => n + r.rooms, 0)).toBe(ROOMS.length);
+    expect(rateRows().reduce((n, r) => n + r.sold, 0)).toBe(roomsTonight().sold);
   });
 });
