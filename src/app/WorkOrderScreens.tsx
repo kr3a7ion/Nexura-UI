@@ -268,8 +268,9 @@ const initialsOf = (name: string) => name.split(" ").filter(Boolean).map(w => w[
 
 function WorkBoard({ orders, add, staffName, open, refresh }: { orders: WorkOrder[]; add: Add; staffName: string; open: (id: string) => void; refresh: () => void }) {
   const drop = (id: string, col: string) => {
+    const before = workOrder(id) && woColumn(workOrder(id)!);
     const r = woBoardDrop(id, col as WOColumn, staffName);
-    if (r === null) { if (woColumn(workOrder(id)!) === col) add({ type: "success", title: `${id} accepted. It is yours now.` }); refresh(); return; }
+    if (r === null) { if (before !== col) { add({ type: "success", title: `${id} accepted. It is yours now.` }); refresh(); } return; }
     if (typeof r === "string") { add({ type: "warning", title: r }); return; }
     add({ type: "info", title: r.open }); open(id);
   };

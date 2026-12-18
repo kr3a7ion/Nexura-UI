@@ -74,6 +74,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
   );
   const DONE_WORD: Record<string, string> = { "In Progress": "cleaning started", Clean: "marked clean, waiting for inspection", Dirty: "sent back to be cleaned" };
   const move = (roomId: string, to: HKStatus) => {
+    if (rooms.find(x => x.id === roomId)?.hkSt === to) return; // dropped back on its own column: nothing moved
     const r = boardMove(roomId, to);
     if (r === "inspect") { nav?.("hk-inspection", "Inspection Log", roomId); return; }
     if (r) { add({ type: "warning", title: r }); return; }
