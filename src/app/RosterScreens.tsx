@@ -19,7 +19,7 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const dayLabel = (k: string) => parseDay(k).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 const CELL: Record<string, { bg: string; text: string }> = {
   Present: { bg: "#DCFCE7", text: "#166534" }, Absent: { bg: "#FEE2E2", text: "#991B1B" },
-  Scheduled: { bg: "#F0FDFA", text: TEAL_INK }, Off: { bg: "#F8FAFC", text: SUBTLE },
+  Scheduled: { bg: "#EFF4FF", text: TEAL_INK }, Off: { bg: "#F8FAFC", text: SUBTLE },
 };
 const Toggle = ({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) => (
   <button type="button" aria-pressed={on} onClick={onClick} className="px-3 text-sm font-medium"

@@ -1,6 +1,22 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* Electric Acid-Glass (PRD B1). The same values are in src/app/tokens.ts. */
+  --bg-sidebar: #111328;
+  --bg-sidebar-hover: #1E2142;
+  --bg-canvas: #F4F6FC;
+  --bg-surface: #FFFFFF;
+  --bg-surface-subtle: #F8FAFC;
+  --border-hairline: #E6EAF5;
+  --border-glass: rgba(255, 255, 255, 0.7);
+  --brand-primary: linear-gradient(135deg, #2D5BFF 0%, #7C3AED 100%);
+  --brand-logo: linear-gradient(135deg, #00D2FF 0%, #7C3AED 100%);
+  --text-primary: #0F172A;
+  --text-secondary: #475569;
+  --text-caption: #64748B;
+  --text-muted: #94A3B8;
+  --text-on-dark: #F8FAFC;
+
   /* Typography */
   --font-size: 14px;
   --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -8,33 +24,33 @@
   --font-mono: 'JetBrains Mono', monospace;
 
   /* Canvas — Nexura light palette */
-  --background: #F0F4F8;
-  --foreground: #0D1B2E;
+  --background: #F4F6FC;
+  --foreground: #0F172A;
   --card: #FFFFFF;
   --card-foreground: #0F172A;
   --popover: #FFFFFF;
   --popover-foreground: #0F172A;
-  --primary: #123A73;
+  --primary: #2D5BFF;
   --primary-foreground: #FFFFFF;
-  --secondary: #1BA39C;
+  --secondary: #7C3AED;
   --secondary-foreground: #FFFFFF;
   --muted: #F8FAFC;
   --muted-foreground: #64748B;
-  --accent: #1BA39C;
+  --accent: #2D5BFF;
   --accent-foreground: #FFFFFF;
   --destructive: #D32F2F;
   --destructive-foreground: #FFFFFF;
-  --border: #E2E8F0;
+  --border: #E6EAF5;
   --input: transparent;
   --input-background: #F8FAFC;
   --switch-background: #94A3B8;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: #123A73;
+  --ring: #2D5BFF;
 
   /* Chart series — Nexura order */
-  --chart-1: #123A73;
-  --chart-2: #1BA39C;
+  --chart-1: #2D5BFF;
+  --chart-2: #7C3AED;
   --chart-3: #F57C00;
   --chart-4: #2E7D32;
   --chart-5: #FFA000;
@@ -59,19 +75,19 @@
   --surface-3: #F0F4F8;
 
   /* Sidebar — deep navy */
-  --sidebar: #0F2044;
+  --sidebar: #111328;
   --sidebar-foreground: #FFFFFF;
-  --sidebar-primary: #1BA39C;
+  --sidebar-primary: #2D5BFF;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-accent: rgba(255,255,255,0.08);
   --sidebar-accent-foreground: #FFFFFF;
   --sidebar-border: rgba(255,255,255,0.08);
-  --sidebar-ring: #1BA39C;
+  --sidebar-ring: #2D5BFF;
 
   /* Nexura semantic tokens */
-  --nexura-navy: #0F2044;
-  --nexura-primary: #123A73;
-  --nexura-teal: #1BA39C;
+  --nexura-navy: #111328;
+  --nexura-primary: #2D5BFF;
+  --nexura-teal: #2D5BFF;
   --nexura-orange: #F57C00;
   --nexura-success: #2E7D32;
   --nexura-warning: #FFA000;
@@ -91,11 +107,11 @@
   --popover-foreground: #F1F5F9;
   --primary: #3B82F6;
   --primary-foreground: #FFFFFF;
-  --secondary: #1BA39C;
+  --secondary: #2D5BFF;
   --secondary-foreground: #FFFFFF;
   --muted: #1E2D40;
   --muted-foreground: #94A3B8;
-  --accent: #1BA39C;
+  --accent: #2D5BFF;
   --accent-foreground: #FFFFFF;
   --destructive: #EF4444;
   --destructive-foreground: #FAFAFA;
@@ -106,18 +122,18 @@
   --font-weight-medium: 500;
   --font-weight-normal: 400;
   --chart-1: #3B82F6;
-  --chart-2: #1BA39C;
+  --chart-2: #2D5BFF;
   --chart-3: #F57C00;
   --chart-4: #2E7D32;
   --chart-5: #FFA000;
   --sidebar: #060E1F;
   --sidebar-foreground: #F1F5F9;
-  --sidebar-primary: #1BA39C;
+  --sidebar-primary: #2D5BFF;
   --sidebar-primary-foreground: #FFFFFF;
   --sidebar-accent: rgba(255,255,255,0.06);
   --sidebar-accent-foreground: #F1F5F9;
   --sidebar-border: rgba(255,255,255,0.06);
-  --sidebar-ring: #1BA39C;
+  --sidebar-ring: #2D5BFF;
 }
 
 @theme inline {

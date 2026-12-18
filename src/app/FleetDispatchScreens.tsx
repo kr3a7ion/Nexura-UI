@@ -17,9 +17,9 @@ type Props = { add: Add; staffName: string; role: Role; nav?: (screen: Screen, l
 type Ask = { kind: "assign"; trip: Trip; vehicle?: string } | { kind: "out" | "back" | "cancel"; trip: Trip } | { kind: "workshop"; vehicle: Vehicle };
 const naira = (n: number) => `₦${n.toLocaleString()}`;
 const PILL: Record<VehicleState | DriverState, React.CSSProperties> = {
-  Available: { backgroundColor: "#E8F3F2", color: NEXURA_DEEP }, Out: { backgroundColor: NEXURA_DEEP, color: "white" },
-  Assigned: { backgroundColor: "#FFF4E0", color: "#8A4B00" }, Maintenance: { backgroundColor: "#F1F4F4", color: "#52625F" },
-  Free: { backgroundColor: "#E8F3F2", color: NEXURA_DEEP }, Booked: { backgroundColor: "#FFF4E0", color: "#8A4B00" }, "On a trip": { backgroundColor: NEXURA_DEEP, color: "white" }, "Not in": { backgroundColor: "white", color: "#52625F", boxShadow: "inset 0 0 0 1px #C9D6D4" },
+  Available: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP }, Out: { backgroundColor: NEXURA_DEEP, color: "white" },
+  Assigned: { backgroundColor: "#FFF4E0", color: "#8A4B00" }, Maintenance: { backgroundColor: "#F1F4F4", color: "#64748B" },
+  Free: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP }, Booked: { backgroundColor: "#FFF4E0", color: "#8A4B00" }, "On a trip": { backgroundColor: NEXURA_DEEP, color: "white" }, "Not in": { backgroundColor: "white", color: "#64748B", boxShadow: "inset 0 0 0 1px #D5DBEC" },
   "Can't drive": { backgroundColor: "#FDECEC", color: "#9B1C1C" },
 };
 const Pill = ({ s }: { s: keyof typeof PILL }) => <span className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold" style={PILL[s]}>{s}</span>;
@@ -90,7 +90,7 @@ export function FleetYard({ add, staffName, role, nav }: Props) {
             {role !== "DRV" && <h2 className="mb-2 text-base font-bold" style={{ fontFamily: display, color: TEXT }}>{waiting.length ? `${waiting.length} waiting to go` : "Nothing waiting"}</h2>}
             <div className="space-y-2.5">{waiting.map(t => (
               <DragCard key={t.id} id={t.id} label={`${t.id}, ${route(t)} at ${t.scheduledTime}`} className="rounded-[14px] border bg-white px-3.5 py-3" style={{ borderColor: LINE }}>
-                <div className="flex justify-between text-xs" style={{ color: "#52625F" }}><span>{t.id}</span><b style={{ color: NEXURA_DEEP }}>{t.scheduledTime}</b></div>
+                <div className="flex justify-between text-xs" style={{ color: "#64748B" }}><span>{t.id}</span><b style={{ color: NEXURA_DEEP }}>{t.scheduledTime}</b></div>
                 <p className="mt-1.5 text-sm font-semibold" style={{ color: TEXT }}>{route(t)}</p>
                 <p className="text-xs" style={{ color: NEXURA_INK }}>{who(t)}</p>
                 {isFleet(role) && <Plain className="mt-2.5 w-full" onPointerDown={e => e.stopPropagation()} onClick={() => setAsk({ kind: "assign", trip: t })}>Give a vehicle and driver</Plain>}
@@ -100,12 +100,12 @@ export function FleetYard({ add, staffName, role, nav }: Props) {
           </section>
           <section aria-label="The yard" className="grid min-w-0 flex-1 content-start gap-3.5 md:grid-cols-2">
             {vehicles().map(v => { const s = vehicleState(v.id), on = tripOn(v.id), t = mine(on) ? on : undefined, job = workshopJob(v.id), due = papersDue(v); return (
-              <DropZone key={v.id} id={v.id} className="rounded-2xl bg-white px-5 py-4" style={{ border: s === "Available" ? "2px dashed #1BA39C" : `1px solid ${LINE}` }}>
+              <DropZone key={v.id} id={v.id} className="rounded-2xl bg-white px-5 py-4" style={{ border: s === "Available" ? "2px dashed #2D5BFF" : `1px solid ${LINE}` }}>
                 <div className="flex items-start justify-between gap-3"><div><b className="text-xl" style={{ fontFamily: display, letterSpacing: "-0.02em", color: TEXT }}>{v.plate}</b>
                   <p className="text-[13px]" style={{ color: NEXURA_INK }}>{v.make} {v.model}, {v.type.toLowerCase()}, {v.seats} seats</p></div><Pill s={s} /></div>
-                <p className="mt-3 text-sm leading-relaxed" style={{ color: "#2C403D" }}>
+                <p className="mt-3 text-sm leading-relaxed" style={{ color: "#334155" }}>
                   {job ? `In the workshop: ${job.title.split(": ").slice(1).join(": ")} (${job.id}, ${job.status.toLowerCase()}).` : t ? `${t.id} with ${t.driver}: ${route(t)}${isOut(t) ? `, out since the start reading ${t.odomStart?.toLocaleString()} km` : ` at ${t.scheduledTime}`}.` : on ? (isOut(on) ? "Out on a trip." : "Given to a trip.") : isFleet(role) ? "Free now. Drop a request here." : "Free now."}</p>
-                <div className="mt-3 flex items-center justify-between gap-2 text-xs" style={{ color: "#52625F" }}>
+                <div className="mt-3 flex items-center justify-between gap-2 text-xs" style={{ color: "#64748B" }}>
                   <span>{v.odometer.toLocaleString()} km</span>
                   <span style={{ color: due.some(d => d.expired) ? "#9B1C1C" : undefined }}>{due.length ? due.map(d => `${d.what} ${d.expired ? "expired" : "due"} ${d.date}`).join(", ") : "Papers fine"}</span>
                 </div>
@@ -146,7 +146,7 @@ export function DispatchColumns({ add, staffName, role }: Props) {
           {!c.list.length && <p className="px-1 pb-1 text-[13px]" style={{ color: NEXURA_INK }}>Nothing here.</p>}
           <div className="space-y-2">{c.list.map(t => { const a = action(t), v = vehicle(t.vehicle); return (
             <article key={t.id} className="rounded-xl border bg-white px-3.5 py-3" style={{ borderColor: LINE }}>
-              <div className="flex justify-between text-xs" style={{ color: "#52625F" }}><span>{t.id}</span><b style={{ color: NEXURA_DEEP }}>{t.status === "cancelled" ? "Cancelled" : t.scheduledTime}</b></div>
+              <div className="flex justify-between text-xs" style={{ color: "#64748B" }}><span>{t.id}</span><b style={{ color: NEXURA_DEEP }}>{t.status === "cancelled" ? "Cancelled" : t.scheduledTime}</b></div>
               <p className="mt-1 text-sm font-semibold" style={{ color: TEXT }}>{route(t)}</p>
               <p className="text-xs" style={{ color: NEXURA_INK }}>{v ? `${v.plate} with ${t.driver}` : who(t)}{t.odomStart !== undefined ? `, start ${t.odomStart.toLocaleString()} km` : ""}{distanceKm(t) !== undefined ? `, ${distanceKm(t)} km` : ""}{t.status === "cancelled" ? `. ${t.cancelNote}` : ""}</p>
               {(a || (isFleet(role) && c.title !== "Back today")) && <div className="mt-2.5 flex gap-2">
@@ -209,7 +209,7 @@ export function VehiclesScreen({ add, staffName, role }: Props) {
             <p className="text-sm" style={{ color: NEXURA_INK }}>{sel.make} {sel.model}, {sel.type.toLowerCase()}, {sel.seats} seats</p></div><Pill s={vehicleState(sel.id)} /></div>
           {[["Odometer", `${sel.odometer.toLocaleString()} km`], ["Licence until", sel.papers.licence], ["Insurance until", sel.papers.insurance], ["Roadworthiness until", sel.papers.roadworthiness],
             ["Fuel per km", costPerKm(sel.id) !== null ? naira(costPerKm(sel.id)!) : "No finished trips yet"], ["Workshop", workshopJob(sel.id) ? `${workshopJob(sel.id)!.id}, ${workshopJob(sel.id)!.status.toLowerCase()}` : "Not in the workshop"]]
-            .map(([k, val]) => <div key={k} className="flex justify-between gap-3 py-2 text-sm" style={{ borderTop: "1px solid #EEF3F2" }}><span style={{ color: NEXURA_INK }}>{k}</span><span style={{ color: TEXT }}>{val}</span></div>)}
+            .map(([k, val]) => <div key={k} className="flex justify-between gap-3 py-2 text-sm" style={{ borderTop: "1px solid #F1F4FA" }}><span style={{ color: NEXURA_INK }}>{k}</span><span style={{ color: TEXT }}>{val}</span></div>)}
           {isFleet(role) && vehicleState(sel.id) === "Available" && <Plain className="mt-4" onClick={() => setAsk({ kind: "workshop", vehicle: sel })}>Send to the workshop</Plain>}
         </div>} />
       {ask && <StepDialog ask={ask} by={{ name: staffName, role }} add={add} onClose={() => setAsk(undefined)} onDone={() => { setAsk(undefined); redraw(n => n + 1); }} />}
@@ -247,12 +247,12 @@ export function FuelScreen({ add, staffName, role }: Props) {
       <div className="grid gap-5 lg:grid-cols-[1fr_280px]">
         <section aria-label="Fills" className="overflow-x-auto rounded-2xl border bg-white" style={{ borderColor: LINE }}>
           <table className="w-full text-left text-sm"><thead><tr style={{ color: NEXURA_INK }}>{["Day", "Vehicle", "Litres", "Per litre", "Total", "Odometer", "By"].map(h => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
-            <tbody>{list.map(x => <tr key={x.id} style={{ borderTop: "1px solid #EEF3F2", color: TEXT }}><td className="px-4 py-2.5">{x.day}</td><td className="px-4">{vehicle(x.vehicle)?.plate}</td><td className="px-4">{x.litres}</td><td className="px-4">{naira(x.pricePerLitre)}</td><td className="px-4 font-semibold">{naira(x.total)}</td><td className="px-4">{x.odometer.toLocaleString()}</td><td className="px-4">{x.by}</td></tr>)}
+            <tbody>{list.map(x => <tr key={x.id} style={{ borderTop: "1px solid #F1F4FA", color: TEXT }}><td className="px-4 py-2.5">{x.day}</td><td className="px-4">{vehicle(x.vehicle)?.plate}</td><td className="px-4">{x.litres}</td><td className="px-4">{naira(x.pricePerLitre)}</td><td className="px-4 font-semibold">{naira(x.total)}</td><td className="px-4">{x.odometer.toLocaleString()}</td><td className="px-4">{x.by}</td></tr>)}
               {!list.length && <tr><td colSpan={7} className="px-4 py-6" style={{ color: NEXURA_INK }}>No fills yet. Record the first one above.</td></tr>}</tbody></table>
         </section>
         <section aria-label="Cost per km" className="self-start rounded-2xl border bg-white px-5 py-4" style={{ borderColor: LINE }}>
           <h2 className="m-0 mb-1 text-base font-bold" style={{ fontFamily: display, color: TEXT }}>Fuel per km</h2>
-          {vehicles().map(v => <div key={v.id} className="flex justify-between py-2 text-sm" style={{ borderTop: "1px solid #EEF3F2", color: TEXT }}><span>{v.plate}</span><span>{costPerKm(v.id) !== null ? naira(costPerKm(v.id)!) : "—"}</span></div>)}
+          {vehicles().map(v => <div key={v.id} className="flex justify-between py-2 text-sm" style={{ borderTop: "1px solid #F1F4FA", color: TEXT }}><span>{v.plate}</span><span>{costPerKm(v.id) !== null ? naira(costPerKm(v.id)!) : "—"}</span></div>)}
         </section>
       </div>
     </div>

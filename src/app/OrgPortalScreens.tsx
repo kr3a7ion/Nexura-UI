@@ -15,8 +15,8 @@ import {
 import { OrgBranchDirectory, OrgUsers } from "./OrgPortalExtensions";
 
 const PRIMARY = "#18181B";
-const TEAL = "#1BA39C";
-const TEAL_INK = "#0F766E";
+const TEAL = "#2D5BFF";
+const TEAL_INK = "#1D4ED8";
 const ORANGE_INK = "#C2410C";
 const WARNING_INK = "#B45309";
 const ORANGE = "#F57C00";

@@ -11,8 +11,8 @@ import {
 import { BranchProvisioning, FleetRelease, SupportTools } from "./PlatformAdminExtensions";
 
 const PRIMARY = "#18181B";
-const TEAL = "#1BA39C";
-const TEAL_INK = "#0F766E";
+const TEAL = "#2D5BFF";
+const TEAL_INK = "#1D4ED8";
 const ORANGE_INK = "#C2410C";
 const WARNING_INK = "#B45309";
 const ORANGE = "#F57C00";
@@ -50,7 +50,7 @@ const BRANCHES_ALL = [
 
 const PLAN_COLORS: Record<string, { bg: string; text: string }> = {
   Business: { bg: "#EFF6FF", text: PRIMARY },
-  Growth: { bg: "#CCFBF1", text: "#0F766E" },
+  Growth: { bg: "#DBE4FF", text: "#1D4ED8" },
   Starter: { bg: "#F3F4F6", text: MUTED },
 };
 

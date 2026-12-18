@@ -38,22 +38,23 @@ export type Screen =
 export const mono = "'Inter', system-ui, sans-serif";
 export const sans = "'Inter', system-ui, sans-serif";
 export const display = "'Plus Jakarta Sans', system-ui, sans-serif";
-export const NAV_BG = "#111111";
-export const PRIMARY = "#18181B";
-export const TEAL = "#1BA39C";
+export const NAV_BG = "#111328";
+export const PRIMARY = "#111328";
+// TEAL and TEAL_INK keep their old names but hold the brand blue now (PRD B1); new code uses tokens.ts.
+export const TEAL = "#2D5BFF";
 export const ORANGE = "#F57C00";
 export const SUCCESS = "#2E7D32";
 export const WARNING = "#FFA000";
 export const ERROR = "#D32F2F";
 // Darker shades for text: the brand colours above are for fills and icons and are too light to read as text on white.
-export const TEAL_INK = "#0F766E";
+export const TEAL_INK = "#1D4ED8";
 export const ORANGE_INK = "#C2410C";
 export const WARNING_INK = "#B45309";
-export const BORDER = "#E2E8F0";
-export const TEXT = "#1E293B";
+export const BORDER = "#E6EAF5";
+export const TEXT = "#0F172A";
 export const MUTED = "#475569";
 export const SUBTLE = "#64748B";
-export const BG = "#F0F4F8";
+export const BG = "#F4F6FC";
 
 // The hotel's details. First-run setup writes them; Properties & Settings, Hotel Configuration, changes them.
 export const PROPERTY_PROFILE = {
@@ -72,24 +73,24 @@ export const propertyLabel = () => `${PROPERTY_PROFILE.name}, ${PROPERTY_PROFILE
 
 // ─── Color Maps ──────────────────────────────────────────────────────────────
 export const resStC: Record<string, { bg: string; text: string }> = {
-  Confirmed: { bg: "#CCFBF1", text: "#0F766E" }, "Checked In": { bg: "#DCFCE7", text: "#166534" },
+  Confirmed: { bg: "#DBE4FF", text: "#1D4ED8" }, "Checked In": { bg: "#DCFCE7", text: "#166534" },
   "Checked Out": { bg: "#F3F4F6", text: "#374151" }, Cancelled: { bg: "#FEE2E2", text: "#991B1B" },
   "No Show": { bg: "#FEF2F2", text: "#991B1B" }, Pending: { bg: "#FEF3C7", text: "#92400E" },
 };
 export const hkC: Record<string, { bg: string; text: string }> = {
   Dirty: { bg: "#FEF3C7", text: "#92400E" }, "In Progress": { bg: "#DBEAFE", text: "#1E40AF" },
   Clean: { bg: "#D1FAE5", text: "#065F46" }, Inspected: { bg: "#DCFCE7", text: "#166534" },
-  DND: { bg: "#F3F4F6", text: "#374151" }, Occupied: { bg: "#CCFBF1", text: "#0F766E" }, Maintenance: { bg: "#FEE2E2", text: "#991B1B" },
+  DND: { bg: "#F3F4F6", text: "#374151" }, Occupied: { bg: "#DBE4FF", text: "#1D4ED8" }, Maintenance: { bg: "#FEE2E2", text: "#991B1B" },
 };
 export const woC: Record<string, { bg: string; text: string }> = {
-  Reported: { bg: "#EEF2FF", text: "#4338CA" }, Assigned: { bg: "#CCFBF1", text: "#0F766E" },
+  Reported: { bg: "#EEF2FF", text: "#4338CA" }, Assigned: { bg: "#DBE4FF", text: "#1D4ED8" },
   "In Progress": { bg: "#FEF3C7", text: "#92400E" }, Completed: { bg: "#DCFCE7", text: "#166534" }, Overdue: { bg: "#FEE2E2", text: "#991B1B" },
 };
 export const priC: Record<string, string> = { High: ERROR, Medium: ORANGE, Low: MUTED };
 export const tblC: Record<string, { bg: string; border: string; text: string }> = {
   Available: { bg: "#DCFCE7", border: SUCCESS, text: "#166534" },
   Occupied: { bg: "#FEF3C7", border: ORANGE, text: "#92400E" },
-  Reserved: { bg: "#CCFBF1", border: TEAL, text: "#0F766E" },
+  Reserved: { bg: "#DBE4FF", border: TEAL, text: "#1D4ED8" },
   Dirty: { bg: "#FEF9C3", border: WARNING, text: "#713F12" },
 };
 export const stC = (s: string) =>
@@ -98,7 +99,7 @@ export const stC = (s: string) =>
   { bg: "#DCFCE7", text: "#166534", bar: SUCCESS };
 export const roomStC: Record<string, { bg: string; text: string }> = {
   Ready: { bg: "#DCFCE7", text: "#166534" }, Occupied: { bg: "#FEF3C7", text: "#92400E" },
-  "Being cleaned": { bg: "#FEF9C3", text: "#713F12" }, "Arriving today": { bg: "#CCFBF1", text: "#0F766E" },
+  "Being cleaned": { bg: "#FEF9C3", text: "#713F12" }, "Arriving today": { bg: "#DBE4FF", text: "#1D4ED8" },
   "Out of order": { bg: "#FEE2E2", text: "#991B1B" },
 };
 export const actC = (t: string) => ({ checkin: SUCCESS, checkout: "#6B7280", reservation: TEAL, maintenance: "#F97316", noshow: "#EF4444" }[t] ?? SUBTLE);

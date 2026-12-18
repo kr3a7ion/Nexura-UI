@@ -1,3 +1,4 @@
+import { BRAND_COLOR } from "./tokens";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { PRIMARY, TEAL, ERROR, SUCCESS, BORDER, TEXT, MUTED, SUBTLE } from "./constants";
 import { AuthFrame, NEXURA_DEEP, greeting } from "./AuthFrame";
@@ -13,16 +14,16 @@ function PasswordField({ id, label, value, onChange, invalid, autoFocus, autoCom
   return (
     <div>
       <label htmlFor={id} className="mb-2 block text-[13px] font-medium" style={{ color: TEXT }}>{label}</label>
-      <div className={`flex h-12 items-center gap-2 rounded-[10px] border bg-white px-3.5 focus-within:ring-1 ${invalid ? "border-[#D32F2F] focus-within:ring-[#D32F2F]" : "border-[#E2E8F0] focus-within:border-[#1BA39C] focus-within:ring-[#1BA39C]"}`}>
+      <div className={`flex h-12 items-center gap-2 rounded-[10px] border bg-white px-3.5 focus-within:ring-1 ${invalid ? "border-[#D32F2F] focus-within:ring-[#D32F2F]" : "border-[#E2E8F0] focus-within:border-[#2D5BFF] focus-within:ring-[#2D5BFF]"}`}>
         <input aria-label={label} id={id} type={show ? "text" : "password"} value={value} onChange={e => onChange(e.target.value)} autoComplete={autoComplete} autoFocus={autoFocus} aria-invalid={invalid} className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none" style={{ color: TEXT }} />
-        <button type="button" onClick={() => setShow(v => !v)} aria-label={show ? "Hide password" : "Show password"} className="text-[13px] font-medium" style={{ color: "#0F766E" }}>{show ? "Hide" : "Show"}</button>
+        <button type="button" onClick={() => setShow(v => !v)} aria-label={show ? "Hide password" : "Show password"} className="text-[13px] font-medium" style={{ color: "#1D4ED8" }}>{show ? "Hide" : "Show"}</button>
       </div>
     </div>
   );
 }
 
 function SubmitButton({ children, disabled }: { children: ReactNode; disabled?: boolean }) {
-  return <button type="submit" disabled={disabled} className="h-12 w-full rounded-[10px] px-8 text-[15px] font-semibold text-white sm:w-auto transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1BA39C] disabled:cursor-not-allowed disabled:bg-[#E2E8F0] disabled:text-[#94A3B8] disabled:hover:opacity-100" style={disabled ? undefined : { backgroundColor: NEXURA_DEEP }}>{children}</button>;
+  return <button type="submit" disabled={disabled} className="h-12 w-full rounded-[10px] px-8 text-[15px] font-semibold text-white sm:w-auto transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5BFF] disabled:cursor-not-allowed disabled:bg-[#E2E8F0] disabled:text-[#94A3B8] disabled:hover:opacity-100" style={disabled ? undefined : { backgroundImage: BRAND_COLOR.gradient }}>{children}</button>;
 }
 
 const Note = ({ children }: { children: ReactNode }) => <p className="text-[13px]" style={{ color: MUTED }}>{children}</p>;
@@ -63,7 +64,7 @@ export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (acco
         <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="login-username" className="mb-2 block text-[13px] font-medium" style={{ color: TEXT }}>Username</label>
-          <input aria-label="Username" id="login-username" value={username} onChange={e => { setUsername(e.target.value); setError(""); }} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus className="h-12 w-full rounded-[10px] border border-[#C9D6D4] bg-white px-3.5 text-[15px] outline-none focus:border-[#1BA39C] focus:ring-1 focus:ring-[#1BA39C]" style={{ color: TEXT }} />
+          <input aria-label="Username" id="login-username" value={username} onChange={e => { setUsername(e.target.value); setError(""); }} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus className="h-12 w-full rounded-[10px] border border-[#D5DBEC] bg-white px-3.5 text-[15px] outline-none focus:border-[#2D5BFF] focus:ring-1 focus:ring-[#2D5BFF]" style={{ color: TEXT }} />
         </div>
         <PasswordField id="login-password" label="Password" value={password} onChange={v => { setPassword(v); setError(""); }} invalid={!!error && !!username.trim()} />
         </div>
@@ -127,7 +128,7 @@ export function LockScreen({ account, onUnlock, onSignOut }: { account: LoginAcc
           <PasswordField id="unlock-password" label="Password" value={password} onChange={v => { setPassword(v); setError(""); }} invalid={!!error} autoFocus />
           {error && <ErrorText>{error}</ErrorText>}
           <SubmitButton>Unlock</SubmitButton>
-          <Note>Not you? <button type="button" onClick={onSignOut} className="font-medium underline underline-offset-4" style={{ color: "#0F766E" }}>Sign out</button> to let someone else in.</Note>
+          <Note>Not you? <button type="button" onClick={onSignOut} className="font-medium underline underline-offset-4" style={{ color: "#1D4ED8" }}>Sign out</button> to let someone else in.</Note>
         </form>
       </AuthLayout>
     </div>
@@ -144,7 +145,7 @@ export function ChooseHotelScreen({ account, onContinue, onSignOut }: { account:
         <fieldset className="space-y-2.5">
           <legend className="sr-only">Hotel</legend>
           {HOTELS.map(([name, place]) => (
-            <label key={name} className="flex cursor-pointer flex-col rounded-[10px] border bg-white px-4 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#1BA39C]" style={hotel === name ? { borderColor: TEAL, boxShadow: `0 0 0 1px ${TEAL}` } : { borderColor: BORDER }}>
+            <label key={name} className="flex cursor-pointer flex-col rounded-[10px] border bg-white px-4 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#2D5BFF]" style={hotel === name ? { borderColor: TEAL, boxShadow: `0 0 0 1px ${TEAL}` } : { borderColor: BORDER }}>
               <input type="radio" name="hotel" value={name} checked={hotel === name} onChange={() => setHotel(name)} className="sr-only" />
               <span className="text-[15px] font-semibold" style={{ color: TEXT }}>{name}</span>
               <span className="text-[13px]" style={{ color: MUTED }}>{place}</span>
@@ -152,7 +153,7 @@ export function ChooseHotelScreen({ account, onContinue, onSignOut }: { account:
           ))}
         </fieldset>
         <SubmitButton>Continue</SubmitButton>
-        <Note>Signed in as {account.username}. Not you? <button type="button" onClick={onSignOut} className="font-medium underline underline-offset-4" style={{ color: "#0F766E" }}>Sign out</button>.</Note>
+        <Note>Signed in as {account.username}. Not you? <button type="button" onClick={onSignOut} className="font-medium underline underline-offset-4" style={{ color: "#1D4ED8" }}>Sign out</button>.</Note>
       </form>
     </AuthLayout>
   );

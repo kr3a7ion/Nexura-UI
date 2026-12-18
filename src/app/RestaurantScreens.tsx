@@ -31,13 +31,13 @@ export function Floor({ selected, onPick }: { selected?: string; onPick: (id: st
       {tables().map(t => { const o = orderOnTable(t.id), on = selected === t.id;
         return <button key={t.id} onClick={() => onPick(t.id)} aria-pressed={on} aria-label={`Table ${t.id}, ${t.seats} seats, ${o ? `bill open ${naira(orderTotals(o.id).total)}` : "free"}`}
           className="flex h-[84px] min-w-0 flex-col justify-between rounded-xl border p-2 text-left"
-          style={{ gridColumn: (t.x + 1) / 2, gridRow: (t.y + 1) / 2, borderColor: on ? TEAL : o ? "#FDBA74" : BORDER, backgroundColor: on ? "#F0FDFA" : o ? "#FFF7ED" : "white", boxShadow: on ? `0 0 0 1px ${TEAL}` : undefined }}>
+          style={{ gridColumn: (t.x + 1) / 2, gridRow: (t.y + 1) / 2, borderColor: on ? TEAL : o ? "#FDBA74" : BORDER, backgroundColor: on ? "#EFF4FF" : o ? "#FFF7ED" : "white", boxShadow: on ? `0 0 0 1px ${TEAL}` : undefined }}>
           <span><b className="block text-sm" style={{ color: TEXT }}>{t.id}</b><span className="block text-[12px]" style={{ color: MUTED }}>{t.seats} seats</span></span>
           <span className="truncate text-[12px] font-medium" style={{ color: o ? WARNING_INK : MUTED }}>{o ? naira(orderTotals(o.id).total) : "Free"}</span>
         </button>; })}
     </div>
     <button onClick={() => onPick("room")} aria-pressed={selected === "room"} className="mt-3 flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-sm"
-      style={{ borderColor: selected === "room" ? TEAL : BORDER, backgroundColor: selected === "room" ? "#F0FDFA" : "white", color: TEXT }}>
+      style={{ borderColor: selected === "room" ? TEAL : BORDER, backgroundColor: selected === "room" ? "#EFF4FF" : "white", color: TEXT }}>
       <span className="flex items-center gap-2"><Bed size={16} />Room service</span><span style={{ color: roomBills.length ? WARNING_INK : MUTED }}>{roomBills.length ? `${roomBills.length} open` : "None open"}</span>
     </button>
   </div>;
@@ -77,7 +77,7 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
       <h2 className="mb-3 text-[15px] font-semibold" style={{ color: TEXT, fontFamily: display }}>Floor</h2>
       <Floor selected={place} onPick={id => { setPlace(id); setRoomOrder(undefined); setDialog(null); }} />
       {place === "room" && <div className="mt-3 space-y-1">{openOrders().filter(o => o.room).map(o =>
-        <button key={o.id} onClick={() => setRoomOrder(o.id)} className="flex w-full justify-between rounded-lg px-3 py-2 text-sm" style={{ backgroundColor: roomOrder === o.id ? "#F0FDFA" : undefined, color: TEXT }}>
+        <button key={o.id} onClick={() => setRoomOrder(o.id)} className="flex w-full justify-between rounded-lg px-3 py-2 text-sm" style={{ backgroundColor: roomOrder === o.id ? "#EFF4FF" : undefined, color: TEXT }}>
           <span>Room {o.room}</span><span style={{ color: MUTED }}>{naira(orderTotals(o.id).total)}</span></button>)}</div>}
     </section>
 

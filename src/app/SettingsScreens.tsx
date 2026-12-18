@@ -52,8 +52,8 @@ type Add = (t: Omit<Toast, "id">) => void;
 type Nav = (screen: Screen, label: string, param?: string) => void;
 type Props = { add: Add; staffName: string; role: Role; nav?: Nav };
 
-const INK = "#52625F";
-const SOFT = "#EEF3F2";
+const INK = "#64748B";
+const SOFT = "#F1F4FA";
 const EDITABLE_ROLES = ALL_ROLES.filter((r) => r !== "MGT");
 const hours = fmtMinutes;
 const roleList = (roles: Role[]) =>
@@ -102,7 +102,7 @@ const Switch = ({
     <span
       aria-hidden="true"
       className="relative h-5 w-[34px] rounded-full transition-colors duration-200"
-      style={{ backgroundColor: on ? "#1BA39C" : "#C9D6D4" }}
+      style={{ backgroundColor: on ? "#2D5BFF" : "#D5DBEC" }}
     >
       <span
         className="absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left] duration-200"
@@ -115,7 +115,7 @@ const Switch = ({
 const LEVEL_PILL: Record<Level, React.CSSProperties> = {
   Urgent: { backgroundColor: "#9B1C1C", color: "white" },
   High: { backgroundColor: "#FFF4E0", color: "#8A4B00" },
-  Normal: { backgroundColor: "#E8F3F2", color: NEXURA_DEEP },
+  Normal: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP },
   Low: { backgroundColor: "#F1F4F4", color: INK },
 };
 const LevelPill = ({ level }: { level: Level }) => (
@@ -267,7 +267,7 @@ export function SettingsHome({ role, nav }: Props) {
                   </div>
                   <p
                     className="m-0 text-[13px] leading-snug"
-                    style={{ color: "#2C403D" }}
+                    style={{ color: "#334155" }}
                   >
                     {r.now}
                   </p>
@@ -553,7 +553,7 @@ export function RoleAccess({ add, staffName, role }: Props) {
             value={only}
             onChange={(e) => setOnly(e.target.value as Role | "all")}
             className="h-9 rounded-[10px] border bg-white px-2.5 text-[13px]"
-            style={{ borderColor: "#C9D6D4", color: TEXT }}
+            style={{ borderColor: "#D5DBEC", color: TEXT }}
           >
             <option value="all">All {EDITABLE_ROLES.length} roles</option>
             {EDITABLE_ROLES.map((r) => (
@@ -588,7 +588,7 @@ export function RoleAccess({ add, staffName, role }: Props) {
                     label={d.name}
                     className="flex items-center gap-2 rounded-[10px] border px-2.5 py-2 text-[13px]"
                     style={{
-                      borderColor: "#D7E3E1",
+                      borderColor: "#E6EAF5",
                       backgroundColor: "#FBFDFD",
                       color: TEXT,
                     }}
@@ -698,7 +698,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
               value={show}
               onChange={(e) => setShow(e.target.value)}
               className="h-9 rounded-[10px] border bg-white px-2.5 text-[13px]"
-              style={{ borderColor: "#C9D6D4", color: TEXT }}
+              style={{ borderColor: "#D5DBEC", color: TEXT }}
             >
               {EVENT_DEPTS.map((d) => (
                 <option key={d}>{d}</option>
@@ -747,7 +747,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                         key={rr}
                         className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
                         style={{
-                          backgroundColor: "#E8F3F2",
+                          backgroundColor: "#EFF4FF",
                           color: NEXURA_DEEP,
                         }}
                       >
@@ -914,7 +914,7 @@ function TimeField({
         disabled={disabled}
         onChange={(e) => onValue(e.target.value)}
         className="h-9 w-16 rounded-[10px] border px-2 text-right text-[13px] disabled:bg-transparent"
-        style={{ borderColor: "#C9D6D4", color: TEXT }}
+        style={{ borderColor: "#D5DBEC", color: TEXT }}
       />
       <select
         aria-label={`${label} unit`}
@@ -922,7 +922,7 @@ function TimeField({
         disabled={disabled}
         onChange={(e) => onUnit(e.target.value as Unit)}
         className="h-9 rounded-[10px] border bg-white px-1.5 text-[13px]"
-        style={{ borderColor: "#C9D6D4", color: TEXT }}
+        style={{ borderColor: "#D5DBEC", color: TEXT }}
       >
         <option value="min">min</option>
         <option value="h">hours</option>
@@ -1114,7 +1114,7 @@ export function Approvers({ add, staffName, role }: Props) {
                 <div className="flex flex-wrap gap-1.5">
                   <span
                     className="rounded-full px-2.5 py-1 text-xs font-semibold"
-                    style={{ backgroundColor: "#E8F3F2", color: NEXURA_DEEP }}
+                    style={{ backgroundColor: "#EFF4FF", color: NEXURA_DEEP }}
                   >
                     Managers
                   </span>
@@ -1286,8 +1286,8 @@ export function HotelConfiguration({ add, staffName, role, nav }: Props) {
     if (!why) setForm(hotelDetails());
   };
   const floors = [...new Set(ROOMS.map((r) => r.floor))].sort((a, b) => a - b);
-  const input = "h-10 w-full rounded-[10px] border bg-white px-3 text-sm disabled:bg-[#F6F9F9]";
-  const inputStyle = { borderColor: "#C9D6D4", color: TEXT };
+  const input = "h-10 w-full rounded-[10px] border bg-white px-3 text-sm disabled:bg-[#F4F6FC]";
+  const inputStyle = { borderColor: "#D5DBEC", color: TEXT };
   return (
     <div>
       <PageHead

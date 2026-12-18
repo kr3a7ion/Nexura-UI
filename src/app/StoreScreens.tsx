@@ -58,7 +58,7 @@ function StoreView({ add, staffName, role, stores = [...STORES], initial }: { ad
     {stores.length > 1 && <nav aria-label="Stores" className="w-56 shrink-0 overflow-hidden rounded-2xl border bg-white py-2" style={{ borderColor: BORDER }}>
       {stores.map(s => { const low = lowStock().filter(l => l.store === s).length, on = s === store;
         return <button key={s} aria-current={on ? "true" : undefined} onClick={() => { setStore(s); setSku(undefined); }} className="flex w-full items-center justify-between gap-2 px-4 py-2 text-left text-sm"
-          style={{ backgroundColor: on ? "#F0FDFA" : undefined, color: on ? TEAL_INK : TEXT, fontWeight: on ? 600 : 400, boxShadow: on ? `inset 3px 0 0 ${TEAL_INK}` : undefined }}>
+          style={{ backgroundColor: on ? "#EFF4FF" : undefined, color: on ? TEAL_INK : TEXT, fontWeight: on ? 600 : 400, boxShadow: on ? `inset 3px 0 0 ${TEAL_INK}` : undefined }}>
           <span className="min-w-0 truncate">{s}</span>{low > 0 && <span className="shrink-0 text-[12px] font-medium" style={{ color: ERROR }}>{low} low</span>}</button>; })}
     </nav>}
     <div className="min-w-0 flex-1 space-y-4">

@@ -1,3 +1,4 @@
+import { BRAND_COLOR } from "./tokens";
 import { useState } from "react";
 import { Check, Plus, Trash } from "@phosphor-icons/react";
 import { AuthChrome, NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
@@ -65,7 +66,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
             const n = i + 1, done = n < step, current = n === step;
             return (
               <li key={name} aria-current={current ? "step" : undefined} className="flex h-10 items-center gap-3 text-sm" style={{ color: current ? NEXURA_DEEP : done ? TEXT : NEXURA_INK, fontWeight: current ? 700 : 500 }}>
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-semibold" style={done ? { backgroundColor: TEAL, borderColor: TEAL, color: "white" } : current ? { backgroundColor: NEXURA_DEEP, borderColor: NEXURA_DEEP, color: "white" } : { borderColor: "#C9D6D4", backgroundColor: "white" }}>
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-semibold" style={done ? { backgroundColor: TEAL, borderColor: TEAL, color: "white" } : current ? { backgroundColor: NEXURA_DEEP, borderColor: NEXURA_DEEP, color: "white" } : { borderColor: "#D5DBEC", backgroundColor: "white" }}>
                   {done ? <Check size={13} weight="bold" /> : n}
                 </span>
                 {name}
@@ -75,7 +76,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
         </ol>
       </nav>
 
-      <section aria-label={`Step ${step} of 5`} className="min-w-0 max-w-[680px] flex-1 basis-[420px] rounded-2xl border bg-white p-6 sm:p-8" style={{ borderColor: "#D7E3E1" }}>
+      <section aria-label={`Step ${step} of 5`} className="min-w-0 max-w-[680px] flex-1 basis-[420px] rounded-2xl border bg-white p-6 sm:p-8" style={{ borderColor: "#E6EAF5" }}>
             <p className="text-[13px] font-semibold" style={{ color: TEAL_INK }}>Step {step} of 5</p>
             <h2 className="mt-1 text-[22px] font-bold" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.01em" }}>{["Who owns this hotel", "About the property", "Room types and rooms", "Departments and shifts", "First staff accounts"][step - 1]}</h2>
             <p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{[
@@ -177,11 +178,11 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
               {error && <p role="alert" className="text-sm font-medium" style={{ color: ERROR }}>{error}</p>}
             </div>
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-5" style={{ borderColor: "#D7E3E1" }}>
-          <button type="button" onClick={() => { setError(""); setStep(step - 1); }} disabled={step === 1} className="h-11 rounded-[10px] border px-5 text-sm font-medium disabled:opacity-40" style={{ borderColor: "#C9D6D4", color: TEXT }}>Back</button>
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-5" style={{ borderColor: "#E6EAF5" }}>
+          <button type="button" onClick={() => { setError(""); setStep(step - 1); }} disabled={step === 1} className="h-11 rounded-[10px] border px-5 text-sm font-medium disabled:opacity-40" style={{ borderColor: "#D5DBEC", color: TEXT }}>Back</button>
           <div className="flex items-center gap-3">
             {step === 5 && made.length === 0 && <span className="text-[13px]" style={{ color: NEXURA_INK }}>You can add staff later</span>}
-            <button type="button" onClick={next} className="h-11 rounded-[10px] px-6 text-sm font-semibold text-white" style={{ backgroundColor: NEXURA_DEEP }}>
+            <button type="button" onClick={next} className="h-11 rounded-[10px] px-6 text-sm font-semibold text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}>
               {step === 5 ? (made.length ? "Finish setup" : "Skip for now and finish setup") : `Continue to ${STEPS[step].toLowerCase()}`}
             </button>
           </div>

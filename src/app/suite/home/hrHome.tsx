@@ -1,4 +1,5 @@
 // HR home, concept A ("roll call by department"): who is in today, department by department, and what HR has to do.
+import { BRAND_COLOR } from "../../tokens";
 import type { Screen } from "../../constants";
 import { TEXT, display } from "../../constants";
 import { NEXURA_DEEP, NEXURA_INK } from "../../AuthFrame";
@@ -7,14 +8,14 @@ import { hrToday } from "../../mock/hrHome";
 import { useOpens } from "../opens";
 
 type Nav = (screen: Screen, label: string, param?: string) => void;
-const LINE = "#E1EAE8";
+const LINE = "#E6EAF5";
 
 export const STATE_PILL: Record<AttendanceState, React.CSSProperties> = {
-  In: { backgroundColor: "#E8F3F2", color: NEXURA_DEEP },
+  In: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP },
   Late: { backgroundColor: "#FFF4E0", color: "#8A4B00" },
   Absent: { backgroundColor: "#FDECEC", color: "#9B1C1C" },
   "On leave": { backgroundColor: "#EEF0F6", color: "#3D4566" },
-  "Not in yet": { backgroundColor: "#FFFFFF", color: NEXURA_INK, boxShadow: "inset 0 0 0 1px #C9D6D4" },
+  "Not in yet": { backgroundColor: "#FFFFFF", color: NEXURA_INK, boxShadow: "inset 0 0 0 1px #D5DBEC" },
   Off: { backgroundColor: "#F1F4F4", color: NEXURA_INK },
 };
 export const StatePill = ({ state }: { state: AttendanceState }) =>
@@ -40,7 +41,7 @@ export default function HrHome({ nav }: { nav: Nav }) {
             <h1 className="m-0 text-[34px] font-extrabold leading-tight" style={{ fontFamily: display, letterSpacing: "-0.035em", color: TEXT }}>{t.in} of {t.expected} in today</h1>
             <p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{summary || "Everyone due is in."}{t.leftThisMonth ? ` ${plural(t.leftThisMonth, "person", "people")} left this month.` : ""}</p>
           </div>
-          {opens("attendance") && <button onClick={() => nav("attendance", "Attendance")} className="h-11 rounded-[10px] px-5 text-sm font-semibold text-white" style={{ backgroundColor: NEXURA_DEEP }}>Open attendance</button>}
+          {opens("attendance") && <button onClick={() => nav("attendance", "Attendance")} className="h-11 rounded-[10px] px-5 text-sm font-semibold text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}>Open attendance</button>}
         </div>
         <div className="grid gap-3.5 md:grid-cols-2 2xl:grid-cols-3">
           {t.groups.map(g => (
@@ -50,7 +51,7 @@ export default function HrHome({ nav }: { nav: Nav }) {
                 <span className="text-xs" style={{ color: NEXURA_INK }}>{g.in} of {g.total} in</span>
               </div>
               {g.people.map(p => (
-                <div key={p.name} className="flex items-center justify-between gap-3 py-1.5 text-[13px]" style={{ borderTop: "1px solid #EEF3F2", color: TEXT }}>
+                <div key={p.name} className="flex items-center justify-between gap-3 py-1.5 text-[13px]" style={{ borderTop: "1px solid #F1F4FA", color: TEXT }}>
                   <span className="truncate">{p.name}</span><StatePill state={p.state} />
                 </div>
               ))}
@@ -61,7 +62,7 @@ export default function HrHome({ nav }: { nav: Nav }) {
       <aside aria-label="Needs doing" className="self-start rounded-2xl border bg-white px-5 py-4 xl:w-[300px] xl:shrink-0" style={{ borderColor: LINE }}>
         <h2 className="m-0 mb-1 text-[17px] font-bold" style={{ fontFamily: display, color: TEXT }}>Needs doing</h2>
         {todo.filter(x => opens(x.screen)).map(x => (
-          <button key={x.text} onClick={() => nav(x.screen, x.label)} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm hover:opacity-80" style={{ borderTop: "1px solid #EEF3F2", color: TEXT }}>
+          <button key={x.text} onClick={() => nav(x.screen, x.label)} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm hover:opacity-80" style={{ borderTop: "1px solid #F1F4FA", color: TEXT }}>
             <span>{x.text}</span><b className="text-lg" style={{ fontFamily: display, color: x.n ? NEXURA_DEEP : "#9DB3B0" }}>{x.n}</b>
           </button>
         ))}

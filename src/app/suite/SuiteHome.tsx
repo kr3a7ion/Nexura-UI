@@ -109,7 +109,7 @@ export function SuiteHome({
 
       <section aria-label="Today" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(item => (
-          <button key={item.label} onClick={() => onOpenScreen(item.screen, item.screenLabel)} className="group rounded-2xl border bg-white p-4 text-left transition hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1BA39C]" style={{ borderColor: BORDER }}>
+          <button key={item.label} onClick={() => onOpenScreen(item.screen, item.screenLabel)} className="group rounded-2xl border bg-white p-4 text-left transition hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2D5BFF]" style={{ borderColor: BORDER }}>
             <div className="flex items-center justify-between text-xs font-medium" style={{ color: MUTED }}>{item.label}<ArrowRight size={14} className="opacity-0 transition group-hover:opacity-100" /></div>
             <div className="mt-1.5 text-[26px] font-extrabold leading-tight tracking-[-0.02em]" style={{ color: TEXT, fontFamily: display }}>{item.value}</div>
             <div className="mt-0.5 text-xs" style={{ color: MUTED }}>{item.sub}</div>
@@ -148,7 +148,7 @@ export function SuiteHome({
             const isPinned = pinned.includes(department.id);
             return (
               <div key={department.id} className="relative flex min-h-[72px] items-center rounded-2xl border bg-white transition hover:shadow-md" style={{ borderColor: BORDER }}>
-                <button onClick={() => onOpenDepartment(department)} title={META[department.id].description} className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-2xl p-3.5 pr-12 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1BA39C]">
+                <button onClick={() => onOpenDepartment(department)} title={META[department.id].description} className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-2xl p-3.5 pr-12 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2D5BFF]">
                   <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${department.accent}14`, color: department.accent }}><Icon size={21} weight="duotone" /></span>
                   <span className="min-w-0"><span className="block truncate text-sm font-bold" style={{ color: TEXT }}>{department.name}</span><span className="block truncate text-xs" style={{ color: MUTED }}>{live(department.id)}</span></span>
                 </button>
@@ -190,7 +190,7 @@ export function DepartmentHome({ department, nav }: { department: Department; na
           <h2 className="mb-3 text-sm font-bold" style={{ color: TEXT, fontFamily: display }}>{group.label.charAt(0) + group.label.slice(1).toLowerCase()}</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {group.items.filter(item => opens(item.screen)).map(item => (
-              <button key={item.screen} onClick={() => nav(item.screen, item.label)} className="flex min-h-[64px] items-center gap-3 rounded-2xl border bg-white p-4 text-left transition hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1BA39C]" style={{ borderColor: BORDER }}>
+              <button key={item.screen} onClick={() => nav(item.screen, item.label)} className="flex min-h-[64px] items-center gap-3 rounded-2xl border bg-white p-4 text-left transition hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2D5BFF]" style={{ borderColor: BORDER }}>
                 <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${department.accent}14`, color: department.accent }}><Icon size={18} weight="duotone" /></span>
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold" style={{ color: TEXT }}>{item.label}</span>
                 <ArrowRight size={16} style={{ color: SUBTLE }} />

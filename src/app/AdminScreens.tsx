@@ -384,7 +384,7 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
   const srcColors: Record<string, { bg: string; text: string; dot: string }> = {
     "Phone":   { bg: "#F3E8FF", text: "#7C3AED", dot: "#A855F7" },
     "Email":   { bg: "#DBEAFE", text: "#1D4ED8", dot: "#3B82F6" },
-    "Walk-in": { bg: "#CCFBF1", text: "#0F766E", dot: "#14B8A6" },
+    "Walk-in": { bg: "#DBE4FF", text: "#1D4ED8", dot: "#3B82F6" },
     "Online":  { bg: "#DCFCE7", text: "#166534", dot: "#22C55E" },
     "OTA":     { bg: "#FEF3C7", text: "#92400E", dot: "#F59E0B" },
   };
@@ -417,7 +417,7 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
 
   const kpi = [
     { label: "Total",      value: ALL_RES.length,                                        color: PRIMARY,    icon: BookOpen,      sub: "all reservations"  },
-    { label: "Confirmed",  value: ALL_RES.filter(r => r.status === "Confirmed").length,  color: "#0F766E",  icon: CalendarCheck, sub: "arriving soon"     },
+    { label: "Confirmed",  value: ALL_RES.filter(r => r.status === "Confirmed").length,  color: "#1D4ED8",  icon: CalendarCheck, sub: "arriving soon"     },
     { label: "Checked In", value: ALL_RES.filter(r => r.status === "Checked In").length, color: "#1D4ED8",  icon: KeyRound,      sub: "currently in-house"},
     { label: "No Shows",   value: ALL_RES.filter(r => r.status === "No Show").length,    color: "#991B1B",  icon: XCircle,       sub: "requires action"   },
   ];
@@ -1060,7 +1060,7 @@ export function ReservationDetail({ add, nav, resId }: { add: (t: Omit<Toast, "i
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs px-2 py-0.5 rounded-full font-semibold"
-                          style={{ backgroundColor: a.status==="Active"?"#CCFBF1":"#F1F5F9", color: a.status==="Active"?"#0F766E":MUTED }}>
+                          style={{ backgroundColor: a.status==="Active"?"#DBE4FF":"#F1F5F9", color: a.status==="Active"?"#1D4ED8":MUTED }}>
                           {a.status}
                         </span>
                         {a.status === "Active" && (
@@ -1128,8 +1128,8 @@ export function ReservationDetail({ add, nav, resId }: { add: (t: Omit<Toast, "i
                       </div>
                       <div className="flex items-center gap-2 ml-4 flex-shrink-0">
                         <span className="text-xs px-2 py-0.5 rounded-full font-semibold" style={{
-                          backgroundColor: r.status==="Fulfilled" ? "#CCFBF1" : r.status==="Pending" ? "#FEF3C7" : "#EFF6FF",
-                          color: r.status==="Fulfilled" ? "#0F766E" : r.status==="Pending" ? "#D97706" : PRIMARY,
+                          backgroundColor: r.status==="Fulfilled" ? "#DBE4FF" : r.status==="Pending" ? "#FEF3C7" : "#EFF6FF",
+                          color: r.status==="Fulfilled" ? "#1D4ED8" : r.status==="Pending" ? "#D97706" : PRIMARY,
                         }}>{r.status}</span>
                         {r.status === "Pending" && (
                           <button onClick={() => fulfil(r.id)}
@@ -1152,8 +1152,8 @@ export function ReservationDetail({ add, nav, resId }: { add: (t: Omit<Toast, "i
                   <div className="space-y-2.5">
                     {(["Pending","Assigned","Fulfilled"] as const).map(s => {
                       const count = requests.filter(r => r.status === s).length;
-                      const color = s==="Fulfilled"?"#0F766E":s==="Pending"?"#D97706":PRIMARY;
-                      const bg    = s==="Fulfilled"?"#CCFBF1":s==="Pending"?"#FEF3C7":"#EFF6FF";
+                      const color = s==="Fulfilled"?"#1D4ED8":s==="Pending"?"#D97706":PRIMARY;
+                      const bg    = s==="Fulfilled"?"#DBE4FF":s==="Pending"?"#FEF3C7":"#EFF6FF";
                       return (
                         <div key={s} className="flex items-center justify-between">
                           <span className="text-xs px-2 py-0.5 rounded-full font-semibold" style={{ backgroundColor:bg, color }}>{s}</span>
@@ -1214,7 +1214,7 @@ export function ReservationDetail({ add, nav, resId }: { add: (t: Omit<Toast, "i
                   ["24 Jun 10:05","Deposit ₦42,500 collected — POS terminal", "John Abubakar",    "payment"],
                   ["24 Jun 14:12","Guest checked in — key card issued",        "John Abubakar",    "checkin"],
                 ] as [string,string,string,string][]).map(([ts, action, by, type]) => {
-                  const dotBg  = type==="checkin" ? "#CCFBF1" : type==="payment" ? "#EFF6FF" : type==="request" ? "#FEF3C7" : "#F8FAFC";
+                  const dotBg  = type==="checkin" ? "#DBE4FF" : type==="payment" ? "#EFF6FF" : type==="request" ? "#FEF3C7" : "#F8FAFC";
                   const DotIcon = type==="checkin" ? CheckCircle2 : type==="payment" ? DollarSign : type==="request" ? ClipboardList : Clock;
                   const dotFg  = type==="checkin" ? SUCCESS : type==="payment" ? PRIMARY : type==="request" ? ORANGE : MUTED;
                   return (
@@ -1599,7 +1599,7 @@ export function GuestProfileDetail({ add, nav, guestId = "G-002" }: { add: (t: O
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-1">
             <span className="text-lg font-bold" style={{ color: TEXT }}>{guest.name}</span>
-            {guest.tier && <><span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ backgroundColor: "#F5F3FF", color: "#7C3AED" }}>{guest.tier}</span><Star size={14} fill={ORANGE} style={{ color: ORANGE_INK }} /><span className="text-xs px-2 py-0.5 rounded-full font-semibold" style={{ backgroundColor: "#CCFBF1", color: "#0F766E" }}>VIP guest</span></>}
+            {guest.tier && <><span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ backgroundColor: "#F5F3FF", color: "#7C3AED" }}>{guest.tier}</span><Star size={14} fill={ORANGE} style={{ color: ORANGE_INK }} /><span className="text-xs px-2 py-0.5 rounded-full font-semibold" style={{ backgroundColor: "#DBE4FF", color: "#1D4ED8" }}>VIP guest</span></>}
           </div>
           <div className="flex items-center gap-4 flex-wrap text-xs" style={{ color: MUTED }}>
             <span style={{ fontFamily: mono }}>{profileId}</span>

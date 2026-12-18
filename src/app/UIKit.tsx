@@ -269,7 +269,7 @@ export function Av({ gender = "M", size = 36 }: { gender?: "M" | "F"; size?: num
 // Bars run from the afternoon of check-in to the morning of check-out (half a day in from each
 // edge), so a guest leaving and a guest arriving on the same day sit side by side.
 const BAR_STYLE: Record<string, { bg: string; edge: string; text: string }> = {
-  "Checked in": { bg: "#CCFBF1", edge: "#0F766E", text: "#134E4A" },
+  "Checked in": { bg: "#DBE4FF", edge: "#1D4ED8", text: "#134E4A" },
   Confirmed:    { bg: "#E0F2FE", edge: "#0369A1", text: "#0C4A6E" },
   Pending:      { bg: "#FEF3C7", edge: "#B45309", text: "#78350F" },
 };
@@ -373,7 +373,7 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
               <div className="flex flex-1">{days.map((d, i) => {
                 const isToday = i === todayIdx;
                 return (
-                  <div key={i} className="flex flex-col items-center justify-center" style={{ width: pct(1), height: 56, backgroundColor: isToday ? "#F0FDFA" : weekend(d) ? UI.surface : undefined, borderRight: `1px solid #F1F5F9` }}>
+                  <div key={i} className="flex flex-col items-center justify-center" style={{ width: pct(1), height: 56, backgroundColor: isToday ? "#EFF4FF" : weekend(d) ? UI.surface : undefined, borderRight: `1px solid #F1F5F9` }}>
                     <span className="text-xs" style={{ color: isToday ? TEAL_INK : MUTED }}>{isToday ? "Today" : d.toLocaleDateString("en-GB", { weekday: "short" })}</span>
                     <span className="text-base leading-tight" style={{ color: isToday ? TEAL_INK : TEXT, fontWeight: isToday ? 700 : 500 }}>{d.getDate()}</span>
                     {(i === 0 || d.getDate() === 1) && <span className="text-xs leading-none" style={{ color: MUTED }}>{d.toLocaleDateString("en-GB", { month: "short" })}</span>}
@@ -424,7 +424,7 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
                         ? <div key={i} aria-hidden className="h-full" style={{ width: pct(1), borderRight: `1px solid #F1F5F9`, backgroundColor: i === todayIdx ? "rgba(240,253,250,0.6)" : weekend(d) ? UI.surface : undefined }} />
                         : <button key={i} type="button" aria-label={`Book room ${r.id} from ${short(d)}`}
                             onClick={() => nav?.("new-reservation", "New Reservation", `${r.id}|${iso(d)}`)}
-                            className="h-full hover:bg-[#F0FDFA]"
+                            className="h-full hover:bg-[#EFF4FF]"
                             style={{ width: pct(1), borderRight: `1px solid #F1F5F9`, backgroundColor: i === todayIdx ? "rgba(240,253,250,0.6)" : weekend(d) ? UI.surface : undefined }} />
                     );
                   })}
@@ -439,7 +439,7 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
               <div className="sticky left-0 z-10 bg-white px-4 py-2.5 text-xs font-medium flex-shrink-0" style={{ width: ROOMW, color: MUTED, borderRight: `1px solid ${BORDER}` }}>Rooms booked</div>
               <div className="flex flex-1">{days.map((d, i) => {
                 const n = booked(d), full = rooms.length > 0 && n === rooms.length;
-                return <div key={i} className="flex items-center justify-center text-sm" style={{ width: pct(1), color: full ? ERROR : n / Math.max(rooms.length, 1) >= 0.8 ? ORANGE_INK : TEXT, fontWeight: i === todayIdx ? 600 : 400, backgroundColor: i === todayIdx ? "#F0FDFA" : undefined }}>{n}/{rooms.length}</div>;
+                return <div key={i} className="flex items-center justify-center text-sm" style={{ width: pct(1), color: full ? ERROR : n / Math.max(rooms.length, 1) >= 0.8 ? ORANGE_INK : TEXT, fontWeight: i === todayIdx ? 600 : 400, backgroundColor: i === todayIdx ? "#EFF4FF" : undefined }}>{n}/{rooms.length}</div>;
               })}</div>
             </div>
           </div>
@@ -648,7 +648,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
     <div className="max-w-xl mx-auto py-8">
       <Card>
         <div className="pt-8 text-center">
-          <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: "#CCFBF1" }}>
+          <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: "#DBE4FF" }}>
             <CheckCircle size={28} style={{ color: TEAL_INK }} weight="bold" />
           </div>
           <p className="text-sm" style={{ color: MUTED }}>Reservation confirmed</p>
@@ -727,7 +727,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
               <div className="space-y-2.5">
                 {RATE_PLANS.filter(r => r.active && r.rooms.includes(form.roomType)).map((plan, idx) => (
                   <Choice key={plan.id} name="rate-plan" selected={form.ratePlan === plan.name && !manualRate} title={plan.name} sub={plan.dates}
-                    badge={idx === 0 ? <span className="text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: "#F0FDFA", color: TEAL_INK }}>Usual rate</span> : undefined}
+                    badge={idx === 0 ? <span className="text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: "#EFF4FF", color: TEAL_INK }}>Usual rate</span> : undefined}
                     onSelect={() => { upd("ratePlan", plan.name); upd("nightlyRate", String(planPrice(plan.base))); setManualRate(false); }}
                     aside={<><span className="block text-base font-semibold" style={{ color: TEXT }}>{naira(planPrice(plan.base))}</span><span className="text-sm" style={{ color: MUTED }}>per night</span></>} />
                 ))}
@@ -793,7 +793,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                   const on = form.extras.includes(ex.name), price = extraPrice(ex.name);
                   return (
                     <label key={ex.name} className="flex items-center gap-3 p-3.5 cursor-pointer" style={{ borderRadius: UI.radius.control + 2, border: `${on ? 2 : 1}px solid ${on ? UI.focus : "#CBD5E1"}`, backgroundColor: on ? UI.selectedBg : "white", margin: on ? 0 : 1 }}>
-                      <input type="checkbox" checked={on} onChange={() => upd("extras", on ? form.extras.filter(e => e !== ex.name) : [...form.extras, ex.name])} className="w-4 h-4 accent-[#0F766E]" />
+                      <input type="checkbox" checked={on} onChange={() => upd("extras", on ? form.extras.filter(e => e !== ex.name) : [...form.extras, ex.name])} className="w-4 h-4 accent-[#1D4ED8]" />
                       <span className="flex-1 text-sm font-medium" style={{ color: TEXT }}>{ex.name}</span>
                       <span className="text-sm" style={{ color: MUTED }}>{price === 0 ? "Free" : naira(price)}</span>
                     </label>
@@ -870,7 +870,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
               <div className="mt-1 pt-1" style={{ borderTop: `1px solid ${BORDER}` }}><Row label="Total" value={naira(total)} strong /></div>
             </div>
             {Number(form.depositPct) > 0 && (
-              <div className="mt-3 px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: "#F0FDFA", borderRadius: UI.radius.control }}>
+              <div className="mt-3 px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: "#EFF4FF", borderRadius: UI.radius.control }}>
                 <span className="text-sm" style={{ color: TEAL_INK }}>Deposit due now</span>
                 <span className="text-sm font-semibold" style={{ color: TEAL_INK }}>{naira(depositAmt)}</span>
               </div>
@@ -1194,7 +1194,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
                       <td className="px-3 py-3">
                         {!c.reversed && !c.movedTo
                           ? <button onClick={() => { setVoidLine(i); setVoidReason(""); }} className="text-xs px-2 py-1 rounded-lg border font-semibold" style={{ color: ERROR, borderColor: `${ERROR}30` }}>Void</button>
-                          : <span className="text-xs px-1.5 py-0.5 rounded font-bold" style={{ backgroundColor: c.movedTo ? "#CCFBF1" : "#FEE2E2", color: c.movedTo ? TEAL : ERROR }}>{c.movedTo ? "Moved" : "Voided"}</span>}
+                          : <span className="text-xs px-1.5 py-0.5 rounded font-bold" style={{ backgroundColor: c.movedTo ? "#DBE4FF" : "#FEE2E2", color: c.movedTo ? TEAL : ERROR }}>{c.movedTo ? "Moved" : "Voided"}</span>}
                       </td>
                     </tr>
                   ))}

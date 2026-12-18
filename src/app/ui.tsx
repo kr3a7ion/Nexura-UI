@@ -10,8 +10,8 @@ export const UI = {
   radius: { control: 10, card: 16 },
   pad: { card: 24 },      // inside cards
   gap: { section: 28, field: 16 },
-  focus: "#0F766E",       // focus ring and selected outline (TEAL_INK)
-  selectedBg: "#F0FDFA",  // selected choice fill
+  focus: "#1D4ED8",       // focus ring and selected outline (TEAL_INK)
+  selectedBg: "#EFF4FF",  // selected choice fill
   surface: "#F8FAFC",     // quiet panels inside cards
 } as const;
 
@@ -78,7 +78,7 @@ export function Stepper({ steps, current, onStep }: { steps: string[]; current: 
               aria-label={done ? `${label}, done. Go back to this step` : label}
               className="flex items-center gap-2 min-w-0 rounded-lg disabled:cursor-default">
               <span className="flex items-center justify-center rounded-full text-sm font-semibold flex-shrink-0"
-                style={{ width: 28, height: 28, backgroundColor: active ? PRIMARY : done ? "#CCFBF1" : "white", color: active ? "white" : done ? TEAL_INK : MUTED, border: active || done ? "none" : `1px solid #CBD5E1` }}>
+                style={{ width: 28, height: 28, backgroundColor: active ? PRIMARY : done ? "#DBE4FF" : "white", color: active ? "white" : done ? TEAL_INK : MUTED, border: active || done ? "none" : `1px solid #CBD5E1` }}>
                 {done ? "✓" : n}
               </span>
               <span className="text-sm whitespace-nowrap truncate" style={{ color: active ? TEXT : done ? TEXT : MUTED, fontWeight: active ? 600 : 400 }}>{label}</span>
@@ -302,7 +302,7 @@ export function SplitView<T>({ rows, rowKey, columns, selected, onSelect, detail
               const key = rowKey(r), on = key === selected;
               return (
                 <tr key={key} aria-selected={on} tabIndex={0} aria-label={rowLabel(r)} onClick={() => onSelect(on ? undefined : key)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(on ? undefined : key); } }}
-                  className="cursor-pointer outline-none focus-visible:bg-[#F0FDFA]" style={{ borderTop: `1px solid ${BORDER}`, backgroundColor: on ? "#F0FDFA" : undefined, boxShadow: on ? `inset 3px 0 0 ${TEAL_INK}` : undefined }}>
+                  className="cursor-pointer outline-none focus-visible:bg-[#EFF4FF]" style={{ borderTop: `1px solid ${BORDER}`, backgroundColor: on ? "#EFF4FF" : undefined, boxShadow: on ? `inset 3px 0 0 ${TEAL_INK}` : undefined }}>
                   {columns.map(c => <td key={c.label} className="px-3 py-2.5 text-sm" style={{ color: TEXT }}>{c.cell(r)}</td>)}
                 </tr>
               );
