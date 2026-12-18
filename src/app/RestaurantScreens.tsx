@@ -42,7 +42,7 @@ export function Floor({ selected, onPick }: { selected?: string; onPick: (id: st
       {floorCards().map(t => { const on = selected === t.id, free = t.mood === "free", tone = t.mood === "free" ? null : STATUS[MOOD_TONE[t.mood]];
         return <button key={t.id} type="button" onClick={() => onPick(t.id)} aria-pressed={on}
           aria-label={`Table ${t.id}, ${t.seats} seats, ${free ? "free" : `${MOOD_WORD[t.mood]}, ${naira(t.total)}`}`}
-          className={`relative flex h-[68px] min-w-0 flex-col justify-between overflow-hidden rounded-xl p-2 text-left transition-transform duration-150 hover:-translate-y-px motion-reduce:transition-none ${free ? "border-2 border-dashed" : "border"}`}
+          className={`relative flex h-[72px] min-w-0 flex-col justify-between overflow-hidden rounded-xl p-2.5 text-left transition-transform duration-150 hover:-translate-y-px motion-reduce:transition-none ${free ? "border-2 border-dashed" : "border"}`}
           style={{ gridColumn: (t.col + 1) / 2, gridRow: (t.row + 1) / 2, borderColor: on ? BRAND_COLOR.solid : free ? "#D5DBEC" : SURFACE.line, backgroundColor: free ? SURFACE.subtle : SURFACE.card, boxShadow: on ? `0 0 0 2px ${BRAND_COLOR.solid}` : undefined }}>
           {tone && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ backgroundImage: tone.bar }} />}
           <b className="text-[13px]" style={{ color: INK.primary, fontFamily: display }}>{t.id}</b>
@@ -119,10 +119,10 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
               {!off && live && <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}><Plus size={14} weight="bold" /></span>}
             </span>
           </>;
-          const cls = "flex h-full min-h-[104px] w-full flex-col gap-1 rounded-xl border p-3 text-left";
+          const cls = "flex h-full min-h-[112px] w-full flex-col gap-1 rounded-2xl border p-4 text-left";
           return off || !live
             ? <div key={m.id} aria-disabled="true" className={cls} style={{ borderColor: SURFACE.line, backgroundColor: off ? SURFACE.subtle : SURFACE.card, opacity: off ? 0.6 : 1 }}>{card}</div>
-            : <DragCard key={m.id} id={`menu:${m.id}`} label={`${m.name}, ${naira(m.price)}. Drag onto the bill or press to add`} className="rounded-xl">
+            : <DragCard key={m.id} id={`menu:${m.id}`} label={`${m.name}, ${naira(m.price)}. Drag onto the bill or press to add`} className="rounded-2xl">
                 <button type="button" onClick={() => addItem(m.id)} className={`${cls} transition-transform duration-150 hover:-translate-y-px motion-reduce:transition-none`} style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.card }}>{card}</button>
               </DragCard>; })}
         {!items.length && <p className="col-span-full m-0 text-sm" style={{ color: INK.caption }}>Nothing on the menu matches.</p>}
@@ -271,10 +271,12 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
                   <StatusPill status={t.line.state === "Ready" ? "inspected" : "checkedIn"} label={placeOf(t.orderId)} />
                   <span className="flex shrink-0 items-center gap-1 text-[12px] font-semibold" style={{ color: late ? STATUS.vip.ink : INK.caption, ...NUM }}><Clock size={12} strokeWidth={1.75} aria-hidden="true" />{age(t.at)}</span>
                 </div>
-                <p className="m-0 mt-2 text-[22px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{t.line.qty} ×</p>
-                <b className="mt-1 line-clamp-2 text-sm leading-5" style={{ color: INK.primary }}>{menuItem(t.line.itemId)?.name}</b>
-                {t.line.note && <p className="m-0 mt-1 line-clamp-2 text-[12px]" style={{ color: INK.secondary }}>{t.line.note}</p>}
-                <div className="mt-auto flex items-center justify-between gap-2 pt-2">
+                <div>
+                  <p className="m-0 text-[30px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{t.line.qty}<span className="ml-1 text-[18px]" style={{ color: INK.caption }}>×</span></p>
+                  <b className="mt-1.5 line-clamp-2 block text-[15px] leading-5" style={{ color: INK.primary }}>{menuItem(t.line.itemId)?.name}</b>
+                  {t.line.note && <p className="m-0 mt-1 line-clamp-2 text-[12px]" style={{ color: INK.secondary }}>{t.line.note}</p>}
+                </div>
+                <div className="flex items-center justify-between gap-2">
                   {late ? <StatusPill status="vip" label="Late" /> : <span />}
                   <span className="shrink-0" onPointerDown={e => e.stopPropagation()}>
                     {col === "New" && <PlainButton onClick={() => move(id, "Cooking")}>Start</PlainButton>}
