@@ -2,6 +2,7 @@
 // housekeeping on top; the reservations tape chart; then VIP arrivals and alerts beside the room status matrix.
 // Every figure is read from the record (mock/front-officeHome.ts).
 import { Ban, BarChart3, Brush, CalendarRange, CheckCircle2, Clock, ConciergeBell, LayoutGrid, Search, Star, TrendingUp, UserPlus } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { Role, Screen } from "../../constants";
 import { display } from "../../constants";
 import { ApprovalsCard } from "../ApprovalsCard";
@@ -16,15 +17,18 @@ import { BRAND_COLOR, INK, STATUS, SURFACE, type Status } from "../../tokens";
 
 type Nav = (screen: Screen, label: string, param?: string) => void;
 const ICON = { size: 18, strokeWidth: 1.75 } as const;
-const LABELS: Record<string, string> = { "check-in": "Check-In", "check-out": "Check-Out", "room-assignment": "Room Assignment", "in-house-guests": "In-House Guests", "folio": "Folio" };
+const LABELS: Record<string, string> = { "reservation-detail": "Reservation Detail", "check-in": "Check-In", "check-out": "Check-Out", "room-assignment": "Room Assignment", "in-house-guests": "In-House Guests", "folio": "Folio" };
 const TAPE_DAYS = 14;
 
 export default function FrontOfficeHome({ nav, role, staffName }: { nav: Nav; role: Role; staffName: string }) {
   const opens = useOpens();
+  // Redraw every 30 seconds so the "Now" time and the dashed line keep up with the clock.
+  const [, tick] = useState(0);
+  useEffect(() => { const id = window.setInterval(() => tick(n => n + 1), 30_000); return () => window.clearInterval(id); }, []);
   const go = (screen: Screen, param = "") => opens(screen) && nav(screen, LABELS[screen] ?? screen, param);
   const today = businessDay(), occ = occupancyCard(), queue = deskQueue(), hk = housekeepingLive();
   const from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 2);
-  const bars = tapeStays().map(s => ({ ...s, onOpen: () => s.kind === "in-house" ? go("folio", s.id) : s.kind === "arriving" ? go("check-in", s.id) : go("reservation-search" as Screen) }));
+  const bars = tapeStays().map(s => ({ ...s, onOpen: () => s.kind === "in-house" ? go("folio", s.id) : s.kind === "arriving" ? go("check-in", s.id) : go("reservation-detail", s.id) }));
   const clock = now(), time = `${String(clock.getHours()).padStart(2, "0")}:${String(clock.getMinutes()).padStart(2, "0")}`;
   const alerts = vipAlerts();
   const floors = [...new Set(ROOMS.map(r => r.floor))];
