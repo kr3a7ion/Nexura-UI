@@ -150,7 +150,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if ((screen as string) === "dept-maintenance") return <MaintenanceHome nav={nav} role={role} staffName={staffName} />;
   if ((screen as string) === "dept-restaurant-pos") return <RestaurantPosHome nav={nav} />;
   if ((screen as string) === "dept-finance") return <FinanceHome nav={nav} />;
-  if ((screen as string) === "dept-inventory") return <InventoryHome nav={nav} />;
+  if ((screen as string) === "dept-inventory") return <InventoryHome nav={nav} add={add} staffName={staffName} role={role} />;
   if ((screen as string) === "dept-hr") return <HrHome nav={nav} />;
   if ((screen as string) === "dept-communications") return <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-white" />}><CommunicationsHome nav={nav} staffName={staffName} role={role} /></Suspense>;
   if ((screen as string) === "dept-reports") return <ReportsHome add={add} nav={nav} />;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { storeHouseToDo, storeSummary } from "./inventoryHome";
+import { reorderList, storeFigures, storeHouseToDo, storeSummary, waitingRequests } from "./inventoryHome";
 import { askForStock } from "./requisitions";
-import { lowStock } from "./stores";
+import { available, lowStock } from "./stores";
 
 describe("store house home", () => {
   it("counts low items and waiting requests per store", () => {
@@ -14,5 +14,19 @@ describe("store house home", () => {
     expect(after.waitingRequests).toBe(before.waitingRequests + 1);
     expect(storeSummary().find(s => s.store === "Store house")!.waitingRequests).toBe(storeHouseToDo().waitingRequests);
     expect(storeSummary().find(s => s.store === "Kitchen")!.value).toBe(3 * 78000 + 2 * 52000);
+  });
+});
+
+
+describe("store house home figures", () => {
+  it("adds up every store and counts low items here and elsewhere", () => {
+    const f = storeFigures(), rows = storeSummary();
+    expect(f.value).toBe(rows.reduce((n, r) => n + r.value, 0));
+    expect(f.lowHere + f.lowElsewhere).toBe(rows.reduce((n, r) => n + r.low, 0));
+  });
+  it("lists the emptiest items first and flags requests the store house cannot cover", () => {
+    const list = reorderList();
+    list.slice(1).forEach((x, i) => expect(x.left / Math.max(x.min, 1)).toBeGreaterThanOrEqual(list[i].left / Math.max(list[i].min, 1)));
+    waitingRequests().forEach(r => r.lines.forEach(l => expect(r.short.length > 0 || available("Store house", l.sku) >= l.qty).toBe(true)));
   });
 });
