@@ -40,7 +40,7 @@ import { hkRooms, updateRoom, hkAttendants, boardMove, vipRooms, TURNOVER, type 
 import { BoardCard, BoardColumn, BoardProgress } from "./suite/board";
 import { Initials, NUM, StatusPill } from "./suite/glass";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
-import { BOARD, BRAND_COLOR, INK, STATUS, SURFACE, type Status } from "./tokens";
+import { BOARD, BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
 import { inHouseGuests, gridBookings, reservations, bookedOn } from "./mock/frontOffice";
 import { ROOM_TYPES, replaceRoomTypes } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
@@ -540,7 +540,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
     STE: { revenue:1330000, nights:14, adr:95000, revpar:47500, occ:[35,50,40,55,60,50,45], dRev:-3,  dOcc:-2  },
   };
 
-  const tC = (code: string) => code==="STE" ? ORANGE : code==="DLX" ? TEAL : PRIMARY;
+  const tC = (code: string) => code==="STE" ? ORANGE : code==="DLX" ? TEAL : BRAND_COLOR.solid;
 
   /* mutate helpers — keep roomTypes array + selected in sync */
   const patchType = (code: string, patch: Partial<RT>) => {
@@ -632,7 +632,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
 
       {/* KPI strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Room Types"  value={String(roomTypes.length)}  sub="Configured categories" icon={BedDouble}    accent={PRIMARY} />
+        <StatCard label="Room Types"  value={String(roomTypes.length)}  sub="Configured categories" icon={BedDouble}    accent={BRAND_COLOR.solid} />
         <StatCard label="Total rooms" value={String(roomTypes.reduce((s,t)=>s+t.count,0))}     sub="All inventory"     icon={BedDouble}    accent={TEAL}    />
         <StatCard label="Available"   value={String(roomTypes.reduce((s,t)=>s+t.available,0))} sub="Ready to sell"     icon={CheckCircle2} accent={SUCCESS} />
         <StatCard label="Avg rate"    value={roomTypes.length ? `₦${Math.round(roomTypes.reduce((s,t)=>s+t.base,0)/roomTypes.length).toLocaleString()}` : "—"} sub="Base rate / night" icon={DollarSign} accent={ORANGE} />
@@ -678,14 +678,14 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
                         <span>·</span><span>{avPct}% free</span>
                       </div>
                     </div>
-                    <div className="h-2 rounded-full mb-3 overflow-hidden" style={{ backgroundColor:"#E2E8F0" }}>
+                    <div className="h-2 rounded-full mb-3 overflow-hidden" style={{ backgroundColor:SURFACE.line }}>
                       <div className="h-2 rounded-full" style={{ width:`${avPct}%`, backgroundColor: rt.available>2 ? SUCCESS : ORANGE }} />
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {rt.amenities.slice(0,5).map(a=>(
                         <span key={a} className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor:`${color}10`, color }}>{a}</span>
                       ))}
-                      {rt.amenities.length>5 && <span className="text-xs px-2 py-0.5 rounded-full font-semibold" style={{ backgroundColor:"#F1F5F9", color:MUTED }}>+{rt.amenities.length-5} more</span>}
+                      {rt.amenities.length>5 && <span className="text-xs px-2 py-0.5 rounded-full font-semibold" style={{ backgroundColor:TONE.neutral.bg, color:MUTED }}>+{rt.amenities.length-5} more</span>}
                     </div>
                   </div>
                 </div>
@@ -749,7 +749,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
                 ["Rank",        `#${selected.order}`],
                 ["Occupancy",   selected.count ? `${Math.round(((selected.count-selected.available)/selected.count)*100)}%` : "—"],
               ] as [string,string][]).map(([k,v])=>(
-                <div key={k} className="p-3 rounded-xl" style={{ backgroundColor:"#F8FAFC" }}>
+                <div key={k} className="p-3 rounded-xl" style={{ backgroundColor:SURFACE.subtle }}>
                   <p className="text-xs mb-0.5" style={{ color: MUTED }}>{k}</p>
                   <p className="text-sm font-bold" style={{ color: TEXT }}>{v}</p>
                 </div>
@@ -769,7 +769,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
               ? <p className="text-xs" style={{ color: SUBTLE }}>No amenities added yet.</p>
               : <div className="flex flex-wrap gap-1.5">
                   {selected.amenities.map(a=>(
-                    <span key={a} className="text-xs px-2 py-0.5 rounded-full flex items-center gap-1 group cursor-pointer" style={{ backgroundColor:"#F0FDF4", color:SUCCESS }}>
+                    <span key={a} className="text-xs px-2 py-0.5 rounded-full flex items-center gap-1 group cursor-pointer" style={{ backgroundColor:TONE.success.bg, color:SUCCESS }}>
                       <CheckCircle2 size={9}/>{a}
                       <button aria-label="Close" onClick={e=>{e.stopPropagation();removeAmenity(a);}} className="opacity-0 group-hover:opacity-100 transition-opacity -mr-0.5">
                         <X size={9} style={{ color: ERROR }} />
@@ -830,7 +830,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
                             });
                           }}
                           className="p-3 rounded-xl border-2 text-center transition-all hover:scale-105"
-                          style={{ borderColor: isAssigned ? tC(selected.code) : BORDER, backgroundColor: isAssigned ? `${tC(selected.code)}10` : "#F8FAFC" }}>
+                          style={{ borderColor: isAssigned ? tC(selected.code) : BORDER, backgroundColor: isAssigned ? `${tC(selected.code)}10` : SURFACE.subtle }}>
                           <p className="text-sm font-black" style={{ color: roomColor, fontFamily: mono }}>{r.id}</p>
                           <p className="text-xs mt-0.5 font-semibold" style={{ color: isAssigned ? tC(selected.code) : otherType ? tC(otherType.code) : SUBTLE }}>
                             {isAssigned ? selected.code : otherType ? otherType.code : "—"}
@@ -951,7 +951,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor:"rgba(15,23,42,0.55)", backdropFilter:"blur(4px)" }}>
           <div className="w-full max-w-lg mx-4 rounded-2xl overflow-hidden shadow-2xl bg-white" style={{ border:`1.5px solid ${BORDER}` }}>
             {/* Header band */}
-            <div className="flex items-center justify-between px-6 py-4" style={{ backgroundColor: PRIMARY }}>
+            <div className="flex items-center justify-between px-6 py-4" style={{ backgroundColor: SURFACE.sidebar }}>
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-white" style={{ opacity:0.6 }}>Room Types</p>
                 <p className="text-base font-bold text-white mt-0.5">Add room type</p>
@@ -1004,7 +1004,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
               <p className="text-xs" style={{ color:SUBTLE }}>Amenities can be added after creation via the Amenities button.</p>
             </div>
             <div className="px-6 pb-6 flex gap-3">
-              <button onClick={saveNewType} className="flex-1 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2" style={{ backgroundColor: PRIMARY }}>
+              <button onClick={saveNewType} className="flex-1 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2" style={MAIN_FILL}>
                 <Plus size={15} />Create Room Type
               </button>
               <button onClick={()=>setShowAddType(false)} className="px-5 py-3 rounded-xl text-sm font-bold" style={{ border:`1.5px solid ${BORDER}`, color:MUTED }}>Cancel</button>
@@ -1046,7 +1046,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
                 <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color:MUTED }}>Current ({selected.amenities.length}) — click × to remove</p>
                 <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
                   {selected.amenities.map(a=>(
-                    <span key={a} className="text-xs px-2 py-1 rounded-full flex items-center gap-1.5" style={{ backgroundColor:"#F0FDF4", color:SUCCESS }}>
+                    <span key={a} className="text-xs px-2 py-1 rounded-full flex items-center gap-1.5" style={{ backgroundColor:TONE.success.bg, color:SUCCESS }}>
                       <CheckCircle2 size={9}/>{a}
                       <button aria-label="Close" onClick={()=>removeAmenity(a)} className="hover:opacity-70 transition-opacity">
                         <X size={10} style={{ color:ERROR }} />
@@ -1082,7 +1082,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
                       { label:"ADR",               value:`₦${A.adr.toLocaleString()}`,          sub:"Average daily rate",                                 good:true        },
                       { label:"RevPAR",            value:`₦${A.revpar.toLocaleString()}`,       sub:`${A.dOcc>=0?"+":""}${A.dOcc}% occupancy change`,     good:A.dOcc>=0   },
                     ] as {label:string;value:string;sub:string;good:boolean}[]).map(k=>(
-                      <div key={k.label} className="p-4 rounded-xl" style={{ backgroundColor:"#F8FAFC" }}>
+                      <div key={k.label} className="p-4 rounded-xl" style={{ backgroundColor:SURFACE.subtle }}>
                         <p className="text-xs mb-1" style={{ color:MUTED }}>{k.label}</p>
                         <p className="text-xl font-black" style={{ color, fontFamily:mono }}>{k.value}</p>
                         <p className="text-xs mt-0.5 font-semibold" style={{ color: k.good ? SUCCESS : ERROR }}>{k.sub}</p>
@@ -1105,7 +1105,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
                   </div>
 
                   {/* Summary banner */}
-                  <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor: A.dRev>=0 ? "#F0FDF4" : "#FEF2F2", border:`1px solid ${A.dRev>=0 ? "#BBF7D0" : "#FECACA"}` }}>
+                  <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor: A.dRev>=0 ? TONE.success.bg : TONE.danger.bg, border:`1px solid ${A.dRev>=0 ? TONE.success.line : TONE.danger.line}` }}>
                     <TrendingUp size={15} style={{ color: A.dRev>=0 ? SUCCESS : ERROR }} />
                     <p className="text-xs font-medium" style={{ color: A.dRev>=0 ? SUCCESS : ERROR }}>
                       Revenue {A.dRev>=0?"up":"down"} {Math.abs(A.dRev)}% · Occupancy {A.dOcc>=0?"up":"down"} {Math.abs(A.dOcc)}% compared to May 2026
@@ -1148,7 +1148,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   // Room types, counts and price ratios come from the property setup.
   const TYPES = [...ROOM_TYPES].sort((a, b) => a.order - b.order).map((t, _i, all) => ({
     code: t.code, name: t.name, total: ROOMS.filter(r => r.type === t.name).length, mult: t.base / (all[0]?.base || 1) }));
-  const TYPE_COLOR: Record<string,string> = { STD: PRIMARY, DLX: TEAL, STE: ORANGE };
+  const TYPE_COLOR: Record<string,string> = { STD: BRAND_COLOR.solid, DLX: TEAL, STE: ORANGE };
 
   /* availability uses an absolute day index from TODAY to be stable */
   const getAvailAbs = (code: string, absDay: number) => {
@@ -1217,12 +1217,12 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
 
   /* professional heat-map scale */
   const heatColor = (avail: number, total: number, isStop: boolean): string => {
-    if (isStop) return "#8FA3B1";          // slate gray — closed
+    if (isStop) return INK.caption;          // slate gray — closed
     const pct = total > 0 ? avail/total : 0;
-    if (pct >= 0.6) return "#6EC49A";     // mint green — available
-    if (pct >= 0.3) return "#6AAFD4";     // soft sky — medium
-    if (pct > 0)    return "#C9A84C";     // flaxen gold — low
-    return "#D4826A";                     // muted coral — sold out
+    if (pct >= 0.6) return CATEGORY[1];     // mint green — available
+    if (pct >= 0.3) return CATEGORY[4];     // soft sky — medium
+    if (pct > 0)    return CATEGORY[5];     // flaxen gold — low
+    return CATEGORY[2];                     // muted coral — sold out
   };
   /* hover preview window helpers */
   const hovStart = hoveredOvIdx !== null ? Math.max(0, hoveredOvIdx - Math.floor(viewDays/2)) : -1;
@@ -1242,7 +1242,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
 
       {/* KPI strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Active plans"    value={String(RATE_PLANS.filter(r=>r.active).length)} sub="Rate plans available"  icon={DollarSign}    accent={PRIMARY} />
+        <StatCard label="Active plans"    value={String(RATE_PLANS.filter(r=>r.active).length)} sub="Rate plans available"  icon={DollarSign}    accent={BRAND_COLOR.solid} />
         <StatCard label="Stop-Sell"       value={String(stopSell.length)}  sub={stopSell.length>0?"Tap STOP cell to lift":"No closures"}   icon={AlertTriangle} accent={stopSell.length>0?ERROR:SUCCESS} />
         <StatCard label="Rate overrides"  value={String(overrides)}        sub={overrides>0?"Unpublished changes":"In sync with plan"}       icon={Edit3}         accent={overrides>0?ORANGE:TEAL} />
         <StatCard label="Avg Occupancy"   value={`${avgOcc}%`}             sub={`Next ${viewDays} days · live`}                             icon={TrendingUp}    accent={avgOcc>=80?ERROR:avgOcc>=60?ORANGE:SUCCESS} />
@@ -1257,7 +1257,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
             {RATE_PLANS.map(p=>(
               <button key={p.id} onClick={()=>setPlanName(p.name)}
                 className="text-xs px-3 py-1.5 rounded-lg border transition-all"
-                style={{ borderColor: planName===p.name?PRIMARY:BORDER, backgroundColor: planName===p.name?PRIMARY:"#F8FAFC", color: planName===p.name?"white":p.active?MUTED:SUBTLE }}
+                style={{ borderColor: planName===p.name?BRAND_COLOR.solid:BORDER, backgroundColor: planName===p.name?BRAND_COLOR.solid:SURFACE.subtle, color: planName===p.name?"white":p.active?MUTED:SUBTLE }}
                 title={`${p.dates}${p.active?"":" · Inactive"}`}>
                 {p.name} {!p.active&&<span style={{ opacity:0.6 }}>○</span>}
               </button>
@@ -1265,7 +1265,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
           </div>
 
           {/* View mode toggle */}
-          <div className="flex items-center gap-1 p-0.5 rounded-lg flex-shrink-0" style={{ backgroundColor:"#F1F5F9" }}>
+          <div className="flex items-center gap-1 p-0.5 rounded-lg flex-shrink-0" style={{ backgroundColor:TONE.neutral.bg }}>
             {([7,14] as (7|14)[]).map(v=>(
               <button key={v} onClick={()=>setViewDays(v)}
                 className="text-xs px-3 py-1.5 rounded-md font-semibold transition-all"
@@ -1279,12 +1279,12 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <button onClick={()=>setOffset(0)} disabled={offset===0}
               className="text-xs px-3 py-1.5 rounded-lg border font-semibold transition-all"
-              style={{ color:offset===0?SUBTLE:PRIMARY, borderColor:offset===0?BORDER:`${PRIMARY}40`, backgroundColor:offset===0?"#F8FAFC":"#EFF6FF" }}>
+              style={{ color:offset===0?SUBTLE:BRAND_COLOR.solid, borderColor:offset===0?BORDER:`${BRAND_COLOR.solid}40`, backgroundColor:offset===0?SURFACE.subtle:TONE.info.bg }}>
               Today
             </button>
             <button aria-label="Previous" onClick={()=>setOffset(o=>Math.max(0,o-viewDays))} disabled={!canGoBack}
               className="flex items-center justify-center w-8 h-8 rounded-lg border"
-              style={{ color:canGoBack?MUTED:SUBTLE, borderColor:BORDER, backgroundColor:canGoBack?"white":"#F8FAFC" }}>
+              style={{ color:canGoBack?MUTED:SUBTLE, borderColor:BORDER, backgroundColor:canGoBack?"white":SURFACE.subtle }}>
               <ChevronLeft size={14}/>
             </button>
             <span className="text-sm font-bold px-1 whitespace-nowrap" style={{ color:TEXT, minWidth:160, textAlign:"center" }}>
@@ -1307,11 +1307,11 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
           {/* Selection banner */}
           {selectedCells.length>0 && (
             <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl mb-3 border"
-              style={{ backgroundColor:`${PRIMARY}08`, borderColor:`${PRIMARY}25` }}>
-              <div className="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0" style={{ backgroundColor:PRIMARY }}>
+              style={{ backgroundColor:`${BRAND_COLOR.solid}08`, borderColor:`${BRAND_COLOR.solid}25` }}>
+              <div className="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0" style={{ backgroundColor: SURFACE.sidebar }}>
                 <CheckCircle2 size={12} color="white"/>
               </div>
-              <span className="text-sm font-bold" style={{ color:PRIMARY }}>{selectedCells.length} cell{selectedCells.length!==1?"s":""} selected</span>
+              <span className="text-sm font-bold" style={{ color:BRAND_COLOR.solid }}>{selectedCells.length} cell{selectedCells.length!==1?"s":""} selected</span>
               <div className="flex flex-wrap gap-1 flex-1">
                 {selectedCells.slice(0,8).map(k=>{
                   const [code,date]=k.split("|");
@@ -1331,7 +1331,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
               <div style={{ width:"100%" }}>
 
                 {/* Date header */}
-                <div className="flex sticky top-0 z-10" style={{ backgroundColor:"#F8FAFC", borderBottom:`1px solid ${BORDER}` }}>
+                <div className="flex sticky top-0 z-10" style={{ backgroundColor:SURFACE.subtle, borderBottom:`1px solid ${BORDER}` }}>
                   <div className="flex-shrink-0 flex items-center px-4" style={{ width:LABEL_W, borderRight:`1px solid ${BORDER}` }}>
                     <span className="text-xs font-bold uppercase tracking-wider" style={{ color:MUTED }}>Room type</span>
                   </div>
@@ -1341,14 +1341,14 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
                     const isMon     = d.getDay()===1;
                     return (
                       <div key={i} className="flex flex-col items-center justify-center py-2 gap-0.5"
-                        style={{ flex:1, minWidth:DW, borderRight:`1px solid ${isWeekend?"#E2E8F0":"#F1F5F9"}`,
-                                 backgroundColor: isToday?"#EFF6FF":isWeekend?"#F4F6FA":"transparent",
+                        style={{ flex:1, minWidth:DW, borderRight:`1px solid ${isWeekend?SURFACE.line:TONE.neutral.bg}`,
+                                 backgroundColor: isToday?TONE.info.bg:isWeekend?SURFACE.subtle:"transparent",
                                  borderLeft: isMon&&i>0 ? `2px solid ${BORDER}` : undefined }}>
-                        <span style={{ fontSize: 12, fontWeight:700, color:isToday?PRIMARY:isWeekend?MUTED:SUBTLE }}>
+                        <span style={{ fontSize: 12, fontWeight:700, color:isToday?BRAND_COLOR.solid:isWeekend?MUTED:SUBTLE }}>
                           {d.toLocaleDateString("en-NG",{weekday:"short"}).slice(0,3)}
                         </span>
                         <div className="flex flex-col items-center">
-                          <span style={{ fontSize: viewDays===7?18:14, fontWeight: 700, lineHeight:1, color:isToday?PRIMARY:isWeekend?"#475569":TEXT }}>
+                          <span style={{ fontSize: viewDays===7?18:14, fontWeight: 700, lineHeight:1, color:isToday?BRAND_COLOR.solid:isWeekend?INK.secondary:TEXT }}>
                             {d.getDate()}
                           </span>
                           {(i===0||d.getDate()===1) && (
@@ -1357,7 +1357,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
                             </span>
                           )}
                         </div>
-                        {isToday && <div className="w-1.5 h-1.5 rounded-full mt-0.5" style={{ backgroundColor:PRIMARY }}/>}
+                        {isToday && <div className="w-1.5 h-1.5 rounded-full mt-0.5" style={{ backgroundColor: SURFACE.sidebar }}/>}
                       </div>
                     );
                   })}
@@ -1392,14 +1392,14 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
                       const isWeekend = days[i].getDay()===0||days[i].getDay()===6;
                       const isMon     = days[i].getDay()===1;
 
-                      const bg = isStop?"#FEF2F2":isSel?`${PRIMARY}0F`:isWeekend?"#FAFBFD":"white";
+                      const bg = isStop?TONE.danger.bg:isSel?`${BRAND_COLOR.solid}0F`:isWeekend?SURFACE.subtle:"white";
                       const barColor = avail===0?ERROR:avail<=2?ORANGE:avail<=5?WARNING:SUCCESS;
-                      const rateColor = isStop?ERROR:isSel?PRIMARY:TYPE_COLOR[rt.code];
+                      const rateColor = isStop?ERROR:isSel?BRAND_COLOR.solid:TYPE_COLOR[rt.code];
 
                       return (
                         <div key={i} onClick={()=>toggleCell(rt.code,i)}
                           className="border-r relative"
-                          style={{ flex:1, minWidth:DW, minHeight:ROW_H, borderColor:isWeekend?"#E2E8F0":"#F1F5F9",
+                          style={{ flex:1, minWidth:DW, minHeight:ROW_H, borderColor:isWeekend?SURFACE.line:TONE.neutral.bg,
                                    backgroundColor:bg, cursor:"pointer",
                                    borderLeft: isMon&&i>0 ? `2px solid ${BORDER}` : undefined }}
                           title={isStop?"Click to lift stop-sell":isSel?"Click to deselect":"Click to select"}>
@@ -1407,11 +1407,11 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
                           {isStop ? (
                             /* Stop-sell cell */
                             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-                              <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor:"#FEE2E2" }}>
+                              <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor:TONE.danger.bg }}>
                                 <MinusCircle size={14} style={{ color:ERROR }}/>
                               </div>
                               <span style={{ fontSize: 12, fontWeight: 700, color:ERROR }}>CLOSED</span>
-                              <span style={{ fontSize: 12, color:"#F87171" }}>tap to lift</span>
+                              <span style={{ fontSize: 12, color:TONE.danger.line }}>tap to lift</span>
                             </div>
                           ) : (
                             /* Normal cell */
@@ -1427,7 +1427,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
                               </div>
                               {/* Availability bar */}
                               <div>
-                                <div className="h-1.5 rounded-full overflow-hidden mb-1" style={{ backgroundColor:"#E2E8F0" }}>
+                                <div className="h-1.5 rounded-full overflow-hidden mb-1" style={{ backgroundColor:SURFACE.line }}>
                                   <div className="h-1.5 rounded-full transition-all" style={{ width:`${Math.round(pct*100)}%`, backgroundColor:barColor }}/>
                                 </div>
                                 <div className="flex items-center justify-between">
@@ -1441,7 +1441,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
                           )}
 
                           {/* Selected border */}
-                          {isSel && <div className="absolute inset-0 border-2 pointer-events-none" style={{ borderColor:PRIMARY, borderRadius:2 }}/>}
+                          {isSel && <div className="absolute inset-0 border-2 pointer-events-none" style={{ borderColor:BRAND_COLOR.solid, borderRadius:2 }}/>}
                         </div>
                       );
                     })}
@@ -1451,7 +1451,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
             </div>
 
             {/* Legend row */}
-            <div className="flex items-center gap-5 px-4 py-2.5 border-t flex-wrap" style={{ borderColor:BORDER, backgroundColor:"#F8FAFC" }}>
+            <div className="flex items-center gap-5 px-4 py-2.5 border-t flex-wrap" style={{ borderColor:BORDER, backgroundColor:SURFACE.subtle }}>
               <span className="text-xs font-bold" style={{ color:TEXT }}>Key:</span>
               {([{c:SUCCESS,l:"High avail"},{c:WARNING,l:"Low (≤5)"},{c:ORANGE,l:"Critical (≤2)"},{c:ERROR,l:"Sold out"}] as {c:string;l:string}[]).map(x=>(
                 <span key={x.l} className="flex items-center gap-1.5 text-xs" style={{ color:MUTED }}>
@@ -1475,11 +1475,11 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
               </div>
               <div className="flex items-center gap-4 text-xs" style={{ color:MUTED }}>
                 {([
-                  {c:"#6EC49A", l:"Available"},
-                  {c:"#6AAFD4", l:"Medium"},
-                  {c:"#C9A84C", l:"Low"},
-                  {c:"#D4826A", l:"Sold Out"},
-                  {c:"#8FA3B1", l:"Closed"},
+                  {c:CATEGORY[1], l:"Available"},
+                  {c:CATEGORY[4], l:"Medium"},
+                  {c:CATEGORY[5], l:"Low"},
+                  {c:CATEGORY[2], l:"Sold Out"},
+                  {c:INK.caption, l:"Closed"},
                 ] as {c:string;l:string}[]).map(x=>(
                   <span key={x.l} className="flex items-center gap-1.5">
                     <span className="w-3 h-3 rounded-sm inline-block flex-shrink-0" style={{ backgroundColor:x.c }}/>
@@ -1581,7 +1581,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
                   style={{ borderColor:BORDER, fontFamily:mono }} />
                 <button onClick={applyBulk} disabled={!bulkRate||!selectedCells.length}
                   className="px-3 py-2 rounded-lg text-xs font-bold text-white flex-shrink-0"
-                  style={{ backgroundColor:PRIMARY, opacity:(!bulkRate||!selectedCells.length)?0.35:1 }}>
+                  style={{ backgroundColor:BRAND_COLOR.solid, opacity:(!bulkRate||!selectedCells.length)?0.35:1 }}>
                   Set
                 </button>
               </div>
@@ -1667,14 +1667,14 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
   const LABEL_W = 180;
   const ROW_H   = viewDays===7 ? 82 : 70;
   const days    = Array.from({ length: DAYS }, (_, i) => { const d = new Date(TODAY); d.setDate(TODAY.getDate()+offset+i); return d; });
-  const TYPE_COLORS = [PRIMARY, TEAL_INK, ORANGE_INK, "#6D28D9", "#0369A1"];
+  const TYPE_COLORS = [BRAND_COLOR.solid, TEAL_INK, ORANGE_INK, TONE.violet.ink, TONE.info.ink];
   const TYPES   = [...ROOM_TYPES].sort((a, b) => a.order - b.order)
     .map((t, i) => ({ code: t.code, name: t.name, total: ROOMS.filter(r => r.type === t.name).length, color: TYPE_COLORS[i % TYPE_COLORS.length] }));
   const totalInv  = TYPES.reduce((s,t)=>s+t.total, 0);
   const todayIdx  = days.findIndex(d=>d.toDateString()===TODAY.toDateString());
   const canGoBack = offset > 0;
   /* Local scale: golden yellow for Low keeps it visually distinct from orange Critical */
-  const AVAIL_LOW = "#C59800";
+  const AVAIL_LOW = TONE.warning.ink;
   const heatC     = (occ: number) => occ>=90?ERROR:occ>=75?ORANGE:occ>=50?AVAIL_LOW:SUCCESS;
   const cKey      = (code: string, d: Date) => `${code}|${d.toISOString().slice(0,10)}`;
 
@@ -1714,7 +1714,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
 
       {/* KPI row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Total Inventory" value={String(totalInv)}  sub="All room types"  icon={BedDouble}    accent={PRIMARY} />
+        <StatCard label="Total Inventory" value={String(totalInv)}  sub="All room types"  icon={BedDouble}    accent={BRAND_COLOR.solid} />
         <StatCard label="Avg Occupancy"   value={`${avgOcc7}%`}     sub="Next 7 days"    icon={TrendingUp}   accent={TEAL} />
         <StatCard label="Group blocks"    value={String(new Set(groupBlocks.map(g=>g.name)).size)} sub="Active blocks" icon={Users} accent={ORANGE} />
         <StatCard label="Stop-Sells"      value={String(stopSells.length)} sub={stopSells.length>0?"Cells closed":"No restrictions"} icon={stopSells.length>0?MinusCircle:CheckCircle2} accent={stopSells.length>0?ERROR:SUCCESS} />
@@ -1726,13 +1726,13 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
         <div className="flex-1 min-w-0 bg-white rounded-xl border overflow-hidden" style={{ borderColor:BORDER }}>
 
           {/* Toolbar */}
-          <div className="flex items-center gap-3 px-4 py-2.5 border-b" style={{ borderColor:BORDER, backgroundColor:"#F9FAFB" }}>
+          <div className="flex items-center gap-3 px-4 py-2.5 border-b" style={{ borderColor:BORDER, backgroundColor:SURFACE.subtle }}>
             {/* 7 / 14 toggle */}
             <div className="flex rounded-lg border overflow-hidden flex-shrink-0" style={{ borderColor:BORDER }}>
               {([7,14] as (7|14)[]).map(v=>(
                 <button key={v} onClick={()=>setViewDays(v)}
                   className="px-3 py-1.5 text-xs font-semibold"
-                  style={{ backgroundColor:viewDays===v?PRIMARY:"white", color:viewDays===v?"white":MUTED }}>
+                  style={{ backgroundColor:viewDays===v?BRAND_COLOR.solid:"white", color:viewDays===v?"white":MUTED }}>
                   {v}d
                 </button>
               ))}
@@ -1759,7 +1759,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
             {offset!==0 && (
               <button onClick={()=>setOffset(0)}
                 className="text-xs font-semibold px-3 py-1.5 rounded-lg flex-shrink-0"
-                style={{ backgroundColor:`${PRIMARY}12`, color:PRIMARY }}>
+                style={{ backgroundColor:`${BRAND_COLOR.solid}12`, color:BRAND_COLOR.solid }}>
                 Today
               </button>
             )}
@@ -1770,7 +1770,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
             <div style={{ width:"100%" }}>
 
               {/* Date header */}
-              <div className="flex sticky top-0 z-10" style={{ backgroundColor:"#F9FAFB", borderBottom:`1px solid ${BORDER}` }}>
+              <div className="flex sticky top-0 z-10" style={{ backgroundColor:SURFACE.subtle, borderBottom:`1px solid ${BORDER}` }}>
                 <div className="flex-shrink-0 px-4 py-2 flex items-center" style={{ width:LABEL_W, borderRight:`1px solid ${BORDER}` }}>
                   <span className="text-xs font-bold uppercase tracking-wider" style={{ color:MUTED }}>Room type</span>
                 </div>
@@ -1779,12 +1779,12 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                   const isWeekend = d.getDay()===0||d.getDay()===6;
                   return (
                     <div key={i} className="flex flex-col items-center justify-center py-2 gap-0.5"
-                      style={{ flex:1, minWidth:62, borderRight:`1px solid ${isWeekend?"#E2E8F0":"#F1F5F9"}`,
-                               backgroundColor:isToday?"#EFF6FF":isWeekend?"#F4F6FA":"transparent" }}>
-                      <span style={{ fontSize: 12, fontWeight:700, color:isToday?PRIMARY:isWeekend?MUTED:SUBTLE }}>
+                      style={{ flex:1, minWidth:62, borderRight:`1px solid ${isWeekend?SURFACE.line:TONE.neutral.bg}`,
+                               backgroundColor:isToday?TONE.info.bg:isWeekend?SURFACE.subtle:"transparent" }}>
+                      <span style={{ fontSize: 12, fontWeight:700, color:isToday?BRAND_COLOR.solid:isWeekend?MUTED:SUBTLE }}>
                         {d.toLocaleDateString("en-NG",{weekday:"short"}).slice(0,3)}
                       </span>
-                      <span style={{ fontSize:viewDays===7?17:14, fontWeight: 700, lineHeight:1, color:isToday?PRIMARY:isWeekend?"#475569":TEXT }}>
+                      <span style={{ fontSize:viewDays===7?17:14, fontWeight: 700, lineHeight:1, color:isToday?BRAND_COLOR.solid:isWeekend?INK.secondary:TEXT }}>
                         {d.getDate()}
                       </span>
                       {(i===0||d.getDate()===1) && (
@@ -1792,7 +1792,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                           {d.toLocaleDateString("en-NG",{month:"short"})}
                         </span>
                       )}
-                      {isToday && <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor:PRIMARY }}/>}
+                      {isToday && <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: SURFACE.sidebar }}/>}
                     </div>
                   );
                 })}
@@ -1836,18 +1836,18 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                         className="border-r relative cursor-pointer transition-colors hover:brightness-95"
                         style={{
                           flex:1, minWidth:62, minHeight:ROW_H,
-                          borderColor:isWeekend?"#E2E8F0":"#F1F5F9",
-                          backgroundColor:isStop?"#FEF2F2":isSel?`${PRIMARY}0D`:isToday?"rgba(18,58,115,0.025)":"white",
-                          outline:isSel?`2px solid ${PRIMARY}`:"none", outlineOffset:-2,
+                          borderColor:isWeekend?SURFACE.line:TONE.neutral.bg,
+                          backgroundColor:isStop?TONE.danger.bg:isSel?`${BRAND_COLOR.solid}0D`:isToday?"rgba(18,58,115,0.025)":"white",
+                          outline:isSel?`2px solid ${BRAND_COLOR.solid}`:"none", outlineOffset:-2,
                         }}>
 
                         {isStop ? (
                           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-                            <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor:"#FEE2E2" }}>
+                            <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor:TONE.danger.bg }}>
                               <MinusCircle size={14} style={{ color:ERROR }}/>
                             </div>
                             <span style={{ fontSize: 12, fontWeight: 700, color:ERROR }}>STOP SELL</span>
-                            <span style={{ fontSize: 12, color:"#F87171" }}>tap to lift</span>
+                            <span style={{ fontSize: 12, color:TONE.danger.line }}>tap to lift</span>
                           </div>
                         ) : viewDays===7 ? (
                           /* 7-day expanded cell */
@@ -1871,7 +1871,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                                   {grpBlock.name} · {grpBlock.rooms}rm
                                 </div>
                               )}
-                              <div className="h-2 rounded-full overflow-hidden mb-1" style={{ backgroundColor:"#E2E8F0" }}>
+                              <div className="h-2 rounded-full overflow-hidden mb-1" style={{ backgroundColor:SURFACE.line }}>
                                 <div className="h-2 rounded-full transition-all" style={{ width:`${Math.round(pct*100)}%`, backgroundColor:barColor }}/>
                               </div>
                               <div className="flex justify-between items-center">
@@ -1895,7 +1895,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                               )}
                             </div>
                             <div>
-                              <div className="h-1.5 rounded-full overflow-hidden mb-1" style={{ backgroundColor:"#E2E8F0" }}>
+                              <div className="h-1.5 rounded-full overflow-hidden mb-1" style={{ backgroundColor:SURFACE.line }}>
                                 <div className="h-1.5 rounded-full transition-all" style={{ width:`${Math.round(pct*100)}%`, backgroundColor:barColor }}/>
                               </div>
                               <div className="flex">
@@ -1911,7 +1911,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
               ))}
 
               {/* Property occupancy footer */}
-              <div className="flex sticky bottom-0 z-10" style={{ backgroundColor:"#F9FAFB", borderTop:`2px solid ${BORDER}` }}>
+              <div className="flex sticky bottom-0 z-10" style={{ backgroundColor:SURFACE.subtle, borderTop:`2px solid ${BORDER}` }}>
                 <div className="flex-shrink-0 px-4 py-2 flex items-center" style={{ width:LABEL_W, borderRight:`1px solid ${BORDER}` }}>
                   <span className="text-xs font-bold uppercase tracking-wider" style={{ color:MUTED }}>Property Occ %</span>
                 </div>
@@ -1921,9 +1921,9 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                   const c   = heatC(occ);
                   return (
                     <div key={i} className="flex flex-col items-center justify-center py-2.5 gap-1"
-                      style={{ flex:1, minWidth:62, borderRight:`1px solid ${BORDER}`, backgroundColor:i===todayIdx?"#EFF6FF":"transparent" }}>
+                      style={{ flex:1, minWidth:62, borderRight:`1px solid ${BORDER}`, backgroundColor:i===todayIdx?TONE.info.bg:"transparent" }}>
                       <span style={{ fontSize:viewDays===7?15:13, fontWeight: 700, color:c, fontFamily:mono }}>{occ}%</span>
-                      <div className="rounded-full overflow-hidden" style={{ width:"72%", height:5, backgroundColor:"#E2E8F0" }}>
+                      <div className="rounded-full overflow-hidden" style={{ width:"72%", height:5, backgroundColor:SURFACE.line }}>
                         <div className="h-full rounded-full" style={{ width:`${occ}%`, backgroundColor:c }}/>
                       </div>
                     </div>
@@ -1934,7 +1934,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
           </div>
 
           {/* Legend bar */}
-          <div className="flex items-center gap-5 px-4 py-2 border-t flex-wrap" style={{ borderColor:BORDER, backgroundColor:"#F8FAFC" }}>
+          <div className="flex items-center gap-5 px-4 py-2 border-t flex-wrap" style={{ borderColor:BORDER, backgroundColor:SURFACE.subtle }}>
             <span className="text-xs font-bold" style={{ color:TEXT }}>Key:</span>
             {([{c:SUCCESS,l:"Good"},{c:AVAIL_LOW,l:"Low (≤4)"},{c:ORANGE,l:"Critical (≤2)"},{c:ERROR,l:"Sold out"}] as {c:string;l:string}[]).map(x=>(
               <span key={x.l} className="flex items-center gap-1.5 text-xs" style={{ color:MUTED }}>
@@ -1957,7 +1957,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor:TYPES.find(t=>t.name===drillCell.type)?.color??PRIMARY }}/>
+                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor:TYPES.find(t=>t.name===drillCell.type)?.color??BRAND_COLOR.solid }}/>
                     <h3 className="text-sm font-bold" style={{ color:TEXT }}>{drillCell.type}</h3>
                   </div>
                   <div className="text-xs mt-0.5 ml-4" style={{ color:MUTED }}>{drillCell.date}</div>
@@ -1972,7 +1972,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                   ["Sold",      String(drillCell.sold),  drillCell.sold===drillCell.total?ERROR:MUTED],
                   ["Available", String(drillCell.avail), drillCell.avail===0?ERROR:drillCell.avail<=2?ORANGE:SUCCESS],
                 ] as [string,string,string][]).map(([l,v,c])=>(
-                  <div key={l} className="text-center p-3 rounded-xl" style={{ backgroundColor:"#F0F4F8" }}>
+                  <div key={l} className="text-center p-3 rounded-xl" style={{ backgroundColor:SURFACE.subtle }}>
                     <div className="text-xl font-black" style={{ color:c, fontFamily:mono }}>{v}</div>
                     <div className="text-xs mt-0.5" style={{ color:MUTED }}>{l}</div>
                   </div>
@@ -1987,7 +1987,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                     {Math.round(drillCell.sold/drillCell.total*100)}%
                   </span>
                 </div>
-                <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor:"#E2E8F0" }}>
+                <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor:SURFACE.line }}>
                   <div className="h-2 rounded-full" style={{ width:`${Math.round(drillCell.sold/drillCell.total*100)}%`, backgroundColor:heatC(Math.round(drillCell.sold/drillCell.total*100)) }}/>
                 </div>
               </div>
@@ -2009,7 +2009,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                     reservations().filter(r=>r.type===drillCell.type)
                   ).filter((r,i,a)=>a.findIndex(x=>x.id===r.id)===i)
                    .slice(0, Math.min(Math.max(drillCell.sold,1), 4)).map(r=>(
-                    <div key={r.id} className="flex items-center justify-between p-2.5 rounded-lg" style={{ backgroundColor:"#F9FAFB" }}>
+                    <div key={r.id} className="flex items-center justify-between p-2.5 rounded-lg" style={{ backgroundColor:SURFACE.subtle }}>
                       <div className="min-w-0 mr-2">
                         <div className="text-xs font-semibold truncate" style={{ color:TEXT }}>{r.guest}</div>
                         <div className="text-xs" style={{ color:MUTED, fontFamily:mono }}>{r.id} · {r.checkin}–{r.checkout}</div>
@@ -2041,7 +2041,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                   );
                 })()}
                 <button onClick={()=>nav?nav("new-reservation","New Reservation"):add({type:"info",title:"New reservation"})}
-                  className="flex-1 py-2 rounded-xl text-xs font-bold text-white" style={{ backgroundColor:PRIMARY }}>
+                  className="flex-1 py-2 rounded-xl text-xs font-bold text-white" style={MAIN_FILL}>
                   New Booking
                 </button>
               </div>
@@ -2064,7 +2064,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                           </div>
                           <span className="text-xs font-black" style={{ color:heatC(occ), fontFamily:mono }}>{occ}%</span>
                         </div>
-                        <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor:"#E2E8F0" }}>
+                        <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor:SURFACE.line }}>
                           <div className="h-2 rounded-full" style={{ width:`${occ}%`, backgroundColor:rt.color, opacity:0.75 }}/>
                         </div>
                         <div className="mt-0.5" style={{ fontSize: 12, color:SUBTLE }}>avg ~{Math.round(avgSold)} sold / {rt.total} total</div>
@@ -2101,7 +2101,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
                 </div>
               </div>
 
-              <div className="rounded-xl p-3 text-xs" style={{ backgroundColor:`${PRIMARY}08`, color:MUTED }}>
+              <div className="rounded-xl p-3 text-xs" style={{ backgroundColor:`${BRAND_COLOR.solid}08`, color:MUTED }}>
                 Click any cell to inspect reservations, toggle stop-sells, or start a new booking.
               </div>
             </div>
@@ -2114,7 +2114,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor:"rgba(15,23,42,0.55)", backdropFilter:"blur(4px)" }}>
           <div className="w-full max-w-lg mx-4 rounded-2xl overflow-hidden shadow-2xl bg-white" style={{ border:`1.5px solid ${BORDER}` }}>
             {/* Header band */}
-            <div className="flex items-center justify-between px-6 py-4" style={{ backgroundColor: PRIMARY }}>
+            <div className="flex items-center justify-between px-6 py-4" style={{ backgroundColor: SURFACE.sidebar }}>
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-white" style={{ opacity:0.6 }}>Availability Board</p>
                 <p className="text-base font-bold text-white mt-0.5">Add group block</p>
@@ -2168,7 +2168,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
             <div className="px-6 pb-6 flex gap-3">
               <button onClick={saveGroupBlock}
                 className="flex-1 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2"
-                style={{ backgroundColor:PRIMARY }}><Plus size={15}/>Create block</button>
+                style={MAIN_FILL}><Plus size={15}/>Create block</button>
               <button onClick={()=>setShowGroup(false)}
                 className="px-5 py-3 rounded-xl text-sm font-bold"
                 style={{ border:`1.5px solid ${BORDER}`, color:MUTED }}>Cancel</button>

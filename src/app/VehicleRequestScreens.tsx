@@ -26,7 +26,7 @@ export function VehicleRequests({ add, nav, role, staffName }: { add: (t: Omit<T
 
   // Your own request can be cancelled until it goes out.
   const canCancel = (t: Trip) => !isOut(t) && !["completed", "cancelled", "turned-down"].includes(t.status);
-  const table = (list: Trip[], step?: Step) => <table className="w-full">
+  const table = (list: Trip[], step?: Step) => <div className="relative overflow-x-auto"><table className="w-full min-w-[640px]">
     <thead><tr className="text-left text-xs" style={{ color: MUTED }}><th className={td}>Request</th><th className={td}>For</th><th className={td}>Trip</th><th className={td}>When</th><th className={td}>State</th>{step && <th className={td}><span className="sr-only">Actions</span></th>}</tr></thead>
     <tbody>{list.map(t => <tr key={t.id} style={{ borderTop: `1px solid ${BORDER}` }}>
       <td className={td} style={{ color: TEXT }}>{t.id}{t.priority !== "Normal" && <div className="text-xs font-semibold" style={{ color: "#B45309" }}>{t.priority}</div>}</td>
@@ -40,7 +40,7 @@ export function VehicleRequests({ add, nav, role, staffName }: { add: (t: Omit<T
         <BtnP label={step === "dept" ? `Sign off ${t.id}` : `Approve ${t.id}`} onClick={() => done(step === "dept" ? signOff(t.id, staffName, role, true) : fleetDecide(t.id, staffName, role, true), step === "dept" ? `${t.id} signed off and sent to Fleet` : `${t.id} approved; Fleet can assign a vehicle`)} />
       </div></td>}
     </tr>)}</tbody>
-  </table>;
+  </table></div>;
 
   return <div>
     <PageHeader title="Vehicle Requests" sub="Ask Fleet for a vehicle. Your department's supervisor or manager signs it off, then Fleet approves it. Guest trips go straight to Fleet."

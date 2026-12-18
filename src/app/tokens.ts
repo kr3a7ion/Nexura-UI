@@ -58,3 +58,29 @@ export const BOARD: Record<BoardTone, { tint: string; ink: string; bar: string }
   check: { tint: "#FFF8EB", ink: "#92400E", bar: "linear-gradient(90deg, #F59E0B 0%, #FBBF24 100%)" },
   done:  { tint: "#EEFBF6", ink: STATUS.ready.ink, bar: STATUS.ready.bar },
 };
+
+/** The fill of a screen's one main action (PRD F2): the brand gradient with its soft shadow. Spread it into `style`. */
+export const MAIN_FILL = { backgroundImage: BRAND_COLOR.gradient, boxShadow: BRAND_COLOR.shadow, color: "#FFFFFF" } as const;
+
+/** Filter chips: the chosen one is a soft brand pill, the rest are white with a hairline. */
+export const CHIP = {
+  on: { backgroundColor: STATUS.checkedIn.pill, color: STATUS.checkedIn.ink, borderColor: "#C7D6FF" },
+  off: { backgroundColor: SURFACE.card, color: INK.secondary, borderColor: SURFACE.line },
+} as const;
+
+/** The focus ring on inputs and selects, in the brand blue. */
+export const FOCUS_RING = "0 0 0 3px rgba(45, 91, 255, 0.18)";
+
+/** Plain tones for notes, pills and banners that are not a room status: a soft background, a border and a text colour
+ *  that reads on that background at 4.5:1 or better. Screens use these names, never a raw colour code (PRD F2). */
+export const TONE = {
+  info:    { bg: "#EFF4FF", line: "#C7D6FF", ink: "#1D4ED8" },
+  success: { bg: "#ECFDF5", line: "#BBF7D0", ink: "#047857" },
+  warning: { bg: "#FFFBEB", line: "#FDE68A", ink: "#92400E" },
+  danger:  { bg: "#FEF2F2", line: "#FECACA", ink: "#991B1B" },
+  violet:  { bg: "#F3EFFE", line: "#DDD0FB", ink: "#6D28D9" },
+  neutral: { bg: "#F1F5F9", line: "#CBD5E1", ink: "#475569" },
+} as const;
+
+/** Colours that tell categories apart in a chart or a list (folio lines, room types): not statuses, just distinct. */
+export const CATEGORY = ["#2D5BFF", "#00A389", "#C2410C", "#7C3AED", "#0E7490", "#B45309"] as const;

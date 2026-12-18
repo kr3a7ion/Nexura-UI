@@ -45,7 +45,7 @@ import { addDiscount, discountOf, postCharge, moveCharges, takePayment, payments
 import { ReportFaultDialog } from "./FaultScreens";
 import { GuestStayPanel } from "./suite/GuestStayPanel";
 import { PlainButton } from "./suite/kit";
-import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE } from "./tokens";
+import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "./tokens";
 
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
@@ -77,7 +77,7 @@ export function ScreenError({ onRetry }: { onRetry: () => void }) {
     <div role="alert" className="mx-auto mt-16 max-w-md rounded-2xl border bg-white p-8 text-center" style={{ borderColor: BORDER }}>
       <h1 className="text-lg font-semibold" style={{ color: TEXT }}>Can't reach the hotel server</h1>
       <p className="mt-2 text-sm leading-relaxed" style={{ color: MUTED }}>This computer has lost its connection to the server in the back office. Check the network cable or Wi-Fi, then try again. Nothing you saved has been lost.</p>
-      <button onClick={onRetry} className="mt-5 h-11 rounded-[10px] px-5 text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Try again</button>
+      <button onClick={onRetry} className="mt-5 h-11 rounded-[10px] px-5 text-sm font-semibold text-white" style={MAIN_FILL}>Try again</button>
     </div>
   );
 }
@@ -85,14 +85,14 @@ export function ScreenError({ onRetry }: { onRetry: () => void }) {
 export function EmptyState({ icon: Icon, message, cta, onCta }: { icon: React.ElementType; message: string; cta?: string; onCta?: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-      <div className="w-16 h-16 rounded-3xl flex items-center justify-center mb-4 shadow-sm"
-        style={{ background: "linear-gradient(135deg, #F4F4F5, #E4E4E7)" }}>
-        <Icon size={26} color={SUBTLE} />
+      <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4"
+        style={{ backgroundColor: STATUS.checkedIn.pill }}>
+        <Icon size={24} color={STATUS.checkedIn.ink} />
       </div>
       <p className="text-sm max-w-xs leading-relaxed" style={{ color: MUTED }}>{message}</p>
       {cta && (
-        <button onClick={onCta} className="mt-5 px-5 py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm hover:shadow-md transition-all"
-          style={{ backgroundColor: PRIMARY }}>
+        <button onClick={onCta} className="mt-5 h-10 rounded-[10px] px-5 text-sm font-semibold text-white"
+          style={MAIN_FILL}>
           {cta}
         </button>
       )}
@@ -155,47 +155,48 @@ export function SyncPill() {
   );
 }
 
+/** A figure card (PRD F1/F2): the label with a small icon, one big number, and a line saying what it means.
+ *  Same look as the suite's Figure, so old and new screens match. `delta` is an optional up/down change pill. */
 export function StatCard({ label, value, sub, delta, deltaPositive, icon: Icon, accent }: {
   label: string; value: string; sub: string; delta?: string; deltaPositive?: boolean; icon: React.ElementType; accent: string;
 }) {
   return (
-    <div className="bg-white p-5" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
-      <div className="flex items-center gap-2.5 mb-3">
-        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${accent}14` }}>
-          <Icon size={16} style={{ color: accent }} />
-        </div>
-        <div className="text-sm font-medium flex-1 min-w-0" style={{ color: MUTED }}>{label}</div>
+    <section aria-label={label} className="min-w-0 rounded-2xl border bg-white px-5 py-4" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+      <div className="flex items-center gap-2">
+        <p className="m-0 min-w-0 flex-1 truncate text-[13px] font-semibold" style={{ color: INK.secondary }}>{label}</p>
         {delta && (
-          <div className="flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full"
-            style={{ color: deltaPositive ? "#047857" : "#BE123C", backgroundColor: deltaPositive ? "#ECFDF5" : "#FFF1F2" }}>
-            {deltaPositive ? <TrendUp size={11} weight="bold" /> : <TrendDown size={11} weight="bold" />}
-            {delta}
-          </div>
+          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+            style={{ color: deltaPositive ? STATUS.inspected.ink : STATUS.vip.ink, backgroundColor: deltaPositive ? STATUS.inspected.pill : STATUS.vip.pill }}>
+            {deltaPositive ? <TrendUp size={11} weight="bold" /> : <TrendDown size={11} weight="bold" />}{delta}
+          </span>
         )}
+        <Icon size={16} aria-hidden style={{ color: accent, flex: "none" }} />
       </div>
-      <div className="leading-none mb-1.5" style={{ color: TEXT, fontSize: 28, fontWeight: 600, letterSpacing: "-0.02em" }}>{value}</div>
-      <div className="text-sm" style={{ color: MUTED }}>{sub}</div>
-    </div>
+      <p className="m-0 mt-1 truncate text-[26px] font-bold leading-8" style={{ color: INK.primary, fontFamily: display, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.01em" }}>{value}</p>
+      <p className="m-0 mt-1 truncate text-[13px]" style={{ color: INK.caption }}>{sub}</p>
+    </section>
   );
 }
 
+/** The one page heading every screen starts with (PRD F2): title, a one-line purpose, actions on the right. */
 export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between mb-6">
-      <div>
-        <h1 style={{ color: TEXT, fontSize: 24, lineHeight: "30px", fontFamily: display, fontWeight: 600, letterSpacing: "-0.01em" }}>{title}</h1>
-        {sub && <p className="text-sm mt-0.5" style={{ color: MUTED }}>{sub}</p>}
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="m-0 text-[20px] font-bold leading-7" style={{ color: INK.primary, fontFamily: display, letterSpacing: "-0.01em" }}>{title}</h1>
+        {sub && <p className="m-0 mt-1 text-sm" style={{ color: INK.secondary }}>{sub}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
+/** The screen's main action: the brand gradient. Pass `color` only for a coloured action such as a red delete. */
 export function BtnP({ label, icon: Icon, onClick, color }: { label: string; icon?: React.ElementType; onClick?: () => void; color?: string }) {
   return (
     <button onClick={onClick}
       className="flex items-center justify-center gap-1.5 px-4 text-sm font-semibold text-white transition-opacity hover:opacity-90 whitespace-nowrap"
-      style={{ backgroundColor: color ?? PRIMARY, height: 40, borderRadius: 10 }}>
+      style={{ ...(color && color !== PRIMARY ? { backgroundColor: color } : MAIN_FILL), height: 40, borderRadius: 10 }}>
       {Icon && <Icon size={14} />}{label}
     </button>
   );
@@ -205,7 +206,7 @@ export function BtnO({ label, icon: Icon, onClick }: { label: string; icon?: Rea
   return (
     <button onClick={onClick}
       className="flex items-center justify-center gap-1.5 px-4 text-sm font-semibold border bg-white hover:bg-[#F8FAFC] transition-colors whitespace-nowrap"
-      style={{ color: TEXT, borderColor: "#CBD5E1", height: 40, borderRadius: 10 }}>
+      style={{ color: INK.primary, borderColor: "#D5DBEC", height: 40, borderRadius: 10 }}>
       {Icon && <Icon size={14} />}{label}
     </button>
   );
@@ -341,20 +342,20 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
         {/* Toolbar */}
         <div className="flex flex-wrap items-center gap-3 px-5 py-4" style={{ borderBottom: `1px solid ${BORDER}` }}>
           <div className="flex items-center gap-1">
-            <button type="button" aria-label="Previous week" onClick={() => setOffset(o => o - 7)} className="h-9 w-9 flex items-center justify-center rounded-lg border" style={{ borderColor: "#CBD5E1", color: TEXT }}><CaretLeft size={16} /></button>
-            <button type="button" onClick={() => setOffset(-2)} className="h-9 px-3 rounded-lg border text-sm font-medium" style={{ borderColor: "#CBD5E1", color: TEXT }}>Today</button>
-            <button type="button" aria-label="Next week" onClick={() => setOffset(o => o + 7)} className="h-9 w-9 flex items-center justify-center rounded-lg border" style={{ borderColor: "#CBD5E1", color: TEXT }}><CaretRight size={16} /></button>
+            <button type="button" aria-label="Previous week" onClick={() => setOffset(o => o - 7)} className="h-9 w-9 flex items-center justify-center rounded-lg border" style={{ borderColor: TONE.neutral.line, color: TEXT }}><CaretLeft size={16} /></button>
+            <button type="button" onClick={() => setOffset(-2)} className="h-9 px-3 rounded-lg border text-sm font-medium" style={{ borderColor: TONE.neutral.line, color: TEXT }}>Today</button>
+            <button type="button" aria-label="Next week" onClick={() => setOffset(o => o + 7)} className="h-9 w-9 flex items-center justify-center rounded-lg border" style={{ borderColor: TONE.neutral.line, color: TEXT }}><CaretRight size={16} /></button>
           </div>
           <span className="text-sm font-semibold" style={{ color: TEXT }}>{short(days[0])} – {fmtDate(days[DAYS - 1])}</span>
           <div className="flex-1" />
           <Segmented label="Room type" options={["All", ...roomTypeNames()]} value={type} onChange={setType} />
-          <select aria-label="Floor" value={floor} onChange={e => setFloor(e.target.value)} className="h-9 px-2.5 rounded-lg border text-sm bg-white" style={{ borderColor: "#CBD5E1", color: TEXT }}>
+          <select aria-label="Floor" value={floor} onChange={e => setFloor(e.target.value)} className="h-9 px-2.5 rounded-lg border text-sm bg-white" style={{ borderColor: TONE.neutral.line, color: TEXT }}>
             {floors.map(f => <option key={f} value={f}>{f === "All" ? "All floors" : `Floor ${f}`}</option>)}
           </select>
           <div className="relative">
             <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} />
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Guest or room" aria-label="Search guest or room"
-              className="h-9 pl-9 pr-3 rounded-lg border text-sm outline-none w-44" style={{ borderColor: "#CBD5E1", color: TEXT }} />
+              className="h-9 pl-9 pr-3 rounded-lg border text-sm outline-none w-44" style={{ borderColor: TONE.neutral.line, color: TEXT }} />
           </div>
         </div>
 
@@ -376,7 +377,7 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
               <div className="flex flex-1">{days.map((d, i) => {
                 const isToday = i === todayIdx;
                 return (
-                  <div key={i} className="flex flex-col items-center justify-center" style={{ width: pct(1), height: 56, backgroundColor: isToday ? "#EFF4FF" : weekend(d) ? UI.surface : undefined, borderRight: `1px solid #F1F5F9` }}>
+                  <div key={i} className="flex flex-col items-center justify-center" style={{ width: pct(1), height: 56, backgroundColor: isToday ? TONE.info.bg : weekend(d) ? UI.surface : undefined, borderRight: `1px solid ${TONE.neutral.bg}` }}>
                     <span className="text-xs" style={{ color: isToday ? TEAL_INK : MUTED }}>{isToday ? "Today" : d.toLocaleDateString("en-GB", { weekday: "short" })}</span>
                     <span className="text-base leading-tight" style={{ color: isToday ? TEAL_INK : TEXT, fontWeight: isToday ? 700 : 500 }}>{d.getDate()}</span>
                     {(i === 0 || d.getDate() === 1) && <span className="text-xs leading-none" style={{ color: MUTED }}>{d.toLocaleDateString("en-GB", { month: "short" })}</span>}
@@ -387,17 +388,17 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
 
             {/* Arrivals still waiting for a room */}
             {waiting.length > 0 && (
-              <div className="flex" style={{ borderBottom: `1px solid ${BORDER}`, backgroundColor: "#FFFBEB" }}>
-                <div className="sticky left-0 z-10 px-4 py-2.5 flex flex-col justify-center flex-shrink-0" style={{ width: ROOMW, backgroundColor: "#FFFBEB", borderRight: `1px solid ${BORDER}` }}>
+              <div className="flex" style={{ borderBottom: `1px solid ${BORDER}`, backgroundColor: TONE.warning.bg }}>
+                <div className="sticky left-0 z-10 px-4 py-2.5 flex flex-col justify-center flex-shrink-0" style={{ width: ROOMW, backgroundColor: TONE.warning.bg, borderRight: `1px solid ${BORDER}` }}>
                   <span className="text-sm font-semibold" style={{ color: TEXT }}>No room yet</span>
                   <button type="button" onClick={() => nav?.("room-assignment", "Room Assignment")} className="text-sm text-left font-medium" style={{ color: TEAL_INK }}>Assign rooms</button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 px-3 py-2">
                   {waiting.map(a => (
-                    <span key={a.id} className="flex items-center gap-2 text-sm pl-2.5 pr-1 py-1 rounded-lg" style={{ backgroundColor: "white", border: "1px solid #FCD34D", color: "#78350F" }}>
+                    <span key={a.id} className="flex items-center gap-2 text-sm pl-2.5 pr-1 py-1 rounded-lg" style={{ backgroundColor: "white", border: `1px solid ${TONE.warning.line}`, color: TONE.warning.ink }}>
                       {a.vip && "★ "}{a.guest} · {a.type} · {a.nights} night{a.nights === 1 ? "" : "s"} from {a.from.toDateString() === BUSINESS_DATE.toDateString() ? "today" : fmtDate(a.from)}
                       <select aria-label={`Give ${a.guest} a room`} value="" onChange={e => { if (assignRoom(a.id, e.target.value)) { add({ type: "success", title: `Room ${e.target.value} given to ${a.guest}` }); refresh(n => n + 1); } }}
-                        className="h-7 rounded-md border bg-white px-1.5 text-sm" style={{ borderColor: "#FCD34D", color: TEXT }}>
+                        className="h-7 rounded-md border bg-white px-1.5 text-sm" style={{ borderColor: TONE.warning.line, color: TEXT }}>
                         <option value="">Give a room</option>
                         {roomsForBooking(a.id).map(r => <option key={r} value={r}>{r}</option>)}
                       </select>
@@ -409,7 +410,7 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
 
             {/* Rooms */}
             {rooms.map(r => (
-              <div key={r.id} className="flex" style={{ height: RH, borderBottom: `1px solid #F1F5F9` }}>
+              <div key={r.id} className="flex" style={{ height: RH, borderBottom: `1px solid ${TONE.neutral.bg}` }}>
                 <div className="sticky left-0 z-10 bg-white flex flex-col justify-center px-4 flex-shrink-0" style={{ width: ROOMW, borderRight: `1px solid ${BORDER}` }}>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold" style={{ color: TEXT }}>{r.id}</span>
@@ -424,11 +425,11 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
                     const taken = roomState(r.id) === "Out of order" || bookings.some(b => b.room === r.id && b.checkin <= d && b.checkout > d);
                     return (
                       taken || d < BUSINESS_DATE
-                        ? <div key={i} aria-hidden className="h-full" style={{ width: pct(1), borderRight: `1px solid #F1F5F9`, backgroundColor: i === todayIdx ? "rgba(240,253,250,0.6)" : weekend(d) ? UI.surface : undefined }} />
+                        ? <div key={i} aria-hidden className="h-full" style={{ width: pct(1), borderRight: `1px solid ${TONE.neutral.bg}`, backgroundColor: i === todayIdx ? "rgba(240,253,250,0.6)" : weekend(d) ? UI.surface : undefined }} />
                         : <button key={i} type="button" aria-label={`Book room ${r.id} from ${short(d)}`}
                             onClick={() => nav?.("new-reservation", "New Reservation", `${r.id}|${iso(d)}`)}
-                            className="h-full hover:bg-[#EFF4FF]"
-                            style={{ width: pct(1), borderRight: `1px solid #F1F5F9`, backgroundColor: i === todayIdx ? "rgba(240,253,250,0.6)" : weekend(d) ? UI.surface : undefined }} />
+                            className="h-full hover:bg-[var(--bg-surface-subtle)]"
+                            style={{ width: pct(1), borderRight: `1px solid ${TONE.neutral.bg}`, backgroundColor: i === todayIdx ? "rgba(240,253,250,0.6)" : weekend(d) ? UI.surface : undefined }} />
                     );
                   })}
                   {bookings.filter(b => b.room === r.id).map(bar)}
@@ -442,7 +443,7 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
               <div className="sticky left-0 z-10 bg-white px-4 py-2.5 text-xs font-medium flex-shrink-0" style={{ width: ROOMW, color: MUTED, borderRight: `1px solid ${BORDER}` }}>Rooms booked</div>
               <div className="flex flex-1">{days.map((d, i) => {
                 const n = booked(d), full = rooms.length > 0 && n === rooms.length;
-                return <div key={i} className="flex items-center justify-center text-sm" style={{ width: pct(1), color: full ? ERROR : n / Math.max(rooms.length, 1) >= 0.8 ? ORANGE_INK : TEXT, fontWeight: i === todayIdx ? 600 : 400, backgroundColor: i === todayIdx ? "#EFF4FF" : undefined }}>{n}/{rooms.length}</div>;
+                return <div key={i} className="flex items-center justify-center text-sm" style={{ width: pct(1), color: full ? ERROR : n / Math.max(rooms.length, 1) >= 0.8 ? ORANGE_INK : TEXT, fontWeight: i === todayIdx ? 600 : 400, backgroundColor: i === todayIdx ? TONE.info.bg : undefined }}>{n}/{rooms.length}</div>;
               })}</div>
             </div>
           </div>
@@ -620,7 +621,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
   );
   const Tog = ({ on, toggle, label }: { on: boolean; toggle: () => void; label: string }) => (
     <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={toggle} className="w-11 h-6 rounded-full relative flex-shrink-0 transition-colors"
-      style={{ backgroundColor: on ? UI.focus : "#CBD5E1" }}>
+      style={{ backgroundColor: on ? UI.focus : TONE.neutral.line }}>
       <span className="absolute w-5 h-5 bg-white rounded-full top-0.5 shadow-sm transition-all" style={{ left: on ? 22 : 2 }} />
     </button>
   );
@@ -636,7 +637,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
         const on = value === o.v;
         return (
           <button key={o.v} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.v)}
-            className="px-4 text-sm transition-colors" style={{ height: 40, borderRadius: UI.radius.control, border: `${on ? 2 : 1}px solid ${on ? UI.focus : "#CBD5E1"}`, backgroundColor: on ? UI.selectedBg : "white", color: TEXT, fontWeight: on ? 600 : 400 }}>
+            className="px-4 text-sm transition-colors" style={{ height: 40, borderRadius: UI.radius.control, border: `${on ? 2 : 1}px solid ${on ? UI.focus : TONE.neutral.line}`, backgroundColor: on ? UI.selectedBg : "white", color: TEXT, fontWeight: on ? 600 : 400 }}>
             {o.l}
           </button>
         );
@@ -651,7 +652,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
     <div className="max-w-xl mx-auto py-8">
       <Card>
         <div className="pt-8 text-center">
-          <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: "#DBE4FF" }}>
+          <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: TONE.info.line }}>
             <CheckCircle size={28} style={{ color: TEAL_INK }} weight="bold" />
           </div>
           <p className="text-sm" style={{ color: MUTED }}>Reservation confirmed</p>
@@ -711,7 +712,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                     const free = freeRooms(t).length;
                     return (
                       <Choice key={t} name="room-type" selected={form.roomType === t} title={t} sub={ROOM_DESC(t)}
-                        badge={<span className="text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: free ? "#F0FDF4" : "#FEF2F2", color: free ? "#166534" : "#991B1B" }}>{free ? `${free} free` : "Full"}</span>}
+                        badge={<span className="text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: free ? TONE.success.bg : TONE.danger.bg, color: free ? TONE.success.ink : TONE.danger.ink }}>{free ? `${free} free` : "Full"}</span>}
                         onSelect={() => { upd("roomType", t); upd("roomNumber", ""); upd("nightlyRate", String(roomPrice(t))); upd("ratePlan", "Standard Rate"); setManualRate(false); }}
                         aside={<><span className="block text-base font-semibold" style={{ color: TEXT }}>{naira(roomPrice(t))}</span><span className="text-sm" style={{ color: MUTED }}>per night</span></>} />
                     );
@@ -730,7 +731,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
               <div className="space-y-2.5">
                 {RATE_PLANS.filter(r => r.active && r.rooms.includes(form.roomType)).map((plan, idx) => (
                   <Choice key={plan.id} name="rate-plan" selected={form.ratePlan === plan.name && !manualRate} title={plan.name} sub={plan.dates}
-                    badge={idx === 0 ? <span className="text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: "#EFF4FF", color: TEAL_INK }}>Usual rate</span> : undefined}
+                    badge={idx === 0 ? <span className="text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: TONE.info.bg, color: TEAL_INK }}>Usual rate</span> : undefined}
                     onSelect={() => { upd("ratePlan", plan.name); upd("nightlyRate", String(planPrice(plan.base))); setManualRate(false); }}
                     aside={<><span className="block text-base font-semibold" style={{ color: TEXT }}>{naira(planPrice(plan.base))}</span><span className="text-sm" style={{ color: MUTED }}>per night</span></>} />
                 ))}
@@ -783,7 +784,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
               </div>
               <Field label="Special requests" htmlFor="nr-notes">
                 <textarea id="nr-notes" value={form.specialNotes} onChange={e => upd("specialNotes", e.target.value)} placeholder="High floor, anniversary, allergies…" rows={3}
-                  className="w-full px-3.5 py-2.5 text-sm outline-none resize-none focus:shadow-[0_0_0_3px_rgba(15,118,110,0.18)]" style={{ border: "1px solid #CBD5E1", borderRadius: UI.radius.control, color: TEXT }} />
+                  className="w-full px-3.5 py-2.5 text-sm outline-none resize-none focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]" style={{ border: `1px solid ${TONE.neutral.line}`, borderRadius: UI.radius.control, color: TEXT }} />
               </Field>
               <div className="px-4" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.control + 2 }}>
                 <ToggleRow title="VIP guest" sub="Flags the booking for priority service and amenities." on={form.vip as boolean} toggle={() => upd("vip", !form.vip)} />
@@ -795,8 +796,8 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                 {EXTRAS_CATALOG.map(ex => {
                   const on = form.extras.includes(ex.name), price = extraPrice(ex.name);
                   return (
-                    <label key={ex.name} className="flex items-center gap-3 p-3.5 cursor-pointer" style={{ borderRadius: UI.radius.control + 2, border: `${on ? 2 : 1}px solid ${on ? UI.focus : "#CBD5E1"}`, backgroundColor: on ? UI.selectedBg : "white", margin: on ? 0 : 1 }}>
-                      <input type="checkbox" checked={on} onChange={() => upd("extras", on ? form.extras.filter(e => e !== ex.name) : [...form.extras, ex.name])} className="w-4 h-4 accent-[#1D4ED8]" />
+                    <label key={ex.name} className="flex items-center gap-3 p-3.5 cursor-pointer" style={{ borderRadius: UI.radius.control + 2, border: `${on ? 2 : 1}px solid ${on ? UI.focus : TONE.neutral.line}`, backgroundColor: on ? UI.selectedBg : "white", margin: on ? 0 : 1 }}>
+                      <input type="checkbox" checked={on} onChange={() => upd("extras", on ? form.extras.filter(e => e !== ex.name) : [...form.extras, ex.name])} className="w-4 h-4 accent-[var(--primary)]" />
                       <span className="flex-1 text-sm font-medium" style={{ color: TEXT }}>{ex.name}</span>
                       <span className="text-sm" style={{ color: MUTED }}>{price === 0 ? "Free" : naira(price)}</span>
                     </label>
@@ -873,7 +874,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
               <div className="mt-1 pt-1" style={{ borderTop: `1px solid ${BORDER}` }}><Row label="Total" value={naira(total)} strong /></div>
             </div>
             {Number(form.depositPct) > 0 && (
-              <div className="mt-3 px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: "#EFF4FF", borderRadius: UI.radius.control }}>
+              <div className="mt-3 px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: TONE.info.bg, borderRadius: UI.radius.control }}>
                 <span className="text-sm" style={{ color: TEAL_INK }}>Deposit due now</span>
                 <span className="text-sm font-semibold" style={{ color: TEAL_INK }}>{naira(depositAmt)}</span>
               </div>

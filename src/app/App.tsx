@@ -466,6 +466,13 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const initialDepartments = departmentsForRole(initialRole);
   // On a phone the sidebar starts as icons only, so the screen keeps its width.
   const [collapsed, setCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
+  // A window that shrinks to phone width folds the sidebar away, so the page keeps its width. Widening leaves it as the person set it.
+  useEffect(() => {
+    let wasNarrow = window.innerWidth < 768;
+    const onResize = () => { const narrow = window.innerWidth < 768; if (narrow && !wasNarrow) setCollapsed(true); wasNarrow = narrow; };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   const [screen, setScreen] = useState<SuiteScreen>("suite-home");
   const [activeLabel, setActiveLabel] = useState("Suite Home");
   const [navParam, setNavParam] = useState("");

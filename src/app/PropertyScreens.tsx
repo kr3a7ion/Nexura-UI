@@ -31,6 +31,7 @@ import {
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel } from "./constants";
+import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
 
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
@@ -407,10 +408,10 @@ export { BranchComparison } from "./MultibranchSettingsScreens";
 
 export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   // ── Constants ──────────────────────────────────────────────────────────────
-  const PASS_BG     = "#F9FAFB";
-  const PASS_BORDER = "#E2E8F0";
-  const PASS_MUTED  = "#475569";
-  const PASS_DASH   = "#CBD5E1";
+  const PASS_BG     = SURFACE.subtle;
+  const PASS_BORDER = SURFACE.line;
+  const PASS_MUTED  = INK.secondary;
+  const PASS_DASH   = TONE.neutral.line;
 
   const RATE_PLANS      = ["Group Rate", "Corporate Rate", "Negotiated", "Full Package"];
   const STATUS_PIPELINE = ["Tentative", "Contracted", "Confirmed", "Active", "Departed"];
@@ -515,9 +516,9 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
   // ── Helpers ────────────────────────────────────────────────────────────────
   const PassNotch = () => (
     <div className="flex items-center" style={{ marginLeft: -1, marginRight: -1 }}>
-      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: "#EFF6FF", border: `1.5px solid ${PASS_BORDER}`, marginLeft: -8 }} />
+      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: TONE.info.bg, border: `1.5px solid ${PASS_BORDER}`, marginLeft: -8 }} />
       <div className="flex-1 border-t-2 border-dashed" style={{ borderColor: PASS_DASH }} />
-      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: "#EFF6FF", border: `1.5px solid ${PASS_BORDER}`, marginRight: -8 }} />
+      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: TONE.info.bg, border: `1.5px solid ${PASS_BORDER}`, marginRight: -8 }} />
     </div>
   );
 
@@ -532,16 +533,16 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
     return 0;
   };
   const statusColor = (s: string) =>
-    s === "Confirmed"   ? { bg: "#DCFCE7", text: SUCCESS } :
-    s === "Active"      ? { bg: "#DBEAFE", text: PRIMARY }  :
-    s === "Departed"    ? { bg: "#F1F5F9", text: MUTED }    :
-    s === "Contracted"  ? { bg: "#FFF7ED", text: ORANGE }   :
-    s === "Tentative"   ? { bg: "#FEF9C3", text: "#92400E" } :
-                          { bg: "#F1F5F9", text: MUTED };
+    s === "Confirmed"   ? { bg: TONE.success.bg, text: SUCCESS } :
+    s === "Active"      ? { bg: TONE.info.line, text: BRAND_COLOR.solid }  :
+    s === "Departed"    ? { bg: TONE.neutral.bg, text: MUTED }    :
+    s === "Contracted"  ? { bg: TONE.warning.bg, text: ORANGE }   :
+    s === "Tentative"   ? { bg: TONE.warning.bg, text: TONE.warning.ink } :
+                          { bg: TONE.neutral.bg, text: MUTED };
   const roomingStatusColor = (s: string) =>
-    s === "Checked In" ? { bg: "#DCFCE7", text: SUCCESS } :
-    s === "Assigned"   ? { bg: "#EFF6FF", text: PRIMARY }  :
-                         { bg: "#FEF3C7", text: "#D97706"  };
+    s === "Checked In" ? { bg: TONE.success.bg, text: SUCCESS } :
+    s === "Assigned"   ? { bg: TONE.info.bg, text: BRAND_COLOR.solid }  :
+                         { bg: TONE.warning.bg, text: TONE.warning.ink  };
 
   // ── Computed ───────────────────────────────────────────────────────────────
   // Union of configured types + types that appear in actual group data
@@ -790,17 +791,8 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
       )}
 
       {/* ── Page header ────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between mb-5">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest mb-0.5" style={{ color: PASS_MUTED }}>Reservations</p>
-          <h1 className="text-2xl font-bold" style={{ color: TEXT }}>Group Bookings</h1>
-        </div>
-        <button onClick={() => setShowCreate(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white"
-          style={{ backgroundColor: PRIMARY }}>
-          <Plus size={15} /> New Group
-        </button>
-      </div>
+      <PageHeader title="Group bookings" sub="Room blocks for weddings, conferences and companies: pick-up, rooming lists and the group bill."
+        actions={<BtnP label="New group" icon={Plus} onClick={() => setShowCreate(true)} />} />
 
       <div className="flex gap-5 items-start">
 
@@ -812,18 +804,11 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
             <div className="grid grid-cols-4 gap-4 mb-5">
               {([
                 ["Active Groups",  String(groups.length),                        "Confirmed & Tentative", Users,        TEAL   ],
-                ["Rooms Blocked",  String(totalBlock),                           "Across all groups",      BedDouble,    PRIMARY],
+                ["Rooms Blocked",  String(totalBlock),                           "Across all groups",      BedDouble,    BRAND_COLOR.solid],
                 ["Guests Assigned",String(totalPickedUp),                        "Rooming list total",     UserCheck,    SUCCESS],
                 ["Est. Revenue",   fmtN(totalRevenue),    "Combined value",         DollarSign,   ORANGE ],
               ] as [string,string,string,React.ElementType,string][]).map(([label, value, sub, Icon, accent]) => (
-                <div key={label} className="rounded-2xl p-5 border" style={{ backgroundColor: PASS_BG, borderColor: PASS_BORDER }}>
-                  <div className="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style={{ backgroundColor: `${accent}14` }}>
-                    <Icon size={18} style={{ color: accent }} />
-                  </div>
-                  <p className="text-2xl font-bold" style={{ color: TEXT, fontFamily: mono }}>{value}</p>
-                  <p className="text-xs font-semibold mt-0.5" style={{ color: PASS_MUTED }}>{label}</p>
-                  <p className="text-xs mt-0.5" style={{ color: PASS_MUTED, opacity: 0.7 }}>{sub}</p>
-                </div>
+                <StatCard key={label} label={label} value={value} sub={sub} icon={Icon} accent={accent} />
               ))}
             </div>
           )}
@@ -839,7 +824,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
               {filterOptions.map(t => (
                 <button key={t} onClick={() => setFilterType(t)}
                   className="px-3 py-2 rounded-xl text-xs font-bold transition-all"
-                  style={{ backgroundColor: filterType === t ? PRIMARY : "white", color: filterType === t ? "white" : PASS_MUTED, border: `1.5px solid ${filterType === t ? PRIMARY : PASS_BORDER}` }}>
+                  style={{ backgroundColor: filterType === t ? CHIP.on.backgroundColor : "white", color: filterType === t ? CHIP.on.color : PASS_MUTED, border: `1.5px solid ${filterType === t ? CHIP.on.borderColor : PASS_BORDER}` }}>
                   {t}
                 </button>
               ))}
@@ -904,7 +889,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
           {/* Table */}
           <div className="rounded-2xl overflow-hidden shadow-sm" style={{ border: `1.5px solid ${PASS_BORDER}` }}>
             {/* Header row */}
-            <div className="flex items-center px-4 py-2.5" style={{ backgroundColor: "#F1F5F9", borderBottom: `1.5px solid ${PASS_BORDER}` }}>
+            <div className="flex items-center px-4 py-2.5" style={{ backgroundColor: TONE.neutral.bg, borderBottom: `1.5px solid ${PASS_BORDER}` }}>
               <div className="flex-1 font-bold" style={{ fontSize: 12, color: PASS_MUTED }}>Group</div>
               {!selectedId && (
                 <>
@@ -932,8 +917,8 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                     <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
                       <span className="font-bold" style={{ fontSize: 12, color: PASS_MUTED, fontFamily: mono }}>{g.id}</span>
                       <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ fontSize: 12, backgroundColor: `${TEAL}15`, color: TEAL_INK }}>{g.type}</span>
-                      {cd > 0 && cd <= 5 && <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ fontSize: 12, backgroundColor: "#FEF9C3", color: "#92400E" }}>⚠ {cd}d cut-off</span>}
-                      {cd <= 0 && <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ fontSize: 12, backgroundColor: "#FEE2E2", color: ERROR }}>Cut-off passed</span>}
+                      {cd > 0 && cd <= 5 && <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ fontSize: 12, backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>⚠ {cd}d cut-off</span>}
+                      {cd <= 0 && <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ fontSize: 12, backgroundColor: TONE.danger.bg, color: ERROR }}>Cut-off passed</span>}
                     </div>
                     <p className="font-semibold text-sm truncate" style={{ color: TEXT }}>{g.name}</p>
                     {selectedId && <p className="text-xs mt-0.5 truncate" style={{ color: PASS_MUTED }}>{g.organizer}</p>}
@@ -1062,12 +1047,12 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                 {detailTab === "overview" && (
                   <div className="p-5 space-y-4">
                     {cd > 0 && cd <= 5 && editingGroup !== g.id && (
-                      <div className="flex items-center gap-2 p-3 rounded-xl text-sm font-semibold" style={{ backgroundColor: "#FFFBEB", border: `1.5px solid ${ORANGE}30`, color: "#92400E" }}>
+                      <div className="flex items-center gap-2 p-3 rounded-xl text-sm font-semibold" style={{ backgroundColor: TONE.warning.bg, border: `1.5px solid ${ORANGE}30`, color: TONE.warning.ink }}>
                         <AlertTriangle size={15} /> Cut-off in {cd} day{cd !== 1 ? "s" : ""} — confirm unassigned rooms
                       </div>
                     )}
                     {cd <= 0 && editingGroup !== g.id && (
-                      <div className="flex items-center gap-2 p-3 rounded-xl text-sm font-semibold" style={{ backgroundColor: "#FEE2E2", border: `1.5px solid ${ERROR}30`, color: ERROR }}>
+                      <div className="flex items-center gap-2 p-3 rounded-xl text-sm font-semibold" style={{ backgroundColor: TONE.danger.bg, border: `1.5px solid ${ERROR}30`, color: ERROR }}>
                         <AlertTriangle size={15} /> Cut-off has passed — room block is frozen
                       </div>
                     )}
@@ -1163,7 +1148,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
 
                         {/* Delete zone */}
                         {showDeleteConfirm ? (
-                          <div className="p-4 rounded-xl space-y-3" style={{ backgroundColor: "#FEF2F2", border: `1.5px solid ${ERROR}30` }}>
+                          <div className="p-4 rounded-xl space-y-3" style={{ backgroundColor: TONE.danger.bg, border: `1.5px solid ${ERROR}30` }}>
                             <p className="text-sm font-bold" style={{ color: ERROR }}>Delete {g.name}?</p>
                             <p className="text-xs" style={{ color: PASS_MUTED }}>This cannot be undone. All rooming and folio data will be lost.</p>
                             <div className="flex gap-2">
@@ -1178,7 +1163,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                         ) : (
                           <button onClick={() => setShowDeleteConfirm(true)}
                             className="w-full py-2 rounded-xl text-xs font-bold"
-                            style={{ border: `1.5px solid ${ERROR}30`, color: ERROR, backgroundColor: "#FEF2F2" }}>
+                            style={{ border: `1.5px solid ${ERROR}30`, color: ERROR, backgroundColor: TONE.danger.bg }}>
                             Delete This Group
                           </button>
                         )}
@@ -1266,7 +1251,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                 {/* ── Rooming list tab ─────────────────────────────────────── */}
                 {detailTab === "rooming" && (
                   <div>
-                    <div className="flex items-center justify-between px-5 py-3 sticky top-0 z-10" style={{ backgroundColor: "#F1F5F9", borderBottom: `1px solid ${PASS_BORDER}` }}>
+                    <div className="flex items-center justify-between px-5 py-3 sticky top-0 z-10" style={{ backgroundColor: TONE.neutral.bg, borderBottom: `1px solid ${PASS_BORDER}` }}>
                       <p className="text-xs font-bold uppercase tracking-widest" style={{ color: PASS_MUTED }}>{g.rooming.length} of {total} slots assigned</p>
                       <button onClick={() => add({ type: "info", title: "Rooming list exported" })} className="flex items-center gap-1 text-xs font-bold" style={{ color: TEAL_INK }}>
                         <Download size={11} />CSV
@@ -1287,7 +1272,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                           const rType = roomTypes[idx] || roomTypeNames()[0];
                           const rsc   = guest ? roomingStatusColor(guest.status) : null;
                           return (
-                            <tr key={idx} style={{ borderBottom: `1px solid ${PASS_DASH}`, backgroundColor: idx % 2 === 0 ? "white" : "#FAFAF8" }}>
+                            <tr key={idx} style={{ borderBottom: `1px solid ${PASS_DASH}`, backgroundColor: idx % 2 === 0 ? "white" : SURFACE.subtle }}>
                               <td className="px-4 py-3 font-bold" style={{ color: PASS_MUTED, fontFamily: mono, fontSize: 12 }}>{String(idx + 1).padStart(2, "0")}</td>
                               <td className="px-4 py-3">
                                 {guest ? (
@@ -1306,7 +1291,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                               <td className="px-4 py-3">
                                 {rsc
                                   ? <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ backgroundColor: rsc.bg, color: rsc.text }}>{guest!.status}</span>
-                                  : <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ backgroundColor: "#F1F5F9", color: MUTED }}>Unassigned</span>}
+                                  : <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ backgroundColor: TONE.neutral.bg, color: MUTED }}>Unassigned</span>}
                               </td>
                               <td className="px-4 py-3 text-right">
                                 {assignSlot === idx ? (
@@ -1338,7 +1323,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                 {/* ── Folio tab ────────────────────────────────────────────── */}
                 {detailTab === "folio" && (
                   <div>
-                    <div className="flex items-center justify-between px-5 py-3 sticky top-0 z-10" style={{ backgroundColor: "#F1F5F9", borderBottom: `1px solid ${PASS_BORDER}` }}>
+                    <div className="flex items-center justify-between px-5 py-3 sticky top-0 z-10" style={{ backgroundColor: TONE.neutral.bg, borderBottom: `1px solid ${PASS_BORDER}` }}>
                       <p className="text-xs font-bold uppercase tracking-widest" style={{ color: PASS_MUTED }}>Master Folio — {g.id}</p>
                       <button onClick={() => setEditingFolio(v => !v)} className="flex items-center gap-1 text-xs font-bold" style={{ color: editingFolio ? ORANGE : TEAL }}>
                         <Plus size={11} />{editingFolio ? "Done" : "Add Charge"}
@@ -1372,10 +1357,10 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                       </thead>
                       <tbody>
                         {g.folio.map(line => (
-                          <tr key={line.id} style={{ borderBottom: `1px solid ${PASS_DASH}`, backgroundColor: line.category === "payment" ? "#F0FDF4" : "white" }}>
+                          <tr key={line.id} style={{ borderBottom: `1px solid ${PASS_DASH}`, backgroundColor: line.category === "payment" ? TONE.success.bg : "white" }}>
                             <td className="px-5 py-3">
                               <div className="flex items-center gap-2">
-                                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: line.category === "payment" ? SUCCESS : line.category === "room" ? TEAL : line.category === "fnb" ? ORANGE : PRIMARY }} />
+                                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: line.category === "payment" ? SUCCESS : line.category === "room" ? TEAL : line.category === "fnb" ? ORANGE : BRAND_COLOR.solid }} />
                                 <span style={{ color: TEXT }}>{line.description}</span>
                               </div>
                             </td>
@@ -1385,7 +1370,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                             </td>
                           </tr>
                         ))}
-                        <tr style={{ backgroundColor: "#FAFAF8", borderBottom: `1.5px dashed ${PASS_DASH}` }}>
+                        <tr style={{ backgroundColor: SURFACE.subtle, borderBottom: `1.5px dashed ${PASS_DASH}` }}>
                           <td className="px-5 py-2.5 text-xs font-semibold" style={{ color: PASS_MUTED }}>VAT (7.5%)</td>
                           <td></td>
                           <td className="px-5 py-2.5 text-right font-semibold text-xs" style={{ color: PASS_MUTED, fontFamily: mono }}>₦{vat.toLocaleString()}</td>
@@ -1420,7 +1405,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                       </div>
                     )}
                     <div className="px-5 py-4 flex gap-2">
-                      <button onClick={() => add({ type: "info", title: `Invoice sent — ${g.id}` })} className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white" style={{ backgroundColor: PRIMARY }}>
+                      <button onClick={() => add({ type: "info", title: `Invoice sent — ${g.id}` })} className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white" style={MAIN_FILL}>
                         Send Invoice
                       </button>
                       <button onClick={() => setPaymentInput({ show: !paymentInput.show || paymentInput.groupId !== g.id, amount: "", groupId: g.id })} className="flex-1 py-2.5 rounded-xl text-xs font-bold" style={{ border: `1.5px solid ${paymentInput.show && paymentInput.groupId === g.id ? SUCCESS : PASS_BORDER}`, color: paymentInput.show && paymentInput.groupId === g.id ? SUCCESS : PASS_MUTED, backgroundColor: "white" }}>
@@ -1433,7 +1418,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                 {/* ── Contract tab ─────────────────────────────────────────── */}
                 {detailTab === "contract" && (
                   <div className="p-5 space-y-4">
-                    <div className="rounded-xl p-4 flex items-center gap-3" style={{ backgroundColor: g.contractSigned ? "#F0FDF4" : g.contractSent ? "#FFF7ED" : "white", border: `1.5px solid ${g.contractSigned ? SUCCESS + "30" : g.contractSent ? ORANGE + "30" : PASS_BORDER}` }}>
+                    <div className="rounded-xl p-4 flex items-center gap-3" style={{ backgroundColor: g.contractSigned ? TONE.success.bg : g.contractSent ? TONE.warning.bg : "white", border: `1.5px solid ${g.contractSigned ? SUCCESS + "30" : g.contractSent ? ORANGE + "30" : PASS_BORDER}` }}>
                       <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: g.contractSigned ? `${SUCCESS}15` : g.contractSent ? `${ORANGE}15` : PASS_BORDER }}>
                         {g.contractSigned ? <CheckCircle2 size={20} style={{ color: SUCCESS }} /> : g.contractSent ? <Clock size={20} style={{ color: ORANGE_INK }} /> : <FileText size={20} style={{ color: PASS_MUTED }} />}
                       </div>
@@ -1444,7 +1429,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                     </div>
 
                     <div className="rounded-xl overflow-hidden" style={{ border: `1.5px solid ${PASS_BORDER}` }}>
-                      <div className="px-4 py-2.5" style={{ backgroundColor: "#F1F5F9" }}>
+                      <div className="px-4 py-2.5" style={{ backgroundColor: TONE.neutral.bg }}>
                         <p className="text-xs font-bold uppercase tracking-widest" style={{ color: PASS_MUTED }}>Contract terms</p>
                       </div>
                       {([
@@ -1462,7 +1447,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                     </div>
 
                     <div className="rounded-xl overflow-hidden" style={{ border: `1.5px solid ${PASS_BORDER}` }}>
-                      <div className="px-4 py-2.5" style={{ backgroundColor: "#F1F5F9" }}>
+                      <div className="px-4 py-2.5" style={{ backgroundColor: TONE.neutral.bg }}>
                         <p className="text-xs font-bold uppercase tracking-widest" style={{ color: PASS_MUTED }}>Payment schedule</p>
                       </div>
                       {([
@@ -1476,7 +1461,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                           </div>
                           <div className="text-right">
                             <p className="font-bold text-sm" style={{ color: TEXT, fontFamily: mono }}>{amount}</p>
-                            <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: paid ? "#DCFCE7" : "#FEF3C7", color: paid ? SUCCESS : "#92400E" }}>{paid ? "Paid" : "Pending"}</span>
+                            <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: paid ? TONE.success.bg : TONE.warning.bg, color: paid ? SUCCESS : TONE.warning.ink }}>{paid ? "Paid" : "Pending"}</span>
                           </div>
                         </div>
                       ))}
@@ -1520,10 +1505,10 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
 }
 
 export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const PASS_BG     = "#F9FAFB";
-  const PASS_BORDER = "#E2E8F0";
-  const PASS_MUTED  = "#475569";
-  const PASS_DASH   = "#CBD5E1";
+  const PASS_BG     = SURFACE.subtle;
+  const PASS_BORDER = SURFACE.line;
+  const PASS_MUTED  = INK.secondary;
+  const PASS_DASH   = TONE.neutral.line;
   const ROOM_TYPES  = roomTypeNames();
   const SOURCES     = ["Walk-in", "Phone", "Online", "Referral"];
 
@@ -1618,19 +1603,19 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   };
 
   const sourceBadge = (s: string) => ({
-    "Walk-in":  { bg:"#EFF6FF", color:PRIMARY  },
-    "Phone":    { bg:"#F0FDF4", color:SUCCESS   },
-    "Online":   { bg:"#FFF7ED", color:ORANGE_INK    },
-    "Referral": { bg:"#FAF5FF", color:"#7C3AED" },
-  }[s] ?? { bg:"#F1F5F9", color:MUTED });
+    "Walk-in":  { bg:TONE.info.bg, color:BRAND_COLOR.solid  },
+    "Phone":    { bg:TONE.success.bg, color:SUCCESS   },
+    "Online":   { bg:TONE.warning.bg, color:ORANGE_INK    },
+    "Referral": { bg:TONE.violet.bg, color:TONE.violet.ink },
+  }[s] ?? { bg:TONE.neutral.bg, color:MUTED });
 
   const priorityColor = (p: number) => p === 1 ? ERROR : p === 2 ? ORANGE : p === 3 ? WARNING : MUTED;
 
   const PassDivider = () => (
     <div className="flex items-center" style={{ marginLeft:-1, marginRight:-1 }}>
-      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor:"#EFF6FF", border:`1.5px solid ${PASS_BORDER}`, marginLeft:-8 }} />
+      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor:TONE.info.bg, border:`1.5px solid ${PASS_BORDER}`, marginLeft:-8 }} />
       <div className="flex-1 border-t-2 border-dashed" style={{ borderColor:PASS_DASH }} />
-      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor:"#EFF6FF", border:`1.5px solid ${PASS_BORDER}`, marginRight:-8 }} />
+      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor:TONE.info.bg, border:`1.5px solid ${PASS_BORDER}`, marginRight:-8 }} />
     </div>
   );
 
@@ -1743,17 +1728,8 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
       })()}
 
       {/* ── Header ──────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between mb-5">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest mb-0.5" style={{ color:PASS_MUTED }}>Reservations</p>
-          <h1 className="text-2xl font-bold" style={{ color:TEXT }}>Waitlist</h1>
-        </div>
-        <button onClick={() => setShowAdd(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white"
-          style={{ backgroundColor: PRIMARY }}>
-          <Plus size={15} />Add Guest
-        </button>
-      </div>
+      <PageHeader title="Waitlist" sub="Guests waiting for a room type that is full. Promote one when a room frees up."
+        actions={<BtnP label="Add guest" icon={Plus} onClick={() => setShowAdd(true)} />} />
 
       {/* ── KPI strip ───────────────────────────────────────────────────── */}
       <div className="grid grid-cols-4 gap-4 mb-5">
@@ -1761,34 +1737,27 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
           ["On Waitlist",      String(list.length),    "Awaiting a room",              Users,        TEAL   ],
           ["Avg Wait",         `${avgWait} days`,      "Based on current list",        Clock,        ORANGE ],
           ["Contacted",        String(contactedCount), `of ${list.length} reached`,    Phone,        SUCCESS],
-          ["Converted / mo",  "12",                   "Promoted this month",          CheckCircle2, PRIMARY],
+          ["Converted / mo",  "12",                   "Promoted this month",          CheckCircle2, BRAND_COLOR.solid],
         ] as [string,string,string,React.ElementType,string][]).map(([label, value, sub, Icon, accent]) => (
-          <div key={label} className="rounded-2xl p-5 border" style={{ backgroundColor:PASS_BG, borderColor:PASS_BORDER }}>
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center mb-3" style={{ backgroundColor:`${accent}14` }}>
-              <Icon size={18} style={{ color:accent }} />
-            </div>
-            <p className="text-2xl font-bold" style={{ color:TEXT, fontFamily:mono }}>{value}</p>
-            <p className="text-xs font-semibold mt-0.5" style={{ color:PASS_MUTED }}>{label}</p>
-            <p className="text-xs mt-0.5" style={{ color:PASS_MUTED, opacity:0.7 }}>{sub}</p>
-          </div>
+          <StatCard key={label} label={label} value={value} sub={sub} icon={Icon} accent={accent} />
         ))}
       </div>
 
       {/* ── Room available alert ─────────────────────────────────────────── */}
       {roomAvailType && matches.length > 0 && (
-        <div className="flex items-start gap-3 px-5 py-4 rounded-2xl mb-5" style={{ backgroundColor:"#DBE4FF", border:"1.5px solid #5EEAD4" }}>
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor:"#3B82F630" }}>
-            <CheckCircle2 size={18} style={{ color:"#1D4ED8" }} />
+        <div className="flex items-start gap-3 px-5 py-4 rounded-2xl mb-5" style={{ backgroundColor:TONE.info.bg, border:`1.5px solid ${TONE.info.line}` }}>
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor:TONE.info.line }}>
+            <CheckCircle2 size={18} style={{ color:TONE.info.ink }} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-bold text-sm" style={{ color:"#1D4ED8" }}>
+            <p className="font-bold text-sm" style={{ color:TONE.info.ink }}>
               {roomAvailType} room just freed up — {matches.length} guest{matches.length !== 1 ? "s" : ""} match
             </p>
-            <p className="text-xs mt-0.5" style={{ color:"#1D4ED8", opacity:0.8 }}>
+            <p className="text-xs mt-0.5" style={{ color:TONE.info.ink, opacity:0.8 }}>
               {matches.map(m => m.guest).join(", ")} · Click <strong>Promote</strong> on a highlighted row to convert immediately
             </p>
           </div>
-          <button aria-label="Close" onClick={() => setRoomAvailType(null)} style={{ color:"#1D4ED8", opacity:0.5 }}><X size={14} /></button>
+          <button aria-label="Close" onClick={() => setRoomAvailType(null)} style={{ color:TONE.info.ink, opacity:0.5 }}><X size={14} /></button>
         </div>
       )}
 
@@ -1807,7 +1776,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
         {["All", ...ROOM_TYPES].map(t => (
           <button key={t} onClick={() => setFilterType(t)}
             className="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all"
-            style={{ backgroundColor:filterType === t ? PRIMARY : PASS_BG, color:filterType === t ? "white" : PASS_MUTED, border:`1.5px solid ${filterType === t ? PRIMARY : PASS_BORDER}` }}>
+            style={{ backgroundColor: filterType === t ? CHIP.on.backgroundColor : PASS_BG, color: filterType === t ? CHIP.on.color : PASS_MUTED, border: `1.5px solid ${filterType === t ? CHIP.on.borderColor : PASS_BORDER}` }}>
             {t}{t !== "All" && ` (${list.filter(e => e.type === t).length})`}
           </button>
         ))}
@@ -1824,7 +1793,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
 
       {/* ── Waitlist table ───────────────────────────────────────────────── */}
       <div className="rounded-2xl overflow-hidden shadow-sm" style={{ border:`1.5px solid ${PASS_BORDER}` }}>
-        <div className="flex items-center px-4 py-2.5" style={{ backgroundColor:"#F1F5F9", borderBottom:`1.5px solid ${PASS_BORDER}` }}>
+        <div className="flex items-center px-4 py-2.5" style={{ backgroundColor:TONE.neutral.bg, borderBottom:`1.5px solid ${PASS_BORDER}` }}>
           <div className="w-10 font-bold" style={{ fontSize: 12, color:PASS_MUTED }}>#</div>
           <div className="w-6 flex-shrink-0" />
           <div className="flex-1 font-bold" style={{ fontSize: 12, color:PASS_MUTED }}>Guest</div>
@@ -1841,7 +1810,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
           const maxP       = Math.max(...sorted.map(x => x.priority));
           return (
             <div key={e.id} className="flex items-center px-4 py-3.5"
-              style={{ borderBottom:`1px solid ${PASS_DASH}`, backgroundColor:isMatch ? "#EFF4FF" : "white", borderLeft:`3px solid ${isMatch ? "#3B82F6" : "transparent"}` }}>
+              style={{ borderBottom:`1px solid ${PASS_DASH}`, backgroundColor:isMatch ? TONE.info.bg : "white", borderLeft:`3px solid ${isMatch ? TONE.info.ink : "transparent"}` }}>
 
               {/* Priority badge */}
               <div className="w-10 flex-shrink-0">
@@ -1869,7 +1838,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
               <div className="flex-1 min-w-0 pr-4">
                 <div className="flex items-center gap-2 flex-wrap">
                   <p className="font-semibold text-sm" style={{ color:TEXT }}>{e.guest}</p>
-                  {isMatch && <span className="text-xs px-2 py-0.5 rounded-full font-bold animate-pulse" style={{ backgroundColor:"#3B82F6", color:"white" }}>Room open</span>}
+                  {isMatch && <span className="text-xs px-2 py-0.5 rounded-full font-bold animate-pulse" style={{ backgroundColor:TONE.info.ink, color:"white" }}>Room open</span>}
                 </div>
                 <div className="flex items-center gap-3 mt-0.5 flex-wrap">
                   <span className="text-xs" style={{ color:PASS_MUTED, fontFamily:mono }}>{e.id}</span>
@@ -1886,7 +1855,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
 
               {/* Room type */}
               <div className="w-24 flex-shrink-0">
-                <span className="text-xs px-2.5 py-1 rounded-full font-bold" style={{ backgroundColor:"#EFF6FF", color:PRIMARY }}>{e.type}</span>
+                <span className="text-xs px-2.5 py-1 rounded-full font-bold" style={{ backgroundColor:TONE.info.bg, color:BRAND_COLOR.solid }}>{e.type}</span>
               </div>
 
               {/* Dates */}
@@ -1932,7 +1901,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
                   setShowAdd(true);
                 }}
                   className="text-xs px-2.5 py-1.5 rounded-lg font-bold"
-                  style={{ backgroundColor:"white", color:PRIMARY, border:`1.5px solid ${PRIMARY}20` }}>
+                  style={{ backgroundColor:"white", color:BRAND_COLOR.solid, border:`1.5px solid ${BRAND_COLOR.solid}20` }}>
                   Edit
                 </button>
                 <button onClick={() => doRemove(e)}
@@ -2025,35 +1994,35 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Active plans" value={String(plans.filter(r=>r.active).length)} sub="Published" icon={DollarSign} accent={SUCCESS} />
         <StatCard label="Inactive" value={String(plans.filter(r=>!r.active).length)} sub="Disabled or seasonal" icon={AlertTriangle} accent={WARNING} />
-        <StatCard label="Total plans" value={String(plans.length)} sub="All categories" icon={Layers} accent={PRIMARY} />
+        <StatCard label="Total plans" value={String(plans.length)} sub="All categories" icon={Layers} accent={BRAND_COLOR.solid} />
         <StatCard label="Avg base rate" value={`₦${Math.round(plans.filter(r=>r.active).reduce((s,r)=>s+r.base,0)/Math.max(1,plans.filter(r=>r.active).length)).toLocaleString()}`} sub="Active plans" icon={TrendingUp} accent={TEAL} />
       </div>
       <div className="flex gap-5">
         {/* Plan list */}
         <div className="flex-1 bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER }}>
           <table className="w-full">
-            <thead><tr style={{ backgroundColor:"#F9FAFB", borderBottom:`2px solid ${BORDER}` }}>
+            <thead><tr style={{ backgroundColor:SURFACE.subtle, borderBottom:`2px solid ${BORDER}` }}>
               {["Plan ID","Rate Plan Name","Room Types","Base Rate","Dates","Active",""].map((h,i)=>(
                 <th key={i} className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{ color: MUTED }}>{h}</th>
               ))}
             </tr></thead>
             <tbody>{plans.map((r,i)=>(
               <tr key={r.id} onClick={()=>{ setSelectedPlan(r); setShowDeleteConfirm(false); }} className="border-t cursor-pointer transition-colors"
-                style={{ borderColor:"#F4F4F5", backgroundColor: selectedPlan?.id===r.id ? "#EFF6FF" : i%2===0 ? "white" : "#FAFBFD" }}>
+                style={{ borderColor:SURFACE.subtle, backgroundColor: selectedPlan?.id===r.id ? TONE.info.bg : i%2===0 ? "white" : SURFACE.subtle }}>
                 <td className="px-4 py-3.5 text-xs" style={{ color: MUTED, fontFamily: mono }}>{r.id}</td>
-                <td className="px-4 py-3.5 text-sm font-semibold" style={{ color: selectedPlan?.id===r.id ? PRIMARY : TEXT }}>{r.name}</td>
+                <td className="px-4 py-3.5 text-sm font-semibold" style={{ color: selectedPlan?.id===r.id ? BRAND_COLOR.solid : TEXT }}>{r.name}</td>
                 <td className="px-4 py-3.5"><div className="flex gap-1 flex-wrap">{r.rooms.map(rt=>(
-                  <span key={rt} className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor:"#EFF6FF",color:PRIMARY }}>{rt}</span>
+                  <span key={rt} className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor:TONE.info.bg,color:BRAND_COLOR.solid }}>{rt}</span>
                 ))}</div></td>
-                <td className="px-4 py-3.5 text-sm font-bold" style={{ color: PRIMARY, fontFamily: mono }}>₦{r.base.toLocaleString()}</td>
+                <td className="px-4 py-3.5 text-sm font-bold" style={{ color: BRAND_COLOR.solid, fontFamily: mono }}>₦{r.base.toLocaleString()}</td>
                 <td className="px-4 py-3.5 text-xs" style={{ color: MUTED }}>{r.dates}</td>
                 <td className="px-4 py-3.5" onClick={e=>{ e.stopPropagation(); toggleActive(r.id); }}>
-                  <button role="switch" aria-label="Turn on or off" aria-checked={!!(r.active)} className="w-10 h-5 rounded-full relative transition-colors" style={{ backgroundColor: r.active ? TEAL : "#CBD5E1" }}>
+                  <button role="switch" aria-label="Turn on or off" aria-checked={!!(r.active)} className="w-10 h-5 rounded-full relative transition-colors" style={{ backgroundColor: r.active ? TEAL : TONE.neutral.line }}>
                     <div className="absolute w-4 h-4 bg-white rounded-full top-0.5 shadow transition-all" style={{ left: r.active ? 22 : 2 }} />
                   </button>
                 </td>
                 <td className="px-4 py-3.5" onClick={e=>e.stopPropagation()}>
-                  <button onClick={()=>openEdit(r)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold" style={{ color: PRIMARY, borderColor:`${PRIMARY}30` }}>Edit</button>
+                  <button onClick={()=>openEdit(r)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold" style={{ color: BRAND_COLOR.solid, borderColor:`${BRAND_COLOR.solid}30` }}>Edit</button>
                 </td>
               </tr>
             ))}</tbody>
@@ -2080,11 +2049,11 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
                   const applies = selectedPlan.rooms.includes(rt);
                   const rtRate = Math.round(selectedPlan.base * ROOM_TYPE_MULTIPLIERS[rt]);
                   return (
-                    <div key={rt} className="flex items-center justify-between p-3 rounded-xl" style={{ backgroundColor: applies ? "#F0F4F8" : "#FAFBFD", opacity: applies ? 1 : 0.4 }}>
+                    <div key={rt} className="flex items-center justify-between p-3 rounded-xl" style={{ backgroundColor: applies ? SURFACE.subtle : SURFACE.subtle, opacity: applies ? 1 : 0.4 }}>
                       <div><div className="text-xs font-semibold" style={{ color: TEXT }}>{rt} Room</div>
                         <div className="text-xs" style={{ color: MUTED }}>{applies ? "Rate applies" : "Not included"}</div></div>
                       <div className="text-right">
-                        <div className="text-sm font-bold" style={{ color: applies ? PRIMARY : MUTED, fontFamily: mono }}>₦{rtRate.toLocaleString()}</div>
+                        <div className="text-sm font-bold" style={{ color: applies ? BRAND_COLOR.solid : MUTED, fontFamily: mono }}>₦{rtRate.toLocaleString()}</div>
                         <div className="text-xs" style={{ color: MUTED }}>per night</div>
                       </div>
                     </div>
@@ -2105,13 +2074,13 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
               })}
             </div>
             <div className="flex gap-2 mb-3">
-              <button onClick={()=>openEdit(selectedPlan)} className="flex-1 py-2 rounded-xl text-sm font-semibold border" style={{ color: PRIMARY, borderColor:`${PRIMARY}30` }}>Edit plan</button>
-              <button onClick={()=>{ toggleActive(selectedPlan.id); setSelectedPlan(p=>p?{...p,active:!p.active}:null); }} className="flex-1 py-2 rounded-xl text-sm font-semibold" style={{ backgroundColor: selectedPlan.active ? "#FFF1F2" : "#F0FDF4", color: selectedPlan.active ? ERROR : SUCCESS }}>
+              <button onClick={()=>openEdit(selectedPlan)} className="flex-1 py-2 rounded-xl text-sm font-semibold border" style={{ color: BRAND_COLOR.solid, borderColor:`${BRAND_COLOR.solid}30` }}>Edit plan</button>
+              <button onClick={()=>{ toggleActive(selectedPlan.id); setSelectedPlan(p=>p?{...p,active:!p.active}:null); }} className="flex-1 py-2 rounded-xl text-sm font-semibold" style={{ backgroundColor: selectedPlan.active ? TONE.danger.bg : TONE.success.bg, color: selectedPlan.active ? ERROR : SUCCESS }}>
                 {selectedPlan.active ? "Deactivate" : "Activate"}
               </button>
             </div>
             {showDeleteConfirm ? (
-              <div className="p-3 rounded-xl space-y-3" style={{ backgroundColor: "#FEF2F2", border: `1.5px solid ${ERROR}30` }}>
+              <div className="p-3 rounded-xl space-y-3" style={{ backgroundColor: TONE.danger.bg, border: `1.5px solid ${ERROR}30` }}>
                 <p className="text-xs font-bold" style={{ color: ERROR }}>Delete "{selectedPlan.name}"?</p>
                 <p className="text-xs" style={{ color: MUTED }}>This removes the plan permanently and cannot be undone.</p>
                 <div className="flex gap-2">
@@ -2122,7 +2091,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
             ) : (
               <button onClick={() => setShowDeleteConfirm(true)}
                 className="w-full py-2 rounded-xl text-xs font-bold"
-                style={{ border: `1.5px solid ${ERROR}20`, color: ERROR, backgroundColor: "#FEF2F2" }}>
+                style={{ border: `1.5px solid ${ERROR}20`, color: ERROR, backgroundColor: TONE.danger.bg }}>
                 Delete Plan
               </button>
             )}
@@ -2151,20 +2120,20 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
                     return (
                       <button key={rt} onClick={() => setEditValues(p => ({ ...p, rooms: checked ? p.rooms.filter(r => r !== rt) : [...p.rooms, rt] }))}
                         className="flex-1 py-2.5 rounded-xl text-xs font-bold border-2 transition-all"
-                        style={{ borderColor: checked ? PRIMARY : BORDER, backgroundColor: checked ? "#EFF6FF" : "white", color: checked ? PRIMARY : MUTED }}>
+                        style={{ borderColor: checked ? BRAND_COLOR.solid : BORDER, backgroundColor: checked ? TONE.info.bg : "white", color: checked ? BRAND_COLOR.solid : MUTED }}>
                         {rt}
                       </button>
                     );
                   })}
                 </div>
               </div>
-              <div className="p-3 rounded-xl text-xs" style={{ backgroundColor:"#FFFBEB", border:"1px solid #FDE68A", color:"#92400E" }}>
+              <div className="p-3 rounded-xl text-xs" style={{ backgroundColor:TONE.warning.bg, border:`1px solid ${TONE.warning.line}`, color:TONE.warning.ink }}>
                 ⚠ Deluxe and Suite rates are calculated as multipliers of the Standard base rate.
               </div>
             </div>
             <div className="flex gap-3 mt-5">
               <button onClick={()=>setEditPlan(null)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold border" style={{ color: MUTED, borderColor: BORDER }}>Cancel</button>
-              <button onClick={saveEdit} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Save changes</button>
+              <button onClick={saveEdit} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={MAIN_FILL}>Save changes</button>
             </div>
           </div>
         </>
@@ -2174,7 +2143,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor:"rgba(15,23,42,0.55)", backdropFilter:"blur(4px)" }}>
           <div className="w-full max-w-lg mx-4 rounded-2xl overflow-hidden shadow-2xl bg-white" style={{ border:`1.5px solid ${BORDER}` }}>
             {/* Header band */}
-            <div className="flex items-center justify-between px-6 py-4" style={{ backgroundColor: PRIMARY }}>
+            <div className="flex items-center justify-between px-6 py-4" style={{ backgroundColor: SURFACE.sidebar }}>
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-white" style={{ opacity:0.6 }}>Rate plans</p>
                 <p className="text-base font-bold text-white mt-0.5">Create rate plan</p>
@@ -2207,7 +2176,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
                     return (
                       <button key={rt} onClick={() => setCreateValues(p => ({ ...p, rooms: checked ? p.rooms.filter(r => r !== rt) : [...p.rooms, rt] }))}
                         className="flex-1 py-2.5 rounded-xl text-xs font-bold border-2 transition-all"
-                        style={{ borderColor: checked ? PRIMARY : BORDER, backgroundColor: checked ? `${PRIMARY}10` : "white", color: checked ? PRIMARY : MUTED }}>
+                        style={{ borderColor: checked ? BRAND_COLOR.solid : BORDER, backgroundColor: checked ? `${BRAND_COLOR.solid}10` : "white", color: checked ? BRAND_COLOR.solid : MUTED }}>
                         {rt}
                       </button>
                     );
@@ -2215,7 +2184,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
                 </div>
               </div>
               {createValues.base && Number(createValues.base) > 0 && (
-                <div className="p-3 rounded-xl" style={{ backgroundColor: "#F0FDF4", border: `1px solid ${SUCCESS}30` }}>
+                <div className="p-3 rounded-xl" style={{ backgroundColor: TONE.success.bg, border: `1px solid ${SUCCESS}30` }}>
                   <p className="text-xs font-bold mb-1" style={{ color: SUCCESS }}>Rate preview</p>
                   {ROOM_CATEGORIES.filter(rt => createValues.rooms.includes(rt)).map(rt => (
                     <div key={rt} className="flex justify-between text-xs">
@@ -2227,7 +2196,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
               )}
             </div>
             <div className="px-6 pb-6 flex gap-3">
-              <button onClick={doCreate} className="flex-1 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2" style={{ backgroundColor: PRIMARY }}>
+              <button onClick={doCreate} className="flex-1 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2" style={MAIN_FILL}>
                 <Plus size={15} />Create Plan
               </button>
               <button onClick={()=>setShowCreate(false)} className="px-5 py-3 rounded-xl text-sm font-bold" style={{ border:`1.5px solid ${BORDER}`, color: MUTED }}>Cancel</button>
@@ -2330,14 +2299,14 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
             if (lookupResult) { setSelectedRes(lookupResult); reset(); }
             else add({ type:"warning", title:"No reservation found" });
           }} className="px-4 py-2.5 rounded-lg text-sm font-semibold text-white flex-shrink-0"
-            style={{ backgroundColor: PRIMARY }}>
+            style={MAIN_FILL}>
             Look Up
           </button>
         </div>
         {lookupResult && lookupResult.id !== selectedRes.id && (
-          <div className="flex items-center gap-3 mt-2 p-3 rounded-xl border max-w-xl" style={{ backgroundColor:"#EFF6FF", borderColor:`${PRIMARY}25` }}>
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${PRIMARY}18` }}>
-              <User size={15} style={{ color: PRIMARY }} />
+          <div className="flex items-center gap-3 mt-2 p-3 rounded-xl border max-w-xl" style={{ backgroundColor:TONE.info.bg, borderColor:`${BRAND_COLOR.solid}25` }}>
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${BRAND_COLOR.solid}18` }}>
+              <User size={15} style={{ color: BRAND_COLOR.solid }} />
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold" style={{ color: TEXT }}>{lookupResult.guest}</p>
@@ -2345,7 +2314,7 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
             </div>
             <button onClick={() => { setSelectedRes(lookupResult); reset(); }}
               className="text-xs px-3 py-1.5 rounded-lg font-semibold text-white flex-shrink-0"
-              style={{ backgroundColor: PRIMARY }}>
+              style={MAIN_FILL}>
               Select
             </button>
           </div>
@@ -2358,7 +2327,7 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
           style={{ backgroundColor: "rgba(15,23,42,0.55)", backdropFilter: "blur(2px)" }}>
           <div className="bg-white rounded-2xl overflow-hidden w-full max-w-md shadow-2xl">
             {/* Hero */}
-            <div className="px-8 py-8 text-center relative" style={{ backgroundColor: PRIMARY }}>
+            <div className="px-8 py-8 text-center relative" style={{ backgroundColor: SURFACE.sidebar }}>
               <button aria-label="Close" onClick={reset}
                 className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center transition-opacity hover:opacity-80"
                 style={{ backgroundColor: "rgba(255,255,255,0.15)" }}>
@@ -2380,19 +2349,19 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
                   ["Refund Amount",    `₦${refund.toLocaleString()}`, mono     ],
                   ["Refund Via",       refundMethod,                  undefined],
                 ] as [string, string, string | undefined][]).map(([k, v, f]) => (
-                  <div key={k} className="p-3 rounded-xl text-center" style={{ backgroundColor:"#F8FAFC" }}>
+                  <div key={k} className="p-3 rounded-xl text-center" style={{ backgroundColor:SURFACE.subtle }}>
                     <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: MUTED }}>{k}</p>
                     <p className="text-sm font-bold truncate" style={{ color: TEXT, fontFamily: f }}>{v}</p>
                   </div>
                 ))}
               </div>
-              <div className="flex items-center gap-2 p-3 rounded-xl mb-5" style={{ backgroundColor:"#F0FDF4", border:`1px solid #BBF7D0` }}>
+              <div className="flex items-center gap-2 p-3 rounded-xl mb-5" style={{ backgroundColor:TONE.success.bg, border:`1px solid ${TONE.success.line}` }}>
                 <CheckCircle2 size={13} style={{ color: SUCCESS }} />
                 <span className="text-xs font-medium" style={{ color: SUCCESS }}>Confirmation email sent · Refund queued for processing</span>
               </div>
               <button onClick={reset}
                 className="w-full py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2"
-                style={{ backgroundColor: PRIMARY }}>
+                style={MAIN_FILL}>
                 <Plus size={14} />New Cancellation
               </button>
             </div>
@@ -2408,10 +2377,10 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
             {/* Step header */}
             <div className="flex items-center gap-3 px-5 py-3 border-b" style={{
               borderColor: BORDER,
-              backgroundColor: step === "refund" ? "#F0FDF4" : "#F8FAFC"
+              backgroundColor: step === "refund" ? TONE.success.bg : SURFACE.subtle
             }}>
               <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                style={{ backgroundColor: step === "refund" ? SUCCESS : PRIMARY, color:"white" }}>
+                style={{ backgroundColor: step === "refund" ? SUCCESS : BRAND_COLOR.solid, color:"white" }}>
                 {step === "refund" ? "✓" : "1"}
               </div>
               <p className="text-sm font-semibold" style={{ color: step === "refund" ? SUCCESS : TEXT }}>
@@ -2422,10 +2391,10 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
 
             <div className="p-5">
               {/* Reservation card */}
-              <div className="flex items-center gap-3 p-4 rounded-xl mb-4" style={{ backgroundColor:"#F8FAFC", border:`1px solid ${BORDER}` }}>
+              <div className="flex items-center gap-3 p-4 rounded-xl mb-4" style={{ backgroundColor:SURFACE.subtle, border:`1px solid ${BORDER}` }}>
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                  style={{ backgroundColor: `${PRIMARY}14` }}>
-                  <User size={18} style={{ color: PRIMARY }} />
+                  style={{ backgroundColor: `${BRAND_COLOR.solid}14` }}>
+                  <User size={18} style={{ color: BRAND_COLOR.solid }} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold" style={{ color: TEXT }}>{selectedRes.guest}</p>
@@ -2442,11 +2411,11 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
               </div>
 
               {/* Policy banner */}
-              <div className="border-l-4 p-3 rounded-r-xl mb-4" style={{ borderColor: withinWindow ? ERROR : SUCCESS, backgroundColor: withinWindow ? "#FEF2F2" : "#F0FDF4" }}>
+              <div className="border-l-4 p-3 rounded-r-xl mb-4" style={{ borderColor: withinWindow ? ERROR : SUCCESS, backgroundColor: withinWindow ? TONE.danger.bg : TONE.success.bg }}>
                 <p className="text-xs font-bold mb-1" style={{ color: withinWindow ? ERROR : SUCCESS }}>
                   {withinWindow ? "Within cancellation window — fee applies" : "Outside cancellation window — free cancellation"}
                 </p>
-                <ul className="text-xs space-y-0.5" style={{ color: withinWindow ? "#7F1D1D" : "#14532D" }}>
+                <ul className="text-xs space-y-0.5" style={{ color: withinWindow ? TONE.danger.ink : TONE.success.ink }}>
                   <li>• Free cancellation up to 48 hours before check-in</li>
                   <li>• Within 48 hours: ₦{cancFee.toLocaleString()} (50% first night)</li>
                   <li>• No-show: 100% of first night charged</li>
@@ -2454,7 +2423,7 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
               </div>
 
               {/* Fee calculation */}
-              <div className="space-y-2 text-sm mb-4 p-3 rounded-xl" style={{ backgroundColor:"#F8FAFC" }}>
+              <div className="space-y-2 text-sm mb-4 p-3 rounded-xl" style={{ backgroundColor:SURFACE.subtle }}>
                 {([
                   ["Cancellation fee",  `₦${waived ? 0 : cancFee.toLocaleString()}`, waived ? MUTED : ERROR],
                   ["Deposit paid",      `₦${deposit.toLocaleString()}`,               TEXT  ],
@@ -2484,20 +2453,20 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
                         className="flex items-start gap-3 px-4 py-3.5 border-2 text-left transition-all"
                         style={{
                           borderRadius: 10,
-                          borderColor: selected ? PRIMARY : BORDER,
-                          backgroundColor: selected ? "#EFF6FF" : "white",
+                          borderColor: selected ? BRAND_COLOR.solid : BORDER,
+                          backgroundColor: selected ? TONE.info.bg : "white",
                         }}>
                         <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
-                          style={{ backgroundColor: selected ? `${PRIMARY}18` : "#F1F5F9" }}>
-                          <RIcon size={15} style={{ color: selected ? PRIMARY : MUTED }} />
+                          style={{ backgroundColor: selected ? `${BRAND_COLOR.solid}18` : TONE.neutral.bg }}>
+                          <RIcon size={15} style={{ color: selected ? BRAND_COLOR.solid : MUTED }} />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold leading-tight" style={{ color: selected ? PRIMARY : TEXT }}>{r.label}</p>
-                          <p className="text-xs mt-0.5" style={{ color: selected ? `${PRIMARY}99` : SUBTLE }}>{r.sub}</p>
+                          <p className="text-sm font-semibold leading-tight" style={{ color: selected ? BRAND_COLOR.solid : TEXT }}>{r.label}</p>
+                          <p className="text-xs mt-0.5" style={{ color: selected ? `${BRAND_COLOR.solid}99` : SUBTLE }}>{r.sub}</p>
                         </div>
                         {selected && (
                           <div className="w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 ml-auto mt-0.5"
-                            style={{ backgroundColor: PRIMARY }}>
+                            style={{ backgroundColor: BRAND_COLOR.solid }}>
                             <CheckCircle2 size={10} color="white" />
                           </div>
                         )}
@@ -2508,9 +2477,9 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
               </div>
 
               {/* Waiver toggle */}
-              <label className="flex items-center gap-3 p-3 rounded-xl border cursor-pointer mb-3" style={{ borderColor: waived ? WARNING : BORDER, backgroundColor: waived ? "#FFFBEB" : "white" }}>
+              <label className="flex items-center gap-3 p-3 rounded-xl border cursor-pointer mb-3" style={{ borderColor: waived ? WARNING : BORDER, backgroundColor: waived ? TONE.warning.bg : "white" }}>
                 <div className="w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0"
-                  style={{ borderColor: waived ? WARNING : "#CBD5E1", backgroundColor: waived ? WARNING : "transparent" }}>
+                  style={{ borderColor: waived ? WARNING : TONE.neutral.line, backgroundColor: waived ? WARNING : "transparent" }}>
                   {waived && <CheckCircle2 size={10} color="white" />}
                 </div>
                 <input type="checkbox" className="hidden" checked={waived} onChange={e => setWaived(e.target.checked)} />
@@ -2551,11 +2520,11 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
           {/* Right — Refund + Audit */}
           <div className="space-y-4">
             {/* Refund panel — locked until step = "refund" */}
-            <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: step === "refund" ? PRIMARY : BORDER }}>
-              <div className="flex items-center gap-3 px-5 py-3 border-b" style={{ borderColor: BORDER, backgroundColor: step === "refund" ? "#EFF6FF" : "#F8FAFC" }}>
+            <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: step === "refund" ? BRAND_COLOR.solid : BORDER }}>
+              <div className="flex items-center gap-3 px-5 py-3 border-b" style={{ borderColor: BORDER, backgroundColor: step === "refund" ? TONE.info.bg : SURFACE.subtle }}>
                 <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                  style={{ backgroundColor: step === "refund" ? PRIMARY : "#CBD5E1", color:"white" }}>2</div>
-                <p className="text-sm font-semibold" style={{ color: step === "refund" ? PRIMARY : MUTED }}>Process refund</p>
+                  style={{ backgroundColor: step === "refund" ? BRAND_COLOR.solid : TONE.neutral.line, color:"white" }}>2</div>
+                <p className="text-sm font-semibold" style={{ color: step === "refund" ? BRAND_COLOR.solid : MUTED }}>Process refund</p>
                 {step === "form" && <span className="text-xs ml-auto" style={{ color: SUBTLE }}>Complete step 1 first</span>}
               </div>
 
@@ -2582,14 +2551,14 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
                       return (
                         <button key={m.label} onClick={() => setRefundMethod(m.label)}
                           className="flex flex-col items-start gap-2 px-3 py-3 border-2 text-left transition-all"
-                          style={{ borderRadius: 10, borderColor: sel ? PRIMARY : BORDER, backgroundColor: sel ? "#EFF6FF" : "white" }}>
+                          style={{ borderRadius: 10, borderColor: sel ? BRAND_COLOR.solid : BORDER, backgroundColor: sel ? TONE.info.bg : "white" }}>
                           <div className="w-7 h-7 rounded-lg flex items-center justify-center"
-                            style={{ backgroundColor: sel ? `${PRIMARY}18` : "#F1F5F9" }}>
-                            <MI size={13} style={{ color: sel ? PRIMARY : MUTED }} />
+                            style={{ backgroundColor: sel ? `${BRAND_COLOR.solid}18` : TONE.neutral.bg }}>
+                            <MI size={13} style={{ color: sel ? BRAND_COLOR.solid : MUTED }} />
                           </div>
                           <div>
-                            <p className="text-xs font-semibold leading-tight" style={{ color: sel ? PRIMARY : TEXT }}>{m.label}</p>
-                            <p className="text-xs mt-0.5" style={{ color: sel ? `${PRIMARY}80` : SUBTLE }}>{m.sub}</p>
+                            <p className="text-xs font-semibold leading-tight" style={{ color: sel ? BRAND_COLOR.solid : TEXT }}>{m.label}</p>
+                            <p className="text-xs mt-0.5" style={{ color: sel ? `${BRAND_COLOR.solid}80` : SUBTLE }}>{m.sub}</p>
                           </div>
                         </button>
                       );
@@ -2601,7 +2570,7 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
                   <label className="text-xs font-bold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Refund amount (₦)</label>
                   <input aria-label="Refund amount (₦)" value={refund.toLocaleString()} readOnly
                     className="w-full px-3 py-2.5 border rounded-lg text-sm outline-none font-bold"
-                    style={{ borderColor: BORDER, fontFamily: mono, color: SUCCESS, backgroundColor:"#F0FDF4" }} />
+                    style={{ borderColor: BORDER, fontFamily: mono, color: SUCCESS, backgroundColor:TONE.success.bg }} />
                 </div>
 
                 <div className="mb-3">
@@ -2629,9 +2598,9 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
                 {AUDIT_HISTORY.map(a => (
                   <div key={a.ts + a.by} className="flex gap-3 items-start">
                     <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-                      style={{ backgroundColor: a.type==="refund" ? "#EFF6FF" : a.type==="waived" ? "#FFFBEB" : "#FEF2F2" }}>
+                      style={{ backgroundColor: a.type==="refund" ? TONE.info.bg : a.type==="waived" ? TONE.warning.bg : TONE.danger.bg }}>
                       {a.type==="refund"
-                        ? <DollarSign size={13} style={{ color: PRIMARY }} />
+                        ? <DollarSign size={13} style={{ color: BRAND_COLOR.solid }} />
                         : a.type==="waived"
                         ? <AlertTriangle size={13} style={{ color: ORANGE_INK }} />
                         : <XCircle size={13} style={{ color: ERROR }} />}
