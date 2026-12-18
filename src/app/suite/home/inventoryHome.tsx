@@ -106,6 +106,20 @@ export default function InventoryHome({
     reorder = reorderList();
   const go = (screen: Screen, label: string, param?: string) =>
     opens(screen) && nav(screen, label, param);
+  // What waits on the store house: requests to issue, orders to receive and
+  // orders to approve. The figure opens the queue where that work is done.
+  const pending = f.waiting + f.toReceive + f.toApprove;
+  const pendingScreen: [Screen, string] | null =
+    f.waiting && opens("store-requests")
+      ? ["store-requests", "Requests"]
+      : f.toReceive + f.toApprove && opens("purchase-orders")
+        ? ["purchase-orders", "Purchase Orders"]
+        : opens("store-requests")
+          ? ["store-requests", "Requests"]
+          : null;
+  const pendingTarget = pendingScreen
+    ? () => nav(pendingScreen[0], pendingScreen[1])
+    : undefined;
   const issue = (id: string, store: string) => {
     const err = issueRequisition(id, staffName, role);
     if (err) add({ type: "error", title: err });
@@ -173,7 +187,7 @@ export default function InventoryHome({
         />
         <Figure
           label="Waiting on the store house"
-          value={String(f.waiting + f.toReceive)}
+          value={String(pending)}
           note={
             [
               f.waiting ? plural(f.waiting, "request", "requests") : "",
@@ -183,12 +197,8 @@ export default function InventoryHome({
               .filter(Boolean)
               .join(", ") || "Nothing waiting"
           }
-          tone={f.waiting + f.toReceive ? "group" : "inspected"}
-          onClick={
-            opens("store-requests")
-              ? () => nav("store-requests", "Requests")
-              : undefined
-          }
+          tone={pending ? "group" : "inspected"}
+          onClick={pendingTarget}
         />
       </div>
 
