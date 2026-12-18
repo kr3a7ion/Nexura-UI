@@ -43,6 +43,9 @@ import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, exten
 import { requestApproval } from "./mock/approvals";
 import { addDiscount, discountOf, postCharge, moveCharges, takePayment, paymentsFor, DESK_LIMIT } from "./mock/frontOffice";
 import { ReportFaultDialog } from "./FaultScreens";
+import { GuestStayPanel } from "./suite/GuestStayPanel";
+import { PlainButton } from "./suite/kit";
+import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE } from "./tokens";
 
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
@@ -1790,7 +1793,6 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
   const [faultRoom, setFaultRoom] = useState<string | null>(null);
   const [ihSearch, setIhSearch] = useState("");
   const [ihFilter, setIhFilter] = useState("All");
-  const [moreMenu, setMoreMenu] = useState<string | null>(null);
   const [guests, setGuests] = useState(inHouseGuests);
   type InHouseGuest = typeof guests[number];
   type GuestAction = "message" | "charge" | "extend" | "move" | "revoke";
@@ -1803,7 +1805,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
   const [moveRoom, setMoveRoom] = useState("");
   const [moveReason, setMoveReason] = useState("");
   const [revokeReason, setRevokeReason] = useState("");
-  const [, redrawKeys] = useState(0); const keysStopped = (id: string) => !activeKeysFor(id).length;
+  const [, redrawKeys] = useState(0);
   const filtered = guests.filter(g => {
     const ms = !ihSearch || g.guest.toLowerCase().includes(ihSearch.toLowerCase()) || g.room.includes(ihSearch);
     const mf = ihFilter === "All" ? true : ihFilter === "VIP" ? g.vip : ihFilter === "Outstanding" ? g.balance > 0 : ihFilter === "DND" ? g.dnd : ihFilter === "Attention" ? g.requests > 0 || g.complaints > 0 : g.nightsLeft === 0;
@@ -1811,6 +1813,9 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
   });
   const typeColors: Record<string, string> = { Suite: PRIMARY, Deluxe: TEAL, Standard: MUTED };
   const actionGuest = guests.find(g => g.id === guestAction?.guestId);
+  const [selId, setSelId] = useState<string | null>(null);
+  // The selected guest stays selected while the filter keeps them; otherwise the first guest in the list is shown.
+  const selected = filtered.find(g => g.id === selId) ?? filtered[0];
   const addDaysLabel = (label: string, days: number) => {
     const [day, mon] = label.split(" ");
     const months: Record<string, number> = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
@@ -1819,7 +1824,6 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
     return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   };
   const openAction = (type: GuestAction, guest: InHouseGuest) => {
-    setMoreMenu(null);
     setGuestAction({ type, guestId: guest.id });
     setMessageChannel("WhatsApp"); setMessageText("");
     setChargeForm({ category: "Restaurant", description: "", amount: "" });
@@ -1828,80 +1832,43 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
   };
   return (
     <div>
-      <PageHeader title="In-House Guests" sub={`${guests.length} guests currently checked in`} actions={<><BtnO label="Export" icon={DownloadSimple} onClick={() => add({ type: "success", title: "In-house guest list exported" })} /><BtnP label="Open folios" icon={FileText} onClick={() => nav && nav("finance-folio", "Folio Management")} /></>} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="In-House" value={String(guests.length)} sub="Currently checked in" icon={Users} accent={PRIMARY} />
-        <StatCard label="VIP guests" value={String(guests.filter(g => g.vip).length)} sub="Priority service" icon={Star} accent={ORANGE} />
-        <StatCard label="Outstanding" value={`₦${guests.reduce((s,g)=>s+g.balance,0).toLocaleString()}`} sub={`${guests.filter(g=>g.balance>0).length} open folios`} icon={CurrencyDollar} accent={ERROR} />
-        <StatCard label="Needs attention" value={String(guests.filter(g=>g.requests>0 || g.complaints>0 || g.nightsLeft===0).length)} sub="Requests, complaints, departures" icon={WarningCircle} accent={WARNING} />
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="m-0 text-[20px] font-bold leading-7" style={{ fontFamily: display, color: INK.primary, letterSpacing: "-0.01em" }}>In-house guests</h1>
+          <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>{guests.length} checked in · {guests.filter(g => g.nightsLeft === 0).length} leaving today · ₦{guests.reduce((n, g) => n + Math.max(0, g.balance), 0).toLocaleString("en-NG")} still to pay</p>
+        </div>
+        <PlainButton onClick={() => add({ type: "success", title: "In-house guest list exported" })} className="inline-flex items-center gap-1.5"><DownloadSimple size={15} />Export</PlainButton>
       </div>
-      <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <div className="relative w-full sm:w-64"><MagnifyingGlass size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} weight="bold" /><input value={ihSearch} onChange={e => setIhSearch(e.target.value)} placeholder="Search guest or room…" aria-label="Search guest or room" className="w-full pl-7 pr-8 py-2 text-xs rounded-xl border bg-white outline-none" style={{ borderColor: BORDER }} />{ihSearch && <button aria-label="Close" onClick={() => setIhSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }}><XCircle size={13} /></button>}</div>
-        {["All", "VIP", "Outstanding", "DND", "Attention", "Departing"].map(f => <button key={f} onClick={() => setIhFilter(f)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all" style={{ backgroundColor: ihFilter===f ? PRIMARY : "white", color: ihFilter===f ? "white" : MUTED, borderColor: ihFilter===f ? PRIMARY : BORDER }}>{f}</button>)}
-        <span className="ml-auto text-xs" style={{ color: SUBTLE }}>{filtered.length} of {guests.length}</span>
-      </div>
-      {filtered.length === 0 ? <EmptyState icon={Users} message={guests.length === 0 ? "Nobody is checked in. Guests appear here once they check in." : "No guests match your filters"} cta={guests.length === 0 ? "Go to Check-In" : undefined} onCta={() => nav?.("check-in", "Check-In")} /> : (
-        <div className="bg-white rounded-xl border overflow-x-auto" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
-          <table className="w-full min-w-[1050px]">
-            <thead><tr style={{ backgroundColor: "#F8FAFC" }}>{["Room", "Guest", "Check-in", "Check-out", "Nights left", "Balance", "Flags", "Actions"].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
-            <tbody>
-              {filtered.map(g => (
-                <tr key={g.room} className="border-t hover:bg-[#F8FAFC] transition-colors" style={{ borderColor: BORDER }}>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <div className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-black text-white flex-shrink-0" style={{ backgroundColor: typeColors[g.type] ?? MUTED }}>{g.room}</div>
-                      <div className="text-xs" style={{ color: MUTED }}>{g.type}</div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: g.vip ? ORANGE : PRIMARY }}><User size={14} weight="bold" /></div>
-                      <div>
-                        <div className="flex items-center gap-1.5"><span className="text-sm font-semibold" style={{ color: TEXT }}>{g.guest}</span>{g.vip && <Star size={10} fill={ORANGE} style={{ color: ORANGE_INK }} weight="bold" />}</div>
-                        <div className="text-xs" style={{ color: MUTED }}>Floor {Math.floor(Number(g.room)/100)}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-sm" style={{ color: TEXT, fontFamily: mono }}>{g.checkin}</td>
-                  <td className="px-4 py-3 text-sm" style={{ color: g.nightsLeft === 0 ? WARNING : TEXT, fontFamily: mono, fontWeight: g.nightsLeft === 0 ? 700 : 400 }}>{g.checkout}</td>
-                  <td className="px-4 py-3">
-                    <span className="text-sm font-bold" style={{ color: g.nightsLeft === 0 ? ERROR : g.nightsLeft === 1 ? WARNING : SUCCESS }}>{g.nightsLeft === 0 ? "Departs today" : `${g.nightsLeft}d`}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {g.balance > 0 ? <span className="text-xs font-bold px-2 py-1 rounded-lg" style={{ backgroundColor: "#FEF2F2", color: ERROR }}>₦{g.balance.toLocaleString()}</span> : <span className="flex items-center gap-1 text-xs font-semibold" style={{ color: SUCCESS }}><CheckCircle size={11} weight="bold" />Settled</span>}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1 flex-wrap">
-                      {g.dnd && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: "#F3F4F6", color: MUTED }}>DND</span>}
-                      {g.requests > 0 && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: "#EFF6FF", color: PRIMARY }}>{g.requests} req</span>}
-                      {g.complaints > 0 && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: "#FEF2F2", color: ERROR }}>{g.complaints} complaint</span>}
-                      {keysStopped(g.id) && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: "#FEE2E2", color: ERROR }}>Access revoked</span>}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5 relative">
-                      <button onClick={() => nav && nav("folio", "Folio", g.id)} className="text-xs px-2.5 py-1.5 rounded-lg border font-semibold hover:bg-[#F4F4F5] transition-colors" style={{ color: PRIMARY, borderColor: BORDER }}>Folio</button>
-                      <button onClick={() => nav && nav("check-out", "Check-Out", g.id)} className="text-xs px-2.5 py-1.5 rounded-lg font-semibold text-white transition-colors hover:opacity-90" style={{ backgroundColor: PRIMARY }}>Check out</button>
-                      <div className="relative">
-                        <button aria-label="More actions" onClick={() => setMoreMenu(moreMenu === g.room ? null : g.room)} className="w-7 h-7 rounded-lg flex items-center justify-center hover:bg-[#F4F4F5] transition-colors" style={{ color: SUBTLE }}><DotsThree size={13} weight="bold" /></button>
-                        {moreMenu === g.room && (
-                          <div className="absolute right-0 top-8 z-20 bg-white rounded-xl border shadow-lg py-1 min-w-36" style={{ borderColor: BORDER }}>
-                            <button onClick={() => { setMoreMenu(null); nav && nav("guest-profile-detail", g.guest, g.id); }} className="w-full text-left px-4 py-2 text-xs hover:bg-[#F8FAFC] transition-colors" style={{ color: TEXT }}>View profile</button>
-                            <button onClick={() => openAction("message", g)} className="w-full text-left px-4 py-2 text-xs hover:bg-[#F8FAFC] transition-colors" style={{ color: TEXT }}>Message guest</button>
-                            <button onClick={() => openAction("charge", g)} className="w-full text-left px-4 py-2 text-xs hover:bg-[#F8FAFC] transition-colors" style={{ color: TEXT }}>Post charge</button>
-                            <button onClick={() => openAction("extend", g)} className="w-full text-left px-4 py-2 text-xs hover:bg-[#F8FAFC] transition-colors" style={{ color: TEXT }}>Extend stay</button>
-                            <button onClick={() => openAction("move", g)} className="w-full text-left px-4 py-2 text-xs hover:bg-[#F8FAFC] transition-colors" style={{ color: TEXT }}>Move room</button>
-                            <button onClick={() => { setMoreMenu(null); setFaultRoom(g.room); }} className="w-full text-left px-4 py-2 text-xs hover:bg-[#F8FAFC] transition-colors" style={{ color: TEXT }}>Report a fault</button>
-                            <button disabled={keysStopped(g.id)} onClick={() => openAction("revoke", g)} className="w-full text-left px-4 py-2 text-xs hover:bg-[#FEF2F2] transition-colors disabled:opacity-40" style={{ color: ERROR }}>{keysStopped(g.id) ? "Every key already stopped" : "Stop every key"}</button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {guests.length === 0 ? <EmptyState icon={Users} message="Nobody is checked in. Guests appear here once they check in." cta="Go to Check-In" onCta={() => nav?.("check-in", "Check-In")} /> : (
+        <div className="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+          <section aria-label="Guests" className="rounded-2xl border bg-white p-3 lg:sticky lg:top-0" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+            <div className="relative mb-2"><MagnifyingGlass size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: INK.caption }} /><input value={ihSearch} onChange={e => setIhSearch(e.target.value)} placeholder="Guest name or room" aria-label="Search guests by name or room" className="h-10 w-full rounded-[10px] border pl-9 pr-3 text-[13px] outline-none focus:border-[#2D5BFF]" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle }} /></div>
+            <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Show">
+              {["All", "VIP", "Outstanding", "Departing", "Attention", "DND"].map(f => <button key={f} onClick={() => setIhFilter(f)} aria-pressed={ihFilter === f} className="h-7 rounded-full px-3 text-[12px] font-semibold" style={ihFilter === f ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF" } : { backgroundColor: SURFACE.subtle, color: INK.secondary }}>{f}</button>)}
+            </div>
+            <p className="m-0 mb-1.5 px-1 text-[12px]" style={{ color: INK.caption }}>{filtered.length} of {guests.length}</p>
+            {filtered.length === 0 && <p className="m-0 px-1 py-6 text-center text-[13px]" style={{ color: INK.secondary }}>No guests match.</p>}
+            <div className="max-h-[calc(100vh-300px)] space-y-1.5 overflow-y-auto pr-0.5" style={{ scrollbarWidth: "thin" }}>
+              {filtered.map(g => { const on = g.id === selected?.id; return (
+                <button key={g.id} type="button" onClick={() => setSelId(g.id)} aria-current={on ? "true" : undefined}
+                  className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-shadow duration-150 motion-reduce:transition-none"
+                  style={on ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF", boxShadow: BRAND_COLOR.shadow } : { border: `1px solid ${SURFACE.line}`, color: INK.primary }}>
+                  <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[12px] font-bold" style={on ? { backgroundColor: "rgba(255, 255, 255, 0.25)" } : { backgroundColor: "#EEF2FF", color: "#3730A3" }}>{g.av}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{g.guest}</span>{g.vip && <span className="rounded-full px-1.5 text-[10px] font-bold" style={on ? { backgroundColor: "rgba(255, 255, 255, 0.25)" } : { backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>VIP</span>}</span>
+                    <span className="block truncate text-[12px]" style={{ color: on ? "rgba(255, 255, 255, 0.9)" : INK.caption, fontVariantNumeric: "tabular-nums" }}>Rm {g.room} · {g.nightsLeft === 0 ? "Departs today" : `${g.nightsLeft} night${g.nightsLeft === 1 ? "" : "s"} left`}{g.dnd ? " · DND" : ""}</span>
+                  </span>
+                  {g.balance > 0 && <span className="flex-none text-[12px] font-semibold" style={{ color: on ? "#FFFFFF" : STATUS.vip.ink, fontVariantNumeric: "tabular-nums" }}>₦{g.balance.toLocaleString("en-NG")}</span>}
+                </button>); })}
+            </div>
+          </section>
+          {selected ? <GuestStayPanel stayId={selected.id} actions={{
+            folio: nav && (() => nav("folio", "Folio", selected.id)),
+            checkOut: nav && (() => nav("check-out", "Check-Out", selected.id)),
+            profile: nav && (() => nav("guest-profile-detail", selected.guest, selected.id)),
+            message: () => openAction("message", selected), charge: () => openAction("charge", selected), extend: () => openAction("extend", selected),
+            move: () => openAction("move", selected), fault: () => setFaultRoom(selected.room), revoke: () => openAction("revoke", selected),
+          }} /> : <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Pick a guest on the left.</p>}
         </div>
       )}
       {guestAction && actionGuest && (
