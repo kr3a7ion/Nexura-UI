@@ -29,6 +29,7 @@ const MENU: MenuItem[] = [
 ];
 const TABLES: Table[] = TABLE_LAYOUT.map(t => ({ id: t.id, seats: t.seats, x: t.col, y: t.row }));
 const ORDERS: Order[] = [];
+export const orderById = (id: string) => ORDERS.find(o => o.id === id);
 let seq = 0;
 
 export const menu = () => MENU;
@@ -232,6 +233,17 @@ const seat = (at: { table: string; covers: number } | { room: string }, lines: [
 export const seedDemoBills = () => {
   seat({ table: "T05", covers: 2 }, [["Jollof Rice + Chicken", 2], ["Zobo", 2]], "paid", 95, "Cash");
   seat({ table: "T11", covers: 4 }, [["Grilled Fish", 2], ["Fried Plantain", 2], ["Chapman", 4]], "paid", 80, "Card");
+  // Lunch signed to a guest's room, so the bill shows a "From: Restaurant" line.
+  const signer = STAYS.find(st => !st.creditLimit);
+  if (signer) {
+    const o = openOrder(BIODUN, { table: "T06", covers: 1 });
+    if (typeof o !== "string") {
+      addLine(o.id, MENU.find(m => m.name === "Egusi Soup + Pounded Yam")!.id, 1, BIODUN);
+      o.at = new Date(now().getTime() - 70 * 60000);
+      o.lines.forEach(l => { l.state = "Served"; });
+      chargeToRoom(o.id, signer.room, signer.guest, BIODUN);
+    }
+  }
   seat({ table: "T03", covers: 4 }, [["Jollof Rice + Chicken", 2], ["Chapman", 2]], "cooking", 18);
   seat({ table: "T07", covers: 2 }, [["Grilled Fish", 1], ["Lager beer", 2]], "not sent", 4);
   seat({ table: "T02", covers: 3 }, [["Suya", 1], ["Spring Rolls (6pc)", 1], ["Zobo", 3]], "sent", 27);

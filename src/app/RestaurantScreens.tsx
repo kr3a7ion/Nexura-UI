@@ -8,7 +8,7 @@ import { BtnO, BtnP } from "./UIKit";
 import { Dialog, DragArea, DragCard, DropZone, Field, Segmented, SplitView, controlClass, controlStyle, useShortcuts } from "./ui";
 import { NUM, StatusPill } from "./suite/glass";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
-import { BoardCard, BoardColumn } from "./suite/board";
+import { BoardCard, BoardColumn, ElapsedBadge, fmtSpan } from "./suite/board";
 import { STAYS } from "./mock/frontOffice";
 import { now } from "./mock/maintenance";
 import { LATE_MINUTES, MOOD_WORD, billMood, floorCards, kitchenLine, restaurantToday, type BillMood } from "./mock/restaurant-posHome";
@@ -255,7 +255,7 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
   const line = kitchenLine();
   const drop = (id: string, to: string) => { const t = tickets.find(x => `${x.orderId}:${x.line.n}` === id); if (t && columnOf(t) !== to) move(id, to as Column); };
   return <div>
-    <PageHead title="Kitchen" sub={`Drag a ticket to the next column, or use its button. Ready tickets tell the restaurant. A ticket turns red after ${LATE_MINUTES} minutes.`}
+    <PageHead title="Kitchen" sub={`Drag a ticket to the next column, or use its button. Ready tickets tell the restaurant. A ticket gets a red edge after ${LATE_MINUTES} minutes.`}
       actions={<span className="flex flex-wrap gap-2">
         <StatusPill status={line.late ? "dirty" : "ready"} label={line.late ? `${line.late} late` : "Nothing late"} />
         {line.oldest !== null && <StatusPill status="checkedIn" label={`Oldest ${age(new Date(now().getTime() - line.oldest * 60000))}`} />}
@@ -265,10 +265,10 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
         {COLUMNS.map(({ col, title, tone, hint }) => { const here = tickets.filter(t => columnOf(t) === col).sort((a, b) => a.at.getTime() - b.at.getTime());
           return <BoardColumn key={col} id={col} title={title} tone={tone} count={here.length} hint={hint}>
             {here.map(t => { const id = `${t.orderId}:${t.line.n}`, late = mins(t.at) > LATE_MINUTES && col !== "Ready";
-              return <BoardCard key={id} id={id} label={`${lineLabel(t.line)} for ${t.where}, ${title}${late ? ", late" : ""}`} ring={late ? STATUS.vip.ink : undefined}>
+              return <BoardCard key={id} id={id} label={`${lineLabel(t.line)} for ${t.where}, ${title}${late ? ", late" : ""}`} urgency={late ? STATUS.vip.ink : undefined}>
                 <div className="flex items-center justify-between gap-2">
                   <StatusPill status={t.line.state === "Ready" ? "ready" : "checkedIn"} label={placeOf(t.orderId)} />
-                  <span className="flex shrink-0 items-center gap-1 text-[12px] font-semibold" style={{ color: late ? STATUS.vip.ink : INK.caption, ...NUM }}><Clock size={12} strokeWidth={1.75} aria-hidden="true" />{age(t.at)}</span>
+                  <ElapsedBadge text={`${fmtSpan(now().getTime() - t.at.getTime())} waiting`} color={late ? STATUS.vip.ink : INK.caption} strong={late} />
                 </div>
                 <div>
                   <p className="m-0 text-[30px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{t.line.qty}<span className="ml-1 text-[18px]" style={{ color: INK.caption }}>×</span></p>

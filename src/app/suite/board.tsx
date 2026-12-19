@@ -2,6 +2,7 @@
 // a tinted column that cards can be dropped on, a crisp white card that can be picked up, and a 4 px progress bar.
 // A drop is only a shortcut for a button: the screen's onDrop calls the same data function and shows its refusal.
 import type React from "react";
+import { Clock } from "lucide-react";
 import { display } from "../constants";
 import { BOARD, INK, SURFACE, type BoardTone } from "../tokens";
 import { DragCard, DropZone } from "../ui";
@@ -26,10 +27,27 @@ export function BoardColumn({ id, title, tone, count, hint, children }: { id: st
 
 /** A full-width white card, as tall as its content, with 20 px padding inside so nothing sits against the edge.
  *  Its children stack with an even gap. With `drag`, it can be picked up (mouse, touch, or Space and the arrow keys). */
-export function BoardCard({ id, label, drag = true, children, ring }: { id: string; label: string; drag?: boolean; children: React.ReactNode; ring?: string }) {
-  const cls = "flex min-w-0 flex-col gap-3 rounded-2xl border bg-white p-5 transition-shadow duration-150 hover:shadow-[0_4px_14px_-4px_rgba(17,19,40,0.12)]";
+/** A board card. `urgency` is guide v2.1's tactile time indicator: a 4 px bar down the left edge in the status colour,
+ *  instead of flooding the whole card red. Pair it with an `ElapsedBadge` that says the time in words. */
+export function BoardCard({ id, label, drag = true, children, urgency, ring }: { id: string; label: string; drag?: boolean; children: React.ReactNode; urgency?: string; ring?: string }) {
+  const cls = "relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border bg-white p-5 transition-shadow duration-150 hover:shadow-[0_4px_14px_-4px_rgba(17,19,40,0.12)]";
+  // `ring` marks a selected card (bulk actions); urgency never uses it.
   const style: React.CSSProperties = { borderColor: ring ?? SURFACE.line, boxShadow: ring ? `0 0 0 1px ${ring}` : undefined };
-  return drag ? <DragCard id={id} label={label} className={cls} style={style}>{children}</DragCard> : <article aria-label={label} className={cls} style={style}>{children}</article>;
+  const body = <>{urgency && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: urgency }} />}{children}</>;
+  return drag ? <DragCard id={id} label={label} className={cls} style={style}>{body}</DragCard> : <article aria-label={label} className={cls} style={style}>{body}</article>;
+}
+
+/** "24m", "1h 10m": a span of time in the words staff use. */
+export const fmtSpan = (ms: number) => {
+  const m = Math.max(0, Math.round(Math.abs(ms) / 60_000)), h = Math.floor(m / 60);
+  return h ? `${h}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`;
+};
+
+/** The live timer beside a status word: "24m waiting", "-1h 10m overdue", "2h 05m left". */
+export function ElapsedBadge({ text, color, strong = false }: { text: string; color: string; strong?: boolean }) {
+  return <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold"
+    style={{ color, backgroundColor: strong ? `${color}14` : "transparent", fontVariantNumeric: "tabular-nums" }}>
+    <Clock size={12} aria-hidden="true" />{text}</span>;
 }
 
 /** A 4 px rounded bar with its count, e.g. a checklist 3/8 or a stage 2 of 4. */
