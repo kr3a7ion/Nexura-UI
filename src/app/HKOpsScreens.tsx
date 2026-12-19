@@ -32,7 +32,7 @@ import {
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA,
 stampNow, ORANGE_INK, TEAL_INK, WARNING_INK, fmtDate, BUSINESS_DATE } from "./constants";
-import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
+import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE, STATUS } from "./tokens";
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
 import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, hkAttendants, attendantsToday, assignRoom, whyNotAssign } from "./mock/housekeeping";
 import { STAYS } from "./mock/frontOffice";
@@ -435,7 +435,7 @@ export function HKMyTasks({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
                       <span className="text-lg font-semibold" style={{ color: TEXT }}>Room {r.id}</span>
                       {r.priority && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.warning.bg, color: ORANGE_INK }}>Priority</span>}
                       {isDND && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.neutral.bg, color: TEXT }}>Do not disturb</span>}
-                      {waiting && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.violet.bg, color: TONE.violet.ink }}>Awaiting inspection</span>}
+                      {waiting && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: STATUS.inspect.pill, color: STATUS.inspect.ink }}>Awaiting inspection</span>}
                     </div>
                     <div className="text-sm mt-0.5" style={{ color: MUTED }}>{r.type} · Floor {r.floor} · {r.guestState}</div>
                     {r.note && <div className="text-sm mt-1" style={{ color: TEXT }}>{r.note}</div>}

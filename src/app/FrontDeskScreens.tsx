@@ -1,27 +1,12 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
 import { useState, useEffect, useCallback, useRef } from "react";
-import {
-  LayoutDashboard, CalendarDays, KeyRound, BedDouble, Wrench,
-  UtensilsCrossed, MessageSquare, DollarSign, Package, Users,
-  Building2, BarChart3, Settings, ChevronLeft, ChevronRight,
-  Bell, LogOut, User, ChevronDown, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle2, WifiOff, Plus, Search, Filter,
-  MoreHorizontal, ArrowRight, Home, Layers, X, Lock, Globe,
-  ClipboardList, CalendarCheck, Star, AlertCircle, Clock,
-  RefreshCw, Hash, FileText, CreditCard, Truck, Phone,
-  Edit3, Eye, Trash2, Download, Send, Menu as MenuIcon,
-  HelpCircle, Shield, Server, Cpu, Activity, Wifi,
-  MinusCircle, PlusCircle, ShoppingCart, MapPin, Mail,
-  UserCheck, BookOpen, Inbox, Zap,
-  ArrowDownToLine, ArrowUpFromLine, XCircle, Archive, Info,
-} from "lucide-react";
+import { Activity, AlertCircle, AlertTriangle, Archive, ArrowDownToLine, ArrowRight, ArrowUpFromLine, BarChart3, BedDouble, Bell, BookOpen, Building2, CalendarCheck, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, Cpu, CreditCard, DollarSign, Download, Edit3, Eye, FileText, Filter, Globe, Hash, HelpCircle, Home, Inbox, Info, Key, KeyRound, Layers, LayoutDashboard, Lock, LogOut, Mail, MapPin, Menu as MenuIcon, MessageSquare, MinusCircle, MoreHorizontal, NotebookPen, Package, PencilLine, Phone, Plus, PlusCircle, RefreshCw, Search, Send, Server, Settings, Shield, ShieldCheck, ShoppingCart, SquareCheck, Star, Trash2, TrendingDown, TrendingUp, TriangleAlert, Truck, User, UserCheck, Users, UtensilsCrossed, Wifi, WifiOff, Wrench, X, XCircle, Zap } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell,
 } from "recharts";
-import * as Ph from "@phosphor-icons/react";
 import {
   type Role, type Toast, type ToastType, type AddToast, fmtN, BUSINESS_DATE, fmtDate, uid, actC, actBg,
   mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
@@ -208,7 +193,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               {step === 1 && (<>
                 <SecLabel>Today's arrivals</SecLabel>
                 <div className="relative">
-                  <Ph.MagnifyingGlass size={14} className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: CK_MUT }} />
+                  <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: CK_MUT }} />
                   <input value={searchQ} onChange={e => setSearchQ(e.target.value)}
                     placeholder="Search guest name or reservation ID…" aria-label="Search guest name or reservation ID"
                     className="w-full pl-11 pr-4 py-3 rounded-xl text-sm outline-none"
@@ -225,12 +210,12 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                         className="w-full flex items-center gap-4 p-4 rounded-xl text-left transition-all"
                         style={{ border: selRes === a.id ? `2px solid ${BRAND_COLOR.solid}` : `1px solid ${CK_BD}`, backgroundColor: selRes === a.id ? `${BRAND_COLOR.solid}08` : "white" }}>
                         <div className="w-10 h-10 rounded-full flex items-center justify-center text-white flex-shrink-0"
-                          style={{ backgroundColor: a.vip ? ORANGE : BRAND_COLOR.solid }}><Ph.User size={18} weight="bold" /></div>
+                          style={{ backgroundColor: a.vip ? ORANGE : BRAND_COLOR.solid }}><User size={18} /></div>
                         <div className="w-1 self-stretch rounded-full flex-shrink-0" style={{ backgroundColor: selRes === a.id ? BRAND_COLOR.solid : CK_DSH }} />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-sm font-semibold" style={{ color: TEXT }}>{a.guest}</span>
-                            {a.vip && <span className="flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full font-semibold" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}><Ph.Star size={9} color={ORANGE_INK} weight="fill" />VIP</span>}
+                            {a.vip && <span className="flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full font-semibold" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}><Star size={9} color={ORANGE_INK} />VIP</span>}
                           </div>
                           <div className="text-xs mt-0.5 flex items-center gap-2 flex-wrap" style={{ color: CK_MUT }}>
                             <span style={{ fontFamily: mono }}>{a.id}</span><span>·</span>
@@ -243,7 +228,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                           <div className="text-sm font-bold" style={{ color: TEXT, fontFamily: mono }}>₦{(a.rate * a.nights).toLocaleString()}</div>
                           <div className="text-xs" style={{ color: CK_MUT }}>{a.nights}n total</div>
                         </div>
-                        {selRes === a.id && <Ph.CheckCircle size={18} weight="fill" style={{ color: BRAND_COLOR.solid, flexShrink: 0 }} />}
+                        {selRes === a.id && <CircleCheck size={18} style={{ color: BRAND_COLOR.solid, flexShrink: 0 }} />}
                       </button>
                     ))}
                   </div>
@@ -254,7 +239,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               {step === 2 && selData && (<>
                 {selData.vip && (
                   <div className="flex items-center gap-2.5 p-3.5 rounded-xl" style={{ backgroundColor: TONE.warning.bg, border: `1px solid ${TONE.warning.line}` }}>
-                    <Ph.Star size={14} weight="fill" style={{ color: ORANGE_INK, flexShrink: 0 }} />
+                    <Star size={14} style={{ color: ORANGE_INK, flexShrink: 0 }} />
                     <span className="text-sm font-medium" style={{ color: TONE.warning.ink }}>VIP Guest — Ensure room is fully prepared. {selData.requests}</span>
                   </div>
                 )}
@@ -273,7 +258,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                 <section>
                   <SecLabel>Document capture</SecLabel>
                   <div className="rounded-xl p-6 text-center" style={{ border: `1.5px dashed ${idCaptured ? SUCCESS : CK_DSH}`, backgroundColor: "white" }}>
-                    {idCaptured ? <Ph.CheckCircle size={24} weight="fill" className="mx-auto mb-2" style={{ color: SUCCESS }} /> : <Ph.FileText size={24} className="mx-auto mb-2" style={{ color: SUBTLE }} />}
+                    {idCaptured ? <CircleCheck size={24} className="mx-auto mb-2" style={{ color: SUCCESS }} /> : <FileText size={24} className="mx-auto mb-2" style={{ color: SUBTLE }} />}
                     <p className="text-sm font-medium mb-1" style={{ color: TEXT }}>{idCaptured ? "ID document captured" : "Upload or scan ID document"}</p>
                     <p className="text-xs mb-3" style={{ color: CK_MUT }}>{idCaptured ? "passport-front.jpg · 1.8 MB" : "JPG, PNG or PDF · Max 5 MB"}</p>
                     <button onClick={() => { setIdCaptured(true); add({ type: "success", title: "ID document captured", body: "Image quality verified" }); }}
@@ -283,7 +268,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                     </button>
                   </div>
                   <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs mt-3" style={{ backgroundColor: idCaptured ? TONE.success.bg : `${BRAND_COLOR.solid}08`, color: idCaptured ? SUCCESS : BRAND_COLOR.solid, border: `1px solid ${idCaptured ? `${SUCCESS}30` : `${BRAND_COLOR.solid}22`}` }}>
-                    {idCaptured ? <Ph.CheckCircle size={12} weight="fill" /> : <Ph.WarningCircle size={12} />}{idCaptured ? "Document verified and attached to the guest profile." : "Document capture required. Reservation cannot proceed without verified ID."}
+                    {idCaptured ? <CircleCheck size={12} /> : <CircleAlert size={12} />}{idCaptured ? "Document verified and attached to the guest profile." : "Document capture required. Reservation cannot proceed without verified ID."}
                   </div>
                 </section>
               </>)}
@@ -292,7 +277,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               {step === 3 && selData && (<>
                 {selData.type !== "Suite" && (
                   <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold" style={{ backgroundColor: TONE.violet.bg, border: `1px solid ${TONE.violet.line}`, color: TONE.violet.ink }}>
-                    <Ph.Star size={12} />A bigger room can be given as an upgrade. It needs a manager to approve it.
+                    <Star size={12} />A bigger room can be given as an upgrade. It needs a manager to approve it.
                   </div>
                 )}
                 <SecLabel>Available rooms</SecLabel>
@@ -307,7 +292,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                         style={{ border: sel ? `2px solid ${BRAND_COLOR.solid}` : `1px solid ${CK_BD}`, backgroundColor: sel ? `${BRAND_COLOR.solid}06` : "white" }}>
                         <div className="px-4 py-3 flex items-center justify-between" style={{ backgroundColor: sel ? `${BRAND_COLOR.solid}10` : CK_BG }}>
                           <span className="text-xl font-black" style={{ color: sel ? BRAND_COLOR.solid : TEXT }}>{r.id}</span>
-                          {sel && <Ph.CheckCircle size={16} weight="fill" style={{ color: BRAND_COLOR.solid }} />}
+                          {sel && <CircleCheck size={16} style={{ color: BRAND_COLOR.solid }} />}
                         </div>
                         <div className="px-4 pb-3 pt-1.5 space-y-1">
                           <div className="text-xs font-semibold" style={{ color: TEXT }}>{r.type} · Floor {r.floor}</div>
@@ -333,7 +318,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                       <button onClick={() => setTermsAccepted(!termsAccepted)} aria-label="Confirm guest accepts the hotel terms"
                         className="w-5 h-5 rounded flex items-center justify-center flex-shrink-0 transition-all"
                         style={{ border: `2px solid ${termsAccepted ? BRAND_COLOR.solid : CK_DSH}`, backgroundColor: termsAccepted ? BRAND_COLOR.solid : "white" }}>
-                        {termsAccepted && <Ph.CheckCircle size={13} color="white" weight="fill" />}
+                        {termsAccepted && <CircleCheck size={13} color="white" />}
                       </button>
                       <button onClick={() => setTermsAccepted(!termsAccepted)} className="text-sm text-left" style={{ color: TEXT }}>Guest has read and accepts the hotel terms and conditions</button>
                     </div>
@@ -351,7 +336,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   <button onClick={() => { setSignatureCaptured(true); add({ type: "success", title: "Guest signature captured" }); }}
                     className="w-full h-28 rounded-xl flex flex-col items-center justify-center gap-2"
                     style={{ border: `1.5px dashed ${signatureCaptured ? SUCCESS : CK_DSH}`, backgroundColor: "white" }}>
-                    {signatureCaptured ? <Ph.CheckCircle size={22} weight="fill" style={{ color: SUCCESS }} /> : <Ph.PencilSimpleLine size={22} style={{ color: SUBTLE }} />}
+                    {signatureCaptured ? <CircleCheck size={22} style={{ color: SUCCESS }} /> : <PencilLine size={22} style={{ color: SUBTLE }} />}
                     <span className="text-xs font-semibold" style={{ color: signatureCaptured ? SUCCESS : SUBTLE }}>
                       {signatureCaptured ? "Signature captured · Tap to replace" : "Tap to sign or use stylus"}
                     </span>
@@ -416,14 +401,14 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                 <section>
                   <SecLabel>Credential type</SecLabel>
                   <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg mb-4 text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, border: `1px solid ${TONE.success.line}`, color: TONE.success.ink }}>
-                    <Ph.WifiHigh size={13} />Connected — TTLock API reachable · Encoder: USB active
+                    <Wifi size={13} />Connected — TTLock API reachable · Encoder: USB active
                   </div>
                   <div className="grid grid-cols-3 gap-3">
                     {(["card", "pin", "both"] as const).map(ct => (
                       <button key={ct} onClick={() => setCredType(ct)}
                         className="p-4 rounded-xl text-center transition-all"
                         style={{ border: credType === ct ? `2px solid ${BRAND_COLOR.solid}` : `1px solid ${CK_BD}`, backgroundColor: credType === ct ? `${BRAND_COLOR.solid}08` : "white" }}>
-                        <Ph.Key size={18} className="mx-auto mb-2" style={{ color: credType === ct ? BRAND_COLOR.solid : CK_MUT }} />
+                        <Key size={18} className="mx-auto mb-2" style={{ color: credType === ct ? BRAND_COLOR.solid : CK_MUT }} />
                         <div className="text-xs font-bold mb-0.5" style={{ color: credType === ct ? BRAND_COLOR.solid : TEXT }}>
                           {ct === "card" ? "Key card" : ct === "pin" ? "Door passcode" : "Card and passcode"}
                         </div>
@@ -453,7 +438,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                         <div className="space-y-2">
                           {Array.from({ length: cardCount }).map((_, i) => (
                             <div key={i} className="flex items-center gap-2 text-sm font-semibold" style={{ color: SUCCESS }}>
-                              <Ph.CheckCircle size={14} weight="fill" />Card {i + 1} encoded · Serial XXXX-000{i + 1}
+                              <CircleCheck size={14} />Card {i + 1} encoded · Serial XXXX-000{i + 1}
                             </div>
                           ))}
                         </div>
@@ -481,10 +466,10 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                               Valid until check-out · {pinRevealed ? "Tap Mask when guest has noted code" : "PIN is masked"}
                             </div>
                           </div>
-                          <div className="flex items-center gap-2"><Ph.WarningCircle size={11} style={{ color: ERROR }} /><span className="text-xs font-semibold" style={{ color: ERROR }}>Cannot be retrieved after this screen. Show to guest now.</span></div>
+                          <div className="flex items-center gap-2"><CircleAlert size={11} style={{ color: ERROR }} /><span className="text-xs font-semibold" style={{ color: ERROR }}>Cannot be retrieved after this screen. Show to guest now.</span></div>
                           <div className="flex gap-2">
-                            <BtnO label="Copy" icon={Ph.ClipboardText} onClick={() => { try { navigator.clipboard.writeText(pinCode); } catch(e){} add({ type: "info", title: "PIN copied to clipboard" }); }} />
-                            <BtnO label="Print slip" icon={Ph.FileText} onClick={() => add({ type: "info", title: "PIN slip sent to printer" })} />
+                            <BtnO label="Copy" icon={ClipboardList} onClick={() => { try { navigator.clipboard.writeText(pinCode); } catch(e){} add({ type: "info", title: "PIN copied to clipboard" }); }} />
+                            <BtnO label="Print slip" icon={FileText} onClick={() => add({ type: "info", title: "PIN slip sent to printer" })} />
                             <button onClick={() => setPinRevealed(v => !v)} className="text-xs px-3 py-1.5 rounded-lg border font-semibold" style={{ color: CK_MUT, borderColor: CK_DSH }}>
                               {pinRevealed ? "Mask PIN" : "Reveal PIN"}
                             </button>
@@ -495,7 +480,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   </section>
                 )}
                 <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs" style={{ backgroundColor: TONE.warning.bg, border: `1px solid ${TONE.warning.line}`, color: TONE.warning.ink }}>
-                  <Ph.Warning size={11} />If offline, credentials are queued and will sync when connection is restored.
+                  <TriangleAlert size={11} />If offline, credentials are queued and will sync when connection is restored.
                 </div>
               </>)}
 
@@ -503,14 +488,14 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               {step === 7 && selData && (
                 <div className="text-center py-2">
                   <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5" style={{ backgroundColor: TONE.success.bg }}>
-                    <Ph.CheckCircle size={32} weight="fill" style={{ color: SUCCESS }} />
+                    <CircleCheck size={32} style={{ color: SUCCESS }} />
                   </div>
                   <p className="text-sm font-medium mb-2" style={{ color: SUCCESS }}>Check-in complete</p>
                   <p className="text-2xl font-bold mb-1" style={{ color: TEXT }}>{selData.guest}</p>
                   <p className="text-sm mb-1" style={{ color: CK_MUT }}>Room {selRoom ?? selData.room} · {selData.type} · {selData.nights} nights</p>
                   <p className="text-sm mb-6 font-semibold" style={{ color: SUCCESS }}>Folio opened · Access credentials active</p>
                   <div className="grid grid-cols-2 gap-3 max-w-xs mx-auto mb-6">
-                    {([["Print Registration Card", Ph.FileText], ["Print Receipt", Ph.DownloadSimple], ["Email Confirmation", Ph.Envelope], ["Guest Portal QR", Ph.Globe]] as [string, typeof Ph.FileText][]).map(([l, Ic]) => (
+                    {([["Print Registration Card", FileText], ["Print Receipt", Download], ["Email Confirmation", Mail], ["Guest Portal QR", Globe]] as [string, typeof FileText][]).map(([l, Ic]) => (
                       <button key={l} onClick={() => add({ type: "success", title: l })}
                         className="flex flex-col items-center gap-2 p-4 rounded-xl transition-all hover:shadow-md"
                         style={{ border: `1.5px dashed ${CK_DSH}`, backgroundColor: "white" }}>
@@ -530,7 +515,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
             {/* Navigation footer */}
             <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 px-6 py-4" style={{ borderTop: `1px solid ${BORDER}`, backgroundColor: UI.surface }}>
               <div className="flex items-center gap-3">
-                {step > 1 && step < 7 && <BtnO label="Back" icon={Ph.CaretLeft} onClick={() => setStep(s => Math.max(1, s - 1))} />}
+                {step > 1 && step < 7 && <BtnO label="Back" icon={ChevronLeft} onClick={() => setStep(s => Math.max(1, s - 1))} />}
                 {!canNext && step < 7 && <span className="text-sm" style={{ color: MUTED }}>{nextRequirement}</span>}
               </div>
               {step < 7 ? (
@@ -572,7 +557,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                 )}
                 {approvedUpgradeRoom && selectedRoomData && (
                   <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.violet.bg, border: `1px solid ${TONE.violet.line}` }}>
-                    <Ph.ShieldCheck size={14} weight="fill" style={{ color: TONE.violet.ink, flexShrink: 0 }} />
+                    <ShieldCheck size={14} style={{ color: TONE.violet.ink, flexShrink: 0 }} />
                     <div>
                       <p className="font-semibold" style={{ color: TONE.violet.ink }}>Upgrade</p>
                       <p className="mt-0.5" style={{ color: CK_MUT }}>{selectedRoomData.type} at ₦{nightlyRate.toLocaleString()}/night</p>
@@ -590,12 +575,12 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                 </div>
                 {step >= 6 && encoded && (
                   <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>
-                    <Ph.CheckCircle size={12} weight="fill" />{cardCount} card{cardCount > 1 ? "s" : ""} encoded
+                    <CircleCheck size={12} />{cardCount} card{cardCount > 1 ? "s" : ""} encoded
                   </div>
                 )}
                 {step >= 6 && pinGen && (
                   <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>
-                    <Ph.CheckCircle size={12} weight="fill" />PIN activated
+                    <CircleCheck size={12} />PIN activated
                   </div>
                 )}
               </div>
@@ -686,15 +671,15 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
   const done = () => { setArrivalAction(null); refresh(n => n + 1); };
   return (
     <div>
-      <PageHeader title="Today's Arrivals" sub={`${fmtDate(BUSINESS_DATE)} · Check-in from ${PROPERTY_PROFILE.checkInTime}`} actions={<><BtnO label="Print manifest" icon={Ph.FileText} onClick={() => window.print()} /><BtnP label="Quick check-in" icon={Ph.Key} onClick={() => nav && nav("check-in", "Check-In")} /></>} />
+      <PageHeader title="Today's Arrivals" sub={`${fmtDate(BUSINESS_DATE)} · Check-in from ${PROPERTY_PROFILE.checkInTime}`} actions={<><BtnO label="Print manifest" icon={FileText} onClick={() => window.print()} /><BtnP label="Quick check-in" icon={Key} onClick={() => nav && nav("check-in", "Check-In")} /></>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Expected" value={String(arrivals.length)} sub="Booked to arrive today" icon={Ph.CalendarCheck} accent={BRAND_COLOR.solid} />
-        <StatCard label="Arrived" value={String(arrived)} sub="Checked in" icon={Ph.CheckCircle} accent={SUCCESS} />
-        <StatCard label="Still to come" value={String(pending.length)} sub={`${pending.filter(a => !a.room).length} without a room, ${notReady} room${notReady === 1 ? "" : "s"} not ready`} icon={Ph.Clock} accent={WARNING} />
-        <StatCard label="No-show" value={String(noShows)} sub={`${pending.filter(a => a.risk).length} at risk`} icon={Ph.WarningCircle} accent={noShows > 0 ? ERROR : ORANGE} />
+        <StatCard label="Expected" value={String(arrivals.length)} sub="Booked to arrive today" icon={CalendarCheck} accent={BRAND_COLOR.solid} />
+        <StatCard label="Arrived" value={String(arrived)} sub="Checked in" icon={CircleCheck} accent={SUCCESS} />
+        <StatCard label="Still to come" value={String(pending.length)} sub={`${pending.filter(a => !a.room).length} without a room, ${notReady} room${notReady === 1 ? "" : "s"} not ready`} icon={Clock} accent={WARNING} />
+        <StatCard label="No-show" value={String(noShows)} sub={`${pending.filter(a => a.risk).length} at risk`} icon={CircleAlert} accent={noShows > 0 ? ERROR : ORANGE} />
       </div>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <div className="relative w-full sm:w-64"><Ph.MagnifyingGlass size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={arSearch} onChange={e => setArSearch(e.target.value)} placeholder="Search guest or reservation…" aria-label="Search guest or reservation" className="w-full pl-7 pr-8 py-2 text-xs rounded-xl border bg-white outline-none" style={{ borderColor: BORDER }} /></div>
+        <div className="relative w-full sm:w-64"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={arSearch} onChange={e => setArSearch(e.target.value)} placeholder="Search guest or reservation…" aria-label="Search guest or reservation" className="w-full pl-7 pr-8 py-2 text-xs rounded-xl border bg-white outline-none" style={{ borderColor: BORDER }} /></div>
         {["All", "VIP", "Unassigned", "Room not ready", "No-show risk", "Checked in"].map(f => <button key={f} onClick={() => setArTab(f)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all" style={arTab === f ? CHIP.on : CHIP.off}>{f}</button>)}
         <span className="ml-auto text-xs font-medium" style={{ color: SUBTLE }}>{filtered.length} results</span>
       </div>
@@ -713,9 +698,9 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: a.vip ? ORANGE : BRAND_COLOR.solid }}><Ph.User size={14} weight="bold" /></div>
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: a.vip ? ORANGE : BRAND_COLOR.solid }}><User size={14} /></div>
                       <div>
-                        <div className="flex items-center gap-1.5"><span className="text-sm font-semibold" style={{ color: TEXT }}>{a.guest}</span>{a.vip && <Ph.Star size={10} weight="fill" style={{ color: ORANGE_INK }} />}{a.risk && open && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: TONE.danger.bg, color: ERROR }}>No-show risk</span>}</div>
+                        <div className="flex items-center gap-1.5"><span className="text-sm font-semibold" style={{ color: TEXT }}>{a.guest}</span>{a.vip && <Star size={10} style={{ color: ORANGE_INK }} />}{a.risk && open && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: TONE.danger.bg, color: ERROR }}>No-show risk</span>}</div>
                         {a.requests && <div className="text-xs mt-0.5 max-w-[260px] truncate" title={a.requests} style={{ color: MUTED }}>{a.requests}</div>}
                         {(a.notes ?? []).map((n, i) => <div key={i} className="text-xs mt-0.5 max-w-[260px] truncate" title={n.text} style={{ color: TEAL_INK }}>{n.kind}: {n.text}</div>)}
                       </div>
@@ -736,7 +721,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
                       <div className="flex w-[200px] flex-wrap items-center gap-1.5">
                         <button onClick={() => openArrivalAction("assign", a)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: BRAND_COLOR.solid, borderColor: BORDER }}>{a.room ? "Change room" : "Assign room"}</button>
                         {rd && !rd.ready && !rd.priority && rd.label !== "Out of order" && <button onClick={() => { rushRoom(a.room, a.guest); add({ type: "success", title: `Room ${a.room} is next for Housekeeping`, body: `${a.guest} is on the way.` }); refresh(n => n + 1); }} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: WARNING_INK, borderColor: BORDER }}>Clean it next</button>}
-                        <button onClick={() => openArrivalAction("note", a)} className="w-8 h-8 rounded-xl border flex items-center justify-center" style={{ color: MUTED, borderColor: BORDER }} title="Add note" aria-label="Add note"><Ph.NotePencil size={14} /></button>
+                        <button onClick={() => openArrivalAction("note", a)} className="w-8 h-8 rounded-xl border flex items-center justify-center" style={{ color: MUTED, borderColor: BORDER }} title="Add note" aria-label="Add note"><NotebookPen size={14} /></button>
                         <button onClick={() => openArrivalAction("noshow", a)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: ERROR, borderColor: `${ERROR}30` }}>No-show</button>
                         <button onClick={() => nav && nav("check-in", "Check-In", a.id)} className="text-xs px-3 py-1.5 rounded-xl font-bold text-white hover:opacity-90 transition-all whitespace-nowrap" style={MAIN_FILL}>Check in</button>
                       </div>
@@ -747,7 +732,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
             })}
           </tbody>
         </table>
-        {filtered.length === 0 && <div className="py-16 text-center"><Ph.CalendarCheck size={28} className="mx-auto mb-3" style={{ color: SUBTLE }} /><p className="text-sm" style={{ color: MUTED }}>{arrivals.length === 0 ? "No arrivals today. New bookings for today appear here as soon as they are made." : "No arrivals match your filters"}</p></div>}
+        {filtered.length === 0 && <div className="py-16 text-center"><CalendarCheck size={28} className="mx-auto mb-3" style={{ color: SUBTLE }} /><p className="text-sm" style={{ color: MUTED }}>{arrivals.length === 0 ? "No arrivals today. New bookings for today appear here as soon as they are made." : "No arrivals match your filters"}</p></div>}
       </div>
       {arrivalAction && activeArrival && (
         <Dialog title={arrivalAction.type === "assign" ? "Assign a room" : arrivalAction.type === "note" ? "Add an arrival note" : "Mark as no-show"} sub={`${activeArrival.guest} · ${activeArrival.id}${activeArrival.eta ? ` · ETA ${activeArrival.eta}` : ""}`} danger={arrivalAction.type === "noshow"} onClose={() => setArrivalAction(null)}
@@ -824,15 +809,15 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
   };
   return (
     <div>
-      <PageHeader title="Today's Departures" sub={`${fmtDate(BUSINESS_DATE)} · Standard check-out ${PROPERTY_PROFILE.checkOutTime}`} actions={<><BtnO label="Print list" icon={Ph.FileText} onClick={() => add({ type: "info", title: "Departure list sent to printer" })} /><BtnP label={`Express check-out${selectedEligible.length ? ` (${selectedEligible.length})` : ""}`} icon={Ph.ArrowRight} onClick={() => setShowBulkConfirm(true)} /></>} />
+      <PageHeader title="Today's Departures" sub={`${fmtDate(BUSINESS_DATE)} · Standard check-out ${PROPERTY_PROFILE.checkOutTime}`} actions={<><BtnO label="Print list" icon={FileText} onClick={() => add({ type: "info", title: "Departure list sent to printer" })} /><BtnP label={`Express check-out${selectedEligible.length ? ` (${selectedEligible.length})` : ""}`} icon={ArrowRight} onClick={() => setShowBulkConfirm(true)} /></>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Expected" value={String(dep.length)} sub="Departures today" icon={Ph.ArrowRight} accent={BRAND_COLOR.solid} />
-        <StatCard label="Departed" value={String(departed)} sub="Rooms released" icon={Ph.CheckCircle} accent={SUCCESS} />
-        <StatCard label="Pending" value={String(dep.length - departed)} sub={`${eligibleForExpress.length} express-ready`} icon={Ph.Clock} accent={WARNING} />
-        <StatCard label="Overstay" value={String(dep.filter(item => item.overstay && item.status !== "Departed").length)} sub="Past checkout time" icon={Ph.Warning} accent={ERROR} />
+        <StatCard label="Expected" value={String(dep.length)} sub="Departures today" icon={ArrowRight} accent={BRAND_COLOR.solid} />
+        <StatCard label="Departed" value={String(departed)} sub="Rooms released" icon={CircleCheck} accent={SUCCESS} />
+        <StatCard label="Pending" value={String(dep.length - departed)} sub={`${eligibleForExpress.length} express-ready`} icon={Clock} accent={WARNING} />
+        <StatCard label="Overstay" value={String(dep.filter(item => item.overstay && item.status !== "Departed").length)} sub="Past checkout time" icon={TriangleAlert} accent={ERROR} />
       </div>
       <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <div className="relative w-full sm:w-64"><Ph.MagnifyingGlass size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={depSearch} onChange={e => setDepSearch(e.target.value)} placeholder="Guest, room, or reservation…" aria-label="Guest, room, or reservation" className="w-full pl-7 pr-8 py-2 text-xs rounded-xl border bg-white outline-none" style={{ borderColor: BORDER }} />{depSearch && <button onClick={() => setDepSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }}><Ph.XCircle size={13} /></button>}</div>
+        <div className="relative w-full sm:w-64"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={depSearch} onChange={e => setDepSearch(e.target.value)} placeholder="Guest, room, or reservation…" aria-label="Guest, room, or reservation" className="w-full pl-7 pr-8 py-2 text-xs rounded-xl border bg-white outline-none" style={{ borderColor: BORDER }} />{depSearch && <button onClick={() => setDepSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }}><CircleX size={13} /></button>}</div>
         {["All", "Pending", "Outstanding", "Late", "Overstay", "Departed"].map(filter => <button key={filter} onClick={() => setDepFilter(filter)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all" style={depFilter === filter ? CHIP.on : CHIP.off}>{filter}</button>)}
         <span className="ml-auto text-xs" style={{ color: SUBTLE }}>{filteredDep.length} results</span>
       </div>
@@ -846,14 +831,14 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
               return (
                 <tr key={d.room} className="border-t transition-colors" style={{ borderColor: BORDER, backgroundColor: rowBg, opacity: done ? 0.6 : 1 }}>
                   <td className="px-4 py-3">
-                    {!done && d.balance === 0 ? <button onClick={() => setSelectedRooms(rooms => rooms.includes(d.room) ? rooms.filter(room => room !== d.room) : [...rooms, d.room])} role="checkbox" aria-checked={selectedRooms.includes(d.room)} aria-label={`Select room ${d.room}`} className="w-5 h-5 rounded flex items-center justify-center" style={{ border: `2px solid ${selectedRooms.includes(d.room) ? BRAND_COLOR.solid : BORDER}`, backgroundColor: selectedRooms.includes(d.room) ? BRAND_COLOR.solid : "white" }}>{selectedRooms.includes(d.room) && <Ph.Check size={11} color="white" weight="bold" />}</button> : <span className="text-xs" style={{ color: SUBTLE }}>—</span>}
+                    {!done && d.balance === 0 ? <button onClick={() => setSelectedRooms(rooms => rooms.includes(d.room) ? rooms.filter(room => room !== d.room) : [...rooms, d.room])} role="checkbox" aria-checked={selectedRooms.includes(d.room)} aria-label={`Select room ${d.room}`} className="w-5 h-5 rounded flex items-center justify-center" style={{ border: `2px solid ${selectedRooms.includes(d.room) ? BRAND_COLOR.solid : BORDER}`, backgroundColor: selectedRooms.includes(d.room) ? BRAND_COLOR.solid : "white" }}>{selectedRooms.includes(d.room) && <Check size={11} color="white" />}</button> : <span className="text-xs" style={{ color: SUBTLE }}>—</span>}
                   </td>
                   <td className="px-4 py-3">
                     <div className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-black text-white" style={{ backgroundColor: d.overstay && !done ? ERROR : BRAND_COLOR.solid }}>{d.room}</div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: SURFACE.sidebar }}><Ph.User size={14} weight="bold" /></div>
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: SURFACE.sidebar }}><User size={14} /></div>
                       <div>
                         <div className="text-sm font-semibold" style={{ color: TEXT }}>{d.guest}</div>
                         <div className="text-xs" style={{ color: MUTED }}>{d.nights} night{d.nights !== 1 ? "s" : ""}</div>
@@ -880,14 +865,14 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
                         )}
                       </div>
                     )}
-                    {done && <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: SUCCESS }}><Ph.CheckCircle size={12} weight="fill" />Departed</span>}
+                    {done && <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: SUCCESS }}><CircleCheck size={12} />Departed</span>}
                   </td>
                 </tr>
               );
             })}
           </tbody>
         </table>
-        {filteredDep.length === 0 && <div className="py-16 text-center"><Ph.ArrowRight size={28} className="mx-auto mb-3" style={{ color: SUBTLE }} /><p className="text-sm" style={{ color: MUTED }}>{dep.length === 0 ? "No departures today. Guests due to leave today appear here." : "No departures match your filters"}</p></div>}
+        {filteredDep.length === 0 && <div className="py-16 text-center"><ArrowRight size={28} className="mx-auto mb-3" style={{ color: SUBTLE }} /><p className="text-sm" style={{ color: MUTED }}>{dep.length === 0 ? "No departures today. Guests due to leave today appear here." : "No departures match your filters"}</p></div>}
       </div>
       {showBulkConfirm && (
         <>
@@ -895,9 +880,9 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-lg overflow-hidden" style={{ border: `1.5px solid ${BORDER}` }}>
             <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}><p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Bulk check-out</p></div>
             <div className="p-6 space-y-4">
-              {selectedEligible.length === 0 ? <div className="text-center py-5"><Ph.CheckSquare size={28} className="mx-auto mb-2" style={{ color: SUBTLE }} /><p className="text-sm font-semibold" style={{ color: TEXT }}>Select one or more zero-balance rooms.</p><p className="text-xs mt-1" style={{ color: MUTED }}>{eligibleForExpress.length} departure{eligibleForExpress.length === 1 ? "" : "s"} currently eligible.</p></div> : <>
-                <div className="space-y-2">{selectedEligible.map(item => <div key={item.id} className="flex items-center justify-between p-3 rounded-xl" style={{ backgroundColor: SURFACE.subtle, border: `1px solid ${BORDER}` }}><div><p className="text-sm font-bold" style={{ color: TEXT }}>Room {item.room} · {item.guest}</p><p className="text-xs" style={{ color: MUTED }}>Zero balance · {item.method} on file</p></div><Ph.CheckCircle size={16} weight="fill" style={{ color: SUCCESS }} /></div>)}</div>
-                <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink, border: `1px solid ${TONE.warning.line}` }}><Ph.Warning size={14} className="flex-shrink-0" />The stays end and the rooms go on the Housekeeping board to be cleaned.</div>
+              {selectedEligible.length === 0 ? <div className="text-center py-5"><SquareCheck size={28} className="mx-auto mb-2" style={{ color: SUBTLE }} /><p className="text-sm font-semibold" style={{ color: TEXT }}>Select one or more zero-balance rooms.</p><p className="text-xs mt-1" style={{ color: MUTED }}>{eligibleForExpress.length} departure{eligibleForExpress.length === 1 ? "" : "s"} currently eligible.</p></div> : <>
+                <div className="space-y-2">{selectedEligible.map(item => <div key={item.id} className="flex items-center justify-between p-3 rounded-xl" style={{ backgroundColor: SURFACE.subtle, border: `1px solid ${BORDER}` }}><div><p className="text-sm font-bold" style={{ color: TEXT }}>Room {item.room} · {item.guest}</p><p className="text-xs" style={{ color: MUTED }}>Zero balance · {item.method} on file</p></div><CircleCheck size={16} style={{ color: SUCCESS }} /></div>)}</div>
+                <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink, border: `1px solid ${TONE.warning.line}` }}><TriangleAlert size={14} className="flex-shrink-0" />The stays end and the rooms go on the Housekeeping board to be cleaned.</div>
               </>}
               <div className="flex gap-3"><button onClick={() => setShowBulkConfirm(false)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ color: MUTED, borderColor: BORDER }}>Cancel</button><button disabled={selectedEligible.length === 0} onClick={() => { const rooms = selectedEligible.map(item => item.room); selectedEligible.forEach(item => checkOut(item.id, staffName)); setDep(list => list.map(item => rooms.includes(item.room) ? { ...item, status: "Departed", hkSt: "Dirty", checkout: "Now" } : item)); setSelectedRooms([]); setShowBulkConfirm(false); add({ type: "success", title: `${rooms.length} express check-out${rooms.length === 1 ? "" : "s"} complete`, body: `Rooms ${rooms.join(", ")} are on the Housekeeping board to be cleaned.` }); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: SUCCESS }}>Confirm express check-out</button></div>
             </div>

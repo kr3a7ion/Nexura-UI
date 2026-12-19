@@ -1,6 +1,6 @@
 // Products, Suppliers and Purchase Orders on the one item list (PRD D5), as list-and-detail screens (PRD B2, B3).
 import { useRef, useState } from "react";
-import { Plus } from "@phosphor-icons/react";
+import { Plus } from "lucide-react";
 import type { Toast } from "./constants";
 import { BORDER, TEXT, MUTED, ERROR, TEAL_INK, WARNING_INK, display } from "./constants";
 import { PageHeader, BtnP, BtnO } from "./UIKit";

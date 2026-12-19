@@ -1,5 +1,5 @@
 import { useOpens } from "../opens";
-import { Bed, Broom, ClipboardText, Sparkle, User } from "@phosphor-icons/react";
+import { Bed, Brush, ClipboardList, Sparkles, User } from "lucide-react";
 import type { Screen } from "../../constants";
 import { BG, BORDER, ERROR, MUTED, TEXT, TEAL_INK } from "../../constants";
 import { Badge, BtnO, BtnP, PageHeader, StatCard } from "../../UIKit";
@@ -14,8 +14,8 @@ const statusLabel = { Dirty: "Dirty", "In Progress": "In progress", Clean: "Awai
 const statusColors = {
   Dirty: { bg: STATUS.dirty.pill, text: STATUS.dirty.ink },
   "In Progress": { bg: TONE.info.bg, text: TONE.info.ink },
-  Clean: { bg: TONE.violet.bg, text: TONE.violet.ink },
-  Inspected: { bg: STATUS.inspected.pill, text: STATUS.inspected.ink },
+  Clean: { bg: STATUS.inspect.pill, text: STATUS.inspect.ink },
+  Inspected: { bg: STATUS.ready.pill, text: STATUS.ready.ink },
 };
 
 // Everything on this page is counted from the same rooms the board shows.
@@ -40,10 +40,10 @@ export default function HousekeepingHome({ nav }: { nav: Nav }) {
         actions={<>{opens("hk-board") && <BtnO label="Open board" icon={Bed} onClick={() => nav("hk-board", "Housekeeping Board")} />}{opens("hk-schedule") && <BtnP label="Assign rooms" icon={User} onClick={() => nav("hk-schedule", "Schedule")} />}</>} />
 
       <section className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Dirty" value={String(count("Dirty"))} sub={`${rooms.filter(r => r.hkSt === "Dirty" && r.priority).length} priority`} icon={Broom} accent={accent} />
+        <StatCard label="Dirty" value={String(count("Dirty"))} sub={`${rooms.filter(r => r.hkSt === "Dirty" && r.priority).length} priority`} icon={Brush} accent={accent} />
         <StatCard label="Being cleaned" value={String(count("In Progress"))} sub={`${onFloor} attendant${onFloor === 1 ? "" : "s"} on the floor`} icon={User} accent={accent} />
-        <StatCard label="Awaiting inspection" value={String(count("Clean"))} sub="Clean, not yet checked" icon={ClipboardText} accent={accent} />
-        <StatCard label="Ready" value={String(count("Inspected"))} sub="Inspected and released" icon={Sparkle} accent={accent} />
+        <StatCard label="Awaiting inspection" value={String(count("Clean"))} sub="Clean, not yet checked" icon={ClipboardList} accent={accent} />
+        <StatCard label="Ready" value={String(count("Inspected"))} sub="Inspected and released" icon={Sparkles} accent={accent} />
       </section>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,.75fr)]">

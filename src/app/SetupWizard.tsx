@@ -1,6 +1,6 @@
 import { BRAND_COLOR } from "./tokens";
 import { useState } from "react";
-import { Check, Plus, Trash } from "@phosphor-icons/react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import { AuthChrome, NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import { Field, controlClass, controlStyle } from "./ui";
 import { BORDER, ERROR, MUTED, PRIMARY, TEAL, TEAL_INK, TEXT, display } from "./constants";
@@ -67,7 +67,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
             return (
               <li key={name} aria-current={current ? "step" : undefined} className="flex h-10 items-center gap-3 text-sm" style={{ color: current ? NEXURA_DEEP : done ? TEXT : NEXURA_INK, fontWeight: current ? 700 : 500 }}>
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-semibold" style={done ? { backgroundColor: TEAL, borderColor: TEAL, color: "white" } : current ? { backgroundColor: NEXURA_DEEP, borderColor: NEXURA_DEEP, color: "white" } : { borderColor: "#D5DBEC", backgroundColor: "white" }}>
-                  {done ? <Check size={13} weight="bold" /> : n}
+                  {done ? <Check size={13} /> : n}
                 </span>
                 {name}
               </li>
@@ -115,7 +115,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
                             <td className="p-2"><input aria-label={`Room type ${i + 1} name`} value={t.name} onChange={e => set({ name: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()} /></td>
                             <td className="p-2"><input aria-label={`Room type ${i + 1} price`} inputMode="numeric" value={t.base} onChange={e => set({ base: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()} /></td>
                             <td className="p-2"><input aria-label={`Room type ${i + 1} rooms`} placeholder="101, 102, 103" value={t.rooms} onChange={e => set({ rooms: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()} /></td>
-                            <td className="p-2"><button type="button" aria-label={`Remove room type ${i + 1}`} disabled={types.length === 1} onClick={() => setTypes(types.filter((_, j) => j !== i))} className="flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-30" style={{ color: MUTED }}><Trash size={16} /></button></td>
+                            <td className="p-2"><button type="button" aria-label={`Remove room type ${i + 1}`} disabled={types.length === 1} onClick={() => setTypes(types.filter((_, j) => j !== i))} className="flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-30" style={{ color: MUTED }}><Trash2 size={16} /></button></td>
                           </tr>
                         );
                       })}

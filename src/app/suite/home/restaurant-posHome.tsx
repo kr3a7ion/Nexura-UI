@@ -37,7 +37,7 @@ const since = (m: number) =>
 /** Each live table state in the guide's status colours. A free table has none: it stays a plain dashed tile. */
 const MOOD_TONE: Record<Exclude<TableMood, "free">, Status> = {
   approval: "vip",
-  ready: "inspected",
+  ready: "ready",
   kitchen: "dirty",
   seated: "checkedIn",
 };
@@ -192,7 +192,7 @@ export default function RestaurantPosHome({ nav }: { nav: Nav }) {
       .map((x) => ({
         key: `r${x.id}`,
         text: `Food ready for table ${x.id}`,
-        tone: "inspected" as Status,
+        tone: "ready" as Status,
         screen: "kitchen-display" as Screen,
         label: "Kitchen Display",
       })),
@@ -211,7 +211,7 @@ export default function RestaurantPosHome({ nav }: { nav: Nav }) {
       .map((r) => ({
         key: `rr${r.id}`,
         text: `Room service ready for room ${r.room}`,
-        tone: "inspected" as Status,
+        tone: "ready" as Status,
         screen: "kitchen-display" as Screen,
         label: "Kitchen Display",
       })),
@@ -272,7 +272,7 @@ export default function RestaurantPosHome({ nav }: { nav: Nav }) {
               ? `${plural(t.closedBills, "bill", "bills")} closed`
               : "No bills closed yet"
           }
-          tone={takings ? "inspected" : "outOfOrder"}
+          tone={takings ? "ready" : "outOfOrder"}
           onClick={
             opens("cash-drawer")
               ? () => nav("cash-drawer", "Takings")
@@ -358,7 +358,7 @@ export default function RestaurantPosHome({ nav }: { nav: Nav }) {
                 ? `Oldest ${since(line.oldest)}`
                 : "Nothing cooking"
           }
-          tone={line.late ? "dirty" : inKitchen ? "checkedIn" : "inspected"}
+          tone={line.late ? "dirty" : inKitchen ? "checkedIn" : "ready"}
           onClick={
             kitchenOpens
               ? () => nav("kitchen-display", "Kitchen Display")
@@ -370,7 +370,7 @@ export default function RestaurantPosHome({ nav }: { nav: Nav }) {
               [
                 ["Waiting", line.waiting, "dirty"],
                 ["Cooking", line.cooking, "checkedIn"],
-                ["Ready", line.ready, "inspected"],
+                ["Ready", line.ready, "ready"],
               ] as const
             ).map(([k, v, tone]) => (
               <span
@@ -472,8 +472,8 @@ export default function RestaurantPosHome({ nav }: { nav: Nav }) {
               <p
                 className="m-0 rounded-xl px-3 py-2.5 text-sm font-semibold"
                 style={{
-                  backgroundColor: STATUS.inspected.pill,
-                  color: STATUS.inspected.ink,
+                  backgroundColor: STATUS.ready.pill,
+                  color: STATUS.ready.ink,
                 }}
               >
                 Nothing waiting on the kitchen or a manager.

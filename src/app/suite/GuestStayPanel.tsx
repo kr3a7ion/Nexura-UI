@@ -97,8 +97,8 @@ export function GuestStayPanel({ stayId, actions }: { stayId: string; actions: P
         actions={actions.folio ? <button type="button" onClick={actions.folio} className="text-[12px] font-semibold" style={{ color: BRAND_COLOR.solid }}>Open full bill</button> : undefined}>
         <div className="divide-y" style={{ borderColor: SURFACE.line }}>
           {bill.kinds.map(k => <div key={k.kind} className="flex justify-between py-2 text-[13px]" style={{ borderColor: SURFACE.line }}><span style={{ color: INK.secondary }}>{k.kind}</span><span style={{ color: INK.primary, ...NUM }}>{naira(k.total)}</span></div>)}
-          {bill.discount > 0 && <div className="flex justify-between py-2 text-[13px]" style={{ borderColor: SURFACE.line }}><span style={{ color: INK.secondary }}>Discount</span><span style={{ color: STATUS.inspected.ink, ...NUM }}>−{naira(bill.discount)}</span></div>}
-          <div className="flex justify-between py-2 text-[13px]" style={{ borderColor: SURFACE.line }}><span style={{ color: INK.secondary }}>Paid</span><span style={{ color: STATUS.inspected.ink, ...NUM }}>−{naira(bill.paid)}</span></div>
+          {bill.discount > 0 && <div className="flex justify-between py-2 text-[13px]" style={{ borderColor: SURFACE.line }}><span style={{ color: INK.secondary }}>Discount</span><span style={{ color: STATUS.ready.ink, ...NUM }}>−{naira(bill.discount)}</span></div>}
+          <div className="flex justify-between py-2 text-[13px]" style={{ borderColor: SURFACE.line }}><span style={{ color: INK.secondary }}>Paid</span><span style={{ color: STATUS.ready.ink, ...NUM }}>−{naira(bill.paid)}</span></div>
           <div className="flex items-baseline justify-between pt-3" style={{ borderColor: SURFACE.line }}>
             <span className="text-[13px] font-semibold" style={{ color: INK.primary }}>{bill.balance > 0 ? "Still to pay" : bill.balance < 0 ? "In credit" : "Settled"}</span>
             <span className="text-[22px] font-extrabold" style={{ fontFamily: display, color: bill.balance > 0 ? STATUS.vip.ink : INK.primary, ...NUM }}>{naira(Math.abs(bill.balance))}</span>

@@ -1,9 +1,6 @@
 import { useOpens } from "../opens";
 import { useState, type ElementType } from "react";
-import {
-  ArrowRight, Buildings, CalendarDots, CheckCircle, Clock, Drop, GearSix,
-  Lightning, MagnifyingGlass, Plus, Wrench, Warning, WarningCircle,
-} from "@phosphor-icons/react";
+import { ArrowRight, Building2, CalendarDays, Clock, Droplet, Plus, Settings, Wrench } from "lucide-react";
 import type { Screen, Role } from "../../constants";
 import { ApprovalsCard } from "../ApprovalsCard";
 import {
@@ -39,9 +36,9 @@ export default function MaintenanceHome({ nav, role, staffName }: { nav: Nav; ro
 
   const quickActions: Array<{ label: string; icon: ElementType; screen: Screen }> = [
     { label: "New work order", icon: Plus, screen: "work-orders" },
-    { label: "Log diesel", icon: Drop, screen: "generator-diesel" },
-    { label: "Planned work", icon: CalendarDots, screen: "preventive-schedule" },
-    { label: "Vendor contacts", icon: Buildings, screen: "vendor-contacts" },
+    { label: "Log diesel", icon: Droplet, screen: "generator-diesel" },
+    { label: "Planned work", icon: CalendarDays, screen: "preventive-schedule" },
+    { label: "Vendor contacts", icon: Building2, screen: "vendor-contacts" },
   ];
 
   return (
@@ -50,14 +47,14 @@ export default function MaintenanceHome({ nav, role, staffName }: { nav: Nav; ro
       <div className="-mt-4 mb-5"><ApprovalsCard role={role} staffName={staffName} dept="Maintenance" /></div>
 
       <section className="mb-5 flex flex-col gap-4 rounded-2xl border bg-white p-5 lg:flex-row lg:items-center" style={{ borderColor: BORDER }}>
-        <div className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl" style={{ backgroundColor: `${accent}14`, color: accent }}><Wrench size={27} weight="duotone" /></div>
+        <div className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl" style={{ backgroundColor: `${accent}14`, color: accent }}><Wrench size={27} /></div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2"><h1 className="text-lg font-bold" style={{ color: TEXT, fontFamily: display }}>Maintenance & Engineering</h1><Badge label="Engineering online" colors={{ bg: `${accent}12`, text: accent }} /></div>
           <p className="mt-1 text-sm" style={{ color: MUTED }}>Resolve guest-impacting faults, protect hotel assets and keep utilities running reliably.</p>
           <div className="mt-3 flex flex-wrap gap-2"><Badge label="Manager" colors={{ bg: BG, text: PRIMARY }} /><Badge label="Maintenance" colors={{ bg: BG, text: PRIMARY }} /></div>
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-          <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: BORDER, color: MUTED }}><Buildings size={14} style={{ color: accent }} />{propertyLabel()}</div>
+          <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: BORDER, color: MUTED }}><Building2 size={14} style={{ color: accent }} />{propertyLabel()}</div>
           <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: "#A7F3D0", backgroundColor: "#ECFDF5", color: SUCCESS }}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: SUCCESS }} />Synced 14 sec ago</div>
         </div>
       </section>
@@ -65,8 +62,8 @@ export default function MaintenanceHome({ nav, role, staffName }: { nav: Nav; ro
       <section className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Open work orders" value={String(open.length)} sub={`${open.filter(w => w.room).length} in rooms · ${open.filter(w => !w.room).length} elsewhere`} icon={Wrench} accent={accent} />
         <StatCard label="Overdue" value={String(overdue.length)} sub={overdue.length ? `${overdue.filter(isUrgent).length} P1 or P2` : "All on time"} icon={Clock} accent={accent} />
-        <StatCard label="Rooms out of order" value={String(outOfOrder.length)} sub={outOfOrder.length ? `Rooms ${outOfOrder.map(r => r.id).join(", ")}` : "All rooms in service"} icon={Buildings} accent={accent} />
-        <StatCard label="Bulk diesel" value={power.dieselPct} sub={`${power.dieselRemaining.replace(/ \(.*\)$/, "")} · ${power.reserveDays.toLowerCase()} left`} icon={Drop} accent={accent} />
+        <StatCard label="Rooms out of order" value={String(outOfOrder.length)} sub={outOfOrder.length ? `Rooms ${outOfOrder.map(r => r.id).join(", ")}` : "All rooms in service"} icon={Building2} accent={accent} />
+        <StatCard label="Bulk diesel" value={power.dieselPct} sub={`${power.dieselRemaining.replace(/ \(.*\)$/, "")} · ${power.reserveDays.toLowerCase()} left`} icon={Droplet} accent={accent} />
       </section>
 
       <section className="mb-5 rounded-2xl border bg-white p-5" style={{ borderColor: BORDER }}>
@@ -109,7 +106,7 @@ export default function MaintenanceHome({ nav, role, staffName }: { nav: Nav; ro
 
       <section className="mt-5">
         <div className="mb-3"><h2 className="text-sm font-bold" style={{ color: TEXT }}>All screens in this app</h2><p className="mt-0.5 text-xs" style={{ color: MUTED }}>Complete Maintenance toolkit.</p></div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{department.screens.flatMap(group => group.items.filter(item => opens(item.screen)).map(item => ({ ...item, group: group.label }))).map(item => <button key={`${item.group}-${item.screen}`} onClick={() => nav(item.screen, item.label)} className="group flex min-h-20 items-center gap-3 rounded-xl border bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-sm" style={{ borderColor: BORDER }}><div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${accent}12`, color: accent }}><GearSix size={19} /></div><div className="min-w-0 flex-1"><div className="truncate text-xs font-semibold" style={{ color: TEXT }}>{item.label}</div><div className="mt-1 text-xs uppercase tracking-wider" style={{ color: SUBTLE }}>{item.group}</div></div><ArrowRight size={13} className="flex-none transition-transform group-hover:translate-x-0.5" style={{ color: accent }} /></button>)}</div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{department.screens.flatMap(group => group.items.filter(item => opens(item.screen)).map(item => ({ ...item, group: group.label }))).map(item => <button key={`${item.group}-${item.screen}`} onClick={() => nav(item.screen, item.label)} className="group flex min-h-20 items-center gap-3 rounded-xl border bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-sm" style={{ borderColor: BORDER }}><div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${accent}12`, color: accent }}><Settings size={19} /></div><div className="min-w-0 flex-1"><div className="truncate text-xs font-semibold" style={{ color: TEXT }}>{item.label}</div><div className="mt-1 text-xs uppercase tracking-wider" style={{ color: SUBTLE }}>{item.group}</div></div><ArrowRight size={13} className="flex-none transition-transform group-hover:translate-x-0.5" style={{ color: accent }} /></button>)}</div>
       </section>
     </div>
   );

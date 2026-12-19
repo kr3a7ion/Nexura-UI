@@ -1,9 +1,7 @@
 import { useOpens } from "./opens";
 import { businessDay } from "../mock/day";
 import { useState } from "react";
-import {
-  ArrowRight, Check, DeviceMobile, Globe, PushPin, Shield, SquaresFour,
-} from "@phosphor-icons/react";
+import { ArrowRight, Check, Globe, LayoutGrid, Pin, Shield, Smartphone } from "lucide-react";
 import type { Role, Screen } from "../constants";
 import { BUSINESS_DATE, propertyLabel } from "../constants";
 import { BG, BORDER, ERROR, MUTED, PRIMARY, SUBTLE, SUCCESS, TEXT, WARNING, display } from "../constants";
@@ -86,9 +84,9 @@ export function SuiteHome({
   };
 
   const portals = [
-    { id: "field-app" as const, label: "Field App", sub: "Tasks on a phone", icon: DeviceMobile, show: true },
+    { id: "field-app" as const, label: "Field App", sub: "Tasks on a phone", icon: Smartphone, show: true },
     { id: "guest-access" as const, label: "Guest Portal", sub: "What guests see", icon: Globe, show: true },
-    { id: "org-portal" as const, label: "Owner Portal", sub: "All branches", icon: SquaresFour, show: role === "MGT" },
+    { id: "org-portal" as const, label: "Owner Portal", sub: "All branches", icon: LayoutGrid, show: role === "MGT" },
     { id: "admin-console" as const, label: "Admin Console", sub: "Platform controls", icon: Shield, show: role === "MGT" || role === "IT" },
   ].filter(portal => portal.show);
 
@@ -139,7 +137,7 @@ export function SuiteHome({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {role === "MGT" && (
             <button onClick={() => onOpenScreen("dashboard-mgmt", "Management Overview")} className="flex min-h-[72px] items-center gap-3 rounded-2xl border bg-white p-3.5 text-left transition hover:shadow-md" style={{ borderColor: BORDER }}>
-              <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${PRIMARY}10`, color: PRIMARY }}><SquaresFour size={21} weight="duotone" /></span>
+              <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${PRIMARY}10`, color: PRIMARY }}><LayoutGrid size={21} /></span>
               <span className="min-w-0"><span className="block truncate text-sm font-bold" style={{ color: TEXT }}>Management Overview</span><span className="block truncate text-xs" style={{ color: MUTED }}>Occupancy, revenue, whole hotel</span></span>
             </button>
           )}
@@ -149,10 +147,10 @@ export function SuiteHome({
             return (
               <div key={department.id} className="relative flex min-h-[72px] items-center rounded-2xl border bg-white transition hover:shadow-md" style={{ borderColor: BORDER }}>
                 <button onClick={() => onOpenDepartment(department)} title={META[department.id].description} className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-2xl p-3.5 pr-12 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2D5BFF]">
-                  <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${department.accent}14`, color: department.accent }}><Icon size={21} weight="duotone" /></span>
+                  <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${department.accent}14`, color: department.accent }}><Icon size={21} /></span>
                   <span className="min-w-0"><span className="block truncate text-sm font-bold" style={{ color: TEXT }}>{department.name}</span><span className="block truncate text-xs" style={{ color: MUTED }}>{live(department.id)}</span></span>
                 </button>
-                <button onClick={() => togglePin(department)} aria-label={isPinned ? `Unpin ${department.name}` : `Pin ${department.name}`} aria-pressed={isPinned} className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-slate-100" style={{ color: isPinned ? department.accent : SUBTLE }}><PushPin size={15} weight={isPinned ? "fill" : "regular"} /></button>
+                <button onClick={() => togglePin(department)} aria-label={isPinned ? `Unpin ${department.name}` : `Pin ${department.name}`} aria-pressed={isPinned} className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-slate-100" style={{ color: isPinned ? department.accent : SUBTLE }}><Pin size={15} /></button>
               </div>
             );
           })}
@@ -191,7 +189,7 @@ export function DepartmentHome({ department, nav }: { department: Department; na
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {group.items.filter(item => opens(item.screen)).map(item => (
               <button key={item.screen} onClick={() => nav(item.screen, item.label)} className="flex min-h-[64px] items-center gap-3 rounded-2xl border bg-white p-4 text-left transition hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2D5BFF]" style={{ borderColor: BORDER }}>
-                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${department.accent}14`, color: department.accent }}><Icon size={18} weight="duotone" /></span>
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${department.accent}14`, color: department.accent }}><Icon size={18} /></span>
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold" style={{ color: TEXT }}>{item.label}</span>
                 <ArrowRight size={16} style={{ color: SUBTLE }} />
               </button>

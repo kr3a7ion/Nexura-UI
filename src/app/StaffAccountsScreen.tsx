@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus } from "@phosphor-icons/react";
+import { Plus } from "lucide-react";
 import type { Toast } from "./constants";
 import { BORDER, TEXT, MUTED, TEAL_INK, WARNING_INK } from "./constants";
 import { PageHeader, BtnP, BtnO } from "./UIKit";

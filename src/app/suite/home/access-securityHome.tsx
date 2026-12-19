@@ -1,9 +1,6 @@
 import { useOpens } from "../opens";
 import { useState, type ElementType } from "react";
-import {
-  ArrowRight, BatteryWarning, CheckCircle, Clock, Door, GearSix, Key, Keyhole,
-  LockKey, MagnifyingGlass, Plus, ShieldCheck, User, WarningCircle,
-} from "@phosphor-icons/react";
+import { ArrowRight, BatteryWarning, CircleAlert, DoorOpen, Key, KeyRound, LockKeyhole, Plus, Search, Settings, ShieldCheck } from "lucide-react";
 import type { Screen } from "../../constants";
 import {
   BG, BORDER, ERROR, MUTED, PRIMARY, SUBTLE, SUCCESS, TEXT, display, mono, propertyLabel } from "../../constants";
@@ -39,8 +36,8 @@ export default function AccessSecurityHome({ nav }: { nav: Nav }) {
 
   const quickActions: Array<{ label: string; icon: ElementType; screen: Screen }> = [
     { label: "Encode key card", icon: Plus, screen: "key-card" },
-    { label: "Generate PIN", icon: LockKey, screen: "pin-management" },
-    { label: "Open key log", icon: MagnifyingGlass, screen: "key-card-log" },
+    { label: "Generate PIN", icon: LockKeyhole, screen: "pin-management" },
+    { label: "Open key log", icon: Search, screen: "key-card-log" },
     { label: "Lock settings", icon: BatteryWarning, screen: "door-lock-settings" },
   ];
 
@@ -49,7 +46,7 @@ export default function AccessSecurityHome({ nav }: { nav: Nav }) {
   }
 
   if (viewState === "Error") {
-    return <div><PageHeader title="Access & Security" sub="Credential and smart-lock operations" /><div className="rounded-2xl border bg-white" style={{ borderColor: BORDER }}><EmptyState icon={WarningCircle} message="Access data could not be loaded from the local lock gateway." cta="Try again" onCta={() => setViewState("Ready")} /></div></div>;
+    return <div><PageHeader title="Access & Security" sub="Credential and smart-lock operations" /><div className="rounded-2xl border bg-white" style={{ borderColor: BORDER }}><EmptyState icon={CircleAlert} message="Access data could not be loaded from the local lock gateway." cta="Try again" onCta={() => setViewState("Ready")} /></div></div>;
   }
 
   if (viewState === "Empty") {
@@ -61,23 +58,23 @@ export default function AccessSecurityHome({ nav }: { nav: Nav }) {
       <PageHeader title="Access & Security command centre" sub="Live credential, room-access and smart-lock operations." />
 
       <section className="mb-5 flex flex-col gap-4 rounded-2xl border bg-white p-5 lg:flex-row lg:items-center" style={{ borderColor: BORDER }}>
-        <div className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl" style={{ backgroundColor: `${accent}14`, color: accent }}><Key size={27} weight="duotone" /></div>
+        <div className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl" style={{ backgroundColor: `${accent}14`, color: accent }}><Key size={27} /></div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2"><h1 className="text-lg font-bold" style={{ color: TEXT, fontFamily: display }}>Access & Security</h1><Badge label="Lock gateway live" colors={{ bg: `${accent}12`, text: accent }} /></div>
           <p className="mt-1 text-sm" style={{ color: MUTED }}>Issue secure guest credentials, monitor every hotel lock and investigate access events.</p>
           <div className="mt-3 flex flex-wrap gap-2"><Badge label="Manager" colors={{ bg: BG, text: PRIMARY }} /><Badge label="Front Desk" colors={{ bg: BG, text: PRIMARY }} /><Badge label="IT Administrator" colors={{ bg: BG, text: PRIMARY }} /></div>
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-          <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: BORDER, color: MUTED }}><Door size={14} style={{ color: accent }} />{propertyLabel()}</div>
+          <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: BORDER, color: MUTED }}><DoorOpen size={14} style={{ color: accent }} />{propertyLabel()}</div>
           <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: "#A7F3D0", backgroundColor: "#ECFDF5", color: SUCCESS }}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: SUCCESS }} />42 locks synced</div>
         </div>
       </section>
 
       <section className="mb-5 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard {...kpis[0]} icon={Keyhole} accent={accent} />
-        <StatCard {...kpis[1]} icon={LockKey} accent={accent} />
+        <StatCard {...kpis[0]} icon={KeyRound} accent={accent} />
+        <StatCard {...kpis[1]} icon={LockKeyhole} accent={accent} />
         <StatCard {...kpis[2]} icon={BatteryWarning} accent={accent} />
-        <StatCard {...kpis[3]} icon={Door} accent={accent} />
+        <StatCard {...kpis[3]} icon={DoorOpen} accent={accent} />
       </section>
 
       <section className="mb-5 rounded-2xl border bg-white p-5" style={{ borderColor: BORDER }}>
@@ -97,7 +94,7 @@ export default function AccessSecurityHome({ nav }: { nav: Nav }) {
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,.75fr)]">
         <section className="overflow-hidden rounded-2xl border bg-white" style={{ borderColor: BORDER }}>
-          <div className="flex items-center justify-between border-b px-5 py-4" style={{ borderColor: BORDER }}><div><h2 className="text-sm font-bold" style={{ color: TEXT }}>Keys stopping today</h2><p className="mt-0.5 text-xs" style={{ color: MUTED }}>Departing guests. Their keys stop at check-out, and at their check-out time if they have not checked out.</p></div>{opens("room-access") && <BtnO label="Open access manager" icon={Door} onClick={() => nav("room-access", "Room Access Mgmt")} />}</div>
+          <div className="flex items-center justify-between border-b px-5 py-4" style={{ borderColor: BORDER }}><div><h2 className="text-sm font-bold" style={{ color: TEXT }}>Keys stopping today</h2><p className="mt-0.5 text-xs" style={{ color: MUTED }}>Departing guests. Their keys stop at check-out, and at their check-out time if they have not checked out.</p></div>{opens("room-access") && <BtnO label="Open access manager" icon={DoorOpen} onClick={() => nav("room-access", "Room Access Mgmt")} />}</div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[800px] text-left">
               <thead><tr style={{ backgroundColor: BG }}>{["Guest", "Room", "Keys", "Departure", "Stops at", "Status", "Action"].map(label => <th key={label} className="px-4 py-2.5 text-xs font-bold uppercase tracking-wider" style={{ color: MUTED }}>{label}</th>)}</tr></thead>
@@ -128,7 +125,7 @@ export default function AccessSecurityHome({ nav }: { nav: Nav }) {
       <section className="mt-5">
         <div className="mb-3"><h2 className="text-sm font-bold" style={{ color: TEXT }}>All screens in this app</h2><p className="mt-0.5 text-xs" style={{ color: MUTED }}>Complete Access & Security toolkit.</p></div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {department.screens.flatMap(group => group.items.filter(item => opens(item.screen)).map(item => ({ ...item, group: group.label }))).map(item => <button key={`${item.group}-${item.screen}`} onClick={() => nav(item.screen, item.label)} className="group flex min-h-20 items-center gap-3 rounded-xl border bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-sm" style={{ borderColor: BORDER }}><div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${accent}12`, color: accent }}>{item.group === "Configuration" ? <GearSix size={19} /> : <Key size={19} />}</div><div className="min-w-0 flex-1"><div className="truncate text-xs font-semibold" style={{ color: TEXT }}>{item.label}</div><div className="mt-1 text-xs uppercase tracking-wider" style={{ color: SUBTLE }}>{item.group}</div></div><ArrowRight size={13} className="flex-none transition-transform group-hover:translate-x-0.5" style={{ color: accent }} /></button>)}
+          {department.screens.flatMap(group => group.items.filter(item => opens(item.screen)).map(item => ({ ...item, group: group.label }))).map(item => <button key={`${item.group}-${item.screen}`} onClick={() => nav(item.screen, item.label)} className="group flex min-h-20 items-center gap-3 rounded-xl border bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-sm" style={{ borderColor: BORDER }}><div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${accent}12`, color: accent }}>{item.group === "Configuration" ? <Settings size={19} /> : <Key size={19} />}</div><div className="min-w-0 flex-1"><div className="truncate text-xs font-semibold" style={{ color: TEXT }}>{item.label}</div><div className="mt-1 text-xs uppercase tracking-wider" style={{ color: SUBTLE }}>{item.group}</div></div><ArrowRight size={13} className="flex-none transition-transform group-hover:translate-x-0.5" style={{ color: accent }} /></button>)}
         </div>
       </section>
     </div>

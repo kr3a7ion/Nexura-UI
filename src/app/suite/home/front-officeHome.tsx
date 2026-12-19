@@ -32,8 +32,8 @@ export default function FrontOfficeHome({ nav, role, staffName }: { nav: Nav; ro
   const clock = now(), time = `${String(clock.getHours()).padStart(2, "0")}:${String(clock.getMinutes()).padStart(2, "0")}`;
   const alerts = vipAlerts();
   const floors = [...new Set(ROOMS.map(r => r.floor))];
-  const legend: Status[] = ["checkedIn", "group", "ready", "inspected", "dirty", "outOfOrder"];
-  const legendWord: Partial<Record<Status, string>> = { checkedIn: "Occupied", group: "Arriving", ready: "Clean", inspected: "Inspected", dirty: "Being cleaned", outOfOrder: "Out of order" };
+  const legend: Status[] = ["checkedIn", "group", "ready", "inspect", "dirty", "outOfOrder"];
+  const legendWord: Partial<Record<Status, string>> = { checkedIn: "Occupied", group: "Arriving", ready: "Ready", inspect: "Awaiting inspection", dirty: "Being cleaned", outOfOrder: "Out of order" };
 
   return (
     <div className="space-y-5">
@@ -54,7 +54,7 @@ export default function FrontOfficeHome({ nav, role, staffName }: { nav: Nav; ro
             <Ring value={occ.sold} total={occ.toSell} />
             <div className="min-w-0">
               <p className="m-0 leading-8" style={{ color: INK.primary, ...NUM }}><span className="text-[28px] font-extrabold" style={{ fontFamily: display, letterSpacing: "-0.02em" }}>{occ.sold} / {occ.toSell}</span> <span className="text-[13px]" style={{ color: INK.secondary }}>rooms</span></p>
-              <span className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: STATUS.inspected.pill, color: STATUS.inspected.ink, ...NUM }}><TrendingUp size={12} strokeWidth={2} />{occ.percent}% tonight · {occ.arriving} in, {occ.leaving} out</span>
+              <span className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink, ...NUM }}><TrendingUp size={12} strokeWidth={2} />{occ.percent}% tonight · {occ.arriving} in, {occ.leaving} out</span>
             </div>
           </div>
         </Bento>
@@ -74,7 +74,7 @@ export default function FrontOfficeHome({ nav, role, staffName }: { nav: Nav; ro
 
         <Bento title="Housekeeping live" icon={<Brush {...ICON} />}>
           <div className="grid grid-cols-2 gap-2">
-            {([["Dirty", hk.dirty, Brush, "dirty"], ["In progress", hk.inProgress, Clock, "checkedIn"], ["Inspected", hk.inspected, CheckCircle2, "inspected"], ["Out of order", hk.outOfOrder, Ban, "outOfOrder"]] as const).map(([label, n, Icon, st]) => (
+            {([["Dirty", hk.dirty, Brush, "dirty"], ["In progress", hk.inProgress, Clock, "checkedIn"], ["Inspected", hk.inspected, CheckCircle2, "ready"], ["Out of order", hk.outOfOrder, Ban, "outOfOrder"]] as const).map(([label, n, Icon, st]) => (
               <div key={label} className="flex items-center gap-2 rounded-[10px] border px-2.5 py-2" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle }}>
                 <Icon size={15} strokeWidth={2} style={{ color: STATUS[st].ink }} aria-hidden="true" />
                 <span className="flex-1 truncate text-[13px]" style={{ color: INK.secondary }}>{label}</span>

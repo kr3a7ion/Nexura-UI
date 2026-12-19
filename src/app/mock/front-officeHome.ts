@@ -85,7 +85,7 @@ export const tapeStays = (): TapeStay[] => {
       const ready = roomReady(b.room);
       return { ...base, sub, kind: "arriving" as const, status: (!ready ? "dirty" : b.vip ? "vip" : "ready") as Status, word: !ready ? "Room not ready" : b.vip ? "VIP arrival" : "Arriving" };
     }
-    return { ...base, sub, kind: "future" as const, status: (b.status === "Pending" ? "group" : "inspected") as Status, word: b.status };
+    return { ...base, sub, kind: "future" as const, status: (b.status === "Pending" ? "dirty" : "ready") as Status, word: b.status };
   });
 };
 
@@ -102,7 +102,7 @@ export const matrixStatus = (id: string): { status: Status; word: string } => {
   if (st === "Arriving today") return { status: "group", word: "Arriving today" };
   if (st === "Out of order") return { status: "outOfOrder", word: "Out of order" };
   if (st === "Being cleaned") return { status: "dirty", word: "Being cleaned" };
-  return hkStatus(id) === "Inspected" ? { status: "inspected", word: "Inspected, free" } : { status: "ready", word: "Clean, free" };
+  return hkStatus(id) === "Inspected" ? { status: "ready", word: "Ready, free" } : { status: "inspect", word: "Awaiting inspection" };
 };
 
 /** VIP arrivals first, then the other things the desk must act on today. */
