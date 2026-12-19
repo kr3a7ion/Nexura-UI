@@ -648,7 +648,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
 
         <main data-suite-content className="flex-1 overflow-y-auto p-4 pb-8 md:p-6" style={{ scrollbarWidth: "none", backgroundColor: SURFACE.canvas }}>
           <div className="mx-auto max-w-screen-2xl">
-            {seesPowerStrip(role) && <PowerStrip onOpen={() => nav("generator-diesel", "Power & Diesel")} />}
+            {seesPowerStrip(role, currentDepartment?.id) && <PowerStrip onOpen={() => nav("generator-diesel", "Power & Diesel")} />}
             <OpensContext.Provider value={opens}>
             <ScreenErrorBoundary key={screen} screen={activeLabel || screen} who={staffName} onHome={() => nav("suite-home", "Suite Home")}>
             {loadState === "loading" ? <ScreenLoading /> : loadState === "error" ? <ScreenError onRetry={retry} /> : screen === "suite-home" ? (

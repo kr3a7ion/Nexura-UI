@@ -25,11 +25,14 @@ const num = (id: string, label: string, value: string, set: (v: string) => void,
 );
 const tone = { OK: { bg: "#DCFCE7", text: "#166534" }, Watch: { bg: "#FEF3C7", text: "#92400E" }, Act: { bg: "#FEE2E2", text: "#991B1B" } };
 
-/** One line under the header on every screen: mains, and any set running. Red while the building is off mains. */
-/** Who sees the power line on every screen: the people who run the generators and the diesel (Maintenance, the Store House,
- *  which holds the diesel) and managers. Who else hears about an outage is set in Settings, Who Is Told ("The mains go off"). */
+/** One line under the header: mains, and any set running. Red while the building is off mains.
+ *  Who sees it: the people who run the generators and the diesel (Maintenance, the Store House, which holds the diesel)
+ *  and managers, and only on Maintenance and Store House screens. Who else hears about an outage is set in Settings, Who Is Told ("The mains go off"). */
 export const POWER_STRIP_ROLES: Role[] = ["MX", "STH", "MGT"];
-export const seesPowerStrip = (role: Role) => POWER_STRIP_ROLES.includes(role);
+/** The departments whose screens carry the line (Gideon, 19 Dec): a manager on a Front Office screen doesn't see it. */
+export const POWER_STRIP_DEPARTMENTS = ["maintenance", "inventory"];
+export const seesPowerStrip = (role: Role, department?: string) =>
+  POWER_STRIP_ROLES.includes(role) && !!department && POWER_STRIP_DEPARTMENTS.includes(department);
 
 export function PowerStrip({ onOpen }: { onOpen: () => void }) {
   const p = plantNow(), running = p.sets.filter(s => s.runningSince), off = p.mains === "off";
