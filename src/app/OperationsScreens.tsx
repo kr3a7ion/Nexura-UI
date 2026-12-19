@@ -37,7 +37,7 @@ import {
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, Av } from "./UIKit";
 import { DateInput } from "./DateInput";
 import { hkRooms, updateRoom, hkAttendants, boardMove, vipRooms, TURNOVER, type HKStatus } from "./mock/housekeeping";
-import { BoardCard, BoardColumn, BoardProgress } from "./suite/board";
+import { BoardCard, BoardColumn, BoardProgress, BoardGrid } from "./suite/board";
 import { Initials, NUM, StatusPill } from "./suite/glass";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
 import { BOARD, BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
@@ -120,7 +120,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
         )}
       </div>
       <DragArea onDrop={(id, col) => move(id, col as HKStatus)}>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <BoardGrid tabs={COLS.map(col => ({ id: col.id, title: col.label, count: filtered.filter(r => r.hkSt === col.id).length }))} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {COLS.map((col, ci) => {
             const colRooms = filtered.filter(r => r.hkSt === col.id).sort((a, b) => Number(b.priority) - Number(a.priority) || Number(vip.has(b.id)) - Number(vip.has(a.id)));
             return (
@@ -184,7 +184,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
               </BoardColumn>
             );
           })}
-        </div>
+        </BoardGrid>
       </DragArea>
       {faultRoom && <ReportFaultDialog room={faultRoom} reportedBy={staffName} dept="Housekeeping" onClose={() => setFaultRoom(null)}
         onReported={rep => { add({ type: "success", title: `${rep.id} sent to Maintenance`, body: "You will be told when they decide." }); setFaultRoom(null); }} />}

@@ -12,7 +12,7 @@ import {
   assignable, assignee, WO_CATEGORIES, PRIORITIES, HOLD_REASONS, priorityLabel, type WorkOrder, type WOPriority, type WOStatus,
   slaRule, describeRule, recordPurchase, type Move, woBoardDrop, woColumn, woStage, type WOColumn,
 } from "./mock/maintenance";
-import { BoardCard, BoardColumn, BoardProgress, ElapsedBadge, fmtSpan, useTicker } from "./suite/board";
+import { BoardCard, BoardColumn, BoardProgress, ElapsedBadge, fmtSpan, useTicker, BoardGrid } from "./suite/board";
 import { HandshakeChip } from "./suite/handshake";
 import { originOfJob } from "./mock/handshake";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
@@ -282,7 +282,7 @@ function WorkBoard({ orders, add, staffName, open, refresh }: { orders: WorkOrde
   const order = (a: WorkOrder, b: WorkOrder) => Number(isOverdue(b)) - Number(isOverdue(a)) || a.priority.localeCompare(b.priority) || a.reportedAt.getTime() - b.reportedAt.getTime();
   return (
     <DragArea onDrop={drop}>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <BoardGrid tabs={WO_COLS.map(col => ({ id: col.id, title: col.title, count: orders.filter(w => woColumn(w) === col.id).length }))} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
         {WO_COLS.map(col => {
           const all = orders.filter(w => woColumn(w) === col.id);
           const jobs = col.id === "done" ? [...all].sort((a, b) => (b.completedAt ?? b.reportedAt).getTime() - (a.completedAt ?? a.reportedAt).getTime()).slice(0, CLOSED_SHOWN) : [...all].sort(order);
@@ -320,7 +320,7 @@ function WorkBoard({ orders, add, staffName, open, refresh }: { orders: WorkOrde
             </BoardColumn>
           );
         })}
-      </div>
+      </BoardGrid>
     </DragArea>
   );
 }

@@ -2,15 +2,17 @@
 // a tinted column that cards can be dropped on, a crisp white card that can be picked up, and a 4 px progress bar.
 // A drop is only a shortcut for a button: the screen's onDrop calls the same data function and shows its refusal.
 import type React from "react";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { Clock } from "lucide-react";
 import { display } from "../constants";
-import { BOARD, INK, SURFACE, type BoardTone } from "../tokens";
-import { DragCard, DropZone } from "../ui";
+import { BOARD, CHIP, INK, SURFACE, type BoardTone } from "../tokens";
+import { DragCard, DropZone, useIsPhone } from "../ui";
 import { NUM } from "./glass";
 
 export function BoardColumn({ id, title, tone, count, hint, children }: { id: string; title: string; tone: BoardTone; count: number; hint?: string; children: React.ReactNode }) {
   const t = BOARD[tone];
+  const tabs = useContext(TabsContext);
+  if (tabs && tabs.active !== id) return null;
   return (
     <DropZone id={id} className="flex min-h-[320px] min-w-0 flex-col rounded-2xl p-3 transition-[outline] duration-150" style={{ backgroundColor: t.tint }}>
       <section aria-label={`${title}, ${count}`} className="flex min-h-0 flex-1 flex-col">
@@ -68,4 +70,30 @@ export function BoardProgress({ done, total, tone, label }: { done: number; tota
 export function useTicker(ms = 30_000) {
   const [, tick] = useState(0);
   useEffect(() => { const id = window.setInterval(() => tick(n => n + 1), ms); return () => window.clearInterval(id); }, [ms]);
+}
+
+const TabsContext = createContext<{ active: string } | null>(null);
+
+/** A board's columns (guide v2.1, 7): side by side on a desk, and on a phone pill tabs that show one column at a time.
+ *  `tabs` lists the columns in order with their counts; the BoardColumns go in as children. */
+export function BoardGrid({ tabs, className, children }: { tabs: { id: string; title: string; count: number }[]; className: string; children: React.ReactNode }) {
+  const phone = useIsPhone();
+  const [picked, setPicked] = useState<string>();
+  // Start on the first column with work in it.
+  const active = picked && tabs.some(t => t.id === picked) ? picked : (tabs.find(t => t.count > 0) ?? tabs[0])?.id;
+  if (!phone || !active) return <div className={className}>{children}</div>;
+  return (
+    <div>
+      <div role="tablist" aria-label="Columns" className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1">
+        {tabs.map(t => {
+          const on = t.id === active;
+          return <button key={t.id} type="button" role="tab" aria-selected={on} onClick={() => setPicked(t.id)}
+            className="inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold" style={on ? CHIP.on : CHIP.off}>
+            {t.title}<span className="text-[12px]" style={NUM}>{t.count}</span>
+          </button>;
+        })}
+      </div>
+      <TabsContext.Provider value={{ active }}>{children}</TabsContext.Provider>
+    </div>
+  );
 }

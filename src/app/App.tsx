@@ -455,10 +455,11 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const initialDepartments = departmentsForRole(initialRole);
   // On a phone the sidebar starts as icons only, so the screen keeps its width.
   const [collapsed, setCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth < 768);
   // A window that shrinks to phone width folds the sidebar away, so the page keeps its width. Widening leaves it as the person set it.
   useEffect(() => {
     let wasNarrow = window.innerWidth < 768;
-    const onResize = () => { const narrow = window.innerWidth < 768; if (narrow && !wasNarrow) setCollapsed(true); wasNarrow = narrow; };
+    const onResize = () => { const narrow = window.innerWidth < 768; setNarrow(narrow); if (narrow && !wasNarrow) setCollapsed(true); wasNarrow = narrow; };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -522,7 +523,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const add = useCallback((toast: Omit<Toast, "id">) => {
     const id = uid();
     setToasts(previous => [...previous, { ...toast, id }]);
-    setTimeout(() => setToasts(previous => previous.filter(item => item.id !== id)), 4500);
+    setTimeout(() => setToasts(previous => previous.filter(item => item.id !== id)), 4000);
   }, []);
   const dismiss = useCallback((id: string) => setToasts(previous => previous.filter(toast => toast.id !== id)), []);
 
@@ -602,9 +603,15 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
 
   return (
     <div className="flex h-screen overflow-hidden" style={{ fontFamily: sans, backgroundColor: BG, WebkitFontSmoothing: "antialiased" }}>
+      {/* Narrow screens: the open sidebar floats over the page (with a scrim) and closes once a screen is picked. */}
+      {narrow && !collapsed && <div className="w-[72px] flex-shrink-0" aria-hidden="true" />}
+      {narrow && !collapsed && <div className="fixed inset-0 z-30 bg-[rgba(17,19,40,0.35)]" aria-hidden="true" onClick={() => setCollapsed(true)} />}
+      <div className={narrow && !collapsed ? "fixed inset-y-0 left-0 z-40" : "contents"}>
       <Sidebar collapsed={collapsed} onCollapse={setCollapsed} screen={screen} departments={allowedDepartments} current={currentDepartment} opens={opens}
-        onHome={() => nav("suite-home", "Suite Home")} onOpenDepartment={openDepartment} onOpenScreen={(nextScreen, label) => nav(nextScreen as SuiteScreen, label)}
+        onHome={() => { nav("suite-home", "Suite Home"); if (narrow) setCollapsed(true); }} onOpenDepartment={openDepartment}
+        onOpenScreen={(nextScreen, label) => { nav(nextScreen as SuiteScreen, label); if (narrow) setCollapsed(true); }}
         staffName={staffName} initials={initials} role={role} roleLabels={roleLabels} onSwitchRole={switchRole} onLogout={onLogout} />
+      </div>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="relative z-30 flex-shrink-0 bg-white" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
