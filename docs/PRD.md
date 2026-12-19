@@ -300,6 +300,7 @@ Added 18 December 2026 from `docs/design/master-guide-v2.1.md`. The full compari
   - Acceptance: the sweep's 390 px pass shows the Housekeeping board as tabs and Arrivals as cards.
 - **G9. Shared states.** Loading uses skeletons that match the content. Success shows a top-right toast for 4 s. A refusal shows the data's sentence in a banner with a next-action button (for example "Room 204 is not clean yet" with **Notify Housekeeping**). — Acceptance: a check-in to a dirty room shows that banner and button.
 - **G10. Portals.** Staff sign-in, first-run setup, owner portal and platform console follow v2.1 section 8 (sign-in keeps the split frame, open question 11). The lockout shows a live `15:00` countdown. — Acceptance: after five wrong tries, the countdown runs down each second.
+- **G11. Front Office rebuilt, not just re-skinned** (added 19 Dec, Gideon). PRs #129 and #130 changed only colours, buttons, headers and chips on the 20 inner Front Office screens. Each is rebuilt on section F's layouts, to the standard of the Front Office home and In-house guests, in two PRs right after the phone reflow (G8). — Acceptance: every Front Office menu screen uses one of the six F layouts, has no raw colour codes, and reflows at 390 px.
 
 ## Non-goals
 
