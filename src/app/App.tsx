@@ -467,7 +467,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const [navParam, setNavParam] = useState("");
   const [role, setRole] = useState<Role>(initialRole);
   // One answer to "can this person open that screen?" for the menu, search, homes and links.
-  const opens = (s: string) => canOpen(staffName, role, s) && (s !== "mx-setup" || canSetUp(staffName, role)) && (s !== "door-history" || canSeeDoorHistory(role));
+  const opens = (s: string) => roleReaches(role, s) && canOpen(staffName, role, s) && (s !== "mx-setup" || canSetUp(staffName, role)) && (s !== "door-history" || canSeeDoorHistory(role));
   const [currentDepartmentId, setCurrentDepartmentId] = useState<DepartmentId>(initialDepartments[0]?.id ?? "front-office");
   const [pinned, setPinned] = useState<DepartmentId[]>(initialDepartments.slice(0, 2).map(department => department.id));
   const [commandOpen, setCommandOpen] = useState(false);

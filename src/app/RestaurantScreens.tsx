@@ -8,7 +8,7 @@ import { BtnO, BtnP } from "./UIKit";
 import { Dialog, DragArea, DragCard, DropZone, Field, Segmented, SplitView, controlClass, controlStyle, useShortcuts } from "./ui";
 import { NUM, StatusPill } from "./suite/glass";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
-import { BoardCard, BoardColumn, ElapsedBadge, fmtSpan } from "./suite/board";
+import { BoardCard, BoardColumn, ElapsedBadge, fmtSpan, useTicker } from "./suite/board";
 import { STAYS } from "./mock/frontOffice";
 import { now } from "./mock/maintenance";
 import { LATE_MINUTES, MOOD_WORD, billMood, floorCards, kitchenLine, restaurantToday, type BillMood } from "./mock/restaurant-posHome";
@@ -243,6 +243,7 @@ const columnOf = (t: Ticket): Column => t.line.state === "Ready" ? "Ready" : t.l
 /** The kitchen's board (design guide Screen 3): drag a ticket to the next column, or use its button. A drop is only a
  *  shortcut for the button; moveTicket decides, and dropping a ticket on its own column does nothing. */
 export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }) {
+  useTicker();
   const [, redraw] = useState(0);
   const move = (id: string, to: Column | "Served") => {
     const [orderId, n] = id.split(":");

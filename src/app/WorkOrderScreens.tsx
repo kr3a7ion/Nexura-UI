@@ -12,7 +12,7 @@ import {
   assignable, assignee, WO_CATEGORIES, PRIORITIES, HOLD_REASONS, priorityLabel, type WorkOrder, type WOPriority, type WOStatus,
   slaRule, describeRule, recordPurchase, type Move, woBoardDrop, woColumn, woStage, type WOColumn,
 } from "./mock/maintenance";
-import { BoardCard, BoardColumn, BoardProgress, ElapsedBadge, fmtSpan } from "./suite/board";
+import { BoardCard, BoardColumn, BoardProgress, ElapsedBadge, fmtSpan, useTicker } from "./suite/board";
 import { HandshakeChip } from "./suite/handshake";
 import { originOfJob } from "./mock/handshake";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
@@ -270,6 +270,7 @@ const CLOSED_SHOWN = 6;
 const initialsOf = (name: string) => name.split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
 
 function WorkBoard({ orders, add, staffName, open, refresh }: { orders: WorkOrder[]; add: Add; staffName: string; open: (id: string) => void; refresh: () => void }) {
+  useTicker();
   const drop = (id: string, col: string) => {
     const before = workOrder(id) && woColumn(workOrder(id)!);
     const r = woBoardDrop(id, col as WOColumn, staffName);

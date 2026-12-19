@@ -2,6 +2,7 @@
 // a tinted column that cards can be dropped on, a crisp white card that can be picked up, and a 4 px progress bar.
 // A drop is only a shortcut for a button: the screen's onDrop calls the same data function and shows its refusal.
 import type React from "react";
+import { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
 import { display } from "../constants";
 import { BOARD, INK, SURFACE, type BoardTone } from "../tokens";
@@ -61,4 +62,10 @@ export function BoardProgress({ done, total, tone, label }: { done: number; tota
       </div>
     </div>
   );
+}
+
+/** Re-render every `ms` so live timers and late edges keep moving while nobody touches the board. */
+export function useTicker(ms = 30_000) {
+  const [, tick] = useState(0);
+  useEffect(() => { const id = window.setInterval(() => tick(n => n + 1), ms); return () => window.clearInterval(id); }, [ms]);
 }
