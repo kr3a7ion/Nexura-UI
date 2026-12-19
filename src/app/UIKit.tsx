@@ -130,16 +130,6 @@ export function LiveClock() {
   );
 }
 
-export function SyncPill() {
-  return (
-    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer hover:opacity-90 transition-opacity"
-      style={{ background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.20)" }}>
-      <span className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: "#22C55E", boxShadow: "0 0 8px #22C55E" }} />
-      Synced
-    </div>
-  );
-}
-
 /** A figure card (PRD F1/F2): the label with a small icon, one big number, and a line saying what it means.
  *  Same look as the suite's Figure, so old and new screens match. `delta` is an optional up/down change pill. */
 export function StatCard({ label, value, sub, delta, deltaPositive, icon: Icon, accent }: {

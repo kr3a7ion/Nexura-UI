@@ -34,7 +34,7 @@ import {
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel } from "./constants";
 import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
 
-import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, LiveClock, SyncPill, Av } from "./UIKit";
+import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, LiveClock, Av } from "./UIKit";
 import { hkRooms } from "./mock/housekeeping";
 import { STAYS, ARRIVALS, departures, inHouseGuests, reservations } from "./mock/frontOffice";
 import { workOrders, isOpen, isOverdue, ageOf } from "./mock/maintenance";
