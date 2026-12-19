@@ -38,12 +38,12 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number];
 const FOLIO_TONE: Record<FolioState, Status> = {
-  Settled: "inspected",
+  Settled: "ready",
   Owes: "dirty",
   "In credit": "group",
 };
 const ACCOUNT_TONE: Record<string, Status> = {
-  Clear: "inspected",
+  Clear: "ready",
   Owes: "checkedIn",
   "Near limit": "dirty",
   "Over limit": "vip",
@@ -169,7 +169,7 @@ export default function FinanceHome({ nav }: { nav: Nav }) {
           label="Balances still due"
           value={naira(f.due)}
           note={`${f.owingGuests} guest${f.owingGuests === 1 ? "" : "s"}, ${f.owingAccounts} compan${f.owingAccounts === 1 ? "y" : "ies"}`}
-          tone={f.due ? "dirty" : "inspected"}
+          tone={f.due ? "dirty" : "ready"}
         />
         <Figure
           label="ADR / RevPAR tonight"
@@ -532,8 +532,8 @@ export default function FinanceHome({ nav }: { nav: Nav }) {
                     <p
                       className="m-0 rounded-xl px-3 py-2.5 text-sm font-semibold"
                       style={{
-                        backgroundColor: STATUS.inspected.pill,
-                        color: STATUS.inspected.ink,
+                        backgroundColor: STATUS.ready.pill,
+                        color: STATUS.ready.ink,
                       }}
                     >
                       Nothing left. The day can be closed.

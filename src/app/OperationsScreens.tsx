@@ -62,7 +62,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
   const COLS = [
     { id: "Dirty", label: "Dirty", tone: "todo", next: "Start cleaning", empty: "No dirty rooms" },
     { id: "In Progress", label: "Cleaning", tone: "doing", next: "Mark clean", empty: "Nobody is cleaning" },
-    { id: "Clean", label: "Inspection", tone: "check", next: "Inspect", empty: "Nothing waiting for inspection" },
+    { id: "Clean", label: "Awaiting inspection", tone: "check", next: "Inspect", empty: "Nothing waiting for inspection" },
     { id: "Inspected", label: "Ready", tone: "done", next: "", empty: "No rooms ready yet" },
   ] as const;
   const vip = vipRooms();

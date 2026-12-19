@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FileText, Printer, Receipt, IdentificationCard, CookingPot, Van, MoonStars } from "@phosphor-icons/react";
+import { Bus, CookingPot, FileText, IdCard, MoonStar, Printer, Receipt } from "lucide-react";
 import {
   PRIMARY, NAV_BG, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, BG,
   mono, sans, display,
@@ -13,10 +13,10 @@ import {
 const TEMPLATE_ICONS = {
   folio: FileText,
   receipt: Receipt,
-  registration: IdentificationCard,
+  registration: IdCard,
   kitchen: CookingPot,
-  trip: Van,
-  audit: MoonStars,
+  trip: Bus,
+  audit: MoonStar,
 } satisfies Record<PrintTemplateId, React.ElementType>;
 
 const money = (amount: number) => `₦${amount.toLocaleString("en-NG")}`;

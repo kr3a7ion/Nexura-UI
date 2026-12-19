@@ -1,6 +1,6 @@
 // Finance screens on mock/finance.ts (PRD E2, B): the night audit, the day's payments and the city ledger.
 import { useState } from "react";
-import { CheckCircle, Circle } from "@phosphor-icons/react";
+import { Circle, CircleCheck } from "lucide-react";
 import type { Screen, Toast } from "./constants";
 import { BORDER, TEXT, MUTED, ERROR, TEAL_INK, WARNING_INK, display } from "./constants";
 import { BtnO, BtnP } from "./UIKit";
@@ -51,7 +51,7 @@ export function NightAuditScreen({ add, nav, staffName, role }: { add: Add; nav:
         {[["Arrivals checked in or marked no-show", "arrival"], ["Guests due out checked out or extended", "due out"], ["Restaurant bills closed", "restaurant bill"], ["Approvals decided", "approval"]].map(([label, key]) => {
           const b = blockers.find(x => x.text.includes(key));
           return <div key={label} className="flex items-start gap-2.5 py-2 text-sm" style={{ borderTop: `1px solid ${BORDER}` }}>
-            {b ? <Circle size={18} style={{ color: WARNING_INK }} className="mt-0.5 shrink-0" /> : <CheckCircle size={18} weight="fill" style={{ color: TEAL_INK }} className="mt-0.5 shrink-0" />}
+            {b ? <Circle size={18} style={{ color: WARNING_INK }} className="mt-0.5 shrink-0" /> : <CircleCheck size={18} style={{ color: TEAL_INK }} className="mt-0.5 shrink-0" />}
             <span className="flex-1"><span style={{ color: TEXT }}>{label}</span>
               {b && <button onClick={() => nav(b.screen, b.label)} className="block text-left text-[13px] font-medium underline-offset-4 hover:underline" style={{ color: WARNING_INK }}>{b.text}. Open {b.label}</button>}</span>
           </div>; })}

@@ -343,8 +343,8 @@ export function CheckInDrawer({
               <div
                 className="flex items-center gap-3 rounded-2xl px-4 py-3"
                 style={{
-                  backgroundColor: STATUS.inspected.pill,
-                  color: STATUS.inspected.ink,
+                  backgroundColor: STATUS.ready.pill,
+                  color: STATUS.ready.ink,
                 }}
               >
                 <Check size={20} strokeWidth={2.5} />
@@ -757,7 +757,7 @@ export function CheckInDrawer({
                           {s.cash > q.deposit && (
                             <p
                               className="m-0 mt-2 text-sm font-semibold"
-                              style={{ color: STATUS.inspected.ink }}
+                              style={{ color: STATUS.ready.ink }}
                             >
                               Change to give: {naira(s.cash - q.deposit)}
                             </p>

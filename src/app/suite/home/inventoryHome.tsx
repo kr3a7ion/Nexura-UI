@@ -131,7 +131,7 @@ export default function InventoryHome({
           label="At or under reorder level"
           value={String(f.lowHere + f.lowElsewhere)}
           note={`${f.lowHere} in the store house, ${f.lowElsewhere} in departments`}
-          tone={f.lowHere ? "dirty" : "inspected"}
+          tone={f.lowHere ? "dirty" : "ready"}
           onClick={
             opens("products") ? () => nav("products", "Products") : undefined
           }
@@ -148,7 +148,7 @@ export default function InventoryHome({
               .filter(Boolean)
               .join(", ") || "Nothing waiting"
           }
-          tone={pending ? "group" : "inspected"}
+          tone={pending ? "group" : "ready"}
           onClick={pendingTarget}
         />
       </div>
@@ -180,8 +180,8 @@ export default function InventoryHome({
             <p
               className="m-0 rounded-xl px-3 py-2.5 text-sm font-semibold"
               style={{
-                backgroundColor: STATUS.inspected.pill,
-                color: STATUS.inspected.ink,
+                backgroundColor: STATUS.ready.pill,
+                color: STATUS.ready.ink,
               }}
             >
               Every request is answered.
@@ -269,8 +269,8 @@ export default function InventoryHome({
             <p
               className="m-0 rounded-xl px-3 py-2.5 text-sm font-semibold"
               style={{
-                backgroundColor: STATUS.inspected.pill,
-                color: STATUS.inspected.ink,
+                backgroundColor: STATUS.ready.pill,
+                color: STATUS.ready.ink,
               }}
             >
               Nothing is under its reorder level.

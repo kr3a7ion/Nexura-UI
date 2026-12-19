@@ -1,7 +1,6 @@
 // Power as it happens, on Power & Diesel: mains and sets changing over, the generator log for this shift, and the
 // building load from clamp readings. PowerStrip is the one line on every screen that says whether mains is on.
 import React, { useState } from "react";
-import { Lightning } from "@phosphor-icons/react";
 import type { Toast } from "./constants";
 import { BORDER, TEXT, MUTED, ERROR, SUCCESS, WARNING_INK, TEAL_INK } from "./constants";
 import { BtnP, BtnO, Badge } from "./UIKit";
@@ -14,7 +13,7 @@ import { plantNow, recordSwitch, switchLog, span, type SwitchEvent } from "./moc
 import { gensetLog, logGenset, shiftLogStatus, type Reading } from "./mock/gensetLog";
 import { loadNow, recordClamp, FRESH_MINUTES } from "./mock/load";
 import { METER_KINDS, meters, readingsOf, readMeter, addMeter, type Meter } from "./mock/meters";
-import { Plus } from "lucide-react";
+import { Plus, Zap } from "lucide-react";
 
 type Add = (t: Omit<Toast, "id">) => void;
 const clock = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -31,7 +30,7 @@ export function PowerStrip({ onOpen }: { onOpen: () => void }) {
   const text = `${off ? `Mains off since ${clock(p.offSince!)} (${span(mins(p.offSince!))})` : "Mains on"}. ${running.length ? running.map(s => `${s.name} running ${span(mins(s.runningSince!))}`).join(", ") : off ? "No generator running" : "Generators stopped"}.`;
   return <button onClick={onOpen} className="mb-5 flex w-full items-center gap-2 rounded-xl border px-4 py-2 text-left text-sm font-medium"
     style={{ backgroundColor: off ? "#FEF2F2" : "white", borderColor: off ? "#FECACA" : BORDER, color: off ? "#991B1B" : MUTED }}>
-    <Lightning size={15} weight="fill" style={{ color: off ? ERROR : SUCCESS }} /><span className="truncate">{text}</span><span className="ml-auto whitespace-nowrap text-xs" style={{ color: off ? "#991B1B" : TEAL_INK }}>Open Power & Diesel</span>
+    <Zap size={15} style={{ color: off ? ERROR : SUCCESS }} /><span className="truncate">{text}</span><span className="ml-auto whitespace-nowrap text-xs" style={{ color: off ? "#991B1B" : TEAL_INK }}>Open Power & Diesel</span>
   </button>;
 }
 

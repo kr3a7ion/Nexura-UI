@@ -1,7 +1,6 @@
 // Restaurant & POS screens on mock/restaurant.ts (PRD E1, B): the till (floor, menu, bill) and the kitchen board.
 import { useMemo, useRef, useState } from "react";
-import { Minus, Plus, ForkKnife, Bed } from "@phosphor-icons/react";
-import { Clock } from "lucide-react";
+import { Bed, Clock, Minus, Plus, UtensilsCrossed } from "lucide-react";
 import type { Screen, Toast } from "./constants";
 import { BORDER, TEXT, MUTED, TEAL, TEAL_INK, WARNING_INK, display } from "./constants";
 import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, type BoardTone, type Status } from "./tokens";
@@ -27,11 +26,11 @@ const shortNaira = (n: number) => n < 1000 ? `₦${n}` : n < 10000 ? `₦${(n / 
 const mins = (d: Date) => Math.max(0, Math.round((now().getTime() - d.getTime()) / 60000));
 const age = (d: Date) => { const m = mins(d); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 const lineLabel = (l: OrderLine) => `${l.qty} × ${menuItem(l.itemId)?.name}`;
-const stateColor = (l: OrderLine) => l.pending?.status === "Waiting" ? STATUS.dirty.ink : l.state === "Voided" || l.state === "Comped" ? INK.caption : l.state === "Ready" ? STATUS.inspected.ink : INK.secondary;
+const stateColor = (l: OrderLine) => l.pending?.status === "Waiting" ? STATUS.dirty.ink : l.state === "Voided" || l.state === "Comped" ? INK.caption : l.state === "Ready" ? STATUS.ready.ink : INK.secondary;
 const stateText = (l: OrderLine) => l.pending?.status === "Waiting" ? `${l.pending.kind} waiting for approval` : l.state === "Sent" ? (l.startedAt ? "Cooking" : "With the kitchen") : l.state === "New" ? "Not sent yet" : l.state;
 
 /** Each live table state in the guide's status colours (see the Restaurant home). */
-const MOOD_TONE: Record<BillMood, Status> = { approval: "vip", ready: "inspected", kitchen: "dirty", seated: "checkedIn" };
+const MOOD_TONE: Record<BillMood, Status> = { approval: "vip", ready: "ready", kitchen: "dirty", seated: "checkedIn" };
 
 /** The till's floor: every table as a small tile placed as the room is laid out, coloured by how its bill stands,
  *  then room service. */
@@ -116,7 +115,7 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
             <span className="text-sm font-semibold leading-snug" style={{ color: INK.primary }}>{m.name}</span>
             <span className="mt-auto flex items-center justify-between gap-2 pt-1">
               <span className="whitespace-nowrap text-sm font-bold" style={{ color: off ? INK.caption : INK.primary, ...NUM }}>{off ? (!m.available ? "Not available" : "Out of stock") : naira(m.price)}</span>
-              {!off && live && <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}><Plus size={14} weight="bold" /></span>}
+              {!off && live && <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}><Plus size={14} /></span>}
             </span>
           </>;
           const cls = "flex h-full min-h-[112px] w-full flex-col gap-1 rounded-2xl border p-4 text-left";
@@ -169,7 +168,7 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
             </li>; })}
         </ul>
         <footer className="border-t px-5 py-4" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle }}>
-          {live.compBill && <p className="m-0 mb-2 text-[13px] font-semibold" style={{ color: live.compBill.done ? STATUS.inspected.ink : STATUS.dirty.ink }}>{live.compBill.done ? "Whole bill given free" : live.compBill.approval.status === "Waiting" ? "Whole bill free: waiting for approval" : "Free bill declined"}</p>}
+          {live.compBill && <p className="m-0 mb-2 text-[13px] font-semibold" style={{ color: live.compBill.done ? STATUS.ready.ink : STATUS.dirty.ink }}>{live.compBill.done ? "Whole bill given free" : live.compBill.approval.status === "Waiting" ? "Whole bill free: waiting for approval" : "Free bill declined"}</p>}
           <Sum k="Subtotal" v={naira(totals!.subtotal)} /><Sum k="VAT 7.5%" v={naira(totals!.vat)} />
           <div className="mt-1.5 flex items-baseline justify-between border-t pt-2" style={{ borderColor: SURFACE.line }}>
             <span className="text-sm font-semibold" style={{ color: INK.primary }}>Total</span>
@@ -199,7 +198,7 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
   </DragArea>;
 }
 
-const Empty = ({ text }: { text: string }) => <div className="flex flex-1 items-center justify-center p-6 text-center text-sm" style={{ color: INK.caption }}><span><ForkKnife size={22} className="mx-auto mb-2" />{text}</span></div>;
+const Empty = ({ text }: { text: string }) => <div className="flex flex-1 items-center justify-center p-6 text-center text-sm" style={{ color: INK.caption }}><span><UtensilsCrossed size={22} className="mx-auto mb-2" />{text}</span></div>;
 const Sum = ({ k, v }: { k: string; v: string }) => <div className="flex justify-between py-0.5 text-sm" style={{ color: INK.secondary }}><span>{k}</span><span style={NUM}>{v}</span></div>;
 const IconBtn = ({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) =>
   <button type="button" aria-label={label} onClick={onClick} className="flex h-8 w-8 items-center justify-center rounded-lg border bg-white" style={{ borderColor: SURFACE.line, color: INK.primary }}>{children}</button>;
@@ -258,7 +257,7 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
   return <div>
     <PageHead title="Kitchen" sub={`Drag a ticket to the next column, or use its button. Ready tickets tell the restaurant. A ticket turns red after ${LATE_MINUTES} minutes.`}
       actions={<span className="flex flex-wrap gap-2">
-        <StatusPill status={line.late ? "dirty" : "inspected"} label={line.late ? `${line.late} late` : "Nothing late"} />
+        <StatusPill status={line.late ? "dirty" : "ready"} label={line.late ? `${line.late} late` : "Nothing late"} />
         {line.oldest !== null && <StatusPill status="checkedIn" label={`Oldest ${age(new Date(now().getTime() - line.oldest * 60000))}`} />}
       </span>} />
     <DragArea onDrop={drop}>
@@ -268,7 +267,7 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
             {here.map(t => { const id = `${t.orderId}:${t.line.n}`, late = mins(t.at) > LATE_MINUTES && col !== "Ready";
               return <BoardCard key={id} id={id} label={`${lineLabel(t.line)} for ${t.where}, ${title}${late ? ", late" : ""}`} ring={late ? STATUS.vip.ink : undefined}>
                 <div className="flex items-center justify-between gap-2">
-                  <StatusPill status={t.line.state === "Ready" ? "inspected" : "checkedIn"} label={placeOf(t.orderId)} />
+                  <StatusPill status={t.line.state === "Ready" ? "ready" : "checkedIn"} label={placeOf(t.orderId)} />
                   <span className="flex shrink-0 items-center gap-1 text-[12px] font-semibold" style={{ color: late ? STATUS.vip.ink : INK.caption, ...NUM }}><Clock size={12} strokeWidth={1.75} aria-hidden="true" />{age(t.at)}</span>
                 </div>
                 <div>
