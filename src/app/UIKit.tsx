@@ -34,8 +34,9 @@ import { addDiscount, discountOf, postCharge, moveCharges, takePayment, payments
 import { ReportFaultDialog } from "./FaultScreens";
 import { GuestStayPanel } from "./suite/GuestStayPanel";
 import { MainButton, PlainButton } from "./suite/kit";
-import { AgendaHead, CalendarToolbar, DayHead, Drawer, Facts, Legend, dayTint, freeTone, isoDay, shortDate } from "./suite/layouts";
-import { NUM, StatusPill } from "./suite/glass";
+import { AgendaHead, CalendarToolbar, Drawer, Facts, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
+import { NUM, StatusPill, TapeChart } from "./suite/glass";
+import { tapeStays } from "./mock/front-officeHome";
 import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
 
 // ─── UI Primitives ──────────────────────────────────────────────────────────
@@ -260,12 +261,13 @@ const BAR_STATUS: Record<GridBooking["status"], Status> = { "Checked in": "check
 
 /** Reservation Grid (PRD F1 Calendar): one row per room, one column per night, a bar per booking. A free night books
  *  that room from that date; a bar opens the booking. On a phone it becomes one night at a time, room by room. */
+/** What each tape-chart colour means; the same words the Front Office home uses. */
+const TAPE_LEGEND: [string, Status][] = [["Checked in", "checkedIn"], ["VIP", "vip"], ["Arriving or confirmed", "ready"], ["Pending or room not ready", "dirty"]];
+
 export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void }) {
   const phone = useIsPhone();
   // A week on narrow screens so names stay readable; two weeks when there is room.
   const [DAYS] = useState(() => (typeof window !== "undefined" && window.innerWidth < 1280 ? 7 : 14));
-  const MIN_DW = 64, RH = 56, ROOMW = 184;
-  const pct = (days: number) => `${(days / DAYS) * 100}%`;
   const [offset, setOffset] = useState(-2); // open two days back so in-house stays show where they began
   const [dayOffset, setDayOffset] = useState(0); // the phone's one night, counted from today
   const [type, setType] = useState<string>("All");
@@ -280,7 +282,6 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
 
   const start = new Date(BUSINESS_DATE); start.setDate(start.getDate() + offset);
   const days = Array.from({ length: DAYS }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
-  const dayIndex = (d: Date) => Math.round((d.getTime() - start.getTime()) / 86400000);
   const floors = ["All", ...Array.from(new Set(ROOMS.map(r => String(r.floor))))];
   const q = search.trim().toLowerCase();
   const rooms = ROOMS.filter(r =>
@@ -295,27 +296,6 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
   const book = (room: string, d: Date) => nav?.("new-reservation", "New Reservation", `${room}|${isoDay(d)}`);
   const free = (room: string, d: Date) => d >= BUSINESS_DATE && roomState(room) !== "Out of order" && !stayOn(room, d);
 
-  const bar = (b: GridBooking) => {
-    const from = dayIndex(b.checkin) + 0.5, to = dayIndex(b.checkout) + 0.5;
-    const left = Math.max(from, 0), right = Math.min(to, DAYS);
-    if (right <= 0 || left >= DAYS) return null;
-    const st = STATUS[BAR_STATUS[b.status]];
-    const nights = nightsOf(b);
-    return (
-      <button key={b.id} type="button" onClick={e => { e.stopPropagation(); setSelected(b); }}
-        title={`${b.guest} · ${shortDate(b.checkin)} to ${shortDate(b.checkout)} · ${b.status}`}
-        aria-label={`${b.guest}, room ${b.room}, ${shortDate(b.checkin)} to ${shortDate(b.checkout)}, ${b.status.toLowerCase()}`}
-        className="absolute flex items-center gap-1.5 overflow-hidden px-2.5 text-left transition-shadow duration-150 hover:shadow-[0_4px_12px_-4px_rgba(17,19,40,0.25)]"
-        style={{ left: `calc(${pct(left)} + 2px)`, width: `calc(${pct(right - left)} - 4px)`, top: 10, height: RH - 20, borderRadius: 10,
-          backgroundColor: st.pill, color: INK.primary, borderLeft: from >= 0 ? `3px solid ${st.ink}` : undefined,
-          outline: selected?.id === b.id ? `2px solid ${st.ink}` : undefined, outlineOffset: 1 }}>
-        {b.vip && <Star size={12} aria-hidden="true" className="flex-shrink-0" style={{ color: STATUS.vip.ink, fill: STATUS.vip.ink }} />}
-        <span className="truncate text-[13px] font-semibold">{b.guest}</span>
-        {right - left >= 3 && <span className="flex-shrink-0 text-[12px]" style={{ color: INK.secondary }}>{nights} night{nights === 1 ? "" : "s"}</span>}
-      </button>
-    );
-  };
-
   const roomCell = (r: (typeof ROOMS)[number]) => (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -325,6 +305,16 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
         </span>
       </div>
       <div className="text-[12px]" style={{ color: INK.caption }}>{r.type} · Floor {r.floor}</div>
+    </>
+  );
+
+  // The tape chart's row heading: room number, then its state right now and its type.
+  const roomLabel = (r: (typeof ROOMS)[number]) => (
+    <>
+      <span className="text-[13px] font-semibold leading-[18px]" style={{ color: INK.primary, ...NUM }}>Room {r.id}</span>
+      <span className="flex items-center gap-1.5 truncate text-[11px] leading-[14px]" style={{ color: INK.caption }} title={`Room is ${roomState(r.id).toLowerCase()} now`}>
+        <span className="h-1.5 w-1.5 flex-none rounded-full" style={{ backgroundColor: ROOM_STATE_COLOR[roomState(r.id)] }} />{roomState(r.id)} · {r.type}
+      </span>
     </>
   );
 
@@ -346,11 +336,14 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
     <div className="flex flex-wrap items-center gap-2 px-5 py-3" style={{ borderBottom: `1px solid ${SURFACE.line}`, backgroundColor: TONE.warning.bg }}>
       <span className="text-[13px] font-semibold" style={{ color: TONE.warning.ink }}>{waiting.length} booking{waiting.length === 1 ? "" : "s"} without a room</span>
       {waiting.map(a => (
-        <span key={a.id} className="flex items-center gap-2 rounded-full border bg-white py-1 pl-3 pr-1 text-[13px]" style={{ borderColor: TONE.warning.line, color: INK.primary }}>
-          {a.vip && <Star size={12} aria-hidden="true" style={{ color: STATUS.vip.ink, fill: STATUS.vip.ink }} />}
-          {a.guest} · {a.type} · {a.nights} night{a.nights === 1 ? "" : "s"} from {a.from.toDateString() === BUSINESS_DATE.toDateString() ? "today" : shortDate(a.from)}
+        // A pill on wide screens; on a phone it wraps to two lines, so it becomes a small card with a gentler corner and room inside.
+        <span key={a.id} className="flex w-full flex-wrap items-center gap-2 rounded-xl border bg-white px-3 py-2.5 text-[13px] sm:w-auto sm:flex-nowrap sm:rounded-full sm:py-1 sm:pl-3 sm:pr-1" style={{ borderColor: TONE.warning.line, color: INK.primary }}>
+          <span className="flex min-w-0 items-center gap-1.5">
+            {a.vip && <Star size={12} aria-hidden="true" className="flex-none" style={{ color: STATUS.vip.ink, fill: STATUS.vip.ink }} />}
+            <span>{a.guest} · {a.type} · {a.nights} night{a.nights === 1 ? "" : "s"} from {a.from.toDateString() === BUSINESS_DATE.toDateString() ? "today" : shortDate(a.from)}</span>
+          </span>
           <select aria-label={`Give ${a.guest} a room`} value="" onChange={e => { if (assignRoom(a.id, e.target.value)) { add({ type: "success", title: `Room ${e.target.value} given to ${a.guest}` }); refresh(n => n + 1); } }}
-            className="h-7 rounded-full border bg-white px-2 text-[13px]" style={{ borderColor: TONE.warning.line, color: INK.primary }}>
+            className="h-9 w-full rounded-lg border bg-white px-2 text-[13px] sm:h-7 sm:w-auto sm:rounded-full" style={{ borderColor: TONE.warning.line, color: INK.primary }}>
             <option value="">Give a room</option>
             {roomsForBooking(a.id).map(r => <option key={r} value={r}>{r}</option>)}
           </select>
@@ -409,41 +402,17 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
             </div>
             {noRoomYet}
 
-            <div className="overflow-auto" style={{ maxHeight: "calc(100vh - 300px)", minHeight: 360 }}>
-              <div style={{ minWidth: ROOMW + MIN_DW * DAYS }}>
-                {/* Night header */}
-                <div className="sticky top-0 z-20 flex bg-white" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
-                  <div className="sticky left-0 z-10 flex flex-shrink-0 items-end bg-white px-4 pb-2 text-[12px] font-semibold uppercase tracking-[0.04em]" style={{ width: ROOMW, color: INK.caption, borderRight: `1px solid ${SURFACE.line}` }}>Room</div>
-                  <div className="flex flex-1">{days.map((d, i) => (
-                    <div key={i} style={{ width: pct(1), backgroundColor: dayTint(d, BUSINESS_DATE), borderRight: `1px solid ${SURFACE.line}` }}><DayHead day={d} today={BUSINESS_DATE} first={i === 0} /></div>
-                  ))}</div>
-                </div>
-
-                {rooms.map(r => (
-                  <div key={r.id} className="flex" style={{ height: RH, borderBottom: `1px solid ${SURFACE.line}` }}>
-                    <div className="sticky left-0 z-10 flex flex-shrink-0 flex-col justify-center bg-white px-4" style={{ width: ROOMW, borderRight: `1px solid ${SURFACE.line}` }}>{roomCell(r)}</div>
-                    <div className="relative flex flex-1">
-                      {days.map((d, i) => free(r.id, d)
-                        ? <button key={i} type="button" aria-label={`Book room ${r.id} from ${shortDate(d)}`} onClick={() => book(r.id, d)}
-                            className="h-full hover:bg-[rgba(45,91,255,0.06)]" style={{ width: pct(1), borderRight: `1px solid ${SURFACE.line}`, backgroundColor: dayTint(d, BUSINESS_DATE) }} />
-                        : <div key={i} aria-hidden className="h-full" style={{ width: pct(1), borderRight: `1px solid ${SURFACE.line}`, backgroundColor: dayTint(d, BUSINESS_DATE) }} />)}
-                      {bookings.filter(b => b.room === r.id).map(bar)}
-                    </div>
-                  </div>
-                ))}
-                {rooms.length === 0 && <EmptyState icon={Search} message="No rooms match. Clear the search or pick another room type or floor." />}
-
-                {/* Rooms booked per night */}
-                <div className="sticky bottom-0 z-20 flex bg-white" style={{ borderTop: `1px solid ${SURFACE.line}` }}>
-                  <div className="sticky left-0 z-10 flex-shrink-0 bg-white px-4 py-2.5 text-[12px] font-semibold" style={{ width: ROOMW, color: INK.secondary, borderRight: `1px solid ${SURFACE.line}` }}>Rooms booked</div>
-                  <div className="flex flex-1">{days.map((d, i) => {
-                    const n = booked(d), t = freeTone(rooms.length - n, rooms.length);
-                    return <div key={i} className="flex items-center justify-center text-[13px] font-semibold" style={{ width: pct(1), color: n / Math.max(rooms.length, 1) >= 0.8 ? t.ink : INK.primary, backgroundColor: dayTint(d, BUSINESS_DATE), ...NUM }}>{n}/{rooms.length}</div>;
-                  })}</div>
-                </div>
-              </div>
-            </div>
-            <Legend items={(Object.keys(BAR_STATUS) as GridBooking["status"][]).map(k => ({ label: k, swatch: { backgroundColor: STATUS[BAR_STATUS[k]].pill, borderLeft: `3px solid ${STATUS[BAR_STATUS[k]].ink}` } }))}
+            {rooms.length === 0 ? <EmptyState icon={Search} message="No rooms match. Clear the search or pick another room type or floor." /> : (
+              <TapeChart rows={rooms.map(r => ({ room: r.id, type: r.type, label: roomLabel(r) }))} labelWidth={168}
+                bars={tapeStays().filter(s => rooms.some(r => r.id === s.room)).map(s => ({ ...s, onOpen: () => setSelected(bookings.find(b => b.id === s.id) ?? null) }))}
+                from={start} days={DAYS} today={BUSINESS_DATE} now={new Date()} selectedId={selected?.id}
+                isFree={free} onFree={book} maxHeight="calc(100vh - 340px)"
+                footer={{ label: "Rooms booked", cell: d => {
+                  const n = booked(d), t = freeTone(rooms.length - n, rooms.length);
+                  return <span className="text-[12px] font-semibold" style={{ color: n / Math.max(rooms.length, 1) >= 0.8 ? t.ink : INK.primary, ...NUM }}>{n}/{rooms.length}</span>;
+                } }} />
+            )}
+            <Legend items={TAPE_LEGEND.map(([label, st]) => ({ label, swatch: { backgroundImage: STATUS[st].bar, borderRadius: 999 } }))}
               note="Pick a free night to book it · pick a bar to open the booking" />
           </>
         )}
