@@ -58,7 +58,7 @@ const FleetHome = lazy(() => import("./suite/home/fleetHome"));
 import { SuiteHome, DepartmentHome } from "./suite/SuiteHome";
 import { escalate } from "./mock/maintenance";
 import { generateDue } from "./mock/ppm";
-import { PowerStrip } from "./PlantScreens";
+import { PowerStrip, seesPowerStrip } from "./PlantScreens";
 import { canSetUp } from "./mock/roster";
 import { Safety, IncidentDialog } from "./SafetyScreens";
 import { Stores } from "./StoreScreens";
@@ -642,7 +642,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
 
         <main data-suite-content className="flex-1 overflow-y-auto p-4 pb-8 md:p-6" style={{ scrollbarWidth: "none", backgroundColor: SURFACE.canvas }}>
           <div className="mx-auto max-w-screen-2xl">
-            <PowerStrip onOpen={() => nav("generator-diesel", "Power & Diesel")} />
+            {seesPowerStrip(role) && <PowerStrip onOpen={() => nav("generator-diesel", "Power & Diesel")} />}
             <OpensContext.Provider value={opens}>
             <ScreenErrorBoundary key={screen} screen={activeLabel || screen} who={staffName} onHome={() => nav("suite-home", "Suite Home")}>
             {loadState === "loading" ? <ScreenLoading /> : loadState === "error" ? <ScreenError onRetry={retry} /> : screen === "suite-home" ? (

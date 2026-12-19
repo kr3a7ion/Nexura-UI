@@ -212,3 +212,16 @@ The project's own skills are `kickoff` (which wrote the PRD on 10 December) and 
 | Review | `anthropic-skills:ponytail-review`, Codex review on GitHub | |
 
 Not installed in this environment: the `better-*` craft set and `ui-ux-pro-max`. Their stand-ins are `icons8:ui-polish`, `icons8:ux-check`, `icons8:motion` and `design-skills:accessibility-audit`.
+
+## 14. Rule added 19 December: banners only for the people who act on them
+
+Gideon: every strip or banner that sits above a screen shows only to the department that needs it.
+
+| Banner | Who sees it | Where |
+|---|---|---|
+| Power line ("Mains on. Generators stopped.") | Maintenance, Store House (holds the diesel), managers | `PlantScreens.tsx` `POWER_STRIP_ROLES`, PR #133 |
+| Urgent banner: door alarm | Security, managers (the `door.alarm` route) | `suite/live.ts` `urgentFor`, PR #133 |
+| Urgent banner: lock offline | IT, Security (the `lock.offline` route) | same |
+| Offline / server-down strips | Everyone, because they affect every screen | `suite/NetStatus.tsx` |
+
+Every new banner in WP2 to WP7 states its audience the same way, and the PR names it.

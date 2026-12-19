@@ -34,3 +34,12 @@ describe("where the hotel's data stands (guide v2.1, 1.4 and 6)", () => {
     expect(urgentFor("IT").map(u => u.id)).not.toContain("lock-104");
   });
 });
+
+describe("the power line shows only to the people who run power (Gideon, 19 Dec)", () => {
+  test("Maintenance, Store House and managers see it; Front Desk and Housekeeping don't", async () => {
+    const { seesPowerStrip } = await import("../PlantScreens");
+    expect(["MX", "STH", "MGT"].every(r => seesPowerStrip(r as never))).toBe(true);
+    expect(seesPowerStrip("FD")).toBe(false);
+    expect(seesPowerStrip("HK")).toBe(false);
+  });
+});
