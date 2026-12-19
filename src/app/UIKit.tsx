@@ -21,6 +21,8 @@ import {
 import { TextOrDate } from "./DateInput";
 import { originOfCharge } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
+import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
+import { approvalFor, approvalsForStay } from "./mock/approvals";
 import { CHARGES, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, gridBookings, unassignedArrivals, type GridBooking, reservations, unassignedFuture } from "./mock/frontOffice";
 import { UI, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row } from "./ui";
 import { ROOM_TYPES, roomPrice, roomTypeNames } from "./mock/property";
@@ -864,6 +866,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
 }
 
 export function CheckOut({ add, initialReservationId = "", staffName }: { add: (t: Omit<Toast, "id">) => void; initialReservationId?: string; staffName: string }) {
+  useApprovalsLive();
 
   // The list as the screen opened, so a guest just checked out stays on screen with their receipt.
   const [ALL_GUESTS] = useState(checkoutGuests);
@@ -1150,6 +1153,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
                 <button onClick={() => add({ type: "info", title: "Folio emailed", body: g.guest })} className="text-sm px-3 rounded-lg font-medium flex-shrink-0 bg-white" style={{ height: 34, color: TEXT, border: `1px solid ${TONE.neutral.line}` }}>Email folio</button>
               </div>
             </div>
+            <BillApprovals stayId={selectedId} />
                         <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
@@ -1167,6 +1171,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
                       <td className="px-3 py-3 text-sm" style={{ color: c.reversed || c.movedTo ? CK_MUT : TEXT }}>
                         {c.reversed ? <span className="line-through">{c.desc}</span> : c.desc}
                         {!c.reversed && !c.movedTo && originOfCharge(c) && <span className="mt-1 block"><HandshakeChip origin={originOfCharge(c)!} /></span>}
+                        {approvalFor("Void", `${selectedId}/${i}`) && <span className="mt-1 block"><ApprovalPill approval={approvalFor("Void", `${selectedId}/${i}`)!} compact /></span>}
                         {c.qty > 1 && <span className="block text-xs" style={{ color: SUBTLE }}>{c.qty} × ₦{c.unit.toLocaleString()}</span>}
                         {c.movedTo && <span className="block text-xs font-medium mt-0.5" style={{ color: TEAL_INK }}>Moved to {c.movedTo}</span>}
                       </td>
@@ -2176,6 +2181,7 @@ export function GuestProfiles({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
 }
 
 export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; stayId?: string; staffName: string }) {
+  useApprovalsLive();
   // Any in-house guest's bill, read from and written to mock/frontOffice. Opens on the guest it was opened for.
   const [id, setId] = useState(STAYS.some(s => s.id === stayId) ? stayId! : STAYS[0]?.id ?? "");
   const [, redraw] = useState(0);
@@ -2239,6 +2245,7 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
           </div>
           <span className="ml-auto text-xs" style={{ color: SUBTLE }}>Posted charges are reversal-only — no direct editing</span>
         </div>
+        <BillApprovals stayId={id} />
         <table className="w-full">
           <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["Date", "Cat", "Description", "Qty", "Unit (₦)", "Amount (₦)", "Tax (₦)", "Running bal", "By", ""].map((h,i) => <th key={i} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
           <tbody>
@@ -2252,6 +2259,7 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
                   <td className="px-3 py-3 text-sm max-w-48" style={{ color: l.reversed ? MUTED : TEXT }}>
                     {l.reversed ? <><span className="line-through">{l.desc}</span><span className="ml-1.5 text-xs font-semibold" style={{ color: ERROR }}>Reversed</span></> : l.desc}
                     {!l.reversed && originOfCharge(l) && <span className="mt-1 block"><HandshakeChip origin={originOfCharge(l)!} /></span>}
+                    {approvalFor("Void", `${id}/${l.id}`) && <span className="mt-1 block"><ApprovalPill approval={approvalFor("Void", `${id}/${l.id}`)!} compact /></span>}
                   </td>
                   <td className="px-3 py-3 text-xs text-center" style={{ color: MUTED }}>{l.qty}</td>
                   <td className="px-3 py-3 text-xs" style={{ color: MUTED, fontFamily: mono }}>{l.unit.toLocaleString()}</td>
@@ -2351,3 +2359,15 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
   );
 }
 
+/** Money requests about this bill and where each stands, so the desk sees the answer without asking the manager. */
+function BillApprovals({ stayId }: { stayId: string }) {
+  useApprovalsLive();
+  const list = approvalsForStay(stayId);
+  if (!list.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b px-5 py-2.5" style={{ borderColor: BORDER }} aria-label="Approvals on this bill">
+      <span className="text-xs font-semibold" style={{ color: INK.secondary }}>Approvals</span>
+      {list.slice(0, 4).map(a => <ApprovalPill key={a.id} approval={a} />)}
+    </div>
+  );
+}

@@ -56,3 +56,22 @@ describe("named approvers per department", () => {
     expect(approverPeople("Front Office")).toEqual([]);
   });
 });
+
+describe("requester's live status", () => {
+  test("the requester's screen hears about the request and the decision, with the reason", async () => {
+    const { approvalFor, approvalsForStay, onApprovalsChange } = await import("./approvals");
+    let heard = 0;
+    const stop = onApprovalsChange(() => { heard++; });
+    const a = requestApproval({ kind: "Void", dept: "Front Office", ref: "ST-LIVE/3", title: "T", detail: "", reason: "Wrong room", requestedBy: "Chioma Nwosu", apply: () => true });
+    expect(heard).toBe(1);
+    expect(approvalFor("Void", "ST-LIVE/3")?.status).toBe("Waiting");
+    expect(approvalsForStay("ST-LIVE").map(x => x.id)).toContain(a.id);
+    expect(approvalsForStay("ST-LIV")).toHaveLength(0);
+    decide(a.id, false, "Adaeze Okonkwo", "MGT", "Guest used the minibar");
+    expect(heard).toBe(2);
+    expect(approvalFor("Void", "ST-LIVE/3")).toMatchObject({ status: "Declined", note: "Guest used the minibar", decidedBy: "Adaeze Okonkwo" });
+    stop();
+    requestApproval({ kind: "Void", dept: "Front Office", ref: "ST-LIVE/4", title: "T", detail: "", reason: "x", requestedBy: "Chioma Nwosu", apply: () => true });
+    expect(heard).toBe(2);
+  });
+});
