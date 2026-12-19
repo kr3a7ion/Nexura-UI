@@ -24,7 +24,7 @@ import { HandshakeChip } from "./suite/handshake";
 import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
 import { approvalFor, approvalsForStay } from "./mock/approvals";
 import { CHARGES, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, gridBookings, unassignedArrivals, type GridBooking, reservations, unassignedFuture } from "./mock/frontOffice";
-import { UI, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row } from "./ui";
+import { UI, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row, useIsPhone } from "./ui";
 import { ROOM_TYPES, roomPrice, roomTypeNames } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
 import { activeKeysFor, keysFor, stopAllKeys } from "./mock/access";
@@ -33,8 +33,10 @@ import { requestApproval } from "./mock/approvals";
 import { addDiscount, discountOf, postCharge, moveCharges, takePayment, paymentsFor, DESK_LIMIT } from "./mock/frontOffice";
 import { ReportFaultDialog } from "./FaultScreens";
 import { GuestStayPanel } from "./suite/GuestStayPanel";
-import { PlainButton } from "./suite/kit";
-import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "./tokens";
+import { MainButton, PlainButton } from "./suite/kit";
+import { AgendaHead, CalendarToolbar, DayHead, Drawer, Facts, Legend, dayTint, freeTone, shortDate } from "./suite/layouts";
+import { NUM, StatusPill } from "./suite/glass";
+import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
 
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
@@ -253,18 +255,19 @@ export function Av({ gender = "M", size = 36 }: { gender?: "M" | "F"; size?: num
 }
 // Bars run from the afternoon of check-in to the morning of check-out (half a day in from each
 // edge), so a guest leaving and a guest arriving on the same day sit side by side.
-const BAR_STYLE: Record<string, { bg: string; edge: string; text: string }> = {
-  "Checked in": { bg: "#DBE4FF", edge: "#1D4ED8", text: "#134E4A" },
-  Confirmed:    { bg: "#E0F2FE", edge: "#0369A1", text: "#0C4A6E" },
-  Pending:      { bg: "#FEF3C7", edge: "#B45309", text: "#78350F" },
-};
+// The status of a booking on the grid, in the guide's status colours, with its word in the key and the drawer.
+const BAR_STATUS: Record<GridBooking["status"], Status> = { "Checked in": "checkedIn", Confirmed: "ready", Pending: "dirty" };
 
+/** Reservation Grid (PRD F1 Calendar): one row per room, one column per night, a bar per booking. A free night books
+ *  that room from that date; a bar opens the booking. On a phone it becomes one night at a time, room by room. */
 export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void }) {
+  const phone = useIsPhone();
   // A week on narrow screens so names stay readable; two weeks when there is room.
   const [DAYS] = useState(() => (typeof window !== "undefined" && window.innerWidth < 1280 ? 7 : 14));
   const MIN_DW = 64, RH = 56, ROOMW = 184;
   const pct = (days: number) => `${(days / DAYS) * 100}%`;
   const [offset, setOffset] = useState(-2); // open two days back so in-house stays show where they began
+  const [dayOffset, setDayOffset] = useState(0); // the phone's one night, counted from today
   const [type, setType] = useState<string>("All");
   const [floor, setFloor] = useState("All");
   const [search, setSearch] = useState("");
@@ -278,190 +281,198 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
   const start = new Date(BUSINESS_DATE); start.setDate(start.getDate() + offset);
   const days = Array.from({ length: DAYS }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
   const dayIndex = (d: Date) => Math.round((d.getTime() - start.getTime()) / 86400000);
-  const todayIdx = dayIndex(BUSINESS_DATE);
   const floors = ["All", ...Array.from(new Set(ROOMS.map(r => String(r.floor))))];
   const q = search.trim().toLowerCase();
   const rooms = ROOMS.filter(r =>
     (type === "All" || r.type === type) && (floor === "All" || String(r.floor) === floor) &&
     (!q || r.id.includes(q) || bookings.some(b => b.room === r.id && b.guest.toLowerCase().includes(q))));
-  const booked = (d: Date) => rooms.filter(r => bookings.some(b => b.room === r.id && b.checkin <= d && b.checkout > d)).length;
+  const stayOn = (room: string, d: Date) => bookings.find(b => b.room === room && b.checkin <= d && b.checkout > d);
+  const booked = (d: Date) => rooms.filter(r => stayOn(r.id, d)).length;
   const tonight = booked(BUSINESS_DATE);
   const arriving = bookings.filter(b => b.status !== "Checked in" && b.checkin.toDateString() === BUSINESS_DATE.toDateString()).length + waiting.filter(w => w.from.toDateString() === BUSINESS_DATE.toDateString()).length;
   const leaving = bookings.filter(b => b.checkout.toDateString() === BUSINESS_DATE.toDateString()).length;
-  const short = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  const weekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const nightsOf = (b: GridBooking) => Math.round((b.checkout.getTime() - b.checkin.getTime()) / 86400000);
+  const book = (room: string, d: Date) => nav?.("new-reservation", "New Reservation", `${room}|${iso(d)}`);
+  const free = (room: string, d: Date) => d >= BUSINESS_DATE && roomState(room) !== "Out of order" && !stayOn(room, d);
 
   const bar = (b: GridBooking) => {
     const from = dayIndex(b.checkin) + 0.5, to = dayIndex(b.checkout) + 0.5;
     const left = Math.max(from, 0), right = Math.min(to, DAYS);
     if (right <= 0 || left >= DAYS) return null;
-    const st = BAR_STYLE[b.status];
-    const isSel = selected?.id === b.id;
-    const nights = Math.round((b.checkout.getTime() - b.checkin.getTime()) / 86400000);
+    const st = STATUS[BAR_STATUS[b.status]];
+    const nights = nightsOf(b);
     return (
       <button key={b.id} type="button" onClick={e => { e.stopPropagation(); setSelected(b); }}
-        title={`${b.guest} · ${short(b.checkin)} to ${short(b.checkout)} · ${b.status}`}
-        aria-label={`${b.guest}, room ${b.room}, ${short(b.checkin)} to ${short(b.checkout)}, ${b.status.toLowerCase()}`}
-        className="absolute flex items-center gap-1.5 px-2.5 text-left overflow-hidden"
-        style={{ left: `calc(${pct(left)} + 2px)`, width: `calc(${pct(right - left)} - 4px)`, top: 10, height: RH - 20, borderRadius: 8,
-          backgroundColor: st.bg, color: st.text, borderLeft: from >= 0 ? `3px solid ${st.edge}` : undefined,
-          outline: isSel ? `2px solid ${st.edge}` : undefined, outlineOffset: 1 }}>
-        {b.vip && <span aria-hidden className="text-xs flex-shrink-0">★</span>}
-        <span className="text-sm font-medium truncate">{b.guest}</span>
-        {right - left >= 3 && <span className="text-xs flex-shrink-0 opacity-80">{nights} night{nights === 1 ? "" : "s"}</span>}
+        title={`${b.guest} · ${shortDate(b.checkin)} to ${shortDate(b.checkout)} · ${b.status}`}
+        aria-label={`${b.guest}, room ${b.room}, ${shortDate(b.checkin)} to ${shortDate(b.checkout)}, ${b.status.toLowerCase()}`}
+        className="absolute flex items-center gap-1.5 overflow-hidden px-2.5 text-left transition-shadow duration-150 hover:shadow-[0_4px_12px_-4px_rgba(17,19,40,0.25)]"
+        style={{ left: `calc(${pct(left)} + 2px)`, width: `calc(${pct(right - left)} - 4px)`, top: 10, height: RH - 20, borderRadius: 10,
+          backgroundColor: st.pill, color: INK.primary, borderLeft: from >= 0 ? `3px solid ${st.ink}` : undefined,
+          outline: selected?.id === b.id ? `2px solid ${st.ink}` : undefined, outlineOffset: 1 }}>
+        {b.vip && <Star size={12} aria-hidden="true" className="flex-shrink-0" style={{ color: STATUS.vip.ink, fill: STATUS.vip.ink }} />}
+        <span className="truncate text-[13px] font-semibold">{b.guest}</span>
+        {right - left >= 3 && <span className="flex-shrink-0 text-[12px]" style={{ color: INK.secondary }}>{nights} night{nights === 1 ? "" : "s"}</span>}
       </button>
     );
   };
 
+  const roomCell = (r: (typeof ROOMS)[number]) => (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[14px] font-bold" style={{ color: INK.primary, ...NUM }}>{r.id}</span>
+        <span className="flex items-center gap-1.5 text-[12px]" style={{ color: INK.secondary }} title={`Room is ${roomState(r.id).toLowerCase()} now`}>
+          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: ROOM_STATE_COLOR[roomState(r.id)] }} />{roomState(r.id)}
+        </span>
+      </div>
+      <div className="text-[12px]" style={{ color: INK.caption }}>{r.type} · Floor {r.floor}</div>
+    </>
+  );
+
+  const filters = (
+    <>
+      <Segmented label="Room type" options={["All", ...roomTypeNames()]} value={type} onChange={setType} />
+      <select aria-label="Floor" value={floor} onChange={e => setFloor(e.target.value)} className={`${controlClass} !h-9 !w-auto rounded-full`} style={controlStyle()}>
+        {floors.map(f => <option key={f} value={f}>{f === "All" ? "All floors" : `Floor ${f}`}</option>)}
+      </select>
+      <label className="relative flex items-center">
+        <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3" style={{ color: INK.caption }} />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Guest or room" aria-label="Search guest or room"
+          className="h-9 w-44 rounded-full border bg-white pl-9 pr-3 text-[13px] outline-none" style={{ borderColor: SURFACE.line, color: INK.primary }} />
+      </label>
+    </>
+  );
+
+  const noRoomYet = waiting.length > 0 && (
+    <div className="flex flex-wrap items-center gap-2 px-5 py-3" style={{ borderBottom: `1px solid ${SURFACE.line}`, backgroundColor: TONE.warning.bg }}>
+      <span className="text-[13px] font-semibold" style={{ color: TONE.warning.ink }}>{waiting.length} booking{waiting.length === 1 ? "" : "s"} without a room</span>
+      {waiting.map(a => (
+        <span key={a.id} className="flex items-center gap-2 rounded-full border bg-white py-1 pl-3 pr-1 text-[13px]" style={{ borderColor: TONE.warning.line, color: INK.primary }}>
+          {a.vip && <Star size={12} aria-hidden="true" style={{ color: STATUS.vip.ink, fill: STATUS.vip.ink }} />}
+          {a.guest} · {a.type} · {a.nights} night{a.nights === 1 ? "" : "s"} from {a.from.toDateString() === BUSINESS_DATE.toDateString() ? "today" : shortDate(a.from)}
+          <select aria-label={`Give ${a.guest} a room`} value="" onChange={e => { if (assignRoom(a.id, e.target.value)) { add({ type: "success", title: `Room ${e.target.value} given to ${a.guest}` }); refresh(n => n + 1); } }}
+            className="h-7 rounded-full border bg-white px-2 text-[13px]" style={{ borderColor: TONE.warning.line, color: INK.primary }}>
+            <option value="">Give a room</option>
+            {roomsForBooking(a.id).map(r => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </span>
+      ))}
+      <button type="button" onClick={() => nav?.("room-assignment", "Room Assignment")} className="ml-auto text-[13px] font-semibold" style={{ color: BRAND_COLOR.solid }}>Open Room Assignment</button>
+    </div>
+  );
+
+  const phoneDay = new Date(BUSINESS_DATE); phoneDay.setDate(phoneDay.getDate() + dayOffset);
+
   return (
     <div>
-      <PageHeader title="Reservation Grid" sub="Who is in which room, night by night. Select a free night to book it."
-        actions={<BtnP label="New reservation" icon={Plus} onClick={() => nav?.("new-reservation", "New Reservation")} />} />
+      <PageHeader title="Reservation Grid" sub="Who is in which room, night by night. Pick a free night to book that room."
+        actions={<MainButton onClick={() => nav?.("new-reservation", "New Reservation")}><Plus size={16} />New reservation</MainButton>} />
 
-      <section className="bg-white overflow-hidden" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-3 px-5 py-4" style={{ borderBottom: `1px solid ${BORDER}` }}>
-          <div className="flex items-center gap-1">
-            <button type="button" aria-label="Previous week" onClick={() => setOffset(o => o - 7)} className="h-9 w-9 flex items-center justify-center rounded-lg border" style={{ borderColor: TONE.neutral.line, color: TEXT }}><ChevronLeft size={16} /></button>
-            <button type="button" onClick={() => setOffset(-2)} className="h-9 px-3 rounded-lg border text-sm font-medium" style={{ borderColor: TONE.neutral.line, color: TEXT }}>Today</button>
-            <button type="button" aria-label="Next week" onClick={() => setOffset(o => o + 7)} className="h-9 w-9 flex items-center justify-center rounded-lg border" style={{ borderColor: TONE.neutral.line, color: TEXT }}><ChevronRight size={16} /></button>
-          </div>
-          <span className="text-sm font-semibold" style={{ color: TEXT }}>{short(days[0])} – {fmtDate(days[DAYS - 1])}</span>
-          <div className="flex-1" />
-          <Segmented label="Room type" options={["All", ...roomTypeNames()]} value={type} onChange={setType} />
-          <select aria-label="Floor" value={floor} onChange={e => setFloor(e.target.value)} className="h-9 px-2.5 rounded-lg border text-sm bg-white" style={{ borderColor: TONE.neutral.line, color: TEXT }}>
-            {floors.map(f => <option key={f} value={f}>{f === "All" ? "All floors" : `Floor ${f}`}</option>)}
-          </select>
-          <div className="relative">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} />
-            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Guest or room" aria-label="Search guest or room"
-              className="h-9 pl-9 pr-3 rounded-lg border text-sm outline-none w-44" style={{ borderColor: TONE.neutral.line, color: TEXT }} />
-          </div>
-        </div>
-
-        {/* Tonight at a glance and the key */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 text-sm" style={{ borderBottom: `1px solid ${BORDER}`, backgroundColor: UI.surface }}>
-          <span style={{ color: TEXT }}><b className="font-semibold">{tonight}</b> of {rooms.length} rooms booked tonight</span>
-          <span style={{ color: MUTED }}>{arriving} arriving · {leaving} leaving today</span>
-          <span className="flex-1" />
-          {Object.entries(BAR_STYLE).map(([k, v]) => (
-            <span key={k} className="flex items-center gap-1.5" style={{ color: MUTED }}><span className="w-5 h-3.5 rounded" style={{ backgroundColor: v.bg, borderLeft: `3px solid ${v.edge}` }} />{k}</span>
-          ))}
-        </div>
-
-        <div className="overflow-auto" style={{ maxHeight: "calc(100vh - 300px)", minHeight: 360 }}>
-          <div style={{ minWidth: ROOMW + MIN_DW * DAYS }}>
-            {/* Day header */}
-            <div className="flex sticky top-0 z-20 bg-white" style={{ borderBottom: `1px solid ${BORDER}` }}>
-              <div className="sticky left-0 z-10 bg-white flex items-end px-4 pb-2 text-xs font-medium flex-shrink-0" style={{ width: ROOMW, color: MUTED, borderRight: `1px solid ${BORDER}` }}>Room</div>
-              <div className="flex flex-1">{days.map((d, i) => {
-                const isToday = i === todayIdx;
+      <section className="overflow-hidden bg-white" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: 16, boxShadow: CARD_SHADOW }}>
+        {phone ? (
+          <>
+            <AgendaHead day={phoneDay} today={BUSINESS_DATE} onPrev={() => setDayOffset(o => o - 1)} onNext={() => setDayOffset(o => o + 1)} onToday={() => setDayOffset(0)} prevDisabled={dayOffset <= -7} />
+            <div className="flex flex-wrap gap-2 overflow-x-auto px-4 py-3" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>{filters}</div>
+            <p className="m-0 px-4 py-2.5 text-[13px]" style={{ color: INK.secondary, borderBottom: `1px solid ${SURFACE.line}` }}>
+              <b style={{ color: INK.primary, ...NUM }}>{booked(phoneDay)}</b> of {rooms.length} rooms booked
+            </p>
+            {noRoomYet}
+            <ul className="m-0 list-none p-0">
+              {rooms.map(r => {
+                const b = stayOn(r.id, phoneDay), st = b && STATUS[BAR_STATUS[b.status]];
                 return (
-                  <div key={i} className="flex flex-col items-center justify-center" style={{ width: pct(1), height: 56, backgroundColor: isToday ? TONE.info.bg : weekend(d) ? UI.surface : undefined, borderRight: `1px solid ${TONE.neutral.bg}` }}>
-                    <span className="text-xs" style={{ color: isToday ? TEAL_INK : MUTED }}>{isToday ? "Today" : d.toLocaleDateString("en-GB", { weekday: "short" })}</span>
-                    <span className="text-base leading-tight" style={{ color: isToday ? TEAL_INK : TEXT, fontWeight: isToday ? 700 : 500 }}>{d.getDate()}</span>
-                    {(i === 0 || d.getDate() === 1) && <span className="text-xs leading-none" style={{ color: MUTED }}>{d.toLocaleDateString("en-GB", { month: "short" })}</span>}
-                  </div>
+                  <li key={r.id} className="flex items-center gap-3 px-4 py-3" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
+                    <div className="w-[120px] flex-none">{roomCell(r)}</div>
+                    {b && st ? (
+                      <button type="button" onClick={() => setSelected(b)} className="min-w-0 flex-1 rounded-xl px-3 py-2 text-left" style={{ backgroundColor: st.pill, borderLeft: `3px solid ${st.ink}` }}>
+                        <span className="block truncate text-[13px] font-semibold" style={{ color: INK.primary }}>{b.guest}</span>
+                        <span className="text-[12px]" style={{ color: st.ink }}>{b.status} · until {shortDate(b.checkout)}</span>
+                      </button>
+                    ) : free(r.id, phoneDay) ? (
+                      <PlainButton className="ml-auto !h-9" onClick={() => book(r.id, phoneDay)}>Book</PlainButton>
+                    ) : <span className="ml-auto text-[12px]" style={{ color: INK.caption }}>{roomState(r.id) === "Out of order" ? "Out of order" : "—"}</span>}
+                  </li>
                 );
-              })}</div>
-            </div>
-
-            {/* Arrivals still waiting for a room */}
-            {waiting.length > 0 && (
-              <div className="flex" style={{ borderBottom: `1px solid ${BORDER}`, backgroundColor: TONE.warning.bg }}>
-                <div className="sticky left-0 z-10 px-4 py-2.5 flex flex-col justify-center flex-shrink-0" style={{ width: ROOMW, backgroundColor: TONE.warning.bg, borderRight: `1px solid ${BORDER}` }}>
-                  <span className="text-sm font-semibold" style={{ color: TEXT }}>No room yet</span>
-                  <button type="button" onClick={() => nav?.("room-assignment", "Room Assignment")} className="text-sm text-left font-medium" style={{ color: TEAL_INK }}>Assign rooms</button>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 px-3 py-2">
-                  {waiting.map(a => (
-                    <span key={a.id} className="flex items-center gap-2 text-sm pl-2.5 pr-1 py-1 rounded-lg" style={{ backgroundColor: "white", border: `1px solid ${TONE.warning.line}`, color: TONE.warning.ink }}>
-                      {a.vip && "★ "}{a.guest} · {a.type} · {a.nights} night{a.nights === 1 ? "" : "s"} from {a.from.toDateString() === BUSINESS_DATE.toDateString() ? "today" : fmtDate(a.from)}
-                      <select aria-label={`Give ${a.guest} a room`} value="" onChange={e => { if (assignRoom(a.id, e.target.value)) { add({ type: "success", title: `Room ${e.target.value} given to ${a.guest}` }); refresh(n => n + 1); } }}
-                        className="h-7 rounded-md border bg-white px-1.5 text-sm" style={{ borderColor: TONE.warning.line, color: TEXT }}>
-                        <option value="">Give a room</option>
-                        {roomsForBooking(a.id).map(r => <option key={r} value={r}>{r}</option>)}
-                      </select>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Rooms */}
-            {rooms.map(r => (
-              <div key={r.id} className="flex" style={{ height: RH, borderBottom: `1px solid ${TONE.neutral.bg}` }}>
-                <div className="sticky left-0 z-10 bg-white flex flex-col justify-center px-4 flex-shrink-0" style={{ width: ROOMW, borderRight: `1px solid ${BORDER}` }}>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold" style={{ color: TEXT }}>{r.id}</span>
-                    <span className="flex items-center gap-1.5 text-xs" style={{ color: MUTED }} title={`Room is ${roomState(r.id).toLowerCase()} now`}>
-                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ROOM_STATE_COLOR[roomState(r.id)] }} />{roomState(r.id)}
-                    </span>
-                  </div>
-                  <div className="text-xs" style={{ color: MUTED }}>{r.type} · Floor {r.floor}</div>
-                </div>
-                <div className="relative flex flex-1">
-                  {days.map((d, i) => {
-                    const taken = roomState(r.id) === "Out of order" || bookings.some(b => b.room === r.id && b.checkin <= d && b.checkout > d);
-                    return (
-                      taken || d < BUSINESS_DATE
-                        ? <div key={i} aria-hidden className="h-full" style={{ width: pct(1), borderRight: `1px solid ${TONE.neutral.bg}`, backgroundColor: i === todayIdx ? "rgba(240,253,250,0.6)" : weekend(d) ? UI.surface : undefined }} />
-                        : <button key={i} type="button" aria-label={`Book room ${r.id} from ${short(d)}`}
-                            onClick={() => nav?.("new-reservation", "New Reservation", `${r.id}|${iso(d)}`)}
-                            className="h-full hover:bg-[var(--bg-surface-subtle)]"
-                            style={{ width: pct(1), borderRight: `1px solid ${TONE.neutral.bg}`, backgroundColor: i === todayIdx ? "rgba(240,253,250,0.6)" : weekend(d) ? UI.surface : undefined }} />
-                    );
-                  })}
-                  {bookings.filter(b => b.room === r.id).map(bar)}
-                </div>
-              </div>
-            ))}
+              })}
+            </ul>
             {rooms.length === 0 && <EmptyState icon={Search} message="No rooms match. Clear the search or pick another room type or floor." />}
+          </>
+        ) : (
+          <>
+            <CalendarToolbar range={`${shortDate(days[0])} – ${fmtDate(days[DAYS - 1])}`} onPrev={() => setOffset(o => o - 7)} onNext={() => setOffset(o => o + 7)} onToday={() => setOffset(-2)} atToday={offset === -2}>
+              {filters}
+            </CalendarToolbar>
 
-            {/* Nights booked per day */}
-            <div className="flex sticky bottom-0 z-20 bg-white" style={{ borderTop: `1px solid ${BORDER}` }}>
-              <div className="sticky left-0 z-10 bg-white px-4 py-2.5 text-xs font-medium flex-shrink-0" style={{ width: ROOMW, color: MUTED, borderRight: `1px solid ${BORDER}` }}>Rooms booked</div>
-              <div className="flex flex-1">{days.map((d, i) => {
-                const n = booked(d), full = rooms.length > 0 && n === rooms.length;
-                return <div key={i} className="flex items-center justify-center text-sm" style={{ width: pct(1), color: full ? ERROR : n / Math.max(rooms.length, 1) >= 0.8 ? ORANGE_INK : TEXT, fontWeight: i === todayIdx ? 600 : 400, backgroundColor: i === todayIdx ? TONE.info.bg : undefined }}>{n}/{rooms.length}</div>;
-              })}</div>
+            {/* Tonight at a glance */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 text-[13px]" style={{ borderBottom: `1px solid ${SURFACE.line}`, backgroundColor: SURFACE.subtle }}>
+              <span style={{ color: INK.primary }}><b style={NUM}>{tonight}</b> of {rooms.length} rooms booked tonight</span>
+              <span style={{ color: INK.secondary }}><b style={NUM}>{arriving}</b> arriving · <b style={NUM}>{leaving}</b> leaving today</span>
             </div>
-          </div>
-        </div>
+            {noRoomYet}
+
+            <div className="overflow-auto" style={{ maxHeight: "calc(100vh - 300px)", minHeight: 360 }}>
+              <div style={{ minWidth: ROOMW + MIN_DW * DAYS }}>
+                {/* Night header */}
+                <div className="sticky top-0 z-20 flex bg-white" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
+                  <div className="sticky left-0 z-10 flex flex-shrink-0 items-end bg-white px-4 pb-2 text-[12px] font-semibold uppercase tracking-[0.04em]" style={{ width: ROOMW, color: INK.caption, borderRight: `1px solid ${SURFACE.line}` }}>Room</div>
+                  <div className="flex flex-1">{days.map((d, i) => (
+                    <div key={i} style={{ width: pct(1), backgroundColor: dayTint(d, BUSINESS_DATE), borderRight: `1px solid ${SURFACE.line}` }}><DayHead day={d} today={BUSINESS_DATE} first={i === 0} /></div>
+                  ))}</div>
+                </div>
+
+                {rooms.map(r => (
+                  <div key={r.id} className="flex" style={{ height: RH, borderBottom: `1px solid ${SURFACE.line}` }}>
+                    <div className="sticky left-0 z-10 flex flex-shrink-0 flex-col justify-center bg-white px-4" style={{ width: ROOMW, borderRight: `1px solid ${SURFACE.line}` }}>{roomCell(r)}</div>
+                    <div className="relative flex flex-1">
+                      {days.map((d, i) => free(r.id, d)
+                        ? <button key={i} type="button" aria-label={`Book room ${r.id} from ${shortDate(d)}`} onClick={() => book(r.id, d)}
+                            className="h-full hover:bg-[rgba(45,91,255,0.06)]" style={{ width: pct(1), borderRight: `1px solid ${SURFACE.line}`, backgroundColor: dayTint(d, BUSINESS_DATE) }} />
+                        : <div key={i} aria-hidden className="h-full" style={{ width: pct(1), borderRight: `1px solid ${SURFACE.line}`, backgroundColor: dayTint(d, BUSINESS_DATE) }} />)}
+                      {bookings.filter(b => b.room === r.id).map(bar)}
+                    </div>
+                  </div>
+                ))}
+                {rooms.length === 0 && <EmptyState icon={Search} message="No rooms match. Clear the search or pick another room type or floor." />}
+
+                {/* Rooms booked per night */}
+                <div className="sticky bottom-0 z-20 flex bg-white" style={{ borderTop: `1px solid ${SURFACE.line}` }}>
+                  <div className="sticky left-0 z-10 flex-shrink-0 bg-white px-4 py-2.5 text-[12px] font-semibold" style={{ width: ROOMW, color: INK.secondary, borderRight: `1px solid ${SURFACE.line}` }}>Rooms booked</div>
+                  <div className="flex flex-1">{days.map((d, i) => {
+                    const n = booked(d), t = freeTone(rooms.length - n, rooms.length);
+                    return <div key={i} className="flex items-center justify-center text-[13px] font-semibold" style={{ width: pct(1), color: n / Math.max(rooms.length, 1) >= 0.8 ? t.ink : INK.primary, backgroundColor: dayTint(d, BUSINESS_DATE), ...NUM }}>{n}/{rooms.length}</div>;
+                  })}</div>
+                </div>
+              </div>
+            </div>
+            <Legend items={(Object.keys(BAR_STATUS) as GridBooking["status"][]).map(k => ({ label: k, swatch: { backgroundColor: STATUS[BAR_STATUS[k]].pill, borderLeft: `3px solid ${STATUS[BAR_STATUS[k]].ink}` } }))}
+              note="Pick a free night to book it · pick a bar to open the booking" />
+          </>
+        )}
       </section>
 
-      {/* Booking details */}
       {selected && (() => {
-        const nights = Math.round((selected.checkout.getTime() - selected.checkin.getTime()) / 86400000);
+        const nights = nightsOf(selected);
         const arrivesToday = selected.status !== "Checked in" && selected.checkin.toDateString() === BUSINESS_DATE.toDateString();
         return (
-          <>
-            <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(15,23,42,0.25)" }} onClick={() => setSelected(null)} />
-            <aside role="dialog" aria-label={`Booking ${selected.id}`} className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-sm bg-white flex flex-col" style={{ borderLeft: `1px solid ${BORDER}` }}>
-              <div className="flex items-start justify-between gap-3 px-6 py-5" style={{ borderBottom: `1px solid ${BORDER}` }}>
-                <div>
-                  <p className="text-sm" style={{ color: MUTED }}>{selected.id} · Room {selected.room}</p>
-                  <h2 className="text-lg font-semibold" style={{ color: TEXT, fontFamily: display }}>{selected.vip && "★ "}{selected.guest}</h2>
-                  <span className="inline-block mt-2 text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: BAR_STYLE[selected.status].bg, color: BAR_STYLE[selected.status].text }}>{selected.status}</span>
-                </div>
-                <button aria-label="Close" onClick={() => setSelected(null)} className="h-9 w-9 flex items-center justify-center rounded-lg" style={{ color: MUTED }}><CircleX size={20} /></button>
-              </div>
-              <div className="px-6 py-4 flex-1 overflow-y-auto">
-                <Row label="Check-in" value={fmtDate(selected.checkin)} />
-                <Row label="Check-out" value={fmtDate(selected.checkout)} />
-                <Row label="Nights" value={nights} />
-                <Row label="Rate per night" value={`₦${selected.rate.toLocaleString()}`} />
-                <Row label="Booked through" value={selected.source} />
-                <div className="mt-2 pt-2" style={{ borderTop: `1px solid ${BORDER}` }}><Row label="Room total before VAT" value={`₦${(selected.rate * nights).toLocaleString()}`} strong /></div>
-              </div>
-              <div className="px-6 py-4 flex flex-col gap-2" style={{ borderTop: `1px solid ${BORDER}` }}>
-                {selected.status === "Checked in" && <BtnP label="Open check-out" onClick={() => nav?.("check-out", "Check-Out", selected.id)} />}
-                {arrivesToday && <BtnP label="Check in" onClick={() => nav?.("check-in", "Check-In")} />}
-                <BtnO label="Open reservation" onClick={() => nav?.("reservation-detail", `${selected.guest} — Rm ${selected.room}`)} />
-              </div>
-            </aside>
-          </>
+          <Drawer eyebrow={`${selected.id} · Room ${selected.room}`} title={selected.guest} onClose={() => setSelected(null)}
+            footer={<>
+              {selected.status === "Checked in" && <MainButton onClick={() => nav?.("check-out", "Check-Out", selected.id)}>Open check-out</MainButton>}
+              {arrivesToday && <MainButton onClick={() => nav?.("check-in", "Check-In")}>Check in</MainButton>}
+              <PlainButton onClick={() => nav?.("reservation-detail", `${selected.guest} — Rm ${selected.room}`)}>Open reservation</PlainButton>
+            </>}>
+            <div className="mb-3 flex gap-2">
+              <StatusPill status={BAR_STATUS[selected.status]} label={selected.status} />
+              {selected.vip && <StatusPill status="vip" label="VIP" />}
+            </div>
+            <Facts rows={[
+              ["Check-in", fmtDate(selected.checkin)],
+              ["Check-out", fmtDate(selected.checkout)],
+              ["Nights", <span style={NUM}>{nights}</span>],
+              ["Rate per night", <span style={NUM}>₦{selected.rate.toLocaleString()}</span>],
+              ["Booked through", selected.source],
+              ["Room total before VAT", <b style={NUM}>₦{(selected.rate * nights).toLocaleString()}</b>],
+            ]} />
+          </Drawer>
         );
       })()}
     </div>

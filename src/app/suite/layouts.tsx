@@ -1,17 +1,18 @@
 // The shared inner-screen layouts of PRD F1, built once so every department's screens look and behave the same.
-// List: FilterBar + DataTable (rows open a Drawer). Form: FormCard groups + FormFooter. The Detail layout is ui.tsx's
-// SplitView, and the Board layout is suite/board.tsx.
+// List: FilterBar + DataTable (rows open a Drawer). Form: FormCard groups + FormFooter. Calendar: CalendarToolbar,
+// DayHead, Legend and, on a phone, AgendaHead (one night at a time). The Detail layout is ui.tsx's SplitView, and the
+// Board layout is suite/board.tsx.
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { display } from "../constants";
-import { CARD_SHADOW, CHIP, INK, MAIN_FILL, STATUS, SURFACE } from "../tokens";
+import { BRAND_COLOR, CARD_SHADOW, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "../tokens";
 import { useIsPhone } from "../ui";
 import { NUM } from "./glass";
 
 // ─── List ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Search box plus status chips that show their counts. */
+/** Search box plus status chips that show their counts. Leave out `onQuery` for chips alone. */
 export function FilterBar<T extends string>({
   query,
   onQuery,
@@ -21,9 +22,9 @@ export function FilterBar<T extends string>({
   onChip,
   children,
 }: {
-  query: string;
-  onQuery: (q: string) => void;
-  placeholder: string;
+  query?: string;
+  onQuery?: (q: string) => void;
+  placeholder?: string;
   chips?: { id: T; label: string; count?: number }[];
   chip?: T;
   onChip?: (id: T) => void;
@@ -31,7 +32,7 @@ export function FilterBar<T extends string>({
 }) {
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2.5">
-      <label className="relative flex h-10 w-full min-w-0 items-center sm:w-[280px]">
+      {onQuery && <label className="relative flex h-10 w-full min-w-0 items-center sm:w-[280px]">
         <Search
           size={16}
           aria-hidden="true"
@@ -46,7 +47,7 @@ export function FilterBar<T extends string>({
           className="h-10 w-full rounded-full border bg-white pl-10 pr-4 text-[13px] outline-none focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]"
           style={{ borderColor: SURFACE.line, color: INK.primary }}
         />
-      </label>
+      </label>}
       {chips &&
         chips.map((c) => (
           <button
@@ -450,5 +451,146 @@ export function FormCard({
       )}
       <div className="mt-4 space-y-4">{children}</div>
     </section>
+  );
+}
+
+// ─── Calendar ───────────────────────────────────────────────────────────────────────────────────────────────────────
+// One column per night (PRD F1 layout 5): the tape chart's grid reused for reservations, rates and availability.
+
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+export const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
+/** "24 Jun", the short date used in calendar ranges. */
+export const shortDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/** How full a night is, in the status colours: green plenty, amber low, orange nearly gone, red none left. */
+export function freeTone(free: number, total: number) {
+  if (free <= 0 || total === 0) return { ink: TONE.danger.ink, fill: "#DC2626", label: "Sold out" };
+  if (free <= 2) return { ink: STATUS.dirty.ink, fill: "#FF6B35", label: "Nearly full" };
+  if (free <= 4) return { ink: TONE.warning.ink, fill: "#F59E0B", label: "Few left" };
+  return { ink: STATUS.ready.ink, fill: "#00C9A7", label: "Free" };
+}
+
+const navBtn = "flex h-9 w-9 items-center justify-center rounded-full border bg-white disabled:opacity-40";
+
+/** Earlier / Today / Later with the range in words; the screen's own filters go on the right. */
+export function CalendarToolbar({
+  range,
+  onPrev,
+  onNext,
+  onToday,
+  atToday,
+  prevDisabled,
+  children,
+}: {
+  range: string;
+  onPrev: () => void;
+  onNext: () => void;
+  onToday: () => void;
+  atToday?: boolean;
+  prevDisabled?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2.5 px-5 py-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
+      <div className="flex items-center gap-1.5">
+        <button type="button" aria-label="Earlier nights" onClick={onPrev} disabled={prevDisabled} className={navBtn} style={{ borderColor: SURFACE.line, color: INK.secondary }}>
+          <ChevronLeft size={16} />
+        </button>
+        <button type="button" onClick={onToday} aria-pressed={atToday} className="h-9 rounded-full border px-3.5 text-[13px] font-semibold" style={atToday ? CHIP.on : CHIP.off}>
+          Today
+        </button>
+        <button type="button" aria-label="Later nights" onClick={onNext} className={navBtn} style={{ borderColor: SURFACE.line, color: INK.secondary }}>
+          <ChevronRight size={16} />
+        </button>
+      </div>
+      <span className="text-[14px] font-semibold" style={{ color: INK.primary, ...NUM }}>{range}</span>
+      {children && <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+/** A small choice of two to four options, e.g. 7 or 14 nights. */
+export function Segment<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex rounded-full p-0.5" style={{ backgroundColor: TONE.neutral.bg }}>
+      {options.map((o) => (
+        <button key={String(o.id)} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
+          className="h-8 rounded-full px-3 text-[13px] font-semibold"
+          style={value === o.id ? { backgroundColor: "#FFFFFF", color: INK.primary, boxShadow: "0 1px 3px rgba(17,19,40,0.12)" } : { color: INK.secondary }}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A night's column head: weekday and date, the month on the first column and on the 1st. Today is in the brand colour. */
+export function DayHead({ day, today, first }: { day: Date; today: Date; first?: boolean }) {
+  const now = sameDay(day, today);
+  return (
+    <div className="flex h-14 flex-col items-center justify-center leading-tight" aria-current={now ? "date" : undefined}>
+      <span className="text-[11px] font-semibold uppercase tracking-[0.04em]" style={{ color: now ? BRAND_COLOR.solid : INK.caption }}>
+        {now ? "Today" : day.toLocaleDateString("en-GB", { weekday: "short" })}
+      </span>
+      <span className="text-[16px] font-bold" style={{ color: now ? BRAND_COLOR.solid : INK.primary, ...NUM }}>{day.getDate()}</span>
+      {(first || day.getDate() === 1) && <span className="text-[11px]" style={{ color: INK.caption }}>{day.toLocaleDateString("en-GB", { month: "short" })}</span>}
+    </div>
+  );
+}
+
+/** The background of a night's column: today tinted, weekends a shade darker than weekdays. */
+export const dayTint = (day: Date, today: Date) => (sameDay(day, today) ? "rgba(45, 91, 255, 0.06)" : isWeekend(day) ? SURFACE.subtle : undefined);
+
+/** The colour key under a calendar. `note` is a short how-to on the right. */
+export function Legend({ items, note }: { items: { label: string; swatch: React.CSSProperties }[]; note?: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 text-[12px]" style={{ borderTop: `1px solid ${SURFACE.line}`, color: INK.secondary }}>
+      {items.map((i) => (
+        <span key={i.label} className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="inline-block h-2.5 w-4 rounded-full" style={i.swatch} />{i.label}
+        </span>
+      ))}
+      {note && <span className="ml-auto" style={{ color: INK.caption }}>{note}</span>}
+    </div>
+  );
+}
+
+/** On a phone a calendar becomes a list for one night (guide v2.1, 7): ‹ Today › above the night's rows. */
+export function AgendaHead({ day, today, onPrev, onNext, onToday, prevDisabled }: { day: Date; today: Date; onPrev: () => void; onNext: () => void; onToday: () => void; prevDisabled?: boolean }) {
+  const now = sameDay(day, today);
+  return (
+    <div className="flex items-center justify-between gap-2 px-4 py-3" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
+      <button type="button" aria-label="Night before" onClick={onPrev} disabled={prevDisabled} className={navBtn} style={{ borderColor: SURFACE.line, color: INK.secondary }}><ChevronLeft size={16} /></button>
+      <div className="text-center">
+        <p className="m-0 text-[15px] font-bold" style={{ color: now ? BRAND_COLOR.solid : INK.primary, fontFamily: display }}>
+          {now ? "Tonight" : day.toLocaleDateString("en-GB", { weekday: "long" })}
+        </p>
+        <button type="button" onClick={onToday} disabled={now} className="text-[12px] font-medium disabled:cursor-default" style={{ color: now ? INK.caption : BRAND_COLOR.solid }}>
+          {now ? shortDate(day) : `${shortDate(day)} · back to today`}
+        </button>
+      </div>
+      <button type="button" aria-label="Night after" onClick={onNext} className={navBtn} style={{ borderColor: SURFACE.line, color: INK.secondary }}><ChevronRight size={16} /></button>
+    </div>
+  );
+}
+
+/** A thin bar showing how many rooms are free out of the total. */
+export function FreeBar({ free, total }: { free: number; total: number }) {
+  const t = freeTone(free, total);
+  const pct = total ? Math.round((Math.max(0, free) / total) * 100) : 0;
+  return (
+    <div className="h-1 overflow-hidden rounded-full" style={{ backgroundColor: SURFACE.line }} aria-hidden="true">
+      <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: t.fill }} />
+    </div>
   );
 }

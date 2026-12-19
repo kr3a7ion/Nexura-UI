@@ -1,7 +1,7 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
-import { Dialog, DragArea, Field, SwipeRow, controlClass, controlStyle } from "./ui";
-import { DataTable, Drawer, Facts } from "./suite/layouts";
+import { Dialog, DragArea, Field, SwipeRow, controlClass, controlStyle, downloadCsv, useIsPhone } from "./ui";
+import { AgendaHead, CalendarToolbar, DataTable, DayHead, Drawer, Facts, FilterBar, FreeBar, Legend, Segment, dayTint, freeTone, shortDate } from "./suite/layouts";
 import { staffAll } from "./mock/staff";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -41,7 +41,7 @@ import { hkRooms, updateRoom, hkAttendants, boardMove, vipRooms, TURNOVER, type 
 import { BoardCard, BoardColumn, BoardProgress, BoardGrid } from "./suite/board";
 import { Initials, NUM, StatusPill } from "./suite/glass";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
-import { BOARD, BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
+import { BOARD, BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
 import { inHouseGuests, gridBookings, reservations, bookedOn } from "./mock/frontOffice";
 import { ROOM_TYPES, replaceRoomTypes } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
@@ -718,9 +718,14 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
   );
 }
 
+/** Rate Calendar (PRD F1 Calendar): the price of each room type, night by night, for one rate plan. Pick nights, then
+ *  set a price, move it by a percentage, set a minimum stay or close the nights. Changes wait until Publish.
+ *  On a phone it shows one night at a time. */
 export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const TODAY = BUSINESS_DATE;
+  const phone = useIsPhone();
   const [offset,        setOffset]        = useState(0);
+  const [dayOffset,     setDayOffset]     = useState(0); // the phone's one night
   const [viewDays,      setViewDays]      = useState<7|14>(7);
   const [planName,      setPlanName]      = useState("Standard Rate");
   const [selectedCells, setSelectedCells] = useState<string[]>([]);
@@ -728,61 +733,46 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const [minStay,       setMinStay]       = useState("No restriction");
   const [stopSell,      setStopSell]      = useState<string[]>([]);
   const [cellRates,     setCellRates]     = useState<Record<string,number>>({});
-  const [hoveredOvIdx,  setHoveredOvIdx]  = useState<number|null>(null);
 
   const DAYS = viewDays;
-  const days = Array.from({ length: DAYS }, (_, i) => {
-    const d = new Date(TODAY); d.setDate(TODAY.getDate() + offset + i); return d;
-  });
-  /* 30-day overview always computed for the heat-map strip */
-  const overviewDays = Array.from({ length: 30 }, (_, i) => {
-    const d = new Date(TODAY); d.setDate(TODAY.getDate() + i); return d;
-  });
+  const dayAt = (n: number) => { const d = new Date(TODAY); d.setDate(TODAY.getDate() + n); return d; };
+  const days = Array.from({ length: DAYS }, (_, i) => dayAt(offset + i));
+  /* The next 30 nights, for the overview strip under the grid */
+  const overviewDays = Array.from({ length: 30 }, (_, i) => dayAt(i));
   // Room types, counts and price ratios come from the property setup.
   const TYPES = [...ROOM_TYPES].sort((a, b) => a.order - b.order).map((t, _i, all) => ({
     code: t.code, name: t.name, total: ROOMS.filter(r => r.type === t.name).length, mult: t.base / (all[0]?.base || 1) }));
-  const TYPE_COLOR: Record<string,string> = { STD: BRAND_COLOR.solid, DLX: TEAL, STE: ORANGE };
 
-  /* availability uses an absolute day index from TODAY to be stable */
-  const getAvailAbs = (code: string, absDay: number) => {
-    const total = TYPES.find(t=>t.code===code)!.total;
-    const name = TYPES.find(t=>t.code===code)!.name;
-    const night = new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate() + absDay, 12);
-    const booked = bookedOn(name, night);
-    return Math.max(0, total - booked);
+  const freeOn = (code: string, d: Date) => {
+    const t = TYPES.find(x => x.code === code)!;
+    return Math.max(0, t.total - bookedOn(t.name, new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12)));
   };
-  const getAvail = (code: string, di: number) => getAvailAbs(code, offset + di);
-
   const getBase     = () => RATE_PLANS.find(p=>p.name===planName)?.base ?? ([...ROOM_TYPES].sort((a, b) => a.order - b.order)[0]?.base ?? 0);
   const getPlanRate = (mult: number) => Math.round(getBase() * mult);
-  const cKey        = (code: string, di: number) => `${code}|${days[di].toISOString().slice(0,10)}`;
-  const cKeyAbs     = (code: string, d: Date)    => `${code}|${d.toISOString().slice(0,10)}`;
-  const cellRate    = (code: string, mult: number, di: number) => cellRates[cKey(code,di)] ?? getPlanRate(mult);
-  const isCustom    = (code: string, di: number) => cKey(code,di) in cellRates;
+  const cKey        = (code: string, d: Date) => `${code}|${d.toISOString().slice(0,10)}`;
+  const rateOn      = (code: string, mult: number, d: Date) => cellRates[cKey(code, d)] ?? getPlanRate(mult);
 
-  const toggleCell = (code: string, di: number) => {
-    const k = cKey(code, di);
+  const toggleCell = (code: string, d: Date) => {
+    const k = cKey(code, d);
     if (stopSell.includes(k)) {
       setStopSell(prev => prev.filter(x=>x!==k));
-      add({ type:"success", title:"Stop-sell lifted", body:`${code} · ${days[di].toLocaleDateString("en-NG",{day:"numeric",month:"short"})}` });
+      add({ type:"success", title:"Night opened again", body:`${code} · ${shortDate(d)}` });
       return;
     }
     setSelectedCells(prev => prev.includes(k) ? prev.filter(x=>x!==k) : [...prev,k]);
   };
 
   const applyBulk = () => {
-    if (!bulkRate) { add({type:"warning",title:"Enter a rate first"}); return; }
     const rate = Number(bulkRate);
-    if (isNaN(rate)||rate<=0) { add({type:"warning",title:"Enter a valid positive rate"}); return; }
+    if (!bulkRate || isNaN(rate) || rate <= 0) { add({type:"warning",title:"Enter a price above ₦0"}); return; }
     const updates: Record<string,number> = {};
     selectedCells.forEach(k => { updates[k] = rate; });
     setCellRates(prev => ({...prev,...updates}));
-    add({type:"success",title:`₦${rate.toLocaleString()} applied`,body:`${selectedCells.length} cell${selectedCells.length!==1?"s":""}${minStay!=="No restriction"?` · Min stay ${minStay}n`:""}`});
+    add({type:"success",title:`₦${rate.toLocaleString()} set`,body:`${selectedCells.length} night${selectedCells.length!==1?"s":""}${minStay!=="No restriction"?` · minimum stay ${minStay}`:""}`});
     setSelectedCells([]); setBulkRate("");
   };
 
   const applyPct = (pct: number) => {
-    if (!selectedCells.length) { add({type:"warning",title:"Select cells first"}); return; }
     const updates: Record<string,number> = {};
     selectedCells.forEach(k => {
       const [code] = k.split("|");
@@ -790,984 +780,391 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
       updates[k] = Math.max(1000, Math.round((cellRates[k] ?? getPlanRate(t.mult)) * (1+pct/100)));
     });
     setCellRates(prev => ({...prev,...updates}));
-    add({type:"success",title:`${pct>0?"+":""}${pct}% applied`,body:`${selectedCells.length} cell${selectedCells.length!==1?"s":""} updated`});
+    add({type:"success",title:`Prices ${pct>0?"raised":"lowered"} ${Math.abs(pct)}%`,body:`${selectedCells.length} night${selectedCells.length!==1?"s":""}`});
+    setSelectedCells([]);
+  };
+
+  const closeSelected = () => {
+    setStopSell(p=>[...new Set([...p,...selectedCells])]);
+    add({type:"warning",title:`${selectedCells.length} night${selectedCells.length!==1?"s":""} closed to new bookings`,body:"Pick a closed night to open it again"});
     setSelectedCells([]);
   };
 
   const avgOcc = (() => {
     let total=0, occ=0;
-    TYPES.forEach(rt => days.forEach((_,di) => { total+=rt.total; occ+=rt.total-getAvail(rt.code,di); }));
+    TYPES.forEach(rt => days.forEach(d => { total+=rt.total; occ+=rt.total-freeOn(rt.code,d); }));
     return total ? Math.round((occ/total)*100) : 0;
   })();
 
   const overrides  = Object.keys(cellRates).length;
-  const todayIdx   = days.findIndex(d=>d.toDateString()===TODAY.toDateString());
-  const canGoBack  = offset > 0;
-  /* DW = min-width per cell; actual width is flex:1 so grid fills the container */
-  const DW      = viewDays===7 ? 100 : 62;
-  const LABEL_W = viewDays===7 ? 210 : 168;
-  const ROW_H   = viewDays===7 ? 78 : 62;
+  const atToday    = offset === 0;
+  const DW = viewDays===7 ? 104 : 64, LABEL_W = 196, ROW_H = viewDays===7 ? 76 : 64;
+  const k1 = (n: number) => `₦${(n/1000).toFixed(n%1000===0?0:1)}k`;
 
-  /* professional heat-map scale */
-  const heatColor = (avail: number, total: number, isStop: boolean): string => {
-    if (isStop) return INK.caption;          // slate gray — closed
-    const pct = total > 0 ? avail/total : 0;
-    if (pct >= 0.6) return CATEGORY[1];     // mint green — available
-    if (pct >= 0.3) return CATEGORY[4];     // soft sky — medium
-    if (pct > 0)    return CATEGORY[5];     // flaxen gold — low
-    return CATEGORY[2];                     // muted coral — sold out
+  /** One night of one room type: its price, how many rooms are free, and whether it is picked or closed. */
+  const cell = (rt: (typeof TYPES)[number], d: Date, big: boolean) => {
+    const free = freeOn(rt.code, d), k = cKey(rt.code, d);
+    const isSel = selectedCells.includes(k), isStop = stopSell.includes(k), custom = k in cellRates;
+    const rate = rateOn(rt.code, rt.mult, d), tone = freeTone(free, rt.total);
+    return (
+      <button type="button" onClick={() => toggleCell(rt.code, d)} aria-pressed={isSel}
+        aria-label={`${rt.name}, ${shortDate(d)}: ${isStop ? "closed, pick to open" : `₦${rate.toLocaleString()}, ${free} of ${rt.total} free${custom ? ", changed" : ""}`}`}
+        className="relative flex h-full w-full flex-col justify-between p-2.5 text-left transition-colors duration-150"
+        style={{ backgroundColor: isStop ? TONE.danger.bg : isSel ? "rgba(45, 91, 255, 0.08)" : dayTint(d, TODAY),
+          boxShadow: isSel ? `inset 0 0 0 2px ${BRAND_COLOR.solid}` : undefined }}>
+        {isStop ? (
+          <span className="m-auto text-center text-[12px] font-bold" style={{ color: TONE.danger.ink }}>Closed<span className="block font-medium">pick to open</span></span>
+        ) : (<>
+          <span className="flex items-start justify-between gap-1">
+            <span className={`${big ? "text-[15px]" : "text-[13px]"} font-bold`} style={{ color: isSel ? BRAND_COLOR.solid : INK.primary, ...NUM }}>{big ? `₦${rate.toLocaleString()}` : k1(rate)}</span>
+            {custom && <span className="mt-1 h-2 w-2 flex-none rounded-full" style={{ backgroundColor: STATUS.dirty.ink }} title="Changed, not published yet" />}
+          </span>
+          <span className="block">
+            <FreeBar free={free} total={rt.total} />
+            <span className="mt-1 block text-[12px] font-medium" style={{ color: free <= 4 ? tone.ink : INK.caption, ...NUM }}>{free} of {rt.total} free</span>
+          </span>
+        </>)}
+      </button>
+    );
   };
-  /* hover preview window helpers */
-  const hovStart = hoveredOvIdx !== null ? Math.max(0, hoveredOvIdx - Math.floor(viewDays/2)) : -1;
-  const hovEnd   = hovStart >= 0 ? Math.min(30, hovStart + viewDays) : -1;
-  const isInHoverWin = (oi: number) => hovStart >= 0 && oi >= hovStart && oi < hovEnd;
+
+  const phoneDay = dayAt(dayOffset);
 
   return (
     <div>
       <PageHeader title="Rate Calendar"
-        sub={`${viewDays}-day view · click to select · click STOP to lift · ${overrides} override${overrides!==1?"s":""} pending`}
+        sub="The price of each room type, night by night. Pick nights, then change their price or close them. Nothing goes live until you publish."
         actions={<>
-          <BtnO label="Copy forward" icon={CalendarDays}
-            onClick={()=>add({type:"success",title:"Rates copied 30 days forward",body:`${overrides} override${overrides!==1?"s":""} included`})} />
-          <BtnP label={overrides>0?`Publish (${overrides})`:"Publish Rates"} icon={CheckCircle2}
-            onClick={()=>{ add({type:"success",title:"Rates published",body:`${overrides} custom rate${overrides!==1?"s":""} pushed live`}); setCellRates({}); }} />
+          <PlainButton onClick={()=>add({type:"success",title:"Prices copied 30 days forward",body:`${overrides} change${overrides!==1?"s":""} included`})}><CalendarDays size={16} />Copy forward</PlainButton>
+          <MainButton onClick={()=>{ add({type:"success",title:"Prices published",body:overrides?`${overrides} changed price${overrides!==1?"s":""} are now live`:"No changes to publish"}); setCellRates({}); }}>
+            <CheckCircle2 size={16} />{overrides>0?`Publish ${overrides} change${overrides!==1?"s":""}`:"Publish prices"}
+          </MainButton>
         </>} />
 
-      {/* KPI strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Active plans"    value={String(RATE_PLANS.filter(r=>r.active).length)} sub="Rate plans available"  icon={DollarSign}    accent={BRAND_COLOR.solid} />
-        <StatCard label="Stop-Sell"       value={String(stopSell.length)}  sub={stopSell.length>0?"Tap STOP cell to lift":"No closures"}   icon={AlertTriangle} accent={stopSell.length>0?ERROR:SUCCESS} />
-        <StatCard label="Rate overrides"  value={String(overrides)}        sub={overrides>0?"Unpublished changes":"In sync with plan"}       icon={Edit3}         accent={overrides>0?ORANGE:TEAL} />
-        <StatCard label="Avg Occupancy"   value={`${avgOcc}%`}             sub={`Next ${viewDays} days · live`}                             icon={TrendingUp}    accent={avgOcc>=80?ERROR:avgOcc>=60?ORANGE:SUCCESS} />
-      </div>
+      {/* Plan and the night at a glance */}
+      <FilterBar chips={RATE_PLANS.map(p => ({ id: p.name, label: p.active ? p.name : `${p.name} (off)` }))} chip={planName} onChip={setPlanName} />
+      <p className="m-0 mb-4 text-[13px]" style={{ color: INK.secondary }}>
+        <b style={{ color: INK.primary, ...NUM }}>{RATE_PLANS.filter(r=>r.active).length}</b> plans on · <b style={{ color: stopSell.length ? TONE.danger.ink : INK.primary, ...NUM }}>{stopSell.length}</b> nights closed · <b style={{ color: overrides ? STATUS.dirty.ink : INK.primary, ...NUM }}>{overrides}</b> unpublished changes · <b style={{ color: INK.primary, ...NUM }}>{avgOcc}%</b> booked over these {viewDays} nights
+      </p>
 
-      {/* ── Toolbar: plan selector + view toggle + navigation ── */}
-      <div className="bg-white rounded-xl border p-3 mb-4" style={{ borderColor: BORDER }}>
-        <div className="flex flex-wrap items-center gap-3">
-          {/* Rate plan pills */}
-          <div className="flex items-center gap-2 flex-wrap flex-1">
-            <span className="text-xs font-bold uppercase tracking-wider flex-shrink-0" style={{ color:MUTED }}>Plan:</span>
-            {RATE_PLANS.map(p=>(
-              <button key={p.id} onClick={()=>setPlanName(p.name)}
-                className="text-xs px-3 py-1.5 rounded-lg border transition-all"
-                style={{ borderColor: planName===p.name?BRAND_COLOR.solid:BORDER, backgroundColor: planName===p.name?BRAND_COLOR.solid:SURFACE.subtle, color: planName===p.name?"white":p.active?MUTED:SUBTLE }}
-                title={`${p.dates}${p.active?"":" · Inactive"}`}>
-                {p.name} {!p.active&&<span style={{ opacity:0.6 }}>○</span>}
-              </button>
-            ))}
-          </div>
-
-          {/* View mode toggle */}
-          <div className="flex items-center gap-1 p-0.5 rounded-lg flex-shrink-0" style={{ backgroundColor:TONE.neutral.bg }}>
-            {([7,14] as (7|14)[]).map(v=>(
-              <button key={v} onClick={()=>setViewDays(v)}
-                className="text-xs px-3 py-1.5 rounded-md font-semibold transition-all"
-                style={{ backgroundColor: viewDays===v?"white":"transparent", color: viewDays===v?TEXT:MUTED, boxShadow: viewDays===v?"0 1px 3px rgba(0,0,0,0.1)":"none" }}>
-                {v} days
-              </button>
-            ))}
-          </div>
-
-          {/* Date navigation */}
-          <div className="flex items-center gap-1.5 flex-shrink-0">
-            <button onClick={()=>setOffset(0)} disabled={offset===0}
-              className="text-xs px-3 py-1.5 rounded-lg border font-semibold transition-all"
-              style={{ color:offset===0?SUBTLE:BRAND_COLOR.solid, borderColor:offset===0?BORDER:`${BRAND_COLOR.solid}40`, backgroundColor:offset===0?SURFACE.subtle:TONE.info.bg }}>
-              Today
-            </button>
-            <button aria-label="Previous" onClick={()=>setOffset(o=>Math.max(0,o-viewDays))} disabled={!canGoBack}
-              className="flex items-center justify-center w-8 h-8 rounded-lg border"
-              style={{ color:canGoBack?MUTED:SUBTLE, borderColor:BORDER, backgroundColor:canGoBack?"white":SURFACE.subtle }}>
-              <ChevronLeft size={14}/>
-            </button>
-            <span className="text-sm font-bold px-1 whitespace-nowrap" style={{ color:TEXT, minWidth:160, textAlign:"center" }}>
-              {days[0].toLocaleDateString("en-NG",{day:"numeric",month:"short"})} – {days[DAYS-1].toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"2-digit"})}
-            </span>
-            <button aria-label="Next" onClick={()=>setOffset(o=>o+viewDays)}
-              className="flex items-center justify-center w-8 h-8 rounded-lg border hover:bg-gray-50"
-              style={{ color:MUTED, borderColor:BORDER }}>
-              <ChevronRight size={14}/>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex gap-4 items-start">
-
-        {/* ── Rate grid ── */}
-        <div className="flex-1 min-w-0">
-
-          {/* Selection banner */}
-          {selectedCells.length>0 && (
-            <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl mb-3 border"
-              style={{ backgroundColor:`${BRAND_COLOR.solid}08`, borderColor:`${BRAND_COLOR.solid}25` }}>
-              <div className="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0" style={{ backgroundColor: SURFACE.sidebar }}>
-                <CheckCircle2 size={12} color="white"/>
-              </div>
-              <span className="text-sm font-bold" style={{ color:BRAND_COLOR.solid }}>{selectedCells.length} cell{selectedCells.length!==1?"s":""} selected</span>
-              <div className="flex flex-wrap gap-1 flex-1">
-                {selectedCells.slice(0,8).map(k=>{
-                  const [code,date]=k.split("|");
-                  return <span key={k} className="text-xs px-2 py-0.5 rounded-full font-semibold" style={{ backgroundColor:`${TYPE_COLOR[code]}15`,color:TYPE_COLOR[code] }}>{code} {date.slice(5)}</span>;
-                })}
-                {selectedCells.length>8 && <span className="text-xs" style={{ color:MUTED }}>+{selectedCells.length-8} more</span>}
-              </div>
-              <button onClick={()=>setSelectedCells([])} className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border flex-shrink-0" style={{ color:MUTED,borderColor:BORDER,backgroundColor:"white" }}>
-                <X size={11}/> Clear
-              </button>
-            </div>
-          )}
-
-          {/* Main grid card */}
-          <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor:BORDER }}>
-            <div style={{ overflowX:"auto" }}>
-              <div style={{ width:"100%" }}>
-
-                {/* Date header */}
-                <div className="flex sticky top-0 z-10" style={{ backgroundColor:SURFACE.subtle, borderBottom:`1px solid ${BORDER}` }}>
-                  <div className="flex-shrink-0 flex items-center px-4" style={{ width:LABEL_W, borderRight:`1px solid ${BORDER}` }}>
-                    <span className="text-xs font-bold uppercase tracking-wider" style={{ color:MUTED }}>Room type</span>
-                  </div>
-                  {days.map((d,i)=>{
-                    const isToday   = i===todayIdx;
-                    const isWeekend = d.getDay()===0||d.getDay()===6;
-                    const isMon     = d.getDay()===1;
-                    return (
-                      <div key={i} className="flex flex-col items-center justify-center py-2 gap-0.5"
-                        style={{ flex:1, minWidth:DW, borderRight:`1px solid ${isWeekend?SURFACE.line:TONE.neutral.bg}`,
-                                 backgroundColor: isToday?TONE.info.bg:isWeekend?SURFACE.subtle:"transparent",
-                                 borderLeft: isMon&&i>0 ? `2px solid ${BORDER}` : undefined }}>
-                        <span style={{ fontSize: 12, fontWeight:700, color:isToday?BRAND_COLOR.solid:isWeekend?MUTED:SUBTLE }}>
-                          {d.toLocaleDateString("en-NG",{weekday:"short"}).slice(0,3)}
-                        </span>
-                        <div className="flex flex-col items-center">
-                          <span style={{ fontSize: viewDays===7?18:14, fontWeight: 700, lineHeight:1, color:isToday?BRAND_COLOR.solid:isWeekend?INK.secondary:TEXT }}>
-                            {d.getDate()}
-                          </span>
-                          {(i===0||d.getDate()===1) && (
-                            <span style={{ fontSize: 12, color:SUBTLE, fontWeight:600 }}>
-                              {d.toLocaleDateString("en-NG",{month:"short"})}
-                            </span>
-                          )}
-                        </div>
-                        {isToday && <div className="w-1.5 h-1.5 rounded-full mt-0.5" style={{ backgroundColor: SURFACE.sidebar }}/>}
-                      </div>
-                    );
-                  })}
+      <section className="overflow-hidden bg-white" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: 16, boxShadow: CARD_SHADOW }}>
+        {phone ? (<>
+          <AgendaHead day={phoneDay} today={TODAY} onPrev={() => setDayOffset(o => Math.max(0, o - 1))} onNext={() => setDayOffset(o => o + 1)} onToday={() => setDayOffset(0)} prevDisabled={dayOffset === 0} />
+          <ul className="m-0 list-none p-0">
+            {TYPES.map(rt => (
+              <li key={rt.code} className="flex items-stretch" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
+                <div className="flex w-[132px] flex-none flex-col justify-center px-4 py-3">
+                  <span className="text-[14px] font-bold" style={{ color: INK.primary }}>{rt.name}</span>
+                  <span className="text-[12px]" style={{ color: INK.caption }}>{rt.total} rooms</span>
                 </div>
-
-                {/* Room type rows */}
-                {TYPES.map((rt,ri)=>(
-                  <div key={rt.code} className="flex" style={{ borderBottom: ri<TYPES.length-1?`1px solid ${BORDER}`:"none" }}>
-
-                    {/* Row label — sticky */}
-                    <div className="flex-shrink-0 flex items-center gap-3 px-4 sticky left-0 z-10 bg-white"
-                      style={{ width:LABEL_W, borderRight:`1px solid ${BORDER}`, minHeight:ROW_H }}>
-                      <div className="w-2 self-stretch rounded-full flex-shrink-0" style={{ backgroundColor: TYPE_COLOR[rt.code] }}/>
-                      <div>
-                        <div className="text-xs font-bold" style={{ color:TEXT }}>{rt.name}</div>
-                        <div className="text-xs mt-0.5 font-black" style={{ color:TYPE_COLOR[rt.code], fontFamily:mono }}>
-                          ₦{getPlanRate(rt.mult).toLocaleString()}
-                        </div>
-                        <div className="text-xs mt-0.5" style={{ color:SUBTLE }}>{rt.total} rooms total</div>
-                      </div>
-                    </div>
-
-                    {/* Cells */}
-                    {days.map((_,i)=>{
-                      const avail   = getAvail(rt.code, i);
-                      const k       = cKey(rt.code, i);
-                      const isSel   = selectedCells.includes(k);
-                      const isStop  = stopSell.includes(k);
-                      const hasOvr  = isCustom(rt.code, i);
-                      const rate    = cellRate(rt.code, rt.mult, i);
-                      const pct     = rt.total>0 ? avail/rt.total : 0;
-                      const isWeekend = days[i].getDay()===0||days[i].getDay()===6;
-                      const isMon     = days[i].getDay()===1;
-
-                      const bg = isStop?TONE.danger.bg:isSel?`${BRAND_COLOR.solid}0F`:isWeekend?SURFACE.subtle:"white";
-                      const barColor = avail===0?ERROR:avail<=2?ORANGE:avail<=5?WARNING:SUCCESS;
-                      const rateColor = isStop?ERROR:isSel?BRAND_COLOR.solid:TYPE_COLOR[rt.code];
-
-                      return (
-                        <div key={i} onClick={()=>toggleCell(rt.code,i)}
-                          className="border-r relative"
-                          style={{ flex:1, minWidth:DW, minHeight:ROW_H, borderColor:isWeekend?SURFACE.line:TONE.neutral.bg,
-                                   backgroundColor:bg, cursor:"pointer",
-                                   borderLeft: isMon&&i>0 ? `2px solid ${BORDER}` : undefined }}
-                          title={isStop?"Click to lift stop-sell":isSel?"Click to deselect":"Click to select"}>
-
-                          {isStop ? (
-                            /* Stop-sell cell */
-                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-                              <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor:TONE.danger.bg }}>
-                                <MinusCircle size={14} style={{ color:ERROR }}/>
-                              </div>
-                              <span style={{ fontSize: 12, fontWeight: 700, color:ERROR }}>CLOSED</span>
-                              <span style={{ fontSize: 12, color:TONE.danger.line }}>tap to lift</span>
-                            </div>
-                          ) : (
-                            /* Normal cell */
-                            <div className="absolute inset-0 flex flex-col justify-between p-2">
-                              {/* Rate */}
-                              <div className="flex items-start justify-between">
-                                <span style={{ fontSize: viewDays===7?15:12, fontWeight: 700, color:rateColor, fontFamily:mono, lineHeight:1 }}>
-                                  ₦{(rate/1000).toFixed(rate%1000===0?0:1)}k
-                                </span>
-                                {hasOvr && (
-                                  <div className="w-2 h-2 rounded-full flex-shrink-0 mt-0.5" style={{ backgroundColor:ORANGE }} title="Custom rate"/>
-                                )}
-                              </div>
-                              {/* Availability bar */}
-                              <div>
-                                <div className="h-1.5 rounded-full overflow-hidden mb-1" style={{ backgroundColor:SURFACE.line }}>
-                                  <div className="h-1.5 rounded-full transition-all" style={{ width:`${Math.round(pct*100)}%`, backgroundColor:barColor }}/>
-                                </div>
-                                <div className="flex items-center justify-between">
-                                  <span style={{ fontSize: 12, fontWeight:600, color:avail===0?ERROR:avail<=2?ORANGE:MUTED }}>
-                                    {avail}/{rt.total}
-                                  </span>
-                                  <span style={{ fontSize: 12, color:SUBTLE }}>rm</span>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Selected border */}
-                          {isSel && <div className="absolute inset-0 border-2 pointer-events-none" style={{ borderColor:BRAND_COLOR.solid, borderRadius:2 }}/>}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))}
+                <div className="min-h-[68px] flex-1">{cell(rt, phoneDay, true)}</div>
+              </li>
+            ))}
+          </ul>
+        </>) : (<>
+          <CalendarToolbar range={`${shortDate(days[0])} – ${fmtDate(days[DAYS-1])}`} onPrev={()=>setOffset(o=>Math.max(0,o-viewDays))} prevDisabled={atToday} onNext={()=>setOffset(o=>o+viewDays)} onToday={()=>setOffset(0)} atToday={atToday}>
+            <Segment label="Nights shown" options={[{ id: 7, label: "7 nights" }, { id: 14, label: "14 nights" }]} value={viewDays} onChange={v => setViewDays(v as 7|14)} />
+          </CalendarToolbar>
+          <div className="overflow-x-auto">
+            <div style={{ minWidth: LABEL_W + DW * DAYS }}>
+              <div className="flex" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
+                <div className="sticky left-0 z-10 flex flex-shrink-0 items-end bg-white px-4 pb-2 text-[12px] font-semibold uppercase tracking-[0.04em]" style={{ width: LABEL_W, color: INK.caption, borderRight: `1px solid ${SURFACE.line}` }}>Room type</div>
+                {days.map((d,i)=><div key={i} className="flex-1" style={{ minWidth: DW, backgroundColor: dayTint(d, TODAY), borderRight: `1px solid ${SURFACE.line}` }}><DayHead day={d} today={TODAY} first={i===0} /></div>)}
               </div>
-            </div>
-
-            {/* Legend row */}
-            <div className="flex items-center gap-5 px-4 py-2.5 border-t flex-wrap" style={{ borderColor:BORDER, backgroundColor:SURFACE.subtle }}>
-              <span className="text-xs font-bold" style={{ color:TEXT }}>Key:</span>
-              {([{c:SUCCESS,l:"High avail"},{c:WARNING,l:"Low (≤5)"},{c:ORANGE,l:"Critical (≤2)"},{c:ERROR,l:"Sold out"}] as {c:string;l:string}[]).map(x=>(
-                <span key={x.l} className="flex items-center gap-1.5 text-xs" style={{ color:MUTED }}>
-                  <span className="w-3 h-1.5 rounded-full inline-block" style={{ backgroundColor:x.c }}/>{x.l}
-                </span>
-              ))}
-              <span className="flex items-center gap-1.5 text-xs" style={{ color:MUTED }}>
-                <span className="w-2 h-2 rounded-full inline-block" style={{ backgroundColor:ORANGE }}/> Rate override
-              </span>
-              <span className="ml-auto text-xs" style={{ color:SUBTLE }}>Mon–week dividers shown · Rate in ₦ · tap STOP to lift</span>
-            </div>
-          </div>
-
-          {/* ── 30-day heat-map overview strip ── */}
-          <div className="bg-white rounded-xl border mt-4 mb-2 px-5 pt-4 pb-5" style={{ borderColor:BORDER }}>
-            {/* Header */}
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <span className="text-xs font-bold" style={{ color:TEXT }}>30-Day Overview</span>
-                <span className="text-xs ml-2" style={{ color:SUBTLE }}>hover to preview · click to jump</span>
-              </div>
-              <div className="flex items-center gap-4 text-xs" style={{ color:MUTED }}>
-                {([
-                  {c:CATEGORY[1], l:"Available"},
-                  {c:CATEGORY[4], l:"Medium"},
-                  {c:CATEGORY[5], l:"Low"},
-                  {c:CATEGORY[2], l:"Sold Out"},
-                  {c:INK.caption, l:"Closed"},
-                ] as {c:string;l:string}[]).map(x=>(
-                  <span key={x.l} className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-sm inline-block flex-shrink-0" style={{ backgroundColor:x.c }}/>
-                    {x.l}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Rows */}
-            <div className="space-y-2.5" onMouseLeave={()=>setHoveredOvIdx(null)}>
               {TYPES.map(rt=>(
-                <div key={rt.code} className="flex items-center gap-3">
-                  {/* Badge */}
-                  <div className="flex-shrink-0 w-10 h-7 rounded flex items-center justify-center text-white"
-                    style={{ backgroundColor:TYPE_COLOR[rt.code], fontSize: 12, fontWeight: 700 }}>
-                    {rt.code}
+                <div key={rt.code} className="flex" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
+                  <div className="sticky left-0 z-10 flex flex-shrink-0 flex-col justify-center bg-white px-4" style={{ width: LABEL_W, minHeight: ROW_H, borderRight: `1px solid ${SURFACE.line}` }}>
+                    <span className="text-[14px] font-bold" style={{ color: INK.primary }}>{rt.name}</span>
+                    <span className="text-[12px]" style={{ color: INK.secondary, ...NUM }}>₦{getPlanRate(rt.mult).toLocaleString()} on this plan</span>
+                    <span className="text-[12px]" style={{ color: INK.caption }}>{rt.total} rooms</span>
                   </div>
-                  {/* Cells */}
-                  <div className="flex gap-px flex-1">
-                    {overviewDays.map((od,oi)=>{
-                      const avail    = getAvailAbs(rt.code, oi);
-                      const k        = cKeyAbs(rt.code, od);
-                      const isStop   = stopSell.includes(k);
-                      const isInView = oi >= offset && oi < offset + viewDays;
-                      const inHover  = isInHoverWin(oi);
-                      const opacity  = isInView ? 1 : inHover ? 0.86 : 0.28;
-                      return (
-                        <div key={oi}
-                          onClick={()=>setOffset(Math.max(0, oi - Math.floor(viewDays/2)))}
-                          onMouseEnter={()=>setHoveredOvIdx(oi)}
-                          className="flex-1 rounded-sm cursor-pointer"
-                          style={{
-                            height: 14,
-                            backgroundColor: heatColor(avail, rt.total, isStop),
-                            opacity,
-                            transition: "opacity 0.12s ease",
-                          }}
-                          title={`${rt.code} · ${od.toLocaleDateString("en-NG",{day:"numeric",month:"short"})} · ${avail}/${rt.total} avail`}
-                        />
-                      );
-                    })}
-                  </div>
+                  {days.map((d,i)=><div key={i} className="flex-1" style={{ minWidth: DW, minHeight: ROW_H, borderRight: `1px solid ${SURFACE.line}` }}>{cell(rt, d, viewDays === 7)}</div>)}
                 </div>
               ))}
-
-              {/* Date ticks */}
-              <div className="flex gap-px" style={{ paddingLeft: "52px" }}>
-                {overviewDays.map((od,oi)=>{
-                  const show = od.getDate()===1 || oi===0 || oi===7 || oi===14 || oi===21;
-                  return (
-                    <div key={oi} className="flex-1 text-center" style={{ fontSize: 12, color: show?MUTED:"transparent" }}>
-                      {show ? od.toLocaleDateString("en-NG",{day:"numeric",month:"short"}) : "."}
-                    </div>
-                  );
-                })}
-              </div>
             </div>
           </div>
-        </div>
+          <Legend items={[
+            { label: "Plenty free", swatch: { backgroundColor: freeTone(9, 9).fill } },
+            { label: "4 or fewer", swatch: { backgroundColor: freeTone(4, 9).fill } },
+            { label: "2 or fewer", swatch: { backgroundColor: freeTone(2, 9).fill } },
+            { label: "Sold out", swatch: { backgroundColor: freeTone(0, 9).fill } },
+            { label: "Changed, not published", swatch: { backgroundColor: STATUS.dirty.ink, width: 8, height: 8 } },
+          ]} note="Pick nights to change them · pick a closed night to open it" />
+        </>)}
 
-        {/* ── Bulk edit sidebar (always visible) ── */}
-        <div className="w-64 flex-shrink-0 space-y-3">
-
-          {/* Selection */}
-          <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER }}>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-bold" style={{ color:TEXT }}>
-                {selectedCells.length>0?`${selectedCells.length} selected`:"Edit Panel"}
-              </h3>
-              {selectedCells.length>0 && (
-                <button aria-label="Close" onClick={()=>setSelectedCells([])} className="p-1 rounded hover:bg-gray-100" style={{ color:MUTED }}><X size={13}/></button>
-              )}
+        {/* What to do with the picked nights */}
+        {selectedCells.length > 0 && (
+          <div className="sticky bottom-0 flex flex-wrap items-end gap-3 px-5 py-4" style={{ borderTop: `1px solid ${SURFACE.line}`, backgroundColor: "rgba(45, 91, 255, 0.04)" }}>
+            <div className="mr-2">
+              <p className="m-0 text-[14px] font-bold" style={{ color: BRAND_COLOR.solid }}>{selectedCells.length} night{selectedCells.length!==1?"s":""} picked</p>
+              <button type="button" onClick={()=>setSelectedCells([])} className="text-[12px] font-medium" style={{ color: INK.secondary }}>Clear</button>
             </div>
-            {selectedCells.length===0 ? (
-              <div className="text-center py-4">
-                <CalendarDays size={22} style={{ color:SUBTLE, margin:"0 auto 8px" }}/>
-                <p className="text-xs leading-relaxed" style={{ color:MUTED }}>Tap cells in the calendar to select dates, then apply rates or adjustments here.</p>
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-1 max-h-16 overflow-y-auto">
-                {selectedCells.slice(0,10).map(k=>{ const [code,date]=k.split("|");
-                  return <span key={k} className="text-xs px-1.5 py-0.5 rounded-full font-semibold" style={{ backgroundColor:`${TYPE_COLOR[code]}15`,color:TYPE_COLOR[code] }}>{code} {date.slice(5)}</span>;
-                })}
-                {selectedCells.length>10 && <span className="text-xs" style={{ color:MUTED }}>+{selectedCells.length-10} more</span>}
-              </div>
-            )}
-          </div>
-
-          {/* Rate tools */}
-          <div className="bg-white rounded-xl border p-4 space-y-4" style={{ borderColor:BORDER }}>
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color:MUTED }}>Set Rate (₦/night)</label>
+            <Field label="New price a night (₦)" htmlFor="rc-rate">
               <div className="flex gap-2">
-                <input type="number" value={bulkRate} onChange={e=>setBulkRate(e.target.value)}
-                  onKeyDown={e=>e.key==="Enter"&&applyBulk()}
-                  placeholder="e.g. 42,000" aria-label="e.g. 42,000"
-                  className="flex-1 min-w-0 px-3 py-2 border rounded-lg text-sm outline-none"
-                  style={{ borderColor:BORDER, fontFamily:mono }} />
-                <button onClick={applyBulk} disabled={!bulkRate||!selectedCells.length}
-                  className="px-3 py-2 rounded-lg text-xs font-bold text-white flex-shrink-0"
-                  style={{ backgroundColor:BRAND_COLOR.solid, opacity:(!bulkRate||!selectedCells.length)?0.35:1 }}>
-                  Set
-                </button>
+                <input id="rc-rate" type="number" min={1} value={bulkRate} onChange={e=>setBulkRate(e.target.value)} onKeyDown={e=>e.key==="Enter"&&applyBulk()} placeholder="42000" className={`${controlClass} !w-32`} style={{ ...controlStyle(), ...NUM }} />
+                <MainButton onClick={applyBulk} disabled={!bulkRate}>Set</MainButton>
               </div>
+            </Field>
+            <div role="group" aria-label="Change by a percentage" className="flex gap-1.5">
+              {([-10,-5,5,10] as number[]).map(p => <PlainButton key={p} onClick={()=>applyPct(p)}>{p>0?`+${p}`:`−${-p}`}%</PlainButton>)}
             </div>
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color:MUTED }}>Adjust %</label>
-              <div className="grid grid-cols-2 gap-1.5">
-                {([[-10,"−10%"],[-5,"−5%"],[5,"+5%"],[10,"+10%"]] as [number,string][]).map(([pct,lbl])=>(
-                  <button key={pct} onClick={()=>applyPct(pct)} disabled={!selectedCells.length}
-                    className="py-2 rounded-lg border text-xs font-bold transition-colors"
-                    style={{ borderColor:pct<0?`${ERROR}30`:`${SUCCESS}30`, color:pct<0?ERROR:SUCCESS, backgroundColor:pct<0?`${ERROR}08`:`${SUCCESS}08`, opacity:!selectedCells.length?0.35:1 }}>
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color:MUTED }}>Min stay</label>
-              <select aria-label="Min stay" value={minStay} onChange={e=>setMinStay(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg text-sm outline-none" style={{ borderColor:BORDER }}>
+            <Field label="Minimum stay" htmlFor="rc-min">
+              <select id="rc-min" value={minStay} onChange={e=>setMinStay(e.target.value)} className={`${controlClass} !w-40`} style={controlStyle()}>
                 {["No restriction","1 night","2 nights","3 nights","5 nights","7 nights"].map(v=><option key={v}>{v}</option>)}
               </select>
-            </div>
+            </Field>
+            <PlainButton danger className="ml-auto" onClick={closeSelected}><MinusCircle size={16} />Close these nights</PlainButton>
           </div>
+        )}
+      </section>
 
-          {/* Stop-sell */}
-          <div className="bg-white rounded-xl border p-4 space-y-2" style={{ borderColor:BORDER }}>
-            <h3 className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color:MUTED }}>Stop-Sell</h3>
-            <button onClick={()=>{
-              if (!selectedCells.length) { add({type:"warning",title:"Select cells first"}); return; }
-              setStopSell(p=>[...new Set([...p,...selectedCells])]);
-              setSelectedCells([]);
-              add({type:"warning",title:`${selectedCells.length} date${selectedCells.length!==1?"s":""} closed`,body:"Tap any STOP cell to lift"});
-            }} className="w-full py-2 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5"
-              style={{ color:ERROR, borderColor:`${ERROR}30`, backgroundColor:`${ERROR}06` }}>
-              <MinusCircle size={12}/> Close Selected Dates
-            </button>
-            {stopSell.length>0 && (
-              <button onClick={()=>{ setStopSell([]); add({type:"success",title:"All stop-sells cleared"}); }}
-                className="w-full py-2 rounded-xl text-xs font-semibold border" style={{ color:MUTED, borderColor:BORDER }}>
-                Clear All ({stopSell.length} closed)
-              </button>
-            )}
-            {stopSell.length===0 && <p className="text-xs text-center pt-1" style={{ color:SUBTLE }}>No closures active.</p>}
+      {/* The next 30 nights at a glance: pick one to jump there */}
+      {!phone && (
+        <section aria-label="Next 30 nights" className="mt-4 rounded-2xl border bg-white px-5 pb-5 pt-4" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="m-0 text-[14px] font-bold" style={{ color: INK.primary, fontFamily: display }}>Next 30 nights</h2>
+            <span className="text-[12px]" style={{ color: INK.caption }}>Pick a night to show it in the calendar{stopSell.length ? " · grey nights are closed" : ""}</span>
           </div>
-
-          {/* Overrides summary */}
-          {overrides>0 && (
-            <div className="rounded-xl border p-4" style={{ borderColor:`${ORANGE}30`, backgroundColor:`${ORANGE}06` }}>
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-bold uppercase tracking-wider" style={{ color:ORANGE_INK }}>Pending</span>
-                <button onClick={()=>{ setCellRates({}); add({type:"info",title:"Overrides cleared"}); }}
-                  className="text-xs px-2 py-0.5 rounded border" style={{ color:MUTED, borderColor:BORDER, backgroundColor:"white" }}>
-                  Clear
-                </button>
+          <div className="space-y-2">
+            {TYPES.map(rt=>(
+              <div key={rt.code} className="flex items-center gap-3">
+                <span className="w-24 flex-none truncate text-[12px] font-semibold" style={{ color: INK.secondary }}>{rt.name}</span>
+                <div className="flex flex-1 gap-px">
+                  {overviewDays.map((od,oi)=>{
+                    const free = freeOn(rt.code, od), closed = stopSell.includes(cKey(rt.code, od));
+                    const shown = oi >= offset && oi < offset + viewDays;
+                    return <button key={oi} type="button" onClick={()=>setOffset(Math.max(0, oi - Math.floor(viewDays/2)))}
+                      aria-label={`${rt.name}, ${shortDate(od)}: ${closed ? "closed" : `${free} of ${rt.total} free`}`}
+                      className="h-3.5 flex-1 rounded-sm transition-opacity duration-150"
+                      style={{ backgroundColor: closed ? INK.muted : freeTone(free, rt.total).fill, opacity: shown ? 1 : 0.35 }} />;
+                  })}
+                </div>
               </div>
-              <p className="text-2xl font-black" style={{ color:ORANGE_INK, fontFamily:mono }}>{overrides}</p>
-              <p className="text-xs" style={{ color:ORANGE_INK }}>override{overrides!==1?"s":""} · publish to go live</p>
-            </div>
-          )}
-        </div>
-      </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }
 
 // B4-3 Availability Board
+/** A block of rooms held for a group. `start` and `end` count nights from today, so a block stays on its dates
+ *  whichever fortnight the board is showing. */
+type GroupBlock = { type: string; start: number; end: number; rooms: number; name: string };
+
+/** Availability Board (PRD F1 Calendar): how many rooms of each type are free, night by night, with group blocks and
+ *  closed nights. A night opens its bookings; on a phone the board shows one night at a time. */
 export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void }) {
   const TODAY = BUSINESS_DATE;
+  const phone = useIsPhone();
   const [offset,      setOffset]      = useState(0);
+  const [dayOffset,   setDayOffset]   = useState(0);
   const [viewDays,    setViewDays]    = useState<7|14>(14);
-  const [drillCell,   setDrillCell]   = useState<{ code:string; type:string; date:string; dateObj:Date; sold:number; avail:number; total:number }|null>(null);
+  const [drill,       setDrill]       = useState<{ code: string; day: number } | null>(null);
   const [stopSells,   setStopSells]   = useState<string[]>([]);
   const [showGroup,   setShowGroup]   = useState(false);
-  const [groupBlocks, setGroupBlocks] = useState([
+  const [groupBlocks, setGroupBlocks] = useState<GroupBlock[]>([
     { type:"STD", start:3, end:5,  rooms:5, name:"Dangote Group" },
     { type:"DLX", start:3, end:5,  rooms:4, name:"Dangote Group" },
     { type:"STD", start:9, end:11, rooms:3, name:"Adeyemi Wedding" },
   ]);
   const [grpForm, setGrpForm] = useState({ name:"", type:"STD", rooms:"2", checkin:"", checkout:"" });
+  const [grpError, setGrpError] = useState<string | null>(null);
 
-  const DAYS   = viewDays;
-  const LABEL_W = 180;
-  const ROW_H   = viewDays===7 ? 82 : 70;
-  const days    = Array.from({ length: DAYS }, (_, i) => { const d = new Date(TODAY); d.setDate(TODAY.getDate()+offset+i); return d; });
-  const TYPE_COLORS = [BRAND_COLOR.solid, TEAL_INK, ORANGE_INK, TONE.violet.ink, TONE.info.ink];
-  const TYPES   = [...ROOM_TYPES].sort((a, b) => a.order - b.order)
-    .map((t, i) => ({ code: t.code, name: t.name, total: ROOMS.filter(r => r.type === t.name).length, color: TYPE_COLORS[i % TYPE_COLORS.length] }));
+  const DAYS = viewDays, LABEL_W = 196, DW = viewDays===7 ? 104 : 64, ROW_H = viewDays===7 ? 76 : 64;
+  const dayAt = (n: number) => { const d = new Date(TODAY); d.setDate(TODAY.getDate() + n); return d; };
+  const TYPES = [...ROOM_TYPES].sort((a, b) => a.order - b.order)
+    .map(t => ({ code: t.code, name: t.name, total: ROOMS.filter(r => r.type === t.name).length }));
   const totalInv  = TYPES.reduce((s,t)=>s+t.total, 0);
-  const todayIdx  = days.findIndex(d=>d.toDateString()===TODAY.toDateString());
-  const canGoBack = offset > 0;
-  /* Local scale: golden yellow for Low keeps it visually distinct from orange Critical */
-  const AVAIL_LOW = TONE.warning.ink;
-  const heatC     = (occ: number) => occ>=90?ERROR:occ>=75?ORANGE:occ>=50?AVAIL_LOW:SUCCESS;
-  const cKey      = (code: string, d: Date) => `${code}|${d.toISOString().slice(0,10)}`;
+  const cKey      = (code: string, n: number) => `${code}|${dayAt(n).toISOString().slice(0,10)}`;
+  const heldOn    = (code: string, n: number) => groupBlocks.filter(g=>g.type===code&&n>=g.start&&n<g.end);
 
-  const getSold = (code: string, di: number) => {
-    const rt  = TYPES.find(t=>t.code===code)!;
-    const d   = days[di];
-    // Sold rooms are the same bookings the Reservation Grid shows, plus any group blocks held here.
-    const night = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
-    const booked = bookedOn(rt.name, night);
-    const grp  = groupBlocks.filter(g=>g.type===code&&di>=g.start&&di<g.end).reduce((s,g)=>s+g.rooms,0);
-    return Math.min(rt.total, booked + grp);
+  /** Rooms sold on night `n` (counted from today): the Reservation Grid's bookings plus any group block held here. */
+  const soldOn = (code: string, n: number) => {
+    const rt = TYPES.find(t=>t.code===code)!, d = dayAt(n);
+    const booked = bookedOn(rt.name, new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12));
+    return Math.min(rt.total, booked + heldOn(code, n).reduce((s,g)=>s+g.rooms,0));
+  };
+  const occOn = (n: number) => totalInv ? Math.round(TYPES.reduce((s,rt)=>s+soldOn(rt.code,n),0) / totalInv * 100) : 0;
+  const avgOcc7 = Math.round(Array.from({ length: 7 }, (_, i) => occOn(i)).reduce((a, b) => a + b, 0) / 7);
+  const toggleStop = (code: string, n: number) => {
+    const k = cKey(code, n), on = stopSells.includes(k), name = TYPES.find(t=>t.code===code)?.name;
+    setStopSells(p=>on?p.filter(x=>x!==k):[...p,k]);
+    add({ type: on ? "success" : "warning", title: on ? "Night opened again" : "Night closed to new bookings", body: `${name} · ${shortDate(dayAt(n))}` });
   };
 
-  const avgOcc7 = Math.round(
-    Array.from({length:Math.min(7,DAYS)},(_,i)=>TYPES.reduce((s,rt)=>s+getSold(rt.code,i),0))
-      .reduce((a,b)=>a+b,0) / (Math.min(7,DAYS)*totalInv) * 100
-  );
-
-  const toggleStopSell = (key: string) => setStopSells(p=>p.includes(key)?p.filter(k=>k!==key):[...p,key]);
-
+  const nightsFrom = (iso: string) => Math.round((new Date(`${iso}T12:00:00`).getTime() - new Date(TODAY.getFullYear(), TODAY.getMonth(), TODAY.getDate(), 12).getTime()) / 86400000);
   const saveGroupBlock = () => {
-    if (!grpForm.name || !grpForm.rooms) { add({type:"warning",title:"Fill in all fields"}); return; }
-    const rooms = Math.max(1, parseInt(grpForm.rooms)||1);
-    setGroupBlocks(p=>[...p, { type:grpForm.type, start:1, end:4, rooms, name:grpForm.name }]);
-    add({ type:"success", title:"Group block created", body:`${grpForm.name} · ${rooms} ${grpForm.type} rooms` });
-    setShowGroup(false);
+    const rooms = parseInt(grpForm.rooms), rt = TYPES.find(t=>t.code===grpForm.type);
+    if (!grpForm.name.trim()) return setGrpError("Give the group a name.");
+    if (!grpForm.checkin || !grpForm.checkout) return setGrpError("Pick the arrival and departure dates.");
+    const start = nightsFrom(grpForm.checkin), end = nightsFrom(grpForm.checkout);
+    if (start < 0) return setGrpError("The arrival date has passed.");
+    if (end <= start) return setGrpError("Departure must be after arrival.");
+    if (!rt || !(rooms >= 1) || rooms > rt.total) return setGrpError(`Hold between 1 and ${rt?.total ?? 1} ${rt?.name ?? ""} rooms.`);
+    setGroupBlocks(p=>[...p, { type: grpForm.type, start, end, rooms, name: grpForm.name.trim() }]);
+    add({ type:"success", title:"Rooms held for the group", body:`${grpForm.name.trim()} · ${rooms} ${rt.name} · ${shortDate(dayAt(start))} to ${shortDate(dayAt(end))}` });
+    setShowGroup(false); setGrpError(null);
     setGrpForm({ name:"", type:"STD", rooms:"2", checkin:"", checkout:"" });
   };
 
+  const exportCsv = () => {
+    downloadCsv(`availability-${dayAt(offset).toISOString().slice(0,10)}.csv`, [
+      ["Room type", "Night", "Rooms", "Sold", "Free", "Closed"],
+      ...TYPES.flatMap(rt => Array.from({ length: DAYS }, (_, i) => {
+        const n = offset + i, sold = soldOn(rt.code, n);
+        return [rt.name, dayAt(n).toISOString().slice(0,10), rt.total, sold, rt.total - sold, stopSells.includes(cKey(rt.code, n)) ? "Yes" : "No"];
+      })),
+    ]);
+    add({ type:"success", title:"Availability exported", body:`${DAYS} nights from ${shortDate(dayAt(offset))}` });
+  };
+
+  /** One night of one room type: free rooms, a fill bar, and any group block. */
+  const cell = (rt: (typeof TYPES)[number], n: number, big: boolean) => {
+    const sold = soldOn(rt.code, n), free = rt.total - sold, tone = freeTone(free, rt.total);
+    const closed = stopSells.includes(cKey(rt.code, n)), held = heldOn(rt.code, n), d = dayAt(n);
+    const picked = drill?.code === rt.code && drill.day === n;
+    return (
+      <button type="button" onClick={() => setDrill({ code: rt.code, day: n })}
+        aria-label={`${rt.name}, ${shortDate(d)}: ${closed ? "closed" : `${free} of ${rt.total} free`}${held.length ? `, ${held.reduce((s,g)=>s+g.rooms,0)} held for groups` : ""}`}
+        className="flex h-full w-full flex-col justify-between p-2.5 text-left transition-colors duration-150 hover:bg-[rgba(45,91,255,0.05)]"
+        style={{ backgroundColor: closed ? TONE.danger.bg : dayTint(d, TODAY),
+          // A group block is a 3 px indigo edge along the top; the selected night is a brand outline.
+          boxShadow: [picked && `inset 0 0 0 2px ${BRAND_COLOR.solid}`, held.length && `inset 0 3px 0 ${STATUS.group.ink}`].filter(Boolean).join(", ") || undefined }}>
+        {closed ? <span className="m-auto text-[12px] font-bold" style={{ color: TONE.danger.ink }}>Closed</span> : (<>
+          <span className="whitespace-nowrap"><span className={`${big ? "text-[20px]" : "text-[15px]"} font-bold`} style={{ color: free <= 4 ? tone.ink : INK.primary, ...NUM }}>{free}</span>
+            <span className="ml-1 text-[12px]" style={{ color: INK.caption }}>free</span></span>
+          <span className="block"><FreeBar free={free} total={rt.total} />
+            <span className="mt-1 block truncate text-[12px]" style={{ color: held.length ? STATUS.group.ink : INK.caption, fontWeight: held.length ? 600 : 400, ...NUM }} title={held.map(g=>`${g.name}: ${g.rooms}`).join(", ") || undefined}>
+              {held.length ? `${held.reduce((s,g)=>s+g.rooms,0)} ${big ? "for groups" : "held"}` : big ? `${sold} of ${rt.total} sold` : `${sold}/${rt.total}`}</span></span>
+        </>)}
+      </button>
+    );
+  };
+
+  const drillType = drill && TYPES.find(t => t.code === drill.code);
+  const drillDay = drill ? dayAt(drill.day) : null;
+  const drillBookings = drill && drillType && drillDay
+    ? gridBookings().filter(b => (b.type ?? ROOMS.find(r => r.id === b.room)?.type) === drillType.name && b.checkin <= drillDay && b.checkout > drillDay)
+    : [];
+  const atToday = offset === 0;
+
   return (
     <div>
-      <PageHeader title="Availability Board" sub="Inventory, sold, and available rooms by type × date"
+      <PageHeader title="Availability Board" sub="How many rooms of each type are free, night by night, with group blocks and closed nights."
         actions={<>
-          <BtnO label="Export" icon={Download} onClick={()=>add({type:"info",title:"Availability report exported",body:"CSV download started"})} />
-          <BtnP label="Add group block" icon={Plus} onClick={()=>setShowGroup(true)} />
+          <PlainButton onClick={exportCsv}><Download size={16} />Export</PlainButton>
+          <MainButton onClick={()=>setShowGroup(true)}><Plus size={16} />Hold rooms for a group</MainButton>
         </>} />
 
-      {/* KPI row */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Total Inventory" value={String(totalInv)}  sub="All room types"  icon={BedDouble}    accent={BRAND_COLOR.solid} />
-        <StatCard label="Avg Occupancy"   value={`${avgOcc7}%`}     sub="Next 7 days"    icon={TrendingUp}   accent={TEAL} />
-        <StatCard label="Group blocks"    value={String(new Set(groupBlocks.map(g=>g.name)).size)} sub="Active blocks" icon={Users} accent={ORANGE} />
-        <StatCard label="Stop-Sells"      value={String(stopSells.length)} sub={stopSells.length>0?"Cells closed":"No restrictions"} icon={stopSells.length>0?MinusCircle:CheckCircle2} accent={stopSells.length>0?ERROR:SUCCESS} />
-      </div>
+      <p className="m-0 mb-4 text-[13px]" style={{ color: INK.secondary }}>
+        <b style={{ color: INK.primary, ...NUM }}>{totalInv}</b> rooms · <b style={{ color: INK.primary, ...NUM }}>{avgOcc7}%</b> booked over the next 7 nights · <b style={{ color: INK.primary, ...NUM }}>{new Set(groupBlocks.map(g=>g.name)).size}</b> groups holding rooms · <b style={{ color: stopSells.length ? TONE.danger.ink : INK.primary, ...NUM }}>{stopSells.length}</b> nights closed
+      </p>
 
-      <div className="flex gap-4 items-start">
-
-        {/* ── Grid ── */}
-        <div className="flex-1 min-w-0 bg-white rounded-xl border overflow-hidden" style={{ borderColor:BORDER }}>
-
-          {/* Toolbar */}
-          <div className="flex items-center gap-3 px-4 py-2.5 border-b" style={{ borderColor:BORDER, backgroundColor:SURFACE.subtle }}>
-            {/* 7 / 14 toggle */}
-            <div className="flex rounded-lg border overflow-hidden flex-shrink-0" style={{ borderColor:BORDER }}>
-              {([7,14] as (7|14)[]).map(v=>(
-                <button key={v} onClick={()=>setViewDays(v)}
-                  className="px-3 py-1.5 text-xs font-semibold"
-                  style={{ backgroundColor:viewDays===v?BRAND_COLOR.solid:"white", color:viewDays===v?"white":MUTED }}>
-                  {v}d
-                </button>
-              ))}
-            </div>
-
-            {/* Date nav */}
-            <div className="flex items-center gap-2 flex-1 justify-center">
-              <button onClick={()=>setOffset(o=>Math.max(0,o-viewDays))} disabled={!canGoBack}
-                className="flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border"
-                style={{ color:canGoBack?MUTED:SUBTLE, borderColor:BORDER, opacity:canGoBack?1:0.4 }}>
-                <ChevronLeft size={13}/>Prev {viewDays}d
-              </button>
-              <span className="text-sm font-semibold px-2 whitespace-nowrap" style={{ color:TEXT }}>
-                {days[0].toLocaleDateString("en-NG",{day:"numeric",month:"short"})} – {days[DAYS-1].toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"})}
-              </span>
-              <button onClick={()=>setOffset(o=>o+viewDays)}
-                className="flex items-center gap-1 text-xs font-medium px-2.5 py-1.5 rounded-lg border"
-                style={{ color:MUTED, borderColor:BORDER }}>
-                Next {viewDays}d<ChevronRight size={13}/>
-              </button>
-            </div>
-
-            {/* Today jump */}
-            {offset!==0 && (
-              <button onClick={()=>setOffset(0)}
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg flex-shrink-0"
-                style={{ backgroundColor:`${BRAND_COLOR.solid}12`, color:BRAND_COLOR.solid }}>
-                Today
-              </button>
-            )}
-          </div>
-
-          {/* Scrollable grid */}
-          <div style={{ overflowX:"auto" }}>
-            <div style={{ width:"100%" }}>
-
-              {/* Date header */}
-              <div className="flex sticky top-0 z-10" style={{ backgroundColor:SURFACE.subtle, borderBottom:`1px solid ${BORDER}` }}>
-                <div className="flex-shrink-0 px-4 py-2 flex items-center" style={{ width:LABEL_W, borderRight:`1px solid ${BORDER}` }}>
-                  <span className="text-xs font-bold uppercase tracking-wider" style={{ color:MUTED }}>Room type</span>
+      <section className="overflow-hidden bg-white" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: 16, boxShadow: CARD_SHADOW }}>
+        {phone ? (<>
+          <AgendaHead day={dayAt(dayOffset)} today={TODAY} onPrev={() => setDayOffset(o => Math.max(0, o - 1))} onNext={() => setDayOffset(o => o + 1)} onToday={() => setDayOffset(0)} prevDisabled={dayOffset === 0} />
+          <ul className="m-0 list-none p-0">
+            {TYPES.map(rt => (
+              <li key={rt.code} className="flex items-stretch" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
+                <div className="flex w-[132px] flex-none flex-col justify-center px-4 py-3">
+                  <span className="text-[14px] font-bold" style={{ color: INK.primary }}>{rt.name}</span>
+                  <span className="text-[12px]" style={{ color: INK.caption }}>{rt.total} rooms</span>
                 </div>
-                {days.map((d,i)=>{
-                  const isToday   = i===todayIdx;
-                  const isWeekend = d.getDay()===0||d.getDay()===6;
-                  return (
-                    <div key={i} className="flex flex-col items-center justify-center py-2 gap-0.5"
-                      style={{ flex:1, minWidth:62, borderRight:`1px solid ${isWeekend?SURFACE.line:TONE.neutral.bg}`,
-                               backgroundColor:isToday?TONE.info.bg:isWeekend?SURFACE.subtle:"transparent" }}>
-                      <span style={{ fontSize: 12, fontWeight:700, color:isToday?BRAND_COLOR.solid:isWeekend?MUTED:SUBTLE }}>
-                        {d.toLocaleDateString("en-NG",{weekday:"short"}).slice(0,3)}
-                      </span>
-                      <span style={{ fontSize:viewDays===7?17:14, fontWeight: 700, lineHeight:1, color:isToday?BRAND_COLOR.solid:isWeekend?INK.secondary:TEXT }}>
-                        {d.getDate()}
-                      </span>
-                      {(i===0||d.getDate()===1) && (
-                        <span style={{ fontSize: 12, color:SUBTLE, fontWeight:600 }}>
-                          {d.toLocaleDateString("en-NG",{month:"short"})}
-                        </span>
-                      )}
-                      {isToday && <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: SURFACE.sidebar }}/>}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Room type rows */}
-              {TYPES.map((rt,ri)=>(
-                <div key={rt.code} className="flex" style={{ borderBottom:`${ri<TYPES.length-1?"1":"2"}px solid ${BORDER}` }}>
-
-                  {/* Row label */}
-                  <div className="flex-shrink-0 flex items-center gap-2.5 px-4 sticky left-0 z-10 bg-white"
-                    style={{ width:LABEL_W, borderRight:`1px solid ${BORDER}`, minHeight:ROW_H }}>
-                    <div className="w-2 self-stretch rounded-full flex-shrink-0" style={{ backgroundColor:rt.color }}/>
-                    <div className="w-9 h-7 rounded flex items-center justify-center text-white flex-shrink-0"
-                      style={{ backgroundColor:rt.color, fontSize: 12, fontWeight: 700 }}>{rt.code}</div>
-                    <div>
-                      <div className="text-xs font-bold" style={{ color:TEXT }}>{rt.name}</div>
-                      <div className="text-xs mt-0.5" style={{ color:MUTED }}>{rt.total} rooms</div>
-                    </div>
-                  </div>
-
-                  {/* Cells */}
-                  {days.map((d,i)=>{
-                    const sold      = getSold(rt.code, i);
-                    const avail     = rt.total - sold;
-                    const pct       = rt.total>0 ? avail/rt.total : 0;
-                    const k         = cKey(rt.code, d);
-                    const isStop    = stopSells.includes(k);
-                    const isWeekend = d.getDay()===0||d.getDay()===6;
-                    const isToday   = i===todayIdx;
-                    const grpBlock  = groupBlocks.find(g=>g.type===rt.code&&i>=g.start&&i<g.end);
-                    const barColor  = avail===0?ERROR:avail<=2?ORANGE:avail<=4?AVAIL_LOW:SUCCESS;
-                    const isSel     = drillCell?.code===rt.code&&drillCell?.dateObj?.toDateString()===d.toDateString();
-
-                    return (
-                      <div key={i}
-                        onClick={()=>{
-                          if (isStop) { toggleStopSell(k); add({type:"success",title:"Stop-sell lifted",body:`${rt.name} · ${d.toLocaleDateString("en-NG",{day:"numeric",month:"short"})}`}); return; }
-                          setDrillCell({ code:rt.code, type:rt.name, date:d.toLocaleDateString("en-NG",{weekday:"short",day:"numeric",month:"short"}), dateObj:d, sold, avail, total:rt.total });
-                        }}
-                        className="border-r relative cursor-pointer transition-colors hover:brightness-95"
-                        style={{
-                          flex:1, minWidth:62, minHeight:ROW_H,
-                          borderColor:isWeekend?SURFACE.line:TONE.neutral.bg,
-                          backgroundColor:isStop?TONE.danger.bg:isSel?`${BRAND_COLOR.solid}0D`:isToday?"rgba(18,58,115,0.025)":"white",
-                          outline:isSel?`2px solid ${BRAND_COLOR.solid}`:"none", outlineOffset:-2,
-                        }}>
-
-                        {isStop ? (
-                          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-                            <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor:TONE.danger.bg }}>
-                              <MinusCircle size={14} style={{ color:ERROR }}/>
-                            </div>
-                            <span style={{ fontSize: 12, fontWeight: 700, color:ERROR }}>STOP SELL</span>
-                            <span style={{ fontSize: 12, color:TONE.danger.line }}>tap to lift</span>
-                          </div>
-                        ) : viewDays===7 ? (
-                          /* 7-day expanded cell */
-                          <div className="absolute inset-0 flex flex-col justify-between p-2.5">
-                            {/* Avail + Sold side by side */}
-                            <div className="flex items-end justify-between">
-                              <div className="flex flex-col items-start">
-                                <span style={{ fontSize:26, fontWeight: 700, lineHeight:1, color:avail===0?ERROR:avail<=2?ORANGE:avail<=4?AVAIL_LOW:TEXT, fontFamily:mono }}>{avail}</span>
-                                <span style={{ fontSize: 12, color:MUTED, marginTop:1 }}>available</span>
-                              </div>
-                              <div className="flex flex-col items-end">
-                                <span style={{ fontSize:16, fontWeight: 700, lineHeight:1, color:sold===rt.total?ERROR:MUTED, fontFamily:mono }}>{sold}</span>
-                                <span style={{ fontSize: 12, color:SUBTLE, marginTop:1 }}>sold</span>
-                              </div>
-                            </div>
-                            {/* Bar + stats */}
-                            <div>
-                              {grpBlock && (
-                                <div className="mb-1.5 px-1.5 py-0.5 rounded text-white inline-block max-w-full truncate"
-                                  style={{ backgroundColor:TEAL, fontSize: 12, fontWeight: 700 }}>
-                                  {grpBlock.name} · {grpBlock.rooms}rm
-                                </div>
-                              )}
-                              <div className="h-2 rounded-full overflow-hidden mb-1" style={{ backgroundColor:SURFACE.line }}>
-                                <div className="h-2 rounded-full transition-all" style={{ width:`${Math.round(pct*100)}%`, backgroundColor:barColor }}/>
-                              </div>
-                              <div className="flex justify-between items-center">
-                                <span style={{ fontSize: 12, color:MUTED }}>{rt.total} total</span>
-                                <span style={{ fontSize: 12, fontWeight: 700, color:barColor, fontFamily:mono }}>{Math.round(pct*100)}%</span>
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          /* 14-day compact cell */
-                          <div className="absolute inset-0 flex flex-col justify-between p-2">
-                            <div className="flex items-start justify-between">
-                              <div className="flex items-baseline gap-0.5">
-                                <span style={{ fontSize:16, fontWeight: 700, lineHeight:1, color:avail===0?ERROR:avail<=2?ORANGE:avail<=4?AVAIL_LOW:TEXT, fontFamily:mono }}>{avail}</span>
-                                <span style={{ fontSize: 12, color:MUTED }}>free</span>
-                              </div>
-                              {grpBlock && (
-                                <div className="px-1 py-0.5 rounded text-white flex-shrink-0" style={{ backgroundColor: TEAL_INK, fontSize: 12, fontWeight: 700 }}>
-                                  GRP·{grpBlock.rooms}
-                                </div>
-                              )}
-                            </div>
-                            <div>
-                              <div className="h-1.5 rounded-full overflow-hidden mb-1" style={{ backgroundColor:SURFACE.line }}>
-                                <div className="h-1.5 rounded-full transition-all" style={{ width:`${Math.round(pct*100)}%`, backgroundColor:barColor }}/>
-                              </div>
-                              <div className="flex">
-                                <span style={{ fontSize: 12, color:MUTED }}>{sold}/{rt.total}</span>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-
-              {/* Property occupancy footer */}
-              <div className="flex sticky bottom-0 z-10" style={{ backgroundColor:SURFACE.subtle, borderTop:`2px solid ${BORDER}` }}>
-                <div className="flex-shrink-0 px-4 py-2 flex items-center" style={{ width:LABEL_W, borderRight:`1px solid ${BORDER}` }}>
-                  <span className="text-xs font-bold uppercase tracking-wider" style={{ color:MUTED }}>Property Occ %</span>
-                </div>
-                {days.map((d,i)=>{
-                  const totalSold = TYPES.reduce((s,rt)=>s+getSold(rt.code,i),0);
-                  const occ = Math.round((totalSold/totalInv)*100);
-                  const c   = heatC(occ);
-                  return (
-                    <div key={i} className="flex flex-col items-center justify-center py-2.5 gap-1"
-                      style={{ flex:1, minWidth:62, borderRight:`1px solid ${BORDER}`, backgroundColor:i===todayIdx?TONE.info.bg:"transparent" }}>
-                      <span style={{ fontSize:viewDays===7?15:13, fontWeight: 700, color:c, fontFamily:mono }}>{occ}%</span>
-                      <div className="rounded-full overflow-hidden" style={{ width:"72%", height:5, backgroundColor:SURFACE.line }}>
-                        <div className="h-full rounded-full" style={{ width:`${occ}%`, backgroundColor:c }}/>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Legend bar */}
-          <div className="flex items-center gap-5 px-4 py-2 border-t flex-wrap" style={{ borderColor:BORDER, backgroundColor:SURFACE.subtle }}>
-            <span className="text-xs font-bold" style={{ color:TEXT }}>Key:</span>
-            {([{c:SUCCESS,l:"Good"},{c:AVAIL_LOW,l:"Low (≤4)"},{c:ORANGE,l:"Critical (≤2)"},{c:ERROR,l:"Sold out"}] as {c:string;l:string}[]).map(x=>(
-              <span key={x.l} className="flex items-center gap-1.5 text-xs" style={{ color:MUTED }}>
-                <span className="w-3 h-1.5 rounded-full inline-block" style={{ backgroundColor:x.c }}/>{x.l}
-              </span>
+                <div className="min-h-[68px] flex-1">{cell(rt, dayOffset, true)}</div>
+              </li>
             ))}
-            <span className="flex items-center gap-1.5 text-xs" style={{ color:MUTED }}>
-              <span className="px-1 rounded text-white inline-block" style={{ backgroundColor: TEAL_INK, fontSize: 12, fontWeight: 700 }}>GRP·N</span> Group block
-            </span>
-            <span className="ml-auto text-xs" style={{ color:SUBTLE }}>Click any cell to inspect · click stop-sell cell to lift</span>
+            <li className="flex items-center justify-between px-4 py-3 text-[13px]" style={{ color: INK.secondary }}>Whole hotel<b style={{ color: INK.primary, ...NUM }}>{occOn(dayOffset)}% booked</b></li>
+          </ul>
+        </>) : (<>
+          <CalendarToolbar range={`${shortDate(dayAt(offset))} – ${fmtDate(dayAt(offset + DAYS - 1))}`} onPrev={()=>setOffset(o=>Math.max(0,o-viewDays))} prevDisabled={atToday} onNext={()=>setOffset(o=>o+viewDays)} onToday={()=>setOffset(0)} atToday={atToday}>
+            <Segment label="Nights shown" options={[{ id: 7, label: "7 nights" }, { id: 14, label: "14 nights" }]} value={viewDays} onChange={v => setViewDays(v as 7|14)} />
+          </CalendarToolbar>
+          <div className="overflow-x-auto">
+            <div style={{ minWidth: LABEL_W + DW * DAYS }}>
+              <div className="flex" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
+                <div className="sticky left-0 z-10 flex flex-shrink-0 items-end bg-white px-4 pb-2 text-[12px] font-semibold uppercase tracking-[0.04em]" style={{ width: LABEL_W, color: INK.caption, borderRight: `1px solid ${SURFACE.line}` }}>Room type</div>
+                {Array.from({ length: DAYS }, (_, i) => <div key={i} className="flex-1" style={{ minWidth: DW, backgroundColor: dayTint(dayAt(offset + i), TODAY), borderRight: `1px solid ${SURFACE.line}` }}><DayHead day={dayAt(offset + i)} today={TODAY} first={i===0} /></div>)}
+              </div>
+              {TYPES.map(rt=>(
+                <div key={rt.code} className="flex" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
+                  <div className="sticky left-0 z-10 flex flex-shrink-0 flex-col justify-center bg-white px-4" style={{ width: LABEL_W, minHeight: ROW_H, borderRight: `1px solid ${SURFACE.line}` }}>
+                    <span className="text-[14px] font-bold" style={{ color: INK.primary }}>{rt.name}</span>
+                    <span className="text-[12px]" style={{ color: INK.caption }}>{rt.total} rooms</span>
+                  </div>
+                  {Array.from({ length: DAYS }, (_, i) => <div key={i} className="flex-1" style={{ minWidth: DW, minHeight: ROW_H, borderRight: `1px solid ${SURFACE.line}` }}>{cell(rt, offset + i, viewDays === 7)}</div>)}
+                </div>
+              ))}
+              {/* The whole hotel, night by night */}
+              <div className="flex" style={{ backgroundColor: SURFACE.subtle }}>
+                <div className="sticky left-0 z-10 flex flex-shrink-0 items-center px-4 py-2.5 text-[12px] font-semibold" style={{ width: LABEL_W, color: INK.secondary, backgroundColor: SURFACE.subtle, borderRight: `1px solid ${SURFACE.line}` }}>Whole hotel booked</div>
+                {Array.from({ length: DAYS }, (_, i) => { const occ = occOn(offset + i);
+                  return <div key={i} className="flex flex-1 items-center justify-center text-[13px] font-bold" style={{ minWidth: DW, color: occ >= 90 ? TONE.danger.ink : occ >= 75 ? STATUS.dirty.ink : INK.primary, borderRight: `1px solid ${SURFACE.line}`, ...NUM }}>{occ}%</div>; })}
+              </div>
+            </div>
           </div>
-        </div>
+          <Legend items={[
+            { label: "Plenty free", swatch: { backgroundColor: freeTone(9, 9).fill } },
+            { label: "4 or fewer", swatch: { backgroundColor: freeTone(4, 9).fill } },
+            { label: "2 or fewer", swatch: { backgroundColor: freeTone(2, 9).fill } },
+            { label: "Sold out", swatch: { backgroundColor: freeTone(0, 9).fill } },
+            { label: "Held for a group (top edge)", swatch: { backgroundColor: STATUS.group.ink, height: 3 } },
+          ]} note={viewDays === 14 ? "Small figures: rooms sold of the total · pick a night to see its bookings" : "Pick a night to see its bookings or close it"} />
+        </>)}
+      </section>
 
-        {/* ── Right sidebar ── */}
-        <div className="w-72 flex-shrink-0">
-
-          {drillCell ? (
-            /* Drill-down panel */
-            <div className="bg-white rounded-xl border p-5" style={{ borderColor:BORDER }}>
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor:TYPES.find(t=>t.name===drillCell.type)?.color??BRAND_COLOR.solid }}/>
-                    <h3 className="text-sm font-bold" style={{ color:TEXT }}>{drillCell.type}</h3>
-                  </div>
-                  <div className="text-xs mt-0.5 ml-4" style={{ color:MUTED }}>{drillCell.date}</div>
-                </div>
-                <button aria-label="Close" onClick={()=>setDrillCell(null)} className="p-1 rounded hover:bg-gray-100" style={{ color:MUTED }}><X size={14}/></button>
-              </div>
-
-              {/* Stat tiles */}
-              <div className="grid grid-cols-3 gap-2 mb-4">
-                {([
-                  ["Inventory", String(drillCell.total), TEXT],
-                  ["Sold",      String(drillCell.sold),  drillCell.sold===drillCell.total?ERROR:MUTED],
-                  ["Available", String(drillCell.avail), drillCell.avail===0?ERROR:drillCell.avail<=2?ORANGE:SUCCESS],
-                ] as [string,string,string][]).map(([l,v,c])=>(
-                  <div key={l} className="text-center p-3 rounded-xl" style={{ backgroundColor:SURFACE.subtle }}>
-                    <div className="text-xl font-black" style={{ color:c, fontFamily:mono }}>{v}</div>
-                    <div className="text-xs mt-0.5" style={{ color:MUTED }}>{l}</div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Occupancy bar */}
-              <div className="mb-4">
-                <div className="flex justify-between items-center mb-1.5">
-                  <span className="text-xs font-semibold" style={{ color:MUTED }}>Occupancy</span>
-                  <span className="text-xs font-black" style={{ color:heatC(Math.round(drillCell.sold/drillCell.total*100)), fontFamily:mono }}>
-                    {Math.round(drillCell.sold/drillCell.total*100)}%
-                  </span>
-                </div>
-                <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor:SURFACE.line }}>
-                  <div className="h-2 rounded-full" style={{ width:`${Math.round(drillCell.sold/drillCell.total*100)}%`, backgroundColor:heatC(Math.round(drillCell.sold/drillCell.total*100)) }}/>
-                </div>
-              </div>
-
-              {/* Reservations */}
-              <div className="mb-4">
-                <div className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color:MUTED }}>
-                  Reservations ({drillCell.sold})
-                </div>
-                <div className="space-y-2">
-                  {reservations().filter(r=>{
-                    if(r.type!==drillCell.type) return false;
-                    // parse "24 Jun" strings against the drill cell year
-                    const yr = drillCell.dateObj.getFullYear();
-                    const parseD = (s:string) => new Date(`${s} ${yr}`);
-                    const ci = parseD(r.checkin); const co = parseD(r.checkout);
-                    return drillCell.dateObj >= ci && drillCell.dateObj < co;
-                  }).concat(
-                    reservations().filter(r=>r.type===drillCell.type)
-                  ).filter((r,i,a)=>a.findIndex(x=>x.id===r.id)===i)
-                   .slice(0, Math.min(Math.max(drillCell.sold,1), 4)).map(r=>(
-                    <div key={r.id} className="flex items-center justify-between p-2.5 rounded-lg" style={{ backgroundColor:SURFACE.subtle }}>
-                      <div className="min-w-0 mr-2">
-                        <div className="text-xs font-semibold truncate" style={{ color:TEXT }}>{r.guest}</div>
-                        <div className="text-xs" style={{ color:MUTED, fontFamily:mono }}>{r.id} · {r.checkin}–{r.checkout}</div>
-                      </div>
-                      <button onClick={()=>nav?nav("reservation-detail",r.guest,r.id):add({type:"info",title:r.id})}
-                        className="text-xs px-2 py-1 rounded-lg border flex-shrink-0" style={{ color:TEAL_INK, borderColor:`${TEAL}30` }}>View</button>
-                    </div>
-                  ))}
-                  {drillCell.sold===0 && <div className="text-xs text-center py-3" style={{ color:MUTED }}>No reservations for this cell</div>}
-                  {drillCell.sold>4 && <div className="text-xs text-center mt-1" style={{ color:MUTED }}>+{drillCell.sold-4} more reservations</div>}
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="flex gap-2">
-                {(() => {
-                  const k = cKey(drillCell.code, drillCell.dateObj);
-                  const isStop = stopSells.includes(k);
-                  return (
-                    <button onClick={()=>{
-                        toggleStopSell(k);
-                        add({ type:isStop?"success":"warning", title:isStop?"Stop-sell lifted":"Stop-sell applied", body:`${drillCell.type} · ${drillCell.date}` });
-                        setDrillCell(null);
-                      }}
-                      className="flex-1 py-2 rounded-xl text-xs font-bold border"
-                      style={{ color:isStop?SUCCESS:ERROR, borderColor:isStop?`${SUCCESS}30`:`${ERROR}30` }}>
-                      {isStop?"Lift Stop-Sell":"Stop-Sell"}
+      {drill && drillType && drillDay && (() => {
+        const sold = soldOn(drill.code, drill.day), free = drillType.total - sold, held = heldOn(drill.code, drill.day);
+        const closed = stopSells.includes(cKey(drill.code, drill.day));
+        return (
+          <Drawer eyebrow={drillDay.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} title={drillType.name} onClose={() => setDrill(null)}
+            footer={<>
+              <MainButton onClick={() => nav?.("new-reservation", "New Reservation")} disabled={closed || free <= 0}>New booking</MainButton>
+              <PlainButton danger={!closed} onClick={() => toggleStop(drill.code, drill.day)}>{closed ? "Open this night" : "Close this night"}</PlainButton>
+            </>}>
+            {closed && <p className="m-0 mb-3 rounded-xl px-3 py-2 text-[13px]" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>Closed: no new bookings for this room type tonight.</p>}
+            <Facts rows={[
+              ["Rooms", <span style={NUM}>{drillType.total}</span>],
+              ["Sold", <span style={NUM}>{sold}</span>],
+              ["Free", <b style={{ color: freeTone(free, drillType.total).ink, ...NUM }}>{free}</b>],
+              ...held.map(g => [`Held for ${g.name}`, <span style={NUM}>{g.rooms}</span>] as [string, React.ReactNode]),
+            ]} />
+            <h3 className="mb-2 mt-5 text-[13px] font-bold" style={{ color: INK.primary }}>Bookings this night ({drillBookings.length})</h3>
+            {sold - held.reduce((s,g)=>s+g.rooms,0) > drillBookings.length && <p className="m-0 mb-2 text-[12px]" style={{ color: INK.caption }}>
+              {sold - held.reduce((s,g)=>s+g.rooms,0) - drillBookings.length} more booked without a room yet (see Room Assignment).</p>}
+            {drillBookings.length === 0 ? <p className="m-0 text-[13px]" style={{ color: INK.caption }}>No bookings for this room type on this night.</p> : (
+              <ul className="m-0 list-none space-y-2 p-0">
+                {drillBookings.map(b => (
+                  <li key={b.id}>
+                    <button type="button" onClick={() => nav?.("reservation-detail", b.guest, b.id)} className="flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left hover:bg-slate-50" style={{ borderColor: SURFACE.line }}>
+                      <span className="min-w-0"><span className="block truncate text-[13px] font-semibold" style={{ color: INK.primary }}>{b.guest}</span>
+                        <span className="text-[12px]" style={{ color: INK.caption, ...NUM }}>{b.id} · Room {b.room} · {shortDate(b.checkin)} – {shortDate(b.checkout)}</span></span>
+                      <ChevronRight size={16} style={{ color: INK.caption }} />
                     </button>
-                  );
-                })()}
-                <button onClick={()=>nav?nav("new-reservation","New Reservation"):add({type:"info",title:"New reservation"})}
-                  className="flex-1 py-2 rounded-xl text-xs font-bold text-white" style={MAIN_FILL}>
-                  New Booking
-                </button>
-              </div>
-            </div>
-          ) : (
-            /* Default summary panel */
-            <div className="space-y-3">
-              <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER }}>
-                <h3 className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color:MUTED }}>Property snapshot</h3>
-                <div className="space-y-3.5">
-                  {TYPES.map(rt=>{
-                    const avgSold = Array.from({length:Math.min(7,DAYS)},(_,i)=>getSold(rt.code,i)).reduce((a,b)=>a+b,0)/Math.min(7,DAYS);
-                    const occ = Math.round(avgSold/rt.total*100);
-                    return (
-                      <div key={rt.code}>
-                        <div className="flex justify-between items-center mb-1">
-                          <div className="flex items-center gap-2">
-                            <div className="w-9 h-5 rounded flex items-center justify-center text-white" style={{ backgroundColor:rt.color, fontSize: 12, fontWeight: 700 }}>{rt.code}</div>
-                            <span className="text-xs font-semibold" style={{ color:TEXT }}>{rt.name}</span>
-                          </div>
-                          <span className="text-xs font-black" style={{ color:heatC(occ), fontFamily:mono }}>{occ}%</span>
-                        </div>
-                        <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor:SURFACE.line }}>
-                          <div className="h-2 rounded-full" style={{ width:`${occ}%`, backgroundColor:rt.color, opacity:0.75 }}/>
-                        </div>
-                        <div className="mt-0.5" style={{ fontSize: 12, color:SUBTLE }}>avg ~{Math.round(avgSold)} sold / {rt.total} total</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Drawer>
+        );
+      })()}
 
-              <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER }}>
-                <h3 className="text-xs font-bold uppercase tracking-wide mb-3" style={{ color:MUTED }}>Legend</h3>
-                <div className="space-y-2">
-                  {([
-                    {c:SUCCESS, l:"Good availability", s:"Avail > 4 rooms"},
-                    {c:AVAIL_LOW, l:"Low",              s:"≤4 rooms left"},
-                    {c:ORANGE,    l:"Critical",         s:"≤2 rooms left"},
-                    {c:ERROR,   l:"Sold out",          s:"0 rooms available"},
-                  ] as {c:string;l:string;s:string}[]).map(x=>(
-                    <div key={x.l} className="flex items-center gap-2.5">
-                      <div className="w-3 h-3 rounded-sm flex-shrink-0" style={{ backgroundColor:x.c }}/>
-                      <div>
-                        <div className="text-xs font-semibold" style={{ color:TEXT }}>{x.l}</div>
-                        <div style={{ fontSize: 12, color:SUBTLE }}>{x.s}</div>
-                      </div>
-                    </div>
-                  ))}
-                  <div className="flex items-center gap-2.5 pt-2 border-t" style={{ borderColor:BORDER }}>
-                    <div className="px-1.5 py-0.5 rounded text-white flex-shrink-0" style={{ backgroundColor: TEAL_INK, fontSize: 12, fontWeight: 700 }}>GRP·N</div>
-                    <div>
-                      <div className="text-xs font-semibold" style={{ color:TEXT }}>Group block</div>
-                      <div style={{ fontSize: 12, color:SUBTLE }}>N rooms held for a group</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-xl p-3 text-xs" style={{ backgroundColor:`${BRAND_COLOR.solid}08`, color:MUTED }}>
-                Click any cell to inspect reservations, toggle stop-sells, or start a new booking.
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── Add Group Block modal ── */}
       {showGroup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor:"rgba(15,23,42,0.55)", backdropFilter:"blur(4px)" }}>
-          <div className="w-full max-w-lg mx-4 rounded-2xl overflow-hidden shadow-2xl bg-white" style={{ border:`1.5px solid ${BORDER}` }}>
-            {/* Header band */}
-            <div className="flex items-center justify-between px-6 py-4" style={{ backgroundColor: SURFACE.sidebar }}>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-white" style={{ opacity:0.6 }}>Availability Board</p>
-                <p className="text-base font-bold text-white mt-0.5">Add group block</p>
-              </div>
-              <button aria-label="Close" onClick={()=>setShowGroup(false)} className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor:"rgba(255,255,255,0.18)" }}>
-                <X size={16} color="white" />
-              </button>
+        <Drawer eyebrow="Availability Board" title="Hold rooms for a group" onClose={() => { setShowGroup(false); setGrpError(null); }}
+          footer={<><MainButton onClick={saveGroupBlock}><Plus size={16} />Hold the rooms</MainButton><PlainButton onClick={() => { setShowGroup(false); setGrpError(null); }}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <Field label="Group or company" htmlFor="ab-name"><input id="ab-name" value={grpForm.name} onChange={e=>setGrpForm(f=>({...f,name:e.target.value}))} placeholder="Dangote Conference" className={controlClass} style={controlStyle()} /></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Room type" htmlFor="ab-type"><select id="ab-type" value={grpForm.type} onChange={e=>setGrpForm(f=>({...f,type:e.target.value}))} className={controlClass} style={controlStyle()}>
+                {TYPES.map(t => <option key={t.code} value={t.code}>{t.name}</option>)}</select></Field>
+              <Field label="Rooms" htmlFor="ab-rooms"><input id="ab-rooms" type="number" min={1} value={grpForm.rooms} onChange={e=>setGrpForm(f=>({...f,rooms:e.target.value}))} className={controlClass} style={controlStyle()} /></Field>
+              <Field label="Arrival" htmlFor="ab-in"><DateInput id="ab-in" type="date" value={grpForm.checkin} onChange={e=>setGrpForm(f=>({...f,checkin:e.target.value}))} className={controlClass} style={controlStyle()} /></Field>
+              <Field label="Departure" htmlFor="ab-out"><DateInput id="ab-out" type="date" value={grpForm.checkout} onChange={e=>setGrpForm(f=>({...f,checkout:e.target.value}))} className={controlClass} style={controlStyle()} /></Field>
             </div>
-            <div className="px-6 py-5 space-y-4">
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Group / Company Name</label>
-                <input value={grpForm.name} onChange={e=>setGrpForm(f=>({...f,name:e.target.value}))}
-                  placeholder="e.g. Dangote Conference" aria-label="e.g. Dangote Conference"
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                  style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }}/>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Room type</label>
-                  <select aria-label="Room type" value={grpForm.type} onChange={e=>setGrpForm(f=>({...f,type:e.target.value}))}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                    style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }}>
-                    <option value="STD">Standard</option>
-                    <option value="DLX">Deluxe</option>
-                    <option value="STE">Suite</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Number of rooms</label>
-                  <input aria-label="Number of rooms" value={grpForm.rooms} onChange={e=>setGrpForm(f=>({...f,rooms:e.target.value}))}
-                    type="number" min="1" max="20"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                    style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }}/>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Check-in date</label>
-                  <DateInput aria-label="Check-in date" value={grpForm.checkin} onChange={e=>setGrpForm(f=>({...f,checkin:e.target.value}))}
-                    type="date" className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                    style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }}/>
-                </div>
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Check-out date</label>
-                  <DateInput aria-label="Check-out date" value={grpForm.checkout} onChange={e=>setGrpForm(f=>({...f,checkout:e.target.value}))}
-                    type="date" className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                    style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }}/>
-                </div>
-              </div>
-            </div>
-            <div className="px-6 pb-6 flex gap-3">
-              <button onClick={saveGroupBlock}
-                className="flex-1 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2"
-                style={MAIN_FILL}><Plus size={15}/>Create block</button>
-              <button onClick={()=>setShowGroup(false)}
-                className="px-5 py-3 rounded-xl text-sm font-bold"
-                style={{ border:`1.5px solid ${BORDER}`, color:MUTED }}>Cancel</button>
-            </div>
+            {grpError && <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: TONE.danger.ink }}>{grpError}</p>}
           </div>
-        </div>
+        </Drawer>
       )}
     </div>
   );
