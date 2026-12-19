@@ -31,7 +31,10 @@ import {
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel } from "./constants";
-import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
+import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "./tokens";
+import { DataTable, Drawer, Facts, FilterBar, MainButton, PlainButton } from "./suite/layouts";
+import { NUM, StatusPill } from "./suite/glass";
+import { Dialog, Field, controlClass, controlStyle } from "./ui";
 
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
@@ -1505,10 +1508,6 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
 }
 
 export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const PASS_BG     = SURFACE.subtle;
-  const PASS_BORDER = SURFACE.line;
-  const PASS_MUTED  = INK.secondary;
-  const PASS_DASH   = TONE.neutral.line;
   const ROOM_TYPES  = roomTypeNames();
   const SOURCES     = ["Walk-in", "Phone", "Online", "Referral"];
 
@@ -1534,6 +1533,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const [showAdd,       setShowAdd]       = useState(false);
   const [editingId,     setEditingId]     = useState<string | null>(null);
   const [showPromoteId, setShowPromoteId] = useState<string | null>(null);
+  const [openId,        setOpenId]        = useState<string | null>(null);
   const [roomAvailType, setRoomAvailType] = useState<string | null>("Suite");
   const [form, setForm] = useState({ guest:"", phone:"", email:"", type:"Suite", dates:"", source:"Walk-in", notes:"" });
   const upd = (k: string, v: string) => setForm(p => ({ ...p, [k]: v }));
@@ -1557,6 +1557,9 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
     setShowPromoteId(null);
     if (e.availMatch) setRoomAvailType(null);
   };
+
+  const closeForm = () => { setShowAdd(false); setEditingId(null); setForm({ guest:"", phone:"", email:"", type:"Suite", dates:"", source:"Walk-in", notes:"" }); };
+  const startEdit = (e: WLEntry) => { setForm({ guest:e.guest, phone:e.phone, email:e.email, type:e.type, dates:e.dates, source:e.source, notes:e.notes }); setEditingId(e.id); setOpenId(null); setShowAdd(true); };
 
   const doContact = (e: WLEntry) => {
     setEntries(prev => prev.map(x => x.id === e.id ? { ...x, contacted:true, contactedAt:"Just now" } : x));
@@ -1602,333 +1605,82 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
     setForm({ guest:"", phone:"", email:"", type:"Suite", dates:"", source:"Walk-in", notes:"" });
   };
 
-  const sourceBadge = (s: string) => ({
-    "Walk-in":  { bg:TONE.info.bg, color:BRAND_COLOR.solid  },
-    "Phone":    { bg:TONE.success.bg, color:SUCCESS   },
-    "Online":   { bg:TONE.warning.bg, color:ORANGE_INK    },
-    "Referral": { bg:TONE.violet.bg, color:TONE.violet.ink },
-  }[s] ?? { bg:TONE.neutral.bg, color:MUTED });
-
-  const priorityColor = (p: number) => p === 1 ? ERROR : p === 2 ? ORANGE : p === 3 ? WARNING : MUTED;
-
-  const PassDivider = () => (
-    <div className="flex items-center" style={{ marginLeft:-1, marginRight:-1 }}>
-      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor:TONE.info.bg, border:`1.5px solid ${PASS_BORDER}`, marginLeft:-8 }} />
-      <div className="flex-1 border-t-2 border-dashed" style={{ borderColor:PASS_DASH }} />
-      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor:TONE.info.bg, border:`1.5px solid ${PASS_BORDER}`, marginRight:-8 }} />
-    </div>
-  );
+  const typeCount = (t: string) => entries.filter(e => !dismissed.includes(e.id) && (t === "All" || e.type === t)).length;
+  const open = sorted.find(e => e.id === openId);
+  const promoting = sorted.find(e => e.id === showPromoteId);
 
   return (
     <div>
+      <PageHeader title="Waitlist" sub="Guests waiting for a room type that is full. Offer them the room as soon as one frees up."
+        actions={<MainButton onClick={() => { closeForm(); setShowAdd(true); }}><Plus size={15} />Add to waitlist</MainButton>} />
 
-      {/* ── Add Guest Modal ─────────────────────────────────────────────── */}
-      {showAdd && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor:"rgba(15,23,42,0.55)", backdropFilter:"blur(4px)" }}>
-          <div className="w-full max-w-lg mx-4 rounded-2xl overflow-hidden shadow-2xl" style={{ backgroundColor:PASS_BG, border:`1.5px solid ${PASS_BORDER}` }}>
-            <div className="flex items-center justify-between px-6 py-4" style={{ backgroundColor:TEAL }}>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-white opacity-60">Waitlist</p>
-                <p className="text-base font-bold text-white mt-0.5">{editingId ? "Edit Entry" : "Add Guest to Waitlist"}</p>
-              </div>
-              <button aria-label="Close" onClick={() => { setShowAdd(false); setEditingId(null); setForm({ guest:"", phone:"", email:"", type:"Suite", dates:"", source:"Walk-in", notes:"" }); }} className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor:"rgba(255,255,255,0.2)" }}>
-                <X size={16} color="white" />
-              </button>
-            </div>
-            <PassDivider />
-            <div className="px-6 py-5 space-y-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color:PASS_MUTED }}>Guest Name <span style={{ color:ERROR }}>*</span></label>
-                <input value={form.guest} onChange={e => upd("guest", e.target.value)} placeholder="Full name" aria-label="Full name"
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${PASS_DASH}`, backgroundColor:"white" }} />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color:PASS_MUTED }}>Phone</label>
-                  <input value={form.phone} onChange={e => upd("phone", e.target.value)} placeholder="+234 …" aria-label="+234"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${PASS_DASH}`, backgroundColor:"white" }} />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color:PASS_MUTED }}>Email</label>
-                  <input value={form.email} onChange={e => upd("email", e.target.value)} placeholder="guest@email.com" aria-label="guest@email.com"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${PASS_DASH}`, backgroundColor:"white" }} />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color:PASS_MUTED }}>Room preference</label>
-                  <select aria-label="Room preference" value={form.type} onChange={e => upd("type", e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none appearance-none cursor-pointer" style={{ border:`1.5px solid ${PASS_DASH}`, backgroundColor:"white" }}>
-                    {ROOM_TYPES.map(t => <option key={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color:PASS_MUTED }}>Requested dates</label>
-                  <input value={form.dates} onChange={e => upd("dates", e.target.value)} placeholder="e.g. 21–23 May" aria-label="e.g. 21–23 May"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${PASS_DASH}`, backgroundColor:"white" }} />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color:PASS_MUTED }}>Source</label>
-                <div className="flex gap-2 flex-wrap">
-                  {SOURCES.map(s => {
-                    const sb = sourceBadge(s);
-                    return (
-                      <button key={s} onClick={() => upd("source", s)}
-                        className="px-3 py-2 rounded-lg text-xs font-bold transition-all"
-                        style={{ backgroundColor:form.source === s ? sb.bg : "white", color:form.source === s ? sb.color : PASS_MUTED, border:`1.5px solid ${form.source === s ? sb.color + "40" : PASS_BORDER}` }}>
-                        {s}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color:PASS_MUTED }}>Notes</label>
-                <textarea value={form.notes} onChange={e => upd("notes", e.target.value)} placeholder="Special requests, VIP notes…" aria-label="Special requests, VIP notes" rows={2}
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none" style={{ border:`1.5px solid ${PASS_DASH}`, backgroundColor:"white" }} />
-              </div>
-            </div>
-            <div className="px-6 pb-6 flex gap-3">
-              <button onClick={doAdd} className="flex-1 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2" style={{ backgroundColor: TEAL_INK }}>
-                {editingId ? <><Edit3 size={15} />Save changes</> : <><Plus size={15} />Add to waitlist</>}
-              </button>
-              <button onClick={() => { setShowAdd(false); setEditingId(null); setForm({ guest:"", phone:"", email:"", type:"Suite", dates:"", source:"Walk-in", notes:"" }); }} className="px-5 py-3 rounded-xl text-sm font-bold" style={{ border:`1.5px solid ${PASS_BORDER}`, color:PASS_MUTED }}>Cancel</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Promote confirm ─────────────────────────────────────────────── */}
-      {showPromoteId && (() => {
-        const e = sorted.find(x => x.id === showPromoteId);
-        if (!e) return null;
-        return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor:"rgba(15,23,42,0.45)", backdropFilter:"blur(4px)" }}>
-            <div className="w-80 rounded-2xl overflow-hidden shadow-2xl" style={{ backgroundColor:PASS_BG, border:`1.5px solid ${PASS_BORDER}` }}>
-              <div className="px-5 py-4" style={{ backgroundColor:SUCCESS }}>
-                <p className="text-xs font-bold uppercase tracking-widest text-white opacity-70">Confirm promotion</p>
-                <p className="text-base font-bold text-white mt-0.5">Promote to Reservation?</p>
-              </div>
-              <div className="px-5 py-4 space-y-3">
-                <div className="rounded-xl p-4" style={{ backgroundColor:"white", border:`1px solid ${PASS_BORDER}` }}>
-                  <p className="font-bold text-sm" style={{ color:TEXT }}>{e.guest}</p>
-                  <p className="text-xs mt-0.5" style={{ color:PASS_MUTED }}>{e.type} · {e.dates}</p>
-                  <p className="text-xs mt-0.5" style={{ color:PASS_MUTED }}>{e.phone}</p>
-                </div>
-                <p className="text-xs" style={{ color:PASS_MUTED }}>This removes {e.guest} from the waitlist and opens a reservation for {e.type} · {e.dates}.</p>
-              </div>
-              <div className="px-5 pb-5 flex gap-2">
-                <button onClick={() => doPromote(e)} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white" style={{ backgroundColor:SUCCESS }}>Confirm</button>
-                <button onClick={() => setShowPromoteId(null)} className="px-4 py-2.5 rounded-xl text-sm font-bold" style={{ border:`1.5px solid ${PASS_BORDER}`, color:PASS_MUTED }}>Cancel</button>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* ── Header ──────────────────────────────────────────────────────── */}
-      <PageHeader title="Waitlist" sub="Guests waiting for a room type that is full. Promote one when a room frees up."
-        actions={<BtnP label="Add guest" icon={Plus} onClick={() => setShowAdd(true)} />} />
-
-      {/* ── KPI strip ───────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-4 gap-4 mb-5">
-        {([
-          ["On Waitlist",      String(list.length),    "Awaiting a room",              Users,        TEAL   ],
-          ["Avg Wait",         `${avgWait} days`,      "Based on current list",        Clock,        ORANGE ],
-          ["Contacted",        String(contactedCount), `of ${list.length} reached`,    Phone,        SUCCESS],
-          ["Converted / mo",  "12",                   "Promoted this month",          CheckCircle2, BRAND_COLOR.solid],
-        ] as [string,string,string,React.ElementType,string][]).map(([label, value, sub, Icon, accent]) => (
-          <StatCard key={label} label={label} value={value} sub={sub} icon={Icon} accent={accent} />
-        ))}
-      </div>
-
-      {/* ── Room available alert ─────────────────────────────────────────── */}
       {roomAvailType && matches.length > 0 && (
-        <div className="flex items-start gap-3 px-5 py-4 rounded-2xl mb-5" style={{ backgroundColor:TONE.info.bg, border:`1.5px solid ${TONE.info.line}` }}>
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5" style={{ backgroundColor:TONE.info.line }}>
-            <CheckCircle2 size={18} style={{ color:TONE.info.ink }} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-bold text-sm" style={{ color:TONE.info.ink }}>
-              {roomAvailType} room just freed up — {matches.length} guest{matches.length !== 1 ? "s" : ""} match
-            </p>
-            <p className="text-xs mt-0.5" style={{ color:TONE.info.ink, opacity:0.8 }}>
-              {matches.map(m => m.guest).join(", ")} · Click <strong>Promote</strong> on a highlighted row to convert immediately
-            </p>
-          </div>
-          <button aria-label="Close" onClick={() => setRoomAvailType(null)} style={{ color:TONE.info.ink, opacity:0.5 }}><X size={14} /></button>
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border px-5 py-3.5" style={{ backgroundColor: STATUS.ready.pill, borderColor: SURFACE.line }}>
+          <p className="m-0 min-w-0 flex-1 text-[13px]" style={{ color: INK.primary }}>
+            <b>A {roomAvailType} room is free.</b> {matches.length} {matches.length === 1 ? "guest is" : "guests are"} waiting for one: {matches.map(m => m.guest).join(", ")}.
+          </p>
+          <MainButton onClick={() => setShowPromoteId(matches[0].id)}>Offer to {matches[0].guest}</MainButton>
         </div>
       )}
 
-      {/* ── Search + Filter pills ────────────────────────────────────────── */}
-      <div className="flex items-center gap-3 mb-3 flex-wrap">
-        <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl flex-1 min-w-48" style={{ border:`1.5px solid ${PASS_BORDER}`, backgroundColor:"white" }}>
-          <Search size={14} style={{ color:PASS_MUTED }} />
-          <input value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Search guests by name, ID, email, phone…" aria-label="Search guests by name, ID, email, phone"
-            className="flex-1 text-sm outline-none bg-transparent" style={{ color:TEXT }} />
-          {searchTerm && (
-            <button aria-label="Close" onClick={() => setSearchTerm("")} style={{ color:PASS_MUTED }}><X size={13} /></button>
-          )}
-        </div>
-      </div>
-      <div className="flex items-center gap-2 mb-4 flex-wrap">
-        {["All", ...ROOM_TYPES].map(t => (
-          <button key={t} onClick={() => setFilterType(t)}
-            className="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all"
-            style={{ backgroundColor: filterType === t ? CHIP.on.backgroundColor : PASS_BG, color: filterType === t ? CHIP.on.color : PASS_MUTED, border: `1.5px solid ${filterType === t ? CHIP.on.borderColor : PASS_BORDER}` }}>
-            {t}{t !== "All" && ` (${list.filter(e => e.type === t).length})`}
-          </button>
-        ))}
-        <div className="ml-auto">
-          {!roomAvailType && (
-            <button onClick={() => setRoomAvailType("Suite")}
-              className="text-xs px-3 py-1.5 rounded-full font-bold"
-              style={{ backgroundColor:`${TEAL}10`, color:TEAL_INK, border:`1.5px solid ${TEAL}30` }}>
-              ↑ Simulate Room Available
-            </button>
-          )}
-        </div>
-      </div>
+      <FilterBar query={searchTerm} onQuery={setSearchTerm} placeholder="Search name, phone, email or ID"
+        chips={["All", ...ROOM_TYPES].map(t => ({ id: t, label: t, count: typeCount(t) }))} chip={filterType} onChip={setFilterType}>
+        <span className="text-[13px]" style={{ color: INK.secondary }}>Average wait <b style={{ color: INK.primary, ...NUM }}>{avgWait} days</b> · {contactedCount} of {list.length} contacted</span>
+      </FilterBar>
 
-      {/* ── Waitlist table ───────────────────────────────────────────────── */}
-      <div className="rounded-2xl overflow-hidden shadow-sm" style={{ border:`1.5px solid ${PASS_BORDER}` }}>
-        <div className="flex items-center px-4 py-2.5" style={{ backgroundColor:TONE.neutral.bg, borderBottom:`1.5px solid ${PASS_BORDER}` }}>
-          <div className="w-10 font-bold" style={{ fontSize: 12, color:PASS_MUTED }}>#</div>
-          <div className="w-6 flex-shrink-0" />
-          <div className="flex-1 font-bold" style={{ fontSize: 12, color:PASS_MUTED }}>Guest</div>
-          <div className="w-24 font-bold flex-shrink-0" style={{ fontSize: 12, color:PASS_MUTED }}>Room type</div>
-          <div className="w-28 font-bold flex-shrink-0" style={{ fontSize: 12, color:PASS_MUTED }}>Dates</div>
-          <div className="w-20 font-bold flex-shrink-0" style={{ fontSize: 12, color:PASS_MUTED }}>Waiting</div>
-          <div className="w-20 font-bold flex-shrink-0" style={{ fontSize: 12, color:PASS_MUTED }}>Source</div>
-          <div className="font-bold flex-shrink-0" style={{ fontSize: 12, color:PASS_MUTED }}>Actions</div>
-        </div>
+      <DataTable rows={sorted} rowKey={e => e.id} rowLabel={e => `${e.guest}, ${e.type}, ${e.dates}`} onRow={e => setOpenId(e.id)}
+        empty={{ title: searchTerm || filterType !== "All" ? "Nobody matches" : "Nobody is waiting", body: "When a room type is full, add the guest here and offer them the first room that frees up.",
+          action: <MainButton onClick={() => setShowAdd(true)}><Plus size={15} />Add to waitlist</MainButton> }}
+        columns={[
+          { label: "Guest", cell: e => <span className="flex items-center gap-2.5"><span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[12px] font-bold" style={{ backgroundColor: e.priority === 1 ? STATUS.vip.pill : SURFACE.subtle, color: e.priority === 1 ? STATUS.vip.ink : INK.secondary, ...NUM }}>{e.priority}</span>
+            <span className="min-w-0"><b className="font-semibold">{e.guest}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{e.id} · {e.phone}</span></span></span> },
+          { label: "Room type", cell: e => <span className="flex items-center gap-2">{e.type}{roomAvailType === e.type && <StatusPill status="ready" label="Free now" />}</span> },
+          { label: "Dates", cell: e => e.dates || "Any" },
+          { label: "Waiting", align: "right", cell: e => `${e.waitDays} ${e.waitDays === 1 ? "day" : "days"}` },
+          { label: "Source", cell: e => e.source },
+          { label: "Contacted", cell: e => e.contacted ? <StatusPill status="checkedIn" label={e.contactedAt ?? "Yes"} /> : <StatusPill status="dirty" label="Not yet" /> },
+          { label: "Order", phoneHide: true, cell: e => <span className="flex gap-1" onClick={ev => ev.stopPropagation()}>
+            <button type="button" aria-label={`Move ${e.guest} up`} disabled={e.priority === 1} onClick={() => doMove(e.id, -1)} className="flex h-7 w-7 items-center justify-center rounded-lg border disabled:opacity-30" style={{ borderColor: SURFACE.line, color: INK.secondary }}><ChevronUp size={14} /></button>
+            <button type="button" aria-label={`Move ${e.guest} down`} disabled={e.priority === sorted.length} onClick={() => doMove(e.id, 1)} className="flex h-7 w-7 items-center justify-center rounded-lg border disabled:opacity-30" style={{ borderColor: SURFACE.line, color: INK.secondary }}><ChevronDown size={14} /></button>
+          </span> },
+        ]} />
 
-        {sorted.map((e) => {
-          const isMatch    = roomAvailType === e.type;
-          const sb         = sourceBadge(e.source);
-          const maxP       = Math.max(...sorted.map(x => x.priority));
-          return (
-            <div key={e.id} className="flex items-center px-4 py-3.5"
-              style={{ borderBottom:`1px solid ${PASS_DASH}`, backgroundColor:isMatch ? TONE.info.bg : "white", borderLeft:`3px solid ${isMatch ? TONE.info.ink : "transparent"}` }}>
+      {open && (
+        <Drawer eyebrow={`Waitlist · priority ${open.priority}`} title={open.guest} onClose={() => setOpenId(null)}
+          footer={<><MainButton full onClick={() => { setOpenId(null); setShowPromoteId(open.id); }}>Make a reservation</MainButton>
+            <PlainButton onClick={() => doContact(open)}>{open.contacted ? "Contact again" : "Contact"}</PlainButton>
+            <PlainButton onClick={() => startEdit(open)}>Edit</PlainButton>
+            <PlainButton danger onClick={() => { doRemove(open); setOpenId(null); }}>Remove</PlainButton></>}>
+          <Facts rows={[["Room type", open.type], ["Dates", open.dates || "Any"], ["Waiting", `${open.waitDays} days`], ["Phone", open.phone], ["Email", open.email || "None"], ["Came by", open.source], ["Contacted", open.contacted ? open.contactedAt ?? "Yes" : "Not yet"]]} />
+          {open.notes && <p className="m-0 mt-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: SURFACE.subtle, color: INK.primary }}>{open.notes}</p>}
+        </Drawer>
+      )}
 
-              {/* Priority badge */}
-              <div className="w-10 flex-shrink-0">
-                <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white"
-                  style={{ backgroundColor:priorityColor(e.priority) }}>
-                  {e.priority}
-                </div>
-              </div>
-
-              {/* Reorder arrows */}
-              <div className="w-6 flex-shrink-0 flex flex-col gap-0.5">
-                <button aria-label="Collapse" onClick={() => doMove(e.id, -1)} disabled={e.priority === 1}
-                  className="flex items-center justify-center transition-opacity disabled:opacity-10 opacity-30 hover:opacity-100"
-                  style={{ color:PASS_MUTED }}>
-                  <ChevronUp size={11} />
-                </button>
-                <button aria-label="Expand" onClick={() => doMove(e.id, 1)} disabled={e.priority === maxP}
-                  className="flex items-center justify-center transition-opacity disabled:opacity-10 opacity-30 hover:opacity-100"
-                  style={{ color:PASS_MUTED }}>
-                  <ChevronDown size={11} />
-                </button>
-              </div>
-
-              {/* Guest info */}
-              <div className="flex-1 min-w-0 pr-4">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="font-semibold text-sm" style={{ color:TEXT }}>{e.guest}</p>
-                  {isMatch && <span className="text-xs px-2 py-0.5 rounded-full font-bold animate-pulse" style={{ backgroundColor:TONE.info.ink, color:"white" }}>Room open</span>}
-                </div>
-                <div className="flex items-center gap-3 mt-0.5 flex-wrap">
-                  <span className="text-xs" style={{ color:PASS_MUTED, fontFamily:mono }}>{e.id}</span>
-                  <span className="text-xs" style={{ color:PASS_MUTED }}>{e.phone}</span>
-                  {e.email && <span className="text-xs" style={{ color:PASS_MUTED }}>{e.email}</span>}
-                  {e.contacted && (
-                    <span className="text-xs font-semibold flex items-center gap-1" style={{ color:SUCCESS }}>
-                      <CheckCircle2 size={10} />Contacted {e.contactedAt}
-                    </span>
-                  )}
-                </div>
-                {e.notes && <p className="text-xs mt-0.5 truncate" style={{ color:PASS_MUTED, fontStyle:"italic" }}>"{e.notes}"</p>}
-              </div>
-
-              {/* Room type */}
-              <div className="w-24 flex-shrink-0">
-                <span className="text-xs px-2.5 py-1 rounded-full font-bold" style={{ backgroundColor:TONE.info.bg, color:BRAND_COLOR.solid }}>{e.type}</span>
-              </div>
-
-              {/* Dates */}
-              <div className="w-28 flex-shrink-0">
-                <p className="text-xs font-semibold" style={{ color:TEXT }}>{e.dates || "—"}</p>
-              </div>
-
-              {/* Wait time */}
-              <div className="w-20 flex-shrink-0">
-                <p className="text-xs font-semibold" style={{ color:e.waitDays >= 5 ? ERROR : e.waitDays >= 3 ? ORANGE : PASS_MUTED }}>
-                  {e.waitDays === 0 ? "Just added" : `${e.waitDays}d`}
-                </p>
-              </div>
-
-              {/* Source */}
-              <div className="w-20 flex-shrink-0">
-                <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ backgroundColor:sb.bg, color:sb.color }}>{e.source}</span>
-              </div>
-
-              {/* Actions */}
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                <button onClick={() => setShowPromoteId(e.id)}
-                  className="text-xs px-3 py-1.5 rounded-lg font-bold"
-                  style={{ backgroundColor:isMatch ? SUCCESS : `${SUCCESS}12`, color:isMatch ? "white" : SUCCESS, border:`1.5px solid ${SUCCESS}30` }}>
-                  Promote
-                </button>
-                {!e.contacted ? (
-                  <button onClick={() => doContact(e)}
-                    className="text-xs px-3 py-1.5 rounded-lg font-bold"
-                    style={{ backgroundColor:"white", color:PASS_MUTED, border:`1.5px solid ${PASS_BORDER}` }}>
-                    Contact
-                  </button>
-                ) : (
-                  <button onClick={() => doContact(e)}
-                    className="text-xs px-3 py-1.5 rounded-lg font-bold"
-                    style={{ backgroundColor:`${SUCCESS}0D`, color:SUCCESS, border:`1.5px solid ${SUCCESS}20` }}>
-                    Resend
-                  </button>
-                )}
-                <button onClick={() => {
-                  setForm({ guest:e.guest, phone:e.phone, email:e.email, type:e.type, dates:e.dates, source:e.source, notes:e.notes });
-                  setEditingId(e.id);
-                  setShowAdd(true);
-                }}
-                  className="text-xs px-2.5 py-1.5 rounded-lg font-bold"
-                  style={{ backgroundColor:"white", color:BRAND_COLOR.solid, border:`1.5px solid ${BRAND_COLOR.solid}20` }}>
-                  Edit
-                </button>
-                <button onClick={() => doRemove(e)}
-                  className="text-xs px-2.5 py-1.5 rounded-lg font-bold"
-                  style={{ backgroundColor:"white", color:ERROR, border:`1.5px solid ${ERROR}20` }}>
-                  Remove
-                </button>
-              </div>
+      {showAdd && (
+        <Drawer eyebrow="Waitlist" title={editingId ? `Edit ${form.guest || "entry"}` : "Add a guest"} onClose={closeForm}
+          footer={<><MainButton full onClick={doAdd} disabled={!form.guest.trim()}>{editingId ? "Save changes" : "Add to waitlist"}</MainButton><PlainButton onClick={closeForm}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <Field label="Guest name" htmlFor="wl-guest" required error={form.guest.trim() ? undefined : "Enter the guest's name."}><input id="wl-guest" value={form.guest} onChange={e => upd("guest", e.target.value)} className={controlClass} style={controlStyle(!form.guest.trim())} /></Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Phone" htmlFor="wl-phone"><input id="wl-phone" value={form.phone} onChange={e => upd("phone", e.target.value)} className={controlClass} style={controlStyle()} /></Field>
+              <Field label="Email" htmlFor="wl-email"><input id="wl-email" value={form.email} onChange={e => upd("email", e.target.value)} className={controlClass} style={controlStyle()} /></Field>
             </div>
-          );
-        })}
-
-        {sorted.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-14" style={{ backgroundColor:"white" }}>
-            <CheckCircle2 size={36} style={{ color:SUCCESS }} />
-            <p className="text-sm font-semibold mt-3" style={{ color:TEXT }}>Waitlist is clear</p>
-            <p className="text-xs mt-1" style={{ color:PASS_MUTED }}>No guests currently waiting for a room</p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Room type" htmlFor="wl-type"><select id="wl-type" value={form.type} onChange={e => upd("type", e.target.value)} className={controlClass} style={controlStyle()}>{ROOM_TYPES.map(t => <option key={t}>{t}</option>)}</select></Field>
+              <Field label="Came by" htmlFor="wl-source"><select id="wl-source" value={form.source} onChange={e => upd("source", e.target.value)} className={controlClass} style={controlStyle()}>{SOURCES.map(t => <option key={t}>{t}</option>)}</select></Field>
+            </div>
+            <Field label="Dates wanted" htmlFor="wl-dates" hint="For example 6–9 May. Leave empty for any dates."><input id="wl-dates" value={form.dates} onChange={e => upd("dates", e.target.value)} className={controlClass} style={controlStyle()} /></Field>
+            <Field label="Notes" htmlFor="wl-notes"><textarea id="wl-notes" rows={3} value={form.notes} onChange={e => upd("notes", e.target.value)} className={`${controlClass} py-2.5`} style={controlStyle()} /></Field>
           </div>
-        )}
+        </Drawer>
+      )}
 
-        <div className="flex items-center justify-between px-5 py-3 border-t text-xs" style={{ borderColor:PASS_BORDER, backgroundColor:PASS_BG }}>
-          <span style={{ color:PASS_MUTED }}>{dismissed.length} guest{dismissed.length !== 1 ? "s" : ""} promoted or removed this session</span>
-          <button onClick={() => add({ type:"info", title:"Waitlist exported" })} className="flex items-center gap-1 font-bold" style={{ color:TEAL_INK }}>
-            <Download size={12} />Export CSV
-          </button>
-        </div>
-      </div>
+      {promoting && (
+        <Dialog title={`Make a reservation for ${promoting.guest}?`} sub={`${promoting.type} · ${promoting.dates || "any dates"}. They come off the waitlist.`} onClose={() => setShowPromoteId(null)}
+          footer={<><PlainButton onClick={() => setShowPromoteId(null)}>Cancel</PlainButton><MainButton onClick={() => doPromote(promoting)}>Make reservation</MainButton></>}>
+          {promoting.notes ? <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>{promoting.notes}</p> : null}
+        </Dialog>
+      )}
     </div>
   );
 }

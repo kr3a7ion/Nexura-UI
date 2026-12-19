@@ -3,18 +3,19 @@
 import type React from "react";
 import { TEXT, display } from "../constants";
 import { NEXURA_DEEP, NEXURA_INK } from "../AuthFrame";
-import { BRAND_COLOR, CARD_SHADOW, INK, SURFACE, type Status } from "../tokens";
+import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, type Status } from "../tokens";
 import { NUM, StatusPill } from "./glass";
 
 export const LINE = "#E6EAF5";
 
-export const MainButton = (p: React.ButtonHTMLAttributes<HTMLButtonElement>) =>
-  <button {...p} className={`h-10 shrink-0 rounded-[10px] px-4 text-sm font-semibold text-white disabled:opacity-50 ${p.className ?? ""}`} style={{ backgroundImage: BRAND_COLOR.gradient, boxShadow: BRAND_COLOR.shadow }} />;
+/** The one gradient action of a screen or drawer. `full` stretches it in a drawer footer. */
+export const MainButton = ({ full, className = "", type = "button", ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { full?: boolean }) =>
+  <button type={type} {...p} className={`inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-[10px] px-4 text-[13px] font-semibold text-white disabled:opacity-50 ${full ? "flex-1" : ""} ${className}`} style={{ backgroundImage: BRAND_COLOR.gradient, boxShadow: BRAND_COLOR.shadow }} />;
 
-export const PlainButton = (p: React.ButtonHTMLAttributes<HTMLButtonElement> & { danger?: boolean }) => {
-  const { danger, ...rest } = p;
-  return <button {...rest} className={`h-9 rounded-[10px] border bg-white px-3 text-[13px] font-semibold ${p.className ?? ""}`} style={{ borderColor: "#D5DBEC", color: danger ? "#9B1C1C" : NEXURA_DEEP }} />;
-};
+/** Any other action: white with a hairline border. `danger` is for voids, removals and refunds. */
+export const PlainButton = ({ danger, full, className = "", type = "button", ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { danger?: boolean; full?: boolean }) =>
+  <button type={type} {...p} className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] border bg-white px-3.5 text-[13px] font-semibold hover:bg-[#F7F8FC] disabled:opacity-40 ${full ? "flex-1" : ""} ${className}`}
+    style={{ borderColor: danger ? "#FBCFE0" : "#D5DBEC", color: danger ? STATUS.vip.ink : NEXURA_DEEP }} />;
 
 export const PageHead = ({ title, sub, actions }: { title: string; sub: React.ReactNode; actions?: React.ReactNode }) =>
   <div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div>

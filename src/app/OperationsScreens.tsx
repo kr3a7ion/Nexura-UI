@@ -1,6 +1,7 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
-import { DragArea, SwipeRow } from "./ui";
+import { Dialog, DragArea, Field, SwipeRow, controlClass, controlStyle } from "./ui";
+import { DataTable, Drawer, Facts } from "./suite/layouts";
 import { staffAll } from "./mock/staff";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -516,7 +517,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
   const [showEdit,      setShowEdit]      = useState(false);
   const [showAddType,   setShowAddType]   = useState(false);
   const [showAmenity,   setShowAmenity]   = useState(false);
-  const [showAnalytics, setShowAnalytics] = useState(false);
+  const [openCode,      setOpenCode]      = useState<string | null>(null);
   const [showManage,    setShowManage]    = useState(false);
   const [editVals,   setEditVals]   = useState({ name:"", base:"", size:"", beds:"", maxOcc:"", description:"" });
   const [newType,    setNewType]    = useState({ code:"", name:"", base:"", size:"", beds:"", maxOcc:"2", description:"" });
@@ -604,527 +605,119 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
   };
 
 
-  const ModalShell = ({ title, sub, onClose, children, wide }: { title:string; sub:string; onClose:()=>void; children:React.ReactNode; wide?:boolean }) => (
-    <>
-      <div className="fixed inset-0 z-40 backdrop-blur-sm" style={{ backgroundColor:"rgba(13,27,46,0.5)" }} onClick={onClose} />
-      <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-full overflow-hidden" style={{ maxWidth: wide ? 560 : 480, border:`1px solid ${BORDER}` }}>
-        <div className="flex items-center justify-between px-6 py-4 border-b" style={{ borderColor: BORDER }}>
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor:`${tC(selected.code)}15` }}>
-              <BedDouble size={15} style={{ color: tC(selected.code) }} />
-            </div>
-            <div>
-              <p className="text-sm font-bold" style={{ color: TEXT }}>{title}</p>
-              <p className="text-xs" style={{ color: MUTED }}>{sub}</p>
-            </div>
-          </div>
-          <button aria-label="Close" onClick={onClose} className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-gray-100"><X size={14} style={{ color: MUTED }} /></button>
-        </div>
-        {children}
-      </div>
-    </>
-  );
+  const open = roomTypes.find(t => t.code === openCode);
+  const field = (id: string, label: string, value: string, set: (v: string) => void, opts?: { type?: string; hint?: string; error?: string; required?: boolean }) =>
+    <Field label={label} htmlFor={id} hint={opts?.hint} error={opts?.error} required={opts?.required}>
+      <input id={id} type={opts?.type ?? "text"} value={value} onChange={e => set(e.target.value)} className={controlClass} style={controlStyle(!!opts?.error)} /></Field>;
+  const a7 = (code: string) => ANALYTICS[code];
 
   return (
     <div>
-      <PageHeader title="Room Types" sub="Configure room categories, inventory, amenities and assignments"
-        actions={<BtnP label="Add Room Type" icon={Plus} onClick={()=>setShowAddType(true)} />} />
+      <PageHeader title="Room types" sub="Each kind of room the hotel sells: its rate, beds, amenities and which rooms belong to it."
+        actions={<MainButton onClick={() => setShowAddType(true)}><Plus size={15} />Add room type</MainButton>} />
 
-      {/* KPI strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Room Types"  value={String(roomTypes.length)}  sub="Configured categories" icon={BedDouble}    accent={BRAND_COLOR.solid} />
-        <StatCard label="Total rooms" value={String(roomTypes.reduce((s,t)=>s+t.count,0))}     sub="All inventory"     icon={BedDouble}    accent={TEAL}    />
-        <StatCard label="Available"   value={String(roomTypes.reduce((s,t)=>s+t.available,0))} sub="Ready to sell"     icon={CheckCircle2} accent={SUCCESS} />
-        <StatCard label="Avg rate"    value={roomTypes.length ? `₦${Math.round(roomTypes.reduce((s,t)=>s+t.base,0)/roomTypes.length).toLocaleString()}` : "—"} sub="Base rate / night" icon={DollarSign} accent={ORANGE} />
-      </div>
+      <DataTable rows={roomTypes} rowKey={t => t.code} rowLabel={t => `${t.name}, ${t.available} of ${t.count} free`} onRow={t => { setSelected(t); setOpenCode(t.code); }}
+        empty={{ title: "No room types yet", body: "Add the kinds of room you sell, for example Standard, Deluxe and Suite, then put rooms in each.", action: <MainButton onClick={() => setShowAddType(true)}><Plus size={15} />Add room type</MainButton> }}
+        columns={[
+          { label: "Room type", cell: t => <span><b className="font-semibold">{t.name}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{t.code} · {t.beds} · {t.size} · up to {t.maxOcc}</span></span> },
+          { label: "Rooms", align: "right", cell: t => t.count },
+          { label: "Free now", align: "right", cell: t => <span style={{ color: t.count && t.available <= 2 ? STATUS.dirty.ink : INK.primary, fontWeight: 600 }}>{t.available}</span> },
+          { label: "Rate a night", align: "right", cell: t => `₦${t.base.toLocaleString()}` },
+          { label: "Amenities", cell: t => <span className="text-[12px]" style={{ color: INK.secondary }}>{t.amenities.slice(0, 3).join(", ")}{t.amenities.length > 3 ? ` +${t.amenities.length - 3}` : ""}{!t.amenities.length && "None yet"}</span> },
+        ]} />
 
-      <div className="flex gap-5 items-start">
-
-        {/* ── Room type cards ── */}
-        <div className="flex-1 space-y-3">
-
-
-          {roomTypes.map(rt => {
-            const color  = tC(rt.code);
-            const isSel  = selected.code === rt.code;
-            const occPct = rt.count ? Math.round(((rt.count-rt.available)/rt.count)*100) : 0;
-            const avPct  = rt.count ? Math.round((rt.available/rt.count)*100) : 0;
-            return (
-              <SwipeRow key={rt.code} className="rounded-xl" style={{ border:`2px solid ${isSel ? color : BORDER}` }} onClick={()=>setSelected(rt)}
-                left={{ label: `Delete ${rt.name}`, icon: Trash2, color: ERROR, run: () => setConfirmDelete({ code: rt.code, name: rt.name }) }}
-                right={{ label: `Edit ${rt.name}`, icon: Edit3, color, run: () => openEdit(rt) }}>
-                <div className="flex">
-                  <div className="w-1.5 flex-shrink-0" style={{ backgroundColor: color }} />
-                  <div className="flex-1 px-5 py-4">
-                    <div className="flex items-start justify-between mb-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor:`${color}15` }}>
-                          <BedDouble size={20} style={{ color }} />
-                        </div>
-                        <div>
-                          <p className="text-base font-bold leading-tight" style={{ color: TEXT }}>{rt.name}</p>
-                          <p className="text-xs mt-0.5" style={{ color: MUTED }}>{rt.beds} · {rt.size} · Max {rt.maxOcc} pax</p>
-                        </div>
-                      </div>
-                      <div className="text-right flex-shrink-0">
-                        <p className="text-xl font-black leading-none" style={{ color, fontFamily: mono }}>{rt.available}<span className="text-sm font-normal" style={{ color: MUTED }}>/{rt.count}</span></p>
-                        <p className="text-xs mt-0.5" style={{ color: rt.available>2 ? SUCCESS : ORANGE }}>{rt.available>2 ? "Good availability" : "Low availability"}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between mb-2.5">
-                      <p className="text-2xl font-black" style={{ color, fontFamily: mono }}>₦{rt.base.toLocaleString()}<span className="text-xs font-normal" style={{ color: MUTED }}>/night</span></p>
-                      <div className="flex items-center gap-2 text-xs" style={{ color: MUTED }}>
-                        <span style={{ color: occPct>=70 ? ERROR : SUCCESS, fontWeight:600 }}>{occPct}% occupied</span>
-                        <span>·</span><span>{avPct}% free</span>
-                      </div>
-                    </div>
-                    <div className="h-2 rounded-full mb-3 overflow-hidden" style={{ backgroundColor:SURFACE.line }}>
-                      <div className="h-2 rounded-full" style={{ width:`${avPct}%`, backgroundColor: rt.available>2 ? SUCCESS : ORANGE }} />
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {rt.amenities.slice(0,5).map(a=>(
-                        <span key={a} className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor:`${color}10`, color }}>{a}</span>
-                      ))}
-                      {rt.amenities.length>5 && <span className="text-xs px-2 py-0.5 rounded-full font-semibold" style={{ backgroundColor:TONE.neutral.bg, color:MUTED }}>+{rt.amenities.length-5} more</span>}
-                    </div>
-                  </div>
-                </div>
-              </SwipeRow>
-            );
-          })}
-          {roomTypes.length === 0 && (
-            <div className="bg-white rounded-xl border p-10 text-center" style={{ borderColor: BORDER }}>
-              <BedDouble size={32} style={{ color: SUBTLE, margin:"0 auto 12px" }} />
-              <p className="text-sm font-semibold mb-1" style={{ color: TEXT }}>No room types yet</p>
-              <p className="text-xs mb-4" style={{ color: MUTED }}>Click "Add Room Type" to get started</p>
-              <BtnP label="Add Room Type" icon={Plus} onClick={()=>setShowAddType(true)} />
-            </div>
-          )}
-        </div>
-
-        {/* ── Detail panel ── */}
-        <div className="w-80 flex-shrink-0 space-y-4">
-          {/* Hero card */}
-          <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER }}>
-            <div className="px-5 py-5" style={{ backgroundColor:`${tC(selected.code)}08` }}>
-              <div className="flex items-center gap-4 mb-3">
-                <div className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: tC(selected.code) }}>
-                  <BedDouble size={24} color="white" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <span className="text-sm font-black" style={{ color: TEXT }}>{selected.name}</span>
-                    <span className="text-xs px-1.5 py-0.5 rounded font-bold text-white" style={{ backgroundColor: tC(selected.code) }}>{selected.code}</span>
-                  </div>
-                  <p className="text-2xl font-black" style={{ color: tC(selected.code), fontFamily: mono }}>₦{selected.base.toLocaleString()}<span className="text-xs font-normal" style={{ color: MUTED }}>/night</span></p>
-                </div>
-              </div>
-              <p className="text-xs leading-relaxed" style={{ color: MUTED }}>{selected.description || "No description set."}</p>
-            </div>
-            <div className="flex border-t" style={{ borderColor: BORDER }}>
-              {([
-                { label:"Edit",      icon:Edit3,    fn:()=>openEdit(selected)      },
-                { label:"Amenities", icon:Plus,     fn:()=>setShowAmenity(true)    },
-                { label:"Analytics", icon:BarChart3, fn:()=>setShowAnalytics(true) },
-                { label:"Delete",    icon:Trash2,   fn:()=>setConfirmDelete({ code: selected.code, name: selected.name }) },
-              ] as {label:string;icon:React.ElementType;fn:()=>void}[]).map((a,i,arr)=>(
-                <button key={a.label} onClick={a.fn}
-                  className="flex-1 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-gray-50 transition-colors"
-                  style={{ color: tC(selected.code), borderRight: i<arr.length-1 ? `1px solid ${BORDER}` : undefined }}>
-                  <a.icon size={12}/>{a.label}
-                </button>
-              ))}
-            </div>
+      {open && !showEdit && !showManage && !showAmenity && (
+        <Drawer eyebrow={`Room type · ${open.code}`} title={open.name} onClose={() => setOpenCode(null)}
+          footer={<><MainButton full onClick={() => openEdit(open)}>Edit details</MainButton>
+            <PlainButton onClick={() => setShowManage(true)}>Choose rooms</PlainButton>
+            <PlainButton danger onClick={() => setConfirmDelete({ code: open.code, name: open.name })}>Delete</PlainButton></>}>
+          <Facts rows={[["Rate a night", `₦${open.base.toLocaleString()}`], ["Beds", open.beds], ["Size", open.size], ["Sleeps", `Up to ${open.maxOcc}`], ["Rooms", `${open.count} (${open.available} free now)`],
+            ...(a7(open.code) ? [["Last 7 days", `₦${a7(open.code).revenue.toLocaleString()} from ${a7(open.code).nights} nights`] as [string, string], ["Average rate paid", `₦${a7(open.code).adr.toLocaleString()}`] as [string, string]] : [])]} />
+          {open.description && <p className="m-0 mt-4 text-[13px]" style={{ color: INK.secondary }}>{open.description}</p>}
+          <h3 className="m-0 mb-2 mt-5 text-[13px] font-bold" style={{ color: INK.primary }}>Amenities</h3>
+          <div className="flex flex-wrap gap-1.5">
+            {open.amenities.map(a => <span key={a} className="inline-flex items-center gap-1 rounded-full py-1 pl-3 pr-1.5 text-[12px] font-medium" style={{ backgroundColor: SURFACE.subtle, color: INK.primary }}>{a}
+              <button type="button" aria-label={`Remove ${a}`} onClick={() => removeAmenity(a)} className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-white" style={{ color: INK.caption }}><X size={12} /></button></span>)}
+            <button type="button" onClick={() => setShowAmenity(true)} className="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[12px] font-semibold" style={{ borderColor: SURFACE.line, color: STATUS.checkedIn.ink }}><Plus size={12} />Add</button>
           </div>
+          <h3 className="m-0 mb-2 mt-5 text-[13px] font-bold" style={{ color: INK.primary }}>Rooms</h3>
+          <p className="m-0 text-[13px]" style={{ color: INK.secondary, ...NUM }}>{assignedRooms(open).map(r => r.id).join(", ") || "No rooms yet. Choose rooms to add them."}</p>
+        </Drawer>
+      )}
 
-          {/* Specs grid */}
-          <div className="bg-white rounded-xl border p-5" style={{ borderColor: BORDER }}>
-            <h3 className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: MUTED }}>Specifications</h3>
-            <div className="grid grid-cols-2 gap-2">
-              {([
-                ["Rooms",       `${selected.available} / ${selected.count}`],
-                ["Room Size",   selected.size],
-                ["Bed Config",  selected.beds],
-                ["Max Guests",  `${selected.maxOcc} pax`],
-                ["Rank",        `#${selected.order}`],
-                ["Occupancy",   selected.count ? `${Math.round(((selected.count-selected.available)/selected.count)*100)}%` : "—"],
-              ] as [string,string][]).map(([k,v])=>(
-                <div key={k} className="p-3 rounded-xl" style={{ backgroundColor:SURFACE.subtle }}>
-                  <p className="text-xs mb-0.5" style={{ color: MUTED }}>{k}</p>
-                  <p className="text-sm font-bold" style={{ color: TEXT }}>{v}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+      {showAmenity && open && (
+        <Drawer eyebrow={open.name} title="Add an amenity" onClose={() => setShowAmenity(false)}
+          footer={<><MainButton full disabled={!newAmenity.trim()} onClick={() => doAddAmenity(newAmenity)}>Add</MainButton><PlainButton onClick={() => setShowAmenity(false)}>Done</PlainButton></>}>
+          {field("rt-amenity", "Amenity", newAmenity, setNewAmenity, { hint: "Or pick one below." })}
+          <div className="mt-4 flex flex-wrap gap-1.5">{PRESETS.filter(x => !open.amenities.includes(x)).map(x =>
+            <button key={x} type="button" onClick={() => doAddAmenity(x)} className="rounded-full border px-3 py-1 text-[12px]" style={{ borderColor: SURFACE.line, color: INK.primary }}>{x}</button>)}</div>
+        </Drawer>
+      )}
 
-          {/* Amenities */}
-          <div className="bg-white rounded-xl border p-5" style={{ borderColor: BORDER }}>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: MUTED }}>Amenities ({selected.amenities.length})</h3>
-              <button onClick={()=>setShowAmenity(true)} className="text-xs font-semibold flex items-center gap-1 px-2.5 py-1 rounded-lg border" style={{ color: tC(selected.code), borderColor:`${tC(selected.code)}30` }}>
-                <Plus size={10}/>Add
-              </button>
-            </div>
-            {selected.amenities.length === 0
-              ? <p className="text-xs" style={{ color: SUBTLE }}>No amenities added yet.</p>
-              : <div className="flex flex-wrap gap-1.5">
-                  {selected.amenities.map(a=>(
-                    <span key={a} className="text-xs px-2 py-0.5 rounded-full flex items-center gap-1 group cursor-pointer" style={{ backgroundColor:TONE.success.bg, color:SUCCESS }}>
-                      <CheckCircle2 size={9}/>{a}
-                      <button aria-label="Close" onClick={e=>{e.stopPropagation();removeAmenity(a);}} className="opacity-0 group-hover:opacity-100 transition-opacity -mr-0.5">
-                        <X size={9} style={{ color: ERROR }} />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-            }
-          </div>
-
-          {/* Assigned rooms */}
-          <div className="bg-white rounded-xl border p-5" style={{ borderColor: BORDER }}>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: MUTED }}>Assigned rooms</h3>
-              <button onClick={()=>setShowManage(true)} className="text-xs font-semibold px-2.5 py-1 rounded-lg border" style={{ color: tC(selected.code), borderColor:`${tC(selected.code)}30` }}>Manage</button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {assignedRooms(selected).map(r=>(
-                <div key={r.id} className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-white" style={{ backgroundColor: ROOM_STATE_COLOR[roomState(r.id)] }} title={roomState(r.id)}>{r.id}</div>
-              ))}
-              {assignedRooms(selected).length===0 && <p className="text-xs" style={{ color: SUBTLE }}>No rooms assigned.</p>}
-            </div>
-            {assignedRooms(selected).length > 0 && (
-              <div className="mt-3 flex gap-3 text-xs" style={{ color: MUTED }}>
-                {([{c:SUCCESS,l:"Available"},{c:ORANGE,l:"Occupied"},{c:MUTED,l:"Other"}] as {c:string;l:string}[]).map(b=>(
-                  <span key={b.l} className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm" style={{ backgroundColor:b.c }}/>{b.l}</span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* ══ MANAGE ROOMS MODAL ══ */}
-      {showManage && (
-        <ModalShell title={`Assign Rooms — ${selected.name}`} sub={`${assignedRooms(selected).length} rooms currently assigned`} onClose={()=>setShowManage(false)} wide>
-          <div className="px-6 py-5 max-h-[65vh] overflow-y-auto">
-            <p className="text-xs mb-4" style={{ color: MUTED }}>Click any room to toggle its assignment to <strong style={{ color: tC(selected.code) }}>{selected.name}</strong>. A room can only belong to one type.</p>
-            {/* Group by floor */}
-            {[1,2,3].map(floor => {
-              const floorRooms = ROOMS.filter(r=>r.floor===floor);
-              return (
-                <div key={floor} className="mb-5">
-                  <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: MUTED }}>Floor {floor}</p>
-                  <div className="grid grid-cols-4 gap-2">
-                    {floorRooms.map(r=>{
-                      const isAssigned = roomAssign[r.id] === selected.code;
-                      const otherType  = roomTypes.find(t=>t.code===roomAssign[r.id] && t.code!==selected.code);
-                      const roomColor  = isAssigned ? tC(selected.code) : otherType ? tC(otherType.code) : SUBTLE;
-                      return (
-                        <button key={r.id}
-                          onClick={()=>{
-                            setRoomAssign(prev=>{
-                              const next = {...prev};
-                              if (isAssigned) { next[r.id]=""; }
-                              else { next[r.id]=selected.code; }
-                              return next;
-                            });
-                          }}
-                          className="p-3 rounded-xl border-2 text-center transition-all hover:scale-105"
-                          style={{ borderColor: isAssigned ? tC(selected.code) : BORDER, backgroundColor: isAssigned ? `${tC(selected.code)}10` : SURFACE.subtle }}>
-                          <p className="text-sm font-black" style={{ color: roomColor, fontFamily: mono }}>{r.id}</p>
-                          <p className="text-xs mt-0.5 font-semibold" style={{ color: isAssigned ? tC(selected.code) : otherType ? tC(otherType.code) : SUBTLE }}>
-                            {isAssigned ? selected.code : otherType ? otherType.code : "—"}
-                          </p>
-                          <div className="mt-1.5 h-1.5 rounded-full" style={{ backgroundColor: ROOM_STATE_COLOR[roomState(r.id)] }} />
-                          <p className="text-xs mt-0.5" style={{ color: SUBTLE }}>{roomState(r.id)}</p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-            <div className="flex items-center gap-4 text-xs mt-2" style={{ color: MUTED }}>
-              {([{c:SUCCESS,l:"Available"},{c:ORANGE,l:"Occupied"},{c:TEAL,l:"Reserved"},{c:MUTED,l:"Other"}] as {c:string;l:string}[]).map(b=>(
-                <span key={b.l} className="flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ backgroundColor:b.c }}/>{b.l}</span>
-              ))}
-            </div>
-          </div>
-          <div className="flex gap-3 px-6 py-4 border-t" style={{ borderColor:BORDER }}>
-            <button onClick={()=>setShowManage(false)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold border" style={{ color:MUTED, borderColor:BORDER }}>Cancel</button>
-            <button onClick={()=>{
+      {showManage && open && (
+        <Drawer eyebrow={open.name} title="Choose its rooms" onClose={() => { setRoomAssign(initAssign()); setShowManage(false); }}
+          footer={<><MainButton full onClick={() => {
               ROOMS.forEach(r => { const t = roomTypes.find(x => x.code === roomAssign[r.id]); if (t) r.type = t.name; });
               setRoomTypes(prev => withCounts(prev));
-              setShowManage(false); add({ type:"success", title:"Room assignments saved", body:`${assignedRooms(selected).length} rooms assigned to ${selected.name}` }); }}
-              className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: tC(selected.code) }}>
-              Save Assignments
-            </button>
-          </div>
-        </ModalShell>
+              setShowManage(false); add({ type: "success", title: "Rooms saved", body: `${assignedRooms(open).length} rooms are ${open.name}` }); }}>Save rooms</MainButton>
+            <PlainButton onClick={() => { setRoomAssign(initAssign()); setShowManage(false); }}>Cancel</PlainButton></>}>
+          <p className="m-0 mb-3 text-[13px]" style={{ color: INK.secondary }}>Tap a room to put it in {open.name}. A room in another type moves here.</p>
+          <div className="grid grid-cols-4 gap-2">{ROOMS.map(r => {
+            const mine = roomAssign[r.id] === open.code, other = roomTypes.find(t => t.code === roomAssign[r.id] && t.code !== open.code);
+            return <button key={r.id} type="button" aria-pressed={mine} onClick={() => setRoomAssign(prev => ({ ...prev, [r.id]: mine ? "" : open.code }))}
+              className="rounded-xl border px-2 py-2 text-center" style={mine ? { ...CHIP.on } : { borderColor: SURFACE.line, backgroundColor: SURFACE.card }}>
+              <span className="block text-[14px] font-bold" style={{ color: mine ? STATUS.checkedIn.ink : INK.primary, ...NUM }}>{r.id}</span>
+              <span className="block truncate text-[11px]" style={{ color: INK.caption }}>{mine ? "This type" : other ? other.code : "None"}</span>
+            </button>;
+          })}</div>
+        </Drawer>
       )}
 
-      {/* ══ DELETE CONFIRM MODAL ══ */}
-      {confirmDelete && (
-        <>
-          <div className="fixed inset-0 z-40 backdrop-blur-sm" style={{ backgroundColor:"rgba(13,27,46,0.55)" }}
-            onClick={()=>setConfirmDelete(null)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-full overflow-hidden"
-            style={{ maxWidth: 400, border:`1px solid ${BORDER}` }}>
-            {/* Icon strip */}
-            <div className="flex flex-col items-center px-8 pt-8 pb-6 text-center">
-              <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4"
-                style={{ backgroundColor:`${ERROR}12` }}>
-                <Trash2 size={26} style={{ color: ERROR }}/>
-              </div>
-              <p className="text-base font-black mb-1.5" style={{ color: TEXT }}>Delete Room Type?</p>
-              <p className="text-sm leading-relaxed" style={{ color: MUTED }}>
-                <strong style={{ color: TEXT }}>{confirmDelete.name}</strong> and all its configuration will be permanently removed. This cannot be undone.
-              </p>
-              {assignedRooms(roomTypes.find(r=>r.code===confirmDelete.code)!).length > 0 && (
-                <div className="mt-4 flex items-start gap-2.5 text-left p-3 rounded-xl w-full"
-                  style={{ backgroundColor:`${WARNING}10`, border:`1px solid ${WARNING}30` }}>
-                  <AlertTriangle size={14} style={{ color: WARNING_INK, flexShrink:0, marginTop:1 }}/>
-                  <p className="text-xs" style={{ color: WARNING_INK }}>
-                    <strong>{assignedRooms(roomTypes.find(r=>r.code===confirmDelete.code)!).length} room{assignedRooms(roomTypes.find(r=>r.code===confirmDelete.code)!).length!==1?"s":""}</strong> are currently assigned to this type and will become unassigned.
-                  </p>
-                </div>
-              )}
+      {showEdit && open && (
+        <Drawer eyebrow={open.code} title={`Edit ${open.name}`} onClose={() => setShowEdit(false)}
+          footer={<><MainButton full onClick={saveEdit} disabled={!editVals.name || !editVals.base}>Save changes</MainButton><PlainButton onClick={() => setShowEdit(false)}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            {field("rt-name", "Name", editVals.name, v => setEditVals(p => ({ ...p, name: v })), { required: true, error: editVals.name ? undefined : "Enter a name." })}
+            {field("rt-base", "Rate a night (₦)", editVals.base, v => setEditVals(p => ({ ...p, base: v })), { type: "number", required: true, error: editVals.base ? undefined : "Enter the nightly rate." })}
+            <div className="grid grid-cols-2 gap-3">
+              {field("rt-beds", "Beds", editVals.beds, v => setEditVals(p => ({ ...p, beds: v })), { hint: "For example 1 King" })}
+              {field("rt-size", "Size", editVals.size, v => setEditVals(p => ({ ...p, size: v })), { hint: "For example 38 m²" })}
             </div>
-            <div className="flex gap-3 px-6 pb-6">
-              <button onClick={()=>setConfirmDelete(null)}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold border"
-                style={{ color: MUTED, borderColor: BORDER }}>
-                Cancel
-              </button>
-              <button onClick={()=>{ const code=confirmDelete.code; setConfirmDelete(null); deleteType(code); }}
-                className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white"
-                style={{ backgroundColor: ERROR }}>
-                Yes, Delete
-              </button>
-            </div>
+            {field("rt-max", "Sleeps up to", editVals.maxOcc, v => setEditVals(p => ({ ...p, maxOcc: v })), { type: "number" })}
+            <Field label="Description" htmlFor="rt-desc"><textarea id="rt-desc" rows={3} value={editVals.description} onChange={e => setEditVals(p => ({ ...p, description: e.target.value }))} className={`${controlClass} py-2.5`} style={controlStyle()} /></Field>
           </div>
-        </>
+        </Drawer>
       )}
 
-      {/* ══ EDIT MODAL ══ */}
-      {showEdit && (
-        <ModalShell title="Edit Room Type" sub={`${selected.name} · ${selected.code}`} onClose={()=>setShowEdit(false)} wide>
-          <div className="px-6 py-5 space-y-4 max-h-[65vh] overflow-y-auto">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
-                <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Display Name <span style={{ color:ERROR }}>*</span></label>
-                <input aria-label="Display Name" value={editVals.name} onChange={e=>setEditVals(p=>({...p,name:e.target.value}))} className="w-full px-3 py-2.5 border rounded-lg text-sm outline-none" style={{ borderColor: BORDER }} />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Base Rate (₦/night) <span style={{ color:ERROR }}>*</span></label>
-                <input aria-label="Base Rate (₦/night)" type="number" value={editVals.base} onChange={e=>setEditVals(p=>({...p,base:e.target.value}))} className="w-full px-3 py-2.5 border rounded-lg text-sm outline-none" style={{ borderColor: BORDER, fontFamily:mono }} />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Max occupancy</label>
-                <select aria-label="Max Occupancy" value={editVals.maxOcc} onChange={e=>setEditVals(p=>({...p,maxOcc:e.target.value}))} className="w-full px-3 py-2.5 border rounded-lg text-sm outline-none" style={{ borderColor: BORDER }}>
-                  {["1","2","3","4","5","6","8","10"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Room size</label>
-                <input value={editVals.size} onChange={e=>setEditVals(p=>({...p,size:e.target.value}))} placeholder="e.g. 38 m²" aria-label="e.g. 38 m²" className="w-full px-3 py-2.5 border rounded-lg text-sm outline-none" style={{ borderColor: BORDER }} />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Bed configuration</label>
-                <input value={editVals.beds} onChange={e=>setEditVals(p=>({...p,beds:e.target.value}))} placeholder="e.g. 1 King + Sofa Bed" aria-label="e.g. 1 King + Sofa Bed" className="w-full px-3 py-2.5 border rounded-lg text-sm outline-none" style={{ borderColor: BORDER }} />
-              </div>
-              <div className="col-span-2">
-                <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Description</label>
-                <textarea aria-label="Description" value={editVals.description} onChange={e=>setEditVals(p=>({...p,description:e.target.value}))} rows={3} className="w-full px-3 py-2.5 border rounded-lg text-sm outline-none resize-none" style={{ borderColor: BORDER }} />
-              </div>
-            </div>
-          </div>
-          <div className="flex gap-3 px-6 py-4 border-t" style={{ borderColor: BORDER }}>
-            <button onClick={()=>setShowEdit(false)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold border" style={{ color:MUTED, borderColor:BORDER }}>Cancel</button>
-            <button onClick={saveEdit} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: tC(selected.code) }}>Save changes</button>
-          </div>
-        </ModalShell>
-      )}
-
-      {/* ══ ADD ROOM TYPE MODAL ══ */}
       {showAddType && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor:"rgba(15,23,42,0.55)", backdropFilter:"blur(4px)" }}>
-          <div className="w-full max-w-lg mx-4 rounded-2xl overflow-hidden shadow-2xl bg-white" style={{ border:`1.5px solid ${BORDER}` }}>
-            {/* Header band */}
-            <div className="flex items-center justify-between px-6 py-4" style={{ backgroundColor: SURFACE.sidebar }}>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-white" style={{ opacity:0.6 }}>Room Types</p>
-                <p className="text-base font-bold text-white mt-0.5">Add room type</p>
-              </div>
-              <button aria-label="Close" onClick={()=>setShowAddType(false)} className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor:"rgba(255,255,255,0.18)" }}>
-                <X size={16} color="white" />
-              </button>
+        <Drawer eyebrow="Room types" title="Add a room type" onClose={() => setShowAddType(false)}
+          footer={<><MainButton full onClick={saveNewType} disabled={!newType.code || !newType.name || !newType.base}>Add room type</MainButton><PlainButton onClick={() => setShowAddType(false)}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <div className="grid grid-cols-[110px_1fr] gap-3">
+              {field("nt-code", "Code", newType.code, v => setNewType(p => ({ ...p, code: v.toUpperCase().slice(0, 4) })), { required: true, hint: "Up to 4 letters" })}
+              {field("nt-name", "Name", newType.name, v => setNewType(p => ({ ...p, name: v })), { required: true })}
             </div>
-            <div className="px-6 py-5 space-y-4 max-h-[60vh] overflow-y-auto">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Type Code <span style={{ color:ERROR }}>*</span></label>
-                  <input value={newType.code} onChange={e=>setNewType(p=>({...p,code:e.target.value.toUpperCase().slice(0,4)}))} placeholder="e.g. PEN" aria-label="e.g. PEN" maxLength={4}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white", fontFamily:mono }} />
-                  <p className="text-xs mt-1" style={{ color:SUBTLE }}>Unique 2–4 char identifier</p>
-                </div>
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Display Name <span style={{ color:ERROR }}>*</span></label>
-                  <input value={newType.name} onChange={e=>setNewType(p=>({...p,name:e.target.value}))} placeholder="e.g. Penthouse Suite" aria-label="e.g. Penthouse Suite"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }} />
-                </div>
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Base Rate (₦/night) <span style={{ color:ERROR }}>*</span></label>
-                  <input type="number" value={newType.base} onChange={e=>setNewType(p=>({...p,base:e.target.value}))} placeholder="120000" aria-label="120000"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white", fontFamily:mono }} />
-                </div>
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Max occupancy</label>
-                  <select aria-label="Max Occupancy" value={newType.maxOcc} onChange={e=>setNewType(p=>({...p,maxOcc:e.target.value}))}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }}>
-                    {["1","2","3","4","5","6","8","10"].map(v=><option key={v}>{v}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Room size</label>
-                  <input value={newType.size} onChange={e=>setNewType(p=>({...p,size:e.target.value}))} placeholder="e.g. 80 m²" aria-label="e.g. 80 m²"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }} />
-                </div>
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Bed configuration</label>
-                  <input value={newType.beds} onChange={e=>setNewType(p=>({...p,beds:e.target.value}))} placeholder="e.g. 2 King beds" aria-label="e.g. 2 King beds"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }} />
-                </div>
-                <div className="col-span-2">
-                  <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color:MUTED }}>Description</label>
-                  <textarea value={newType.description} onChange={e=>setNewType(p=>({...p,description:e.target.value}))} rows={2} placeholder="Brief description…" aria-label="Brief description"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none" style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }} />
-                </div>
-              </div>
-              <p className="text-xs" style={{ color:SUBTLE }}>Amenities can be added after creation via the Amenities button.</p>
+            {field("nt-base", "Rate a night (₦)", newType.base, v => setNewType(p => ({ ...p, base: v })), { type: "number", required: true })}
+            <div className="grid grid-cols-2 gap-3">
+              {field("nt-beds", "Beds", newType.beds, v => setNewType(p => ({ ...p, beds: v })), { hint: "For example 1 King" })}
+              {field("nt-size", "Size", newType.size, v => setNewType(p => ({ ...p, size: v })), { hint: "For example 30 m²" })}
             </div>
-            <div className="px-6 pb-6 flex gap-3">
-              <button onClick={saveNewType} className="flex-1 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2" style={MAIN_FILL}>
-                <Plus size={15} />Create Room Type
-              </button>
-              <button onClick={()=>setShowAddType(false)} className="px-5 py-3 rounded-xl text-sm font-bold" style={{ border:`1.5px solid ${BORDER}`, color:MUTED }}>Cancel</button>
-            </div>
+            {field("nt-max", "Sleeps up to", newType.maxOcc, v => setNewType(p => ({ ...p, maxOcc: v })), { type: "number" })}
+            <Field label="Description" htmlFor="nt-desc"><textarea id="nt-desc" rows={3} value={newType.description} onChange={e => setNewType(p => ({ ...p, description: e.target.value }))} className={`${controlClass} py-2.5`} style={controlStyle()} /></Field>
           </div>
-        </div>
+        </Drawer>
       )}
 
-      {/* ══ ADD / MANAGE AMENITY MODAL ══ */}
-      {showAmenity && (
-        <ModalShell title="Manage Amenities" sub={selected.name} onClose={()=>{ setShowAmenity(false); setNewAmenity(""); }}>
-          <div className="px-6 py-5">
-            {/* Custom input */}
-            <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color:MUTED }}>Add custom amenity</label>
-            <div className="flex gap-2 mb-5">
-              <input value={newAmenity} onChange={e=>setNewAmenity(e.target.value)}
-                onKeyDown={e=>{ if(e.key==="Enter"){ doAddAmenity(newAmenity); } }}
-                placeholder="Type an amenity name…" aria-label="Type an amenity name"
-                className="flex-1 px-3 py-2.5 border rounded-lg text-sm outline-none" style={{ borderColor:BORDER }} />
-              <button onClick={()=>doAddAmenity(newAmenity)} className="px-4 py-2.5 rounded-lg text-sm font-semibold text-white flex-shrink-0" style={{ backgroundColor: tC(selected.code) }}>Add</button>
-            </div>
-
-            {/* Quick-add presets */}
-            <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color:MUTED }}>Quick add</p>
-            <div className="flex flex-wrap gap-2 mb-5">
-              {PRESETS.filter(a=>!selected.amenities.includes(a)).map(a=>(
-                <button key={a} onClick={()=>doAddAmenity(a)}
-                  className="text-xs px-3 py-1.5 rounded-full border font-medium transition-colors hover:bg-gray-50 flex items-center gap-1"
-                  style={{ borderColor:BORDER, color:MUTED }}>
-                  <Plus size={9}/>{a}
-                </button>
-              ))}
-              {PRESETS.filter(a=>!selected.amenities.includes(a)).length===0 && <p className="text-xs" style={{ color:SUBTLE }}>All presets already added.</p>}
-            </div>
-
-            {/* Current list */}
-            {selected.amenities.length > 0 && (
-              <div className="border-t pt-4" style={{ borderColor:BORDER }}>
-                <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color:MUTED }}>Current ({selected.amenities.length}) — click × to remove</p>
-                <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
-                  {selected.amenities.map(a=>(
-                    <span key={a} className="text-xs px-2 py-1 rounded-full flex items-center gap-1.5" style={{ backgroundColor:TONE.success.bg, color:SUCCESS }}>
-                      <CheckCircle2 size={9}/>{a}
-                      <button aria-label="Close" onClick={()=>removeAmenity(a)} className="hover:opacity-70 transition-opacity">
-                        <X size={10} style={{ color:ERROR }} />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          <div className="px-6 py-4 border-t" style={{ borderColor:BORDER }}>
-            <button onClick={()=>{ setShowAmenity(false); setNewAmenity(""); }} className="w-full py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: tC(selected.code) }}>Done</button>
-          </div>
-        </ModalShell>
-      )}
-
-      {/* ══ ANALYTICS MODAL ══ */}
-      {showAnalytics && (
-        <ModalShell title={`${selected.name} Analytics`} sub={`June 2026 · ${propertyLabel()}`} onClose={()=>setShowAnalytics(false)} wide>
-          <div className="px-6 py-5">
-            {(() => {
-              const A = ANALYTICS[selected.code] ?? { revenue:0, nights:0, adr:selected.base, revpar:0, occ:[0,0,0,0,0,0,0], dRev:0, dOcc:0 };
-              const color = tC(selected.code);
-              const DAYS = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
-              const maxOcc = Math.max(...A.occ, 1);
-              return (
-                <>
-                  {/* KPI tiles */}
-                  <div className="grid grid-cols-2 gap-3 mb-5">
-                    {([
-                      { label:"Monthly Revenue",  value:`₦${(A.revenue/1000000).toFixed(2)}M`, sub:`${A.dRev>=0?"+":""}${A.dRev}% vs last month`,    good:A.dRev>=0   },
-                      { label:"Nights Sold",       value:String(A.nights),                      sub:`of ${selected.count*30} possible nights`,            good:true        },
-                      { label:"ADR",               value:`₦${A.adr.toLocaleString()}`,          sub:"Average daily rate",                                 good:true        },
-                      { label:"RevPAR",            value:`₦${A.revpar.toLocaleString()}`,       sub:`${A.dOcc>=0?"+":""}${A.dOcc}% occupancy change`,     good:A.dOcc>=0   },
-                    ] as {label:string;value:string;sub:string;good:boolean}[]).map(k=>(
-                      <div key={k.label} className="p-4 rounded-xl" style={{ backgroundColor:SURFACE.subtle }}>
-                        <p className="text-xs mb-1" style={{ color:MUTED }}>{k.label}</p>
-                        <p className="text-xl font-black" style={{ color, fontFamily:mono }}>{k.value}</p>
-                        <p className="text-xs mt-0.5 font-semibold" style={{ color: k.good ? SUCCESS : ERROR }}>{k.sub}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* 7-day occupancy bars */}
-                  <p className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color:MUTED }}>Occupancy — Last 7 Days</p>
-                  <div className="flex items-end gap-1.5 mb-1" style={{ height:80 }}>
-                    {A.occ.map((v,i)=>(
-                      <div key={i} className="flex-1 flex flex-col items-center justify-end gap-1">
-                        <span style={{ fontSize: 12, color, fontWeight:700 }}>{v}%</span>
-                        <div className="w-full rounded-t-md" style={{ height:`${Math.round((v/maxOcc)*64)}px`, backgroundColor:`${color}${v>=70?"FF":v>=50?"BB":"66"}` }} />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex gap-1.5 mb-5">
-                    {DAYS.map(d=><div key={d} className="flex-1 text-center" style={{ fontSize: 12, color:SUBTLE }}>{d}</div>)}
-                  </div>
-
-                  {/* Summary banner */}
-                  <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor: A.dRev>=0 ? TONE.success.bg : TONE.danger.bg, border:`1px solid ${A.dRev>=0 ? TONE.success.line : TONE.danger.line}` }}>
-                    <TrendingUp size={15} style={{ color: A.dRev>=0 ? SUCCESS : ERROR }} />
-                    <p className="text-xs font-medium" style={{ color: A.dRev>=0 ? SUCCESS : ERROR }}>
-                      Revenue {A.dRev>=0?"up":"down"} {Math.abs(A.dRev)}% · Occupancy {A.dOcc>=0?"up":"down"} {Math.abs(A.dOcc)}% compared to May 2026
-                    </p>
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-          <div className="px-6 py-4 border-t" style={{ borderColor:BORDER }}>
-            <button onClick={()=>setShowAnalytics(false)} className="w-full py-2.5 rounded-xl text-sm font-semibold border" style={{ color:MUTED, borderColor:BORDER }}>Close</button>
-          </div>
-        </ModalShell>
+      {confirmDelete && (
+        <Dialog danger title={`Delete ${confirmDelete.name}?`} sub="Its rate and amenities are removed. A type that still has rooms can't be deleted." onClose={() => setConfirmDelete(null)}
+          footer={<><PlainButton onClick={() => setConfirmDelete(null)}>Keep it</PlainButton><PlainButton danger onClick={() => { deleteType(confirmDelete.code); setConfirmDelete(null); setOpenCode(null); }}>Delete room type</PlainButton></>}>
+          {null}
+        </Dialog>
       )}
     </div>
   );
 }
 
-// B4-2 Rate Calendar
 export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const TODAY = BUSINESS_DATE;
   const [offset,        setOffset]        = useState(0);
