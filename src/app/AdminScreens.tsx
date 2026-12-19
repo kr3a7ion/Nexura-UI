@@ -12,6 +12,7 @@ import {
   UserCheck, BookOpen,
   ArrowDownToLine, ArrowUpFromLine, XCircle, Archive, Info,
   DollarSign, BedDouble, Zap, GripVertical, Users, Layers,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   BarChart, Bar,
@@ -27,10 +28,12 @@ import {
   USERS_DATA, DEVICES, RATE_PLANS, PAYROLL_DATA,
   ShiftProposalStore, type ShiftProposal,
 stampNow, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel, ROOMS } from "./constants";
-import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
+import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
+import { DataTable, FilterBar, MainButton, PlainButton } from "./suite/layouts";
+import { NUM, StatusPill } from "./suite/glass";
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp } from "./UIKit";
 import { absences, parseDay, TODAY } from "./mock/roster";
-import { Card, Dialog, Row, DragArea, DragCard, DropZone } from "./ui";
+import { Card, Dialog, Row, DragArea, DragCard, DropZone, downloadCsv } from "./ui";
 
 // Absences set on department rosters (with the reason the supervisor gave) and leave HR recorded, in one list.
 function RosterAbsences() {
@@ -382,14 +385,6 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
   const [dateTo, setDateTo] = useState("");
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const srcColors: Record<string, { bg: string; text: string; dot: string }> = {
-    "Phone":   { bg: TONE.violet.bg, text: TONE.violet.ink, dot: TONE.violet.ink },
-    "Email":   { bg: TONE.info.line, text: TONE.info.ink, dot: TONE.info.ink },
-    "Walk-in": { bg: TONE.info.line, text: TONE.info.ink, dot: TONE.info.ink },
-    "Online":  { bg: TONE.success.bg, text: TONE.success.ink, dot: TONE.success.ink },
-    "OTA":     { bg: TONE.warning.bg, text: TONE.warning.ink, dot: TONE.warning.ink },
-  };
-
   const QUICK = [
     { label: "Arrivals", status: "Confirmed" },
     { label: "In-House", status: "Checked In" },
@@ -416,230 +411,51 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
     return matchQ && matchSt && matchSrc && matchType && matchDate;
   });
 
-  const kpi = [
-    { label: "Total",      value: ALL_RES.length,                                        color: BRAND_COLOR.solid,    icon: BookOpen,      sub: "all reservations"  },
-    { label: "Confirmed",  value: ALL_RES.filter(r => r.status === "Confirmed").length,  color: TONE.info.ink,  icon: CalendarCheck, sub: "arriving soon"     },
-    { label: "Checked In", value: ALL_RES.filter(r => r.status === "Checked In").length, color: TONE.info.ink,  icon: KeyRound,      sub: "currently in-house"},
-    { label: "No Shows",   value: ALL_RES.filter(r => r.status === "No Show").length,    color: TONE.danger.ink,  icon: XCircle,       sub: "requires action"   },
-  ];
-
-  const typeColors: Record<string, { bg: string; text: string }> = {
-    Standard: { bg: TONE.neutral.bg, text: INK.secondary },
-    Deluxe:   { bg: TONE.info.bg, text: TONE.info.ink },
-    Suite:    { bg: TONE.violet.bg, text: TONE.violet.ink },
-  };
-
-  const actionBtn = (label: string, color: string, onClick: () => void) => (
-    <button
-      onClick={onClick}
-      className="text-xs px-2.5 py-1 rounded-lg border font-semibold whitespace-nowrap"
-      style={{ color, borderColor: `${color}35`, backgroundColor: `${color}08` }}>
-      {label}
-    </button>
-  );
-
+  const statuses = ["All", ...Array.from(new Set(ALL_RES.map(r => r.status)))];
+  const tone = (st: string): Status => st === "Checked In" ? "checkedIn" : st === "Confirmed" ? "ready" : st === "No Show" ? "vip" : st === "Pending" ? "dirty" : "outOfOrder";
   const hasActiveFilters = q || statusF !== "All" || sourceF !== "All" || typeF !== "All" || dateFrom || dateTo;
+  const clear = () => { setQ(""); setStatusF("All"); setSourceF("All"); setTypeF("All"); setDateFrom(""); setDateTo(""); };
+  const open = (r: (typeof ALL_RES)[number]) => nav && nav("reservation-detail", r.guest, r.id);
+  const sel = (id: string, label: string, value: string, set: (v: string) => void, options: string[]) =>
+    <label className="flex items-center gap-2 text-[13px]" style={{ color: INK.secondary }}>{label}
+      <select id={id} value={value} onChange={e => set(e.target.value)} className="h-9 rounded-full border bg-white px-3 text-[13px]" style={{ borderColor: SURFACE.line, color: INK.primary }}>{options.map(o => <option key={o}>{o}</option>)}</select></label>;
 
   return (
     <div>
-      <PageHeader
-        title="Reservation Lookup"
-        sub="Search and manage all reservations"
-        actions={<BtnP label="New Reservation" icon={Plus} onClick={() => nav && nav("new-reservation","New Reservation")} />}
-      />
+      <PageHeader title="Reservation lookup" sub="Find any booking by guest, number or room, then open it."
+        actions={<><PlainButton onClick={() => downloadCsv("reservations.csv", [["Number", "Guest", "Room", "Type", "Arrives", "Leaves", "Nights", "Source", "Status"], ...filtered.map(r => [r.id, r.guest, r.room, r.type, r.checkin, r.checkout, r.nights, r.source, r.status])])}><Download size={15} />Export</PlainButton>
+          <MainButton onClick={() => nav && nav("new-reservation", "New Reservation")}><Plus size={15} />New reservation</MainButton></>} />
 
-      {/* KPI strip */}
-      <div className="grid grid-cols-1 gap-4 mb-5 sm:grid-cols-4">
-        {kpi.map(k => <StatCard key={k.label} label={k.label} value={String(k.value)} sub={k.sub} icon={k.icon} accent={k.color} />)}
-      </div>
+      <FilterBar query={q} onQuery={setQ} placeholder="Guest, booking number or room"
+        chips={statuses.map(st => ({ id: st, label: st, count: st === "All" ? ALL_RES.length : ALL_RES.filter(r => r.status === st).length }))} chip={statusF} onChip={setStatusF}>
+        <PlainButton onClick={() => setShowAdvanced(!showAdvanced)}><SlidersHorizontal size={15} />{showAdvanced ? "Fewer filters" : "More filters"}</PlainButton>
+      </FilterBar>
+      {showAdvanced && <div className="-mt-1 mb-4 flex flex-wrap items-center gap-3">
+        {sel("rs-source", "Source", sourceF, setSourceF, ["All", ...Array.from(new Set(ALL_RES.map(r => r.source)))])}
+        {sel("rs-type", "Room type", typeF, setTypeF, ["All", ...Array.from(new Set(ALL_RES.map(r => r.type)))])}
+        <label className="flex items-center gap-2 text-[13px]" style={{ color: INK.secondary }}>Arrives from<input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-9 rounded-full border bg-white px-3 text-[13px]" style={{ borderColor: SURFACE.line }} /></label>
+        <label className="flex items-center gap-2 text-[13px]" style={{ color: INK.secondary }}>to<input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-9 rounded-full border bg-white px-3 text-[13px]" style={{ borderColor: SURFACE.line }} /></label>
+        {hasActiveFilters && <button type="button" onClick={clear} className="text-[13px] font-semibold" style={{ color: STATUS.checkedIn.ink }}>Clear all</button>}
+      </div>}
 
-      {/* Quick filter tabs */}
-      <div className="flex items-center gap-2 mb-4">
-        <button
-          onClick={() => { setStatusF("All"); setQ(""); }}
-          className="text-xs px-3 py-1.5 rounded-full border font-semibold transition-colors"
-          style={statusF === "All" ? CHIP.on : CHIP.off}>
-          All
-        </button>
-        {QUICK.map(q2 => {
-          const active = statusF === q2.status;
-          const c = resStC[q2.status];
-          return (
-            <button key={q2.label} onClick={() => setStatusF(active ? "All" : q2.status)}
-              className="text-xs px-3 py-1.5 rounded-full border font-semibold transition-colors"
-              style={{ borderColor: active ? c.text : BORDER, backgroundColor: active ? c.bg : "white", color: active ? c.text : MUTED }}>
-              {q2.label}
-            </button>
-          );
-        })}
-        {hasActiveFilters && (
-          <button onClick={() => { setQ(""); setStatusF("All"); setSourceF("All"); setTypeF("All"); setDateFrom(""); setDateTo(""); }}
-            className="text-xs px-3 py-1.5 rounded-full border ml-auto flex items-center gap-1"
-            style={{ color: ERROR, borderColor: `${ERROR}30`, backgroundColor: TONE.danger.bg }}>
-            <X size={11} />Clear filters
-          </button>
-        )}
-      </div>
-
-      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER }}>
-        {/* Filter bar */}
-        <div className="p-4 border-b" style={{ borderColor: BORDER, backgroundColor: SURFACE.subtle }}>
-          <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 mb-3">
-            <div className="lg:col-span-2 relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} />
-              <input value={q} onChange={e => setQ(e.target.value)}
-                placeholder="Guest name, reservation ID, room number…" aria-label="Guest name, reservation ID, room number"
-                className="pl-9 pr-4 py-2.5 w-full border rounded-lg text-sm outline-none transition-colors"
-                style={{ borderColor: q ? BRAND_COLOR.solid : BORDER, boxShadow: q ? `0 0 0 2px ${BRAND_COLOR.solid}15` : undefined }} />
-            </div>
-            <select aria-label="Booking source" value={sourceF} onChange={e => setSourceF(e.target.value)}
-              className="px-3 py-2.5 border rounded-lg text-sm outline-none"
-              style={{ borderColor: sourceF !== "All" ? TEAL : BORDER }}>
-              {["All","Phone","Email","Walk-in","Online","OTA"].map(s => <option key={s}>{s}</option>)}
-            </select>
-            <button onClick={() => setShowAdvanced(!showAdvanced)}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 border rounded-lg text-sm font-medium"
-              style={{ borderColor: showAdvanced ? BRAND_COLOR.solid : BORDER, color: showAdvanced ? BRAND_COLOR.solid : MUTED, backgroundColor: showAdvanced ? TONE.info.bg : "white" }}>
-              <Filter size={13} />{showAdvanced ? "Hide Filters" : "More Filters"}
-            </button>
-          </div>
-          {showAdvanced && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-              <div>
-                <label className="text-xs font-semibold block mb-1.5" style={{ color: MUTED }}>Check-in from</label>
-                <DateInput aria-label="Check-in from" type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-xs outline-none" style={{ borderColor: dateFrom ? TEAL : BORDER }} />
-              </div>
-              <div>
-                <label className="text-xs font-semibold block mb-1.5" style={{ color: MUTED }}>Check-in to</label>
-                <DateInput aria-label="Check-in to" type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-xs outline-none" style={{ borderColor: dateTo ? TEAL : BORDER }} />
-              </div>
-              <div>
-                <label className="text-xs font-semibold block mb-1.5" style={{ color: MUTED }}>Room type</label>
-                <select aria-label="Room Type" value={typeF} onChange={e => setTypeF(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-xs outline-none" style={{ borderColor: typeF !== "All" ? TEAL : BORDER }}>
-                  {["All", ...roomTypeNames()].map(s => <option key={s}>{s}</option>)}
-                </select>
-              </div>
-              <div className="flex items-end">
-                <div className="text-xs px-3 py-2 rounded-lg border w-full text-center" style={{ borderColor: BORDER, color: SUBTLE }}>
-                  {filtered.length} result{filtered.length !== 1 ? "s" : ""}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px]">
-            <thead>
-              <tr style={{ backgroundColor: SURFACE.subtle, borderBottom: `1.5px solid ${BORDER}` }}>
-                {["ID","Guest","Room · Type","Source","Check-in → Check-out","Nights · Rate","Status","Actions"].map((h, i) => (
-                  <th key={i} className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{ color: MUTED }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((r, idx) => {
-                const src = srcColors[r.source] ?? { bg: TONE.neutral.bg, text: INK.secondary, dot: INK.caption };
-                const stC = resStC[r.status] ?? { bg: SURFACE.subtle, text: INK.secondary };
-                const tC = typeColors[r.type] ?? { bg: TONE.neutral.bg, text: INK.secondary };
-                return (
-                  <tr key={r.id}
-                    className="border-t cursor-pointer transition-colors"
-                    style={{ borderColor: TONE.neutral.bg, backgroundColor: idx % 2 === 0 ? "white" : SURFACE.subtle }}
-                    onMouseEnter={e => (e.currentTarget.style.backgroundColor = TONE.info.bg)}
-                    onMouseLeave={e => (e.currentTarget.style.backgroundColor = idx % 2 === 0 ? "white" : SURFACE.subtle)}
-                    onClick={() => nav && nav("reservation-detail", r.guest, r.id)}>
-
-                    {/* ID */}
-                    <td className="px-4 py-3">
-                      <span className="text-xs font-bold" style={{ color: SUBTLE, fontFamily: mono }}>{r.id}</span>
-                    </td>
-
-                    {/* Guest */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0"
-                          style={{ backgroundColor: `${BRAND_COLOR.solid}14` }}>
-                          <User size={15} style={{ color: BRAND_COLOR.solid }} />
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold leading-tight" style={{ color: TEXT }}>{r.guest}</p>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Room + Type */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-bold" style={{ color: BRAND_COLOR.solid }}>Rm {r.room}</span>
-                        <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: tC.bg, color: tC.text }}>{r.type}</span>
-                      </div>
-                    </td>
-
-                    {/* Source */}
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-semibold"
-                        style={{ backgroundColor: src.bg, color: src.text }}>
-                        <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: src.dot }} />
-                        {r.source}
-                      </span>
-                    </td>
-
-                    {/* Dates */}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1.5 text-xs" style={{ color: TEXT }}>
-                        <span className="font-semibold">{r.checkin}</span>
-                        <span style={{ color: SUBTLE }}>→</span>
-                        <span className="font-semibold">{r.checkout}</span>
-                      </div>
-                    </td>
-
-                    {/* Nights + Rate */}
-                    <td className="px-4 py-3">
-                      <p className="text-xs font-bold" style={{ color: TEXT }}>{r.nights}N</p>
-                      <p className="text-xs" style={{ color: SUBTLE }}>₦{(r.rate / 1000).toFixed(0)}k/night</p>
-                    </td>
-
-                    {/* Status — fixed min-width so all badges are uniform */}
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center justify-center text-xs font-semibold rounded-full px-2.5 py-1"
-                        style={{ backgroundColor: stC.bg, color: stC.text, minWidth: 92, textAlign: "center" }}>
-                        {r.status}
-                      </span>
-                    </td>
-
-                    {/* Actions */}
-                    <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                      <div className="flex items-center gap-1.5">
-                        {actionBtn("View", TEAL, () => nav && nav("reservation-detail", r.guest, r.id))}
-                        {r.status === "Confirmed" && actionBtn("Check In", TONE.success.ink, () => nav ? nav("check-in","Check-In") : add({ type:"success",title:"Check-in started",body:r.guest }))}
-                        {r.status === "Checked In" && actionBtn("Check Out", TONE.warning.ink, () => nav ? nav("check-out","Check-Out") : add({ type:"info",title:"Check-out started",body:r.guest }))}
-                        {r.status === "No Show" && actionBtn("Void", TONE.danger.ink, () => add({ type:"warning",title:"Marked No-Show",body:r.guest }))}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {filtered.length === 0 && <EmptyState icon={Search} message="No reservations match your search. Try different criteria." />}
-
-        <div className="flex items-center justify-between px-5 py-3 border-t text-xs" style={{ borderColor: BORDER, color: MUTED }}>
-          <span>{filtered.length} of {ALL_RES.length} reservations shown</span>
-          <button onClick={() => add({ type:"info",title:"Exported to CSV",body:`${filtered.length} records` })}
-            className="flex items-center gap-1.5 font-semibold" style={{ color: BRAND_COLOR.solid }}>
-            <Download size={12} />Export CSV
-          </button>
-        </div>
-      </div>
+      <DataTable rows={filtered} rowKey={r => r.id} rowLabel={r => `${r.guest}, ${r.id}, ${r.status}`} onRow={open}
+        empty={{ title: "No bookings match", body: "Try a shorter name, the booking number, or clear the filters.", action: hasActiveFilters ? <PlainButton onClick={clear}>Clear filters</PlainButton> : undefined }}
+        columns={[
+          { label: "Guest", cell: r => <span><b className="font-semibold">{r.guest}</b><span className="block text-[12px]" style={{ color: INK.caption, ...NUM }}>{r.id}</span></span> },
+          { label: "Room", cell: r => r.room ? <span style={NUM}>{r.room} · {r.type}</span> : <span style={{ color: STATUS.dirty.ink }}>Not assigned · {r.type}</span> },
+          { label: "Stay", cell: r => <span style={NUM}>{r.checkin} – {r.checkout} · {r.nights} {r.nights === 1 ? "night" : "nights"}</span> },
+          { label: "Source", cell: r => r.source },
+          { label: "Status", cell: r => <StatusPill status={tone(r.status)} label={r.status} /> },
+          { label: "Total", align: "right", cell: r => `₦${(r.rate * r.nights).toLocaleString()}` },
+          { label: "", phoneHide: true, cell: r => <span onClick={e => e.stopPropagation()}>
+            {r.status === "Confirmed" && <PlainButton onClick={() => nav ? nav("check-in", "Check-In", r.id) : add({ type: "success", title: "Check-in started", body: r.guest })}>Check in</PlainButton>}
+            {r.status === "Checked In" && <PlainButton onClick={() => nav ? nav("check-out", "Check-Out") : add({ type: "info", title: "Check-out started", body: r.guest })}>Check out</PlainButton>}
+          </span> },
+        ]} />
     </div>
   );
 }
 
-// R-03 Reservation Detail
 export function ReservationDetail({ add, nav, resId }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; resId?: string }) {
   const [tab, setTab] = useState("Overview");
   const [showCancelConfirm, setShowCancelConfirm]   = useState(false);

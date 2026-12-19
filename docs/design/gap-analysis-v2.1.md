@@ -221,9 +221,9 @@ Gideon: every strip or banner that sits above a screen shows only to the departm
 
 | Banner | Who sees it | Where |
 |---|---|---|
-| Power line ("Mains on. Generators stopped.") | Maintenance, Store House (holds the diesel), managers | `PlantScreens.tsx` `POWER_STRIP_ROLES`, PR #133 |
+| Power line ("Mains on. Generators stopped.") | Maintenance, Store House (holds the diesel), managers, and only on Maintenance and Store House screens (Gideon, 19 Dec) | `PlantScreens.tsx` `POWER_STRIP_ROLES` + `POWER_STRIP_DEPARTMENTS`, PRs #133, #137 |
 | Urgent banner: door alarm | Security, managers (the `door.alarm` route) | `suite/live.ts` `urgentFor`, PR #133 |
 | Urgent banner: lock offline | IT, Security (the `lock.offline` route) | same |
 | Offline / server-down strips | Everyone, because they affect every screen | `suite/NetStatus.tsx` |
 
-Every new banner in WP2 to WP7 states its audience the same way, and the PR names it.
+A banner also shows only on its own department's screens: a manager opening Front Office does not see the power line (Gideon, 19 Dec). Every new banner in WP2 to WP7 states its audience and its screens the same way, and the PR names them.

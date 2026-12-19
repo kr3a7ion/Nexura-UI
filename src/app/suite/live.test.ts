@@ -39,10 +39,13 @@ describe("where the hotel's data stands (guide v2.1, 1.4 and 6)", () => {
 });
 
 describe("the power line shows only to the people who run power (Gideon, 19 Dec)", () => {
-  test("Maintenance, Store House and managers see it; Front Desk and Housekeeping don't", async () => {
+  test("Maintenance, Store House and managers see it on Maintenance and Store House screens only", async () => {
     const { seesPowerStrip } = await import("../PlantScreens");
-    expect(["MX", "STH", "MGT"].every(r => seesPowerStrip(r as never))).toBe(true);
-    expect(seesPowerStrip("FD")).toBe(false);
-    expect(seesPowerStrip("HK")).toBe(false);
+    expect(["MX", "STH", "MGT"].every(r => seesPowerStrip(r as never, "maintenance"))).toBe(true);
+    expect(seesPowerStrip("MGT", "inventory")).toBe(true);
+    expect(seesPowerStrip("MGT", "front-office")).toBe(false);
+    expect(seesPowerStrip("MGT", undefined)).toBe(false); // suite home
+    expect(seesPowerStrip("FD", "front-office")).toBe(false);
+    expect(seesPowerStrip("HK", "maintenance")).toBe(false);
   });
 });
