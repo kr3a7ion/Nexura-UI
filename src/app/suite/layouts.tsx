@@ -459,6 +459,8 @@ export function FormCard({
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 export const isWeekend = (d: Date) => d.getDay() === 0 || d.getDay() === 6;
+/** "2026-06-24" in the hotel's own time. Not toISOString(), which is UTC and gives the day before east of Greenwich. */
+export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 /** "24 Jun", the short date used in calendar ranges. */
 export const shortDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 

@@ -1,7 +1,7 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
 import { Dialog, DragArea, Field, SwipeRow, controlClass, controlStyle, downloadCsv, useIsPhone } from "./ui";
-import { AgendaHead, CalendarToolbar, DataTable, DayHead, Drawer, Facts, FilterBar, FreeBar, Legend, Segment, dayTint, freeTone, shortDate } from "./suite/layouts";
+import { AgendaHead, CalendarToolbar, DataTable, DayHead, Drawer, Facts, FilterBar, FreeBar, Legend, Segment, dayTint, freeTone, isoDay, shortDate } from "./suite/layouts";
 import { staffAll } from "./mock/staff";
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
@@ -749,7 +749,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   };
   const getBase     = () => RATE_PLANS.find(p=>p.name===planName)?.base ?? ([...ROOM_TYPES].sort((a, b) => a.order - b.order)[0]?.base ?? 0);
   const getPlanRate = (mult: number) => Math.round(getBase() * mult);
-  const cKey        = (code: string, d: Date) => `${code}|${d.toISOString().slice(0,10)}`;
+  const cKey        = (code: string, d: Date) => `${code}|${isoDay(d)}`;
   const rateOn      = (code: string, mult: number, d: Date) => cellRates[cKey(code, d)] ?? getPlanRate(mult);
 
   const toggleCell = (code: string, d: Date) => {
@@ -977,7 +977,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
   const TYPES = [...ROOM_TYPES].sort((a, b) => a.order - b.order)
     .map(t => ({ code: t.code, name: t.name, total: ROOMS.filter(r => r.type === t.name).length }));
   const totalInv  = TYPES.reduce((s,t)=>s+t.total, 0);
-  const cKey      = (code: string, n: number) => `${code}|${dayAt(n).toISOString().slice(0,10)}`;
+  const cKey      = (code: string, n: number) => `${code}|${isoDay(dayAt(n))}`;
   const heldOn    = (code: string, n: number) => groupBlocks.filter(g=>g.type===code&&n>=g.start&&n<g.end);
 
   /** Rooms sold on night `n` (counted from today): the Reservation Grid's bookings plus any group block held here. */
@@ -1002,7 +1002,10 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
     const start = nightsFrom(grpForm.checkin), end = nightsFrom(grpForm.checkout);
     if (start < 0) return setGrpError("The arrival date has passed.");
     if (end <= start) return setGrpError("Departure must be after arrival.");
-    if (!rt || !(rooms >= 1) || rooms > rt.total) return setGrpError(`Hold between 1 and ${rt?.total ?? 1} ${rt?.name ?? ""} rooms.`);
+    if (!rt || !(rooms >= 1)) return setGrpError("Hold at least 1 room.");
+    // A block can't hold rooms that are already sold: check every night it covers.
+    const freeMin = Math.min(...Array.from({ length: end - start }, (_, i) => rt.total - soldOn(rt.code, start + i)));
+    if (rooms > freeMin) return setGrpError(freeMin > 0 ? `Only ${freeMin} ${rt.name} room${freeMin === 1 ? " is" : "s are"} free on every one of those nights.` : `No ${rt.name} rooms are free on every one of those nights.`);
     setGroupBlocks(p=>[...p, { type: grpForm.type, start, end, rooms, name: grpForm.name.trim() }]);
     add({ type:"success", title:"Rooms held for the group", body:`${grpForm.name.trim()} · ${rooms} ${rt.name} · ${shortDate(dayAt(start))} to ${shortDate(dayAt(end))}` });
     setShowGroup(false); setGrpError(null);
@@ -1010,11 +1013,11 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
   };
 
   const exportCsv = () => {
-    downloadCsv(`availability-${dayAt(offset).toISOString().slice(0,10)}.csv`, [
+    downloadCsv(`availability-${isoDay(dayAt(offset))}.csv`, [
       ["Room type", "Night", "Rooms", "Sold", "Free", "Closed"],
       ...TYPES.flatMap(rt => Array.from({ length: DAYS }, (_, i) => {
         const n = offset + i, sold = soldOn(rt.code, n);
-        return [rt.name, dayAt(n).toISOString().slice(0,10), rt.total, sold, rt.total - sold, stopSells.includes(cKey(rt.code, n)) ? "Yes" : "No"];
+        return [rt.name, isoDay(dayAt(n)), rt.total, sold, rt.total - sold, stopSells.includes(cKey(rt.code, n)) ? "Yes" : "No"];
       })),
     ]);
     add({ type:"success", title:"Availability exported", body:`${DAYS} nights from ${shortDate(dayAt(offset))}` });

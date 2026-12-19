@@ -34,7 +34,7 @@ import { addDiscount, discountOf, postCharge, moveCharges, takePayment, payments
 import { ReportFaultDialog } from "./FaultScreens";
 import { GuestStayPanel } from "./suite/GuestStayPanel";
 import { MainButton, PlainButton } from "./suite/kit";
-import { AgendaHead, CalendarToolbar, DayHead, Drawer, Facts, Legend, dayTint, freeTone, shortDate } from "./suite/layouts";
+import { AgendaHead, CalendarToolbar, DayHead, Drawer, Facts, Legend, dayTint, freeTone, isoDay, shortDate } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
 import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
 
@@ -291,9 +291,8 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
   const tonight = booked(BUSINESS_DATE);
   const arriving = bookings.filter(b => b.status !== "Checked in" && b.checkin.toDateString() === BUSINESS_DATE.toDateString()).length + waiting.filter(w => w.from.toDateString() === BUSINESS_DATE.toDateString()).length;
   const leaving = bookings.filter(b => b.checkout.toDateString() === BUSINESS_DATE.toDateString()).length;
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const nightsOf = (b: GridBooking) => Math.round((b.checkout.getTime() - b.checkin.getTime()) / 86400000);
-  const book = (room: string, d: Date) => nav?.("new-reservation", "New Reservation", `${room}|${iso(d)}`);
+  const book = (room: string, d: Date) => nav?.("new-reservation", "New Reservation", `${room}|${isoDay(d)}`);
   const free = (room: string, d: Date) => d >= BUSINESS_DATE && roomState(room) !== "Out of order" && !stayOn(room, d);
 
   const bar = (b: GridBooking) => {
