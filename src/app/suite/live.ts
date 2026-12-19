@@ -50,12 +50,14 @@ export const changeMark = () => activity().length;
 export const changesSince = (mark: number) => Math.max(0, activity().length - mark);
 
 /** What the red Urgent banner shows this role: open door alarms and offline locks, to the roles those alerts go to.
- *  It stays until Security clears the alarm or the lock comes back, so nobody misses it on another screen. */
+ *  It stays until Security clears the alarm or the lock comes back, so nobody misses it on another screen.
+ *  It follows Who Is Told: if an admin lowers either alert below Urgent, it leaves the banner too. */
+const isUrgentFor = (event: "door.alarm" | "lock.offline", role: Role) => { const r = route(event); return r.level === "Urgent" && r.roles.includes(role); };
 export const urgentFor = (role: Role): { id: string; text: string }[] => [
-  ...(route("door.alarm").roles.includes(role)
+  ...(isUrgentFor("door.alarm", role)
     ? openAlarms().map(e => ({ id: e.id, text: `Room ${e.room}: door ${e.kind === "Forced" ? "forced" : e.kind === "Held open" ? "held open" : "tampered with"}` }))
     : []),
-  ...(route("lock.offline").roles.includes(role)
+  ...(isUrgentFor("lock.offline", role)
     ? locks().filter(l => !l.online).map(l => ({ id: `lock-${l.room}`, text: `Room ${l.room}'s lock is offline` }))
     : []),
 ];

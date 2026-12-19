@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { changeMark, changesSince, netState, urgentFor } from "./live";
 import { clearAlarm, recordDoorEvent } from "../mock/doors";
-import { notify } from "../mock/notify";
+import { notify, recordRoute, resetRoutes } from "../mock/notify";
 
 describe("where the hotel's data stands (guide v2.1, 1.4 and 6)", () => {
   test("an unreachable hotel server beats offline, offline beats syncing", () => {
@@ -30,6 +30,9 @@ describe("where the hotel's data stands (guide v2.1, 1.4 and 6)", () => {
   test("an offline lock is Urgent for IT and Security until it is back", () => {
     recordDoorEvent("104", "Offline");
     expect(urgentFor("IT").map(u => u.id)).toContain("lock-104");
+    recordRoute("lock.offline", { level: "High", roles: ["IT", "SEC"] });
+    expect(urgentFor("IT").map(u => u.id)).not.toContain("lock-104");
+    resetRoutes();
     recordDoorEvent("104", "Back online");
     expect(urgentFor("IT").map(u => u.id)).not.toContain("lock-104");
   });
