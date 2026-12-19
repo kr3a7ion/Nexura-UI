@@ -1013,6 +1013,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
     <div>
       <PageHeader title="Guest Check-Out" sub={`${g.guest} · Room ${g.room}`} />
       <div className="overflow-hidden bg-white" style={{ border: `1px solid ${CK_BD}`, borderRadius: UI.radius.card }}>
+        <BillApprovals stayId={selectedId} />
                 <div className="p-10 text-center">
           <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5" style={{ backgroundColor: TONE.success.bg }}>
             <CircleCheck size={32} style={{ color: SUCCESS }} />
@@ -2367,7 +2368,7 @@ function BillApprovals({ stayId }: { stayId: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-b px-5 py-2.5" style={{ borderColor: BORDER }} aria-label="Approvals on this bill">
       <span className="text-xs font-semibold" style={{ color: INK.secondary }}>Approvals</span>
-      {list.slice(0, 4).map(a => <ApprovalPill key={a.id} approval={a} />)}
+      {list.map(a => <ApprovalPill key={a.id} approval={a} />)}
     </div>
   );
 }
