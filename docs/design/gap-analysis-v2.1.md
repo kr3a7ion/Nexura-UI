@@ -174,15 +174,17 @@ Estimates are in working days at the pace of this week (one reviewed PR per half
 | WP0 | This analysis, guide v2.1 in `docs/design/`, PRD section G | 1 (this) | 0.5 | Fri 18 Dec |
 | WP1 | **Foundation.** v2.1 status tokens (inspect, indigo group, fold Inspected into Ready), `--danger-solid`, network tokens; sidebar heading spec; Lucide-only icons; sync-status pill; offline queue banner; Urgent banner; one restricted-access card | 2 | 2 | Tue 22 Dec |
 | WP2 | **Shared patterns.** Handshake chip + 440 px preview drawer; urgency bar + elapsed timer; requester approval status pill; decline-with-reason dialog; self-approval buttons hidden; shared VAT summary; skeleton loading; 4 s top-right toast; phone reflow for List, Detail, Board, Calendar; hourly "Today" view on the tape chart | 2 | 3 | Mon 28 Dec |
-| WP5 | **Universal triad.** One Roster (HR-synced, understaffed amber), one Shift Handover (open items, counts, dual sign-off, self-ack blocked), one Setup shell; data with tests; added to the 8 departments with their first settings | 2 | 3 | Thu 31 Dec |
-| WP3 | **Handshake matrix H1–H12.** Rush request, meal plan and dietary tags to Restaurant, pickup to Fleet and folio, Lost & Found at check-out, DND 24 h welfare check, OOS from P1/P2 blocking the tape chart with a conflict banner, 86'd on the till, unreturned keys in handover, chips on every linked record | 3 | 4 | Thu 7 Jan |
-| WP4 | **Department inner screens (PRD F) + each department's v2.1 items.** Maintenance 1.5, Access 1, Restaurant 1, Finance 1.5, Store House 1, HR 1, Communications 0.5, Fleet 1, Reports 1, IT 1, Settings 1 | 11 | 11.5 | Fri 22 Jan |
-| WP7 | **Portals and auth.** Sign-in (per Gideon's decision), lock countdown, setup stepper, owner portal, platform console | 2 | 2 | Tue 26 Jan |
-| WP6 | **Finish.** Remove old teal pieces; raw colour codes only in `tokens.ts`; emoji sweep; contrast check on every screen; final 135-screen sweep | 1 | 1.5 | Thu 28 Jan |
-| | **Total** | **24** | **27.5** | **about 28 January 2027** |
+| WP4-FO | **Front Office rebuild (added 19 Dec, Gideon).** PRs #129 and #130 only re-skinned the 20 inner screens (colours, buttons, headers, chips); their layouts stayed old. Rebuild each on PRD F's six layouts (List, Detail, Form, Calendar, Board, Settings), like the home and In-house guests. Part 1 Reservations (11), part 2 Guest Journey (9) | 2 | 2 | Wed 30 Dec |
+| WP5 | **Universal triad.** One Roster (HR-synced, understaffed amber), one Shift Handover (open items, counts, dual sign-off, self-ack blocked), one Setup shell; data with tests; added to the 8 departments with their first settings | 2 | 3 | Mon 4 Jan |
+| WP3 | **Handshake matrix H1–H12.** Rush request, meal plan and dietary tags to Restaurant, pickup to Fleet and folio, Lost & Found at check-out, DND 24 h welfare check, OOS from P1/P2 blocking the tape chart with a conflict banner, 86'd on the till, unreturned keys in handover, chips on every linked record | 3 | 4 | Mon 11 Jan |
+| WP4 | **Department inner screens (PRD F) + each department's v2.1 items.** Maintenance 1.5, Access 1, Restaurant 1, Finance 1.5, Store House 1, HR 1, Communications 0.5, Fleet 1, Reports 1, IT 1, Settings 1 | 11 | 11.5 | Tue 26 Jan |
+| WP7 | **Portals and auth.** Sign-in (per Gideon's decision), lock countdown, setup stepper, owner portal, platform console | 2 | 2 | Thu 28 Jan |
+| WP6 | **Finish.** Remove old teal pieces; raw colour codes only in `tokens.ts`; emoji sweep; contrast check on every screen; final 135-screen sweep | 1 | 1.5 | Mon 1 Feb |
+| | **Total** | **26** | **29.5** | **about 1 February 2027** |
 
 Order and why:
 - WP1 and WP2 come first, because every later screen uses those pieces. Building chips or reflows per department would repeat work.
+- The Front Office rebuild (WP4-FO) comes straight after WP2: it uses WP2's phone layouts, and Front Office is the busiest department. Its Roster/Handover/Setup still arrive with WP5 and its handshakes (H1, H5, H6, H8) with WP3.
 - The triad (WP5) comes before the matrix (WP3), because H11 needs the handover.
 - PR #131 (Housekeeping) is already open. Its v2.1 items (Rush, Awaiting-inspection column, triad) arrive with WP3 and WP5.
 

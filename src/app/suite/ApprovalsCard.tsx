@@ -5,6 +5,7 @@ import { BORDER, MUTED, TEXT, display } from "../constants";
 import { Badge, BtnO, BtnP } from "../UIKit";
 import { Dialog, Field, controlClass, controlStyle } from "../ui";
 import { waitingFor, decide } from "../mock/approvals";
+import { STATUS } from "../tokens";
 
 export function ApprovalsCard({ role, staffName, dept }: { role: Role; staffName: string; dept?: string }) {
   const [, refresh] = useState(0);
@@ -29,7 +30,7 @@ export function ApprovalsCard({ role, staffName, dept }: { role: Role; staffName
           {list.map((a, i) => (
             <div key={a.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center" style={{ borderTop: i ? `1px solid ${BORDER}` : undefined }}>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2"><Badge label={a.kind} colors={{ bg: "#F1F5F9", text: "#475569" }} /><span className="text-sm font-semibold" style={{ color: TEXT }}>{a.title}</span></div>
+                <div className="flex flex-wrap items-center gap-2"><Badge label={a.kind} colors={{ bg: STATUS.outOfOrder.pill, text: STATUS.outOfOrder.ink }} /><span className="text-sm font-semibold" style={{ color: TEXT }}>{a.title}</span></div>
                 <p className="mt-1 text-sm" style={{ color: TEXT }}>{a.detail}</p>
                 <p className="mt-0.5 text-sm" style={{ color: MUTED }}>{a.reason}. Asked by {a.requestedBy} at {a.at}, {a.dept}.</p>
               </div>

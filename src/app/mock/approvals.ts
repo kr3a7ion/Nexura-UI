@@ -39,14 +39,18 @@ export const canApprove = (role: Role, dept: string, name?: string) => approverR
 
 const LIST: Approval[] = [];
 let next = 1;
+// Screens that show a request's status listen here, so the requester sees "Approved" or "Declined" the moment it happens.
+const LISTENERS = new Set<() => void>();
+export const onApprovalsChange = (fn: () => void) => { LISTENERS.add(fn); return () => { LISTENERS.delete(fn); }; };
+const changed = () => LISTENERS.forEach(fn => fn());
 const time = () => new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 // One waiting request per kind and booking; asking again replaces the details of the waiting one.
 export const requestApproval = (a: Omit<Approval, "id" | "at" | "status">) => {
   const waiting = LIST.find(x => x.kind === a.kind && x.ref === a.ref && x.status === "Waiting");
-  if (waiting) { Object.assign(waiting, a, { at: time() }); return waiting; }
+  if (waiting) { Object.assign(waiting, a, { at: time() }); changed(); return waiting; }
   const created: Approval = { ...a, id: `APR-${String(next++).padStart(3, "0")}`, at: time(), status: "Waiting" };
-  LIST.unshift(created);
+  LIST.unshift(created); changed();
   notify("approval.requested", { title: `${a.kind} to approve: ${a.title}`, body: `${a.detail}. ${a.reason}.`, roles: approverRoles(a.dept), people: approverPeople(a.dept), link: { screen: "suite-home", label: "Suite Home" } });
   return created;
 };
@@ -62,10 +66,15 @@ export const decide = (id: string, approve: boolean, by: string, role: Role, not
   // Approving something that can no longer be done (the guest left, the bill closed, the balance was paid) declines it instead.
   const tooLate = approve && !a.apply(by);
   if (tooLate) { approve = false; note = "This could no longer be done when it was approved, so it was declined. Settle it at Finance."; }
-  Object.assign(a, { status: approve ? "Approved" : "Declined", decidedBy: by, note });
+  Object.assign(a, { status: approve ? "Approved" : "Declined", decidedBy: by, note }); changed();
   notify("approval.decided", { title: `${a.kind} ${approve ? "approved" : "declined"}: ${a.title}`, body: approve ? `${by} approved ${a.detail}.` : `${by}: ${note}`, people: [a.requestedBy] });
   return tooLate ? note : null;
 };
 
 /** Every request of the given kinds, newest first, decided or not. */
 export const approvalsOf = (kinds: ApprovalKind[]) => LIST.filter(a => kinds.includes(a.kind));
+
+/** The latest request of this kind for one record (a folio line, a bill line, a purchase order), if any. */
+export const approvalFor = (kind: ApprovalKind, ref: string) => LIST.find(a => a.kind === kind && a.ref === ref);
+/** Every request about one guest's bill (discounts on the stay, voids on its lines), newest first. */
+export const approvalsForStay = (stayId: string) => LIST.filter(a => a.ref === stayId || a.ref.startsWith(`${stayId}/`));

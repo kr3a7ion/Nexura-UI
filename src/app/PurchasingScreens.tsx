@@ -1,4 +1,6 @@
 // Products, Suppliers and Purchase Orders on the one item list (PRD D5), as list-and-detail screens (PRD B2, B3).
+import { approvalFor } from "./mock/approvals";
+import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
 import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import type { Toast } from "./constants";
@@ -91,6 +93,7 @@ const PO_STATUSES = ["All", "Waiting for approval", "Ordered", "Received", "Decl
 const poColor = (s: POStatus) => s === "Received" ? TEAL_INK : s === "Declined" ? ERROR : s === "Waiting for approval" ? WARNING_INK : TEXT;
 
 export function PurchaseOrdersScreen({ add, staffName, role }: { add: Add; staffName: string; role: string }) {
+  useApprovalsLive();
   const [, redraw] = useState(0);
   const [status, setStatus] = useState<(typeof PO_STATUSES)[number]>("All");
   const [selected, setSelected] = useState<string>();
@@ -109,12 +112,13 @@ export function PurchaseOrdersScreen({ add, staffName, role }: { add: Add; staff
       columns={[
         { label: "Order", cell: p => <b>{p.id}</b> }, { label: "Supplier", cell: p => p.supplier },
         { label: "Items", cell: p => p.lines.length }, { label: "Total", cell: p => naira(p.total) },
-        { label: "Status", cell: p => <span style={{ color: poColor(p.status), fontWeight: 500 }}>{p.status}</span> },
+        { label: "Status", cell: p => { const a = approvalFor("Purchase", p.id); return a && a.status !== "Approved" ? <ApprovalPill approval={a} compact /> : <span style={{ color: poColor(p.status), fontWeight: 500 }}>{p.status}</span>; } },
       ]}
       detail={open && <Panel title={open.id} sub={`${open.supplier}, raised by ${open.raisedBy}, ${fmtWhen(open.at)}`}>
         {open.lines.map(l => <Pair key={l.sku} k={`${l.qty} × ${item(l.sku)?.name ?? l.sku}`} v={naira(l.qty * l.unitCost)} />)}
         <Pair k="Total" v={<b>{naira(open.total)}</b>} />
-        <p className="mt-3 text-sm" style={{ color: poColor(open.status) }}>{open.status}{open.receivedBy ? ` by ${open.receivedBy}` : ""}</p>
+        {approvalFor("Purchase", open.id) && open.status !== "Received" ? <div className="mt-3"><ApprovalPill approval={approvalFor("Purchase", open.id)!} /></div>
+          : <p className="mt-3 text-sm" style={{ color: poColor(open.status) }}>{open.status}{open.receivedBy ? ` by ${open.receivedBy}` : ""}</p>}
         {can && open.status === "Ordered" && <div className="mt-4"><BtnP label="Receive into the store house" onClick={() => receiveIt(open)} /></div>}
       </Panel>} />
     {raising && <RaisePODialog add={add} staffName={staffName} role={role} onClose={() => { setRaising(false); redraw(n => n + 1); }} />}

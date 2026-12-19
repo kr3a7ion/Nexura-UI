@@ -8,6 +8,7 @@ import { BtnO, BtnP } from "./UIKit";
 import { Dialog, DragArea, DragCard, DropZone, Field, Segmented, SplitView, controlClass, controlStyle, useShortcuts } from "./ui";
 import { NUM, StatusPill } from "./suite/glass";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
+import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
 import { BoardCard, BoardColumn, ElapsedBadge, fmtSpan, useTicker } from "./suite/board";
 import { STAYS } from "./mock/frontOffice";
 import { now } from "./mock/maintenance";
@@ -26,8 +27,8 @@ const shortNaira = (n: number) => n < 1000 ? `₦${n}` : n < 10000 ? `₦${(n / 
 const mins = (d: Date) => Math.max(0, Math.round((now().getTime() - d.getTime()) / 60000));
 const age = (d: Date) => { const m = mins(d); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 const lineLabel = (l: OrderLine) => `${l.qty} × ${menuItem(l.itemId)?.name}`;
-const stateColor = (l: OrderLine) => l.pending?.status === "Waiting" ? STATUS.dirty.ink : l.state === "Voided" || l.state === "Comped" ? INK.caption : l.state === "Ready" ? STATUS.ready.ink : INK.secondary;
-const stateText = (l: OrderLine) => l.pending?.status === "Waiting" ? `${l.pending.kind} waiting for approval` : l.state === "Sent" ? (l.startedAt ? "Cooking" : "With the kitchen") : l.state === "New" ? "Not sent yet" : l.state;
+const stateColor = (l: OrderLine) => l.state === "Voided" || l.state === "Comped" ? INK.caption : l.state === "Ready" ? STATUS.ready.ink : INK.secondary;
+const stateText = (l: OrderLine) => l.state === "Sent" ? (l.startedAt ? "Cooking" : "With the kitchen") : l.state === "New" ? "Not sent yet" : l.state;
 
 /** Each live table state in the guide's status colours (see the Restaurant home). */
 const MOOD_TONE: Record<BillMood, Status> = { approval: "vip", ready: "ready", kitchen: "dirty", seated: "checkedIn" };
@@ -59,6 +60,7 @@ export function Floor({ selected, onPick }: { selected?: string; onPick: (id: st
 type Pending = null | { kind: "void" | "comp"; n: number } | { kind: "compBill" } | { kind: "pay" } | { kind: "room" };
 
 export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffName: string; role: string; initialTable?: string }) {
+  useApprovalsLive();
   const [, redraw] = useState(0);
   const refresh = () => redraw(n => n + 1);
   const fromBill = initialTable?.startsWith("ORD-") ? order(initialTable) : undefined;
@@ -156,7 +158,8 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
               <div className="flex items-baseline justify-between gap-2 text-sm"><span style={{ color: struck ? INK.caption : INK.primary, textDecoration: struck ? "line-through" : undefined }}>{lineLabel(l)}</span>
                 <span className="font-semibold" style={{ color: struck ? INK.caption : INK.primary, ...NUM }}>{naira(l.qty * l.price)}</span></div>
               <div className="mt-1 flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold" style={{ color: stateColor(l) }}>{stateText(l)}</span>
+                {l.pending && l.pending.status !== "Approved" ? <ApprovalPill approval={l.pending} compact={l.pending.status === "Waiting"} />
+                  : <span className="text-[12px] font-semibold" style={{ color: stateColor(l) }}>{stateText(l)}</span>}
                 {l.state === "New" ? <span className="flex items-center gap-1">
                   <IconBtn label={`One fewer ${menuItem(l.itemId)?.name}`} onClick={() => say(setLineQty(live.id, l.n, l.qty - 1, staffName))}><Minus size={13} /></IconBtn>
                   <span className="w-6 text-center text-sm font-semibold" style={{ color: INK.primary, ...NUM }}>{l.qty}</span>
@@ -168,7 +171,8 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
             </li>; })}
         </ul>
         <footer className="border-t px-5 py-4" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle }}>
-          {live.compBill && <p className="m-0 mb-2 text-[13px] font-semibold" style={{ color: live.compBill.done ? STATUS.ready.ink : STATUS.dirty.ink }}>{live.compBill.done ? "Whole bill given free" : live.compBill.approval.status === "Waiting" ? "Whole bill free: waiting for approval" : "Free bill declined"}</p>}
+          {live.compBill && (live.compBill.done ? <p className="m-0 mb-2 text-[13px] font-semibold" style={{ color: STATUS.ready.ink }}>Whole bill given free</p>
+            : <div className="mb-2"><ApprovalPill approval={live.compBill.approval} /></div>)}
           <Sum k="Subtotal" v={naira(totals!.subtotal)} /><Sum k="VAT 7.5%" v={naira(totals!.vat)} />
           <div className="mt-1.5 flex items-baseline justify-between border-t pt-2" style={{ borderColor: SURFACE.line }}>
             <span className="text-sm font-semibold" style={{ color: INK.primary }}>Total</span>
