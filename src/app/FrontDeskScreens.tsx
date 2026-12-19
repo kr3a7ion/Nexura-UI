@@ -1251,7 +1251,7 @@ export function GuestMessaging({ add }: { add: (t: Omit<Toast, "id">) => void })
 }
 
 export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => void; staffName: string }) {
-  const stC: Record<string, { bg: string; text: string }> = { Held: { bg: "#FEF3C7", text: "#92400E" }, Claimed: { bg: "#DCFCE7", text: "#166534" }, Shipped: { bg: "#EEF2FF", text: "#4338CA" }, Disposed: { bg: "#F3F4F6", text: "#374151" } };
+  const stC: Record<string, { bg: string; text: string }> = { Held: { bg: TONE.warning.bg, text: TONE.warning.ink }, Claimed: { bg: TONE.success.bg, text: TONE.success.ink }, Shipped: { bg: TONE.violet.bg, text: TONE.violet.ink }, Disposed: { bg: TONE.neutral.bg, text: INK.secondary } };
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [statuses, setStatuses] = useState<Record<string, string>>({});
@@ -1281,21 +1281,21 @@ export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
         <StatCard label="Disposed" value={String(items.filter(i=>i.status==="Disposed").length)} sub="30-day rule applied" icon={Archive} accent={MUTED} />
       </div>
       <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
-        <div className="flex items-center gap-3 px-5 py-3 border-b flex-wrap" style={{ backgroundColor: "#F8FAFC", borderColor: BORDER }}>
+        <div className="flex items-center gap-3 px-5 py-3 border-b flex-wrap" style={{ backgroundColor: SURFACE.subtle, borderColor: BORDER }}>
           <div className="relative"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search item, guest, room…" aria-label="Search item, guest, room" className="pl-7 pr-3 py-1.5 text-xs rounded-lg border bg-white outline-none w-52" style={{ borderColor: BORDER }} /></div>
-          <div className="flex gap-1.5">{["All","Held","Claimed","Shipped","Disposed"].map(f => <button key={f} onClick={() => setFilter(f)} className="text-xs px-2.5 py-1.5 rounded-lg border" style={{ borderColor: filter===f ? PRIMARY : BORDER, backgroundColor: filter===f ? PRIMARY : "white", color: filter===f ? "white" : MUTED }}>{f}</button>)}</div>
+          <div className="flex gap-1.5">{["All","Held","Claimed","Shipped","Disposed"].map(f => <button key={f} onClick={() => setFilter(f)} className="text-xs px-2.5 py-1.5 rounded-lg border" style={filter===f ? CHIP.on : CHIP.off}>{f}</button>)}</div>
         </div>
         <table className="w-full">
-          <thead><tr style={{ backgroundColor: "#F9FAFB" }}>{["Item", "Kept in", "Room", "Guest", "Found", "Logged by", "Status", ""].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
+          <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["Item", "Kept in", "Room", "Guest", "Found", "Logged by", "Status", ""].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
           <tbody>{visible.map(item => (
-            <tr key={item.id} className="border-t hover:bg-[#F8FAFC] transition-colors" style={{ borderColor: BORDER }}>
+            <tr key={item.id} className="border-t hover:bg-[var(--bg-surface-subtle)] transition-colors" style={{ borderColor: BORDER }}>
               <td className="px-4 py-3"><div className="text-sm font-medium" style={{ color: TEXT }}>{item.desc}</div><div className="text-xs mt-0.5" style={{ color: SUBTLE }}>{item.cat} · {item.id}</div></td>
               <td className="px-4 py-3 text-sm" style={{ color: MUTED }}>{item.storage}</td>
               <td className="px-4 py-3 text-sm font-semibold" style={{ color: TEXT }}>{item.room}</td>
               <td className="px-4 py-3"><div className="text-sm whitespace-nowrap" style={{ color: TEXT }}>{item.guest}</div><div className="text-xs" style={{ color: SUBTLE }}>{item.guestRes}</div></td>
               <td className="px-4 py-3 text-sm whitespace-nowrap" style={{ color: TEXT }}>{item.date}</td>
               <td className="px-4 py-3 text-sm whitespace-nowrap" style={{ color: TEXT }}>{item.loggedBy}</td>
-              <td className="px-4 py-3"><Badge label={item.status} colors={stC[item.status] ?? { bg: "#F4F4F5", text: "#374151" }} /></td>
+              <td className="px-4 py-3"><Badge label={item.status} colors={stC[item.status] ?? { bg: SURFACE.subtle, text: INK.secondary }} /></td>
               <td className="px-4 py-3">
                 {item.status === "Held" && (
                   <div className="flex gap-1">
@@ -1323,7 +1323,7 @@ export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
               <div><label htmlFor="lf-store" className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Stored in</label><select id="lf-store" value={draft.storage} onChange={e => setDraft(d => ({ ...d, storage: e.target.value }))} className="w-full h-11 px-3 rounded-xl border text-sm outline-none bg-white" style={{ borderColor: BORDER }}>{["Front desk safe B-1", "Front desk safe B-2", "Manager safe", "Housekeeping store A", "Luggage store"].map(c => <option key={c}>{c}</option>)}</select></div>
               {STAYS.some(x => x.room === draft.room.trim()) && <p className="text-sm" style={{ color: MUTED }}>Linked to {STAYS.find(x => x.room === draft.room.trim())!.guest}, the guest in room {draft.room.trim()}.</p>}
             </div>
-            <div className="flex gap-3 mt-5"><BtnO label="Cancel" onClick={() => setShowLog(false)} /><button disabled={!draft.desc.trim() || !draft.room.trim()} onClick={saveItem} className="flex-1 h-11 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: PRIMARY }}>Log item</button></div>
+            <div className="flex gap-3 mt-5"><BtnO label="Cancel" onClick={() => setShowLog(false)} /><button disabled={!draft.desc.trim() || !draft.room.trim()} onClick={saveItem} className="flex-1 h-11 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: SURFACE.sidebar }}>Log item</button></div>
           </div>
         </>
       )}
@@ -1361,7 +1361,7 @@ export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-md" style={{ border: `1px solid ${BORDER}` }}>
             <div className="flex items-center justify-between mb-4"><h3 className="text-base font-semibold" style={{ color: TEXT }}>Ship {showShip} to the guest</h3><button aria-label="Close" onClick={() => setShowShip(null)} style={{ color: SUBTLE }}><X size={18} /></button></div>
             <div><label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Delivery address</label><textarea value={shipAddr} onChange={e => setShipAddr(e.target.value)} placeholder="Street, City, State, Postal Code" aria-label="Street, City, State, Postal Code" rows={3} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none resize-none" style={{ borderColor: BORDER }} /></div>
-            <div className="mt-3 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: "#EFF6FF", color: PRIMARY }}>Shipping cost will be charged to guest folio. Ensure item is properly packaged and labelled with {showShip} before handover to courier.</div>
+            <div className="mt-3 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}>Shipping cost will be charged to guest folio. Ensure item is properly packaged and labelled with {showShip} before handover to courier.</div>
             <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowShip(null)} /><button disabled={!shipAddr.trim()} onClick={() => { setStatuses(p=>({...p,[showShip!]:"Shipped"})); add({ type: "success", title: `${showShip} marked for shipping` }); setShowShip(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: TEAL_INK }}>Confirm shipment</button></div>
           </div>
         </>
@@ -1408,8 +1408,8 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
   const warned = rows.filter(r => r.hours >= THRESHOLD_WARN && r.hours < THRESHOLD_CRITICAL && !r.overridden);
 
   const rowBg = (r: Row) => {
-    if (r.hours >= THRESHOLD_CRITICAL && !r.overridden) return "#FFF5F5";
-    if (r.hours >= THRESHOLD_WARN && !r.overridden) return "#FFFBEB";
+    if (r.hours >= THRESHOLD_CRITICAL && !r.overridden) return TONE.danger.bg;
+    if (r.hours >= THRESHOLD_WARN && !r.overridden) return TONE.warning.bg;
     return "white";
   };
   const durationColor = (r: Row) => r.hours >= THRESHOLD_CRITICAL && !r.overridden ? ERROR : r.hours >= THRESHOLD_WARN && !r.overridden ? ORANGE : TEXT;
@@ -1424,14 +1424,14 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
         <StatCard label="Overridden" value={String(rows.filter(r=>r.overridden).length)} sub="Entry approved by a manager" icon={CheckCircle2} accent={SUCCESS} />
       </div>
       {escalated.length > 0 && (
-        <div className="mb-4 flex items-start gap-3 px-4 py-3 rounded-xl" style={{ backgroundColor: "#FEF2F2", border: `1px solid #FECACA` }}>
+        <div className="mb-4 flex items-start gap-3 px-4 py-3 rounded-xl" style={{ backgroundColor: TONE.danger.bg, border: `1px solid ${TONE.danger.line}` }}>
           <AlertTriangle size={16} style={{ color: ERROR, marginTop: 1, flexShrink: 0 }} />
-          <div><div className="text-sm font-semibold" style={{ color: ERROR }}>{escalated.length === 1 ? "1 room has" : `${escalated.length} rooms have`} asked not to be disturbed for over {THRESHOLD_CRITICAL} hours</div><div className="text-sm mt-0.5" style={{ color: "#991B1B" }}>Check on room{escalated.length > 1 ? "s" : ""} {escalated.map(r=>r.room).join(", ")} now and log what happened.</div></div>
+          <div><div className="text-sm font-semibold" style={{ color: ERROR }}>{escalated.length === 1 ? "1 room has" : `${escalated.length} rooms have`} asked not to be disturbed for over {THRESHOLD_CRITICAL} hours</div><div className="text-sm mt-0.5" style={{ color: TONE.danger.ink }}>Check on room{escalated.length > 1 ? "s" : ""} {escalated.map(r=>r.room).join(", ")} now and log what happened.</div></div>
         </div>
       )}
       <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
         <table className="w-full">
-          <thead><tr style={{ backgroundColor: "#F9FAFB" }}>{["Room", "Guest", "Since", "For", "Check-out", "Wellness checks", ""].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
+          <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["Room", "Guest", "Since", "For", "Check-out", "Wellness checks", ""].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.room} className="border-t" style={{ borderColor: BORDER, backgroundColor: rowBg(r) }}>
@@ -1439,7 +1439,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
                   <div className="flex items-center gap-2">
                     <span className="text-base font-semibold" style={{ color: TEXT }}>{r.room}</span>
                     {r.hours >= THRESHOLD_CRITICAL && !r.overridden && <AlertTriangle size={14} style={{ color: ERROR }} />}
-                    {r.overridden && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: "#F1F5F9", color: TEXT }}>Overridden</span>}
+                    {r.overridden && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.neutral.bg, color: TEXT }}>Overridden</span>}
                   </div>
                 </td>
                 <td className="px-4 py-3"><div className="text-sm font-medium" style={{ color: TEXT }}>{r.guest}</div><div className="text-xs" style={{ color: MUTED }}>{r.res}</div></td>
@@ -1460,14 +1460,14 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
                 <td className="px-4 py-3">
                   <div className="flex gap-1.5 flex-col">
                     <button onClick={() => setCheckRoom(r.room)} className="text-sm h-9 px-3 rounded-lg border font-medium whitespace-nowrap" style={{ color: TEXT, borderColor: BORDER }}>Log check</button>
-                    {!r.overridden && <button onClick={() => { setShowOverride(r.room); setOverrideReason(""); setMgrUser(""); setMgrPass(""); }} className="text-sm h-9 px-3 rounded-lg border whitespace-nowrap" style={{ color: ERROR, borderColor: "#FECACA" }}>Enter room</button>}
+                    {!r.overridden && <button onClick={() => { setShowOverride(r.room); setOverrideReason(""); setMgrUser(""); setMgrPass(""); }} className="text-sm h-9 px-3 rounded-lg border whitespace-nowrap" style={{ color: ERROR, borderColor: TONE.danger.line }}>Enter room</button>}
                   </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        <div className="px-5 py-3 border-t flex items-center gap-2" style={{ borderColor: BORDER, backgroundColor: "#F8FAFC" }}>
+        <div className="px-5 py-3 border-t flex items-center gap-2" style={{ borderColor: BORDER, backgroundColor: SURFACE.subtle }}>
           <Info size={13} style={{ color: SUBTLE, flexShrink: 0 }} />
           <span className="text-sm" style={{ color: MUTED }}>Every check is saved with the time and who did it, and cannot be edited. Entering a room needs a written reason and a manager's sign-in.</span>
         </div>
@@ -1497,7 +1497,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
                 <div><label htmlFor="dnd-mgr-pass" className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Password</label><input id="dnd-mgr-pass" type="password" autoComplete="off" value={mgrPass} onChange={e => setMgrPass(e.target.value)} className="w-full h-11 px-3 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }} /></div>
               </div>
             </div>
-            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowOverride(null)} /><button disabled={!overrideReason.trim() || !mgrUser || !mgrPass} onClick={confirmOverride} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: PRIMARY }}>Approve entry</button></div>
+            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowOverride(null)} /><button disabled={!overrideReason.trim() || !mgrUser || !mgrPass} onClick={confirmOverride} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: SURFACE.sidebar }}>Approve entry</button></div>
           </div>
         </>
       )}
