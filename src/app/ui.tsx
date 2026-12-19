@@ -2,7 +2,7 @@
 // so screens look and behave the same. Change a value here, not on a screen.
 import { toCsv } from "./mock/csv";
 import React from "react";
-import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from "@dnd-kit/core";
 import { BORDER, ERROR, MUTED, PRIMARY, SUBTLE, TEXT, TEAL_INK, display } from "./constants";
 import { CARD_SHADOW, MAIN_FILL } from "./tokens";
 
@@ -189,6 +189,10 @@ const FloatingDrag = React.createContext(false);
 /** Wraps an area with draggable cards and drop zones. `onDrop` returns why not (shown by the caller) or nothing.
  *  Give `overlay` when cards sit inside a scrolling box (the till's menu): the card then stays in place, dimmed, and
  *  `overlay(id)` is drawn above the page under the pointer, so it is never cut off by the box's edge. */
+/** Drop where the finger or mouse is; with the keyboard (no pointer) fall back to the card's overlap.
+ *  Without this, a card dropped on a small target such as a phone's column tab lands back in its own column. */
+const dropTarget: CollisionDetection = args => { const hit = pointerWithin(args); return hit.length ? hit : rectIntersection(args); };
+
 export function DragArea({ onDrop, children, overlay }: { onDrop: (item: string, target: string) => void; children: React.ReactNode; overlay?: (item: string) => React.ReactNode }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_START_PX } }), // a click, or a hand that shakes a little, stays a click
@@ -196,7 +200,7 @@ export function DragArea({ onDrop, children, overlay }: { onDrop: (item: string,
     useSensor(KeyboardSensor),
   );
   const [active, setActive] = React.useState<string | null>(null);
-  return <DndContext sensors={sensors} onDragStart={e => setActive(String(e.active.id))} onDragCancel={() => setActive(null)}
+  return <DndContext sensors={sensors} collisionDetection={dropTarget} onDragStart={e => setActive(String(e.active.id))} onDragCancel={() => setActive(null)}
     onDragEnd={(e: DragEndEvent) => { setActive(null); if (e.over) onDrop(String(e.active.id), String(e.over.id)); }}>
     <FloatingDrag.Provider value={!!overlay}>{children}</FloatingDrag.Provider>
     {overlay && <DragOverlay dropAnimation={null}>{active ? <div className="cursor-grabbing" style={{ boxShadow: "0 12px 28px rgba(15,23,42,0.18)", borderRadius: 12 }}>{overlay(active)}</div> : null}</DragOverlay>}

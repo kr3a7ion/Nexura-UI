@@ -75,7 +75,8 @@ export function useTicker(ms = 30_000) {
 const TabsContext = createContext<{ active: string } | null>(null);
 
 /** A board's columns (guide v2.1, 7): side by side on a desk, and on a phone pill tabs that show one column at a time.
- *  `tabs` lists the columns in order with their counts; the BoardColumns go in as children. */
+ *  `tabs` lists the columns in order with their counts; the BoardColumns go in as children.
+ *  On a phone, a card dragged on to another tab moves to that column. */
 export function BoardGrid({ tabs, className, children }: { tabs: { id: string; title: string; count: number }[]; className: string; children: React.ReactNode }) {
   const phone = useIsPhone();
   const [picked, setPicked] = useState<string>();
@@ -87,10 +88,12 @@ export function BoardGrid({ tabs, className, children }: { tabs: { id: string; t
       <div role="tablist" aria-label="Columns" className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1">
         {tabs.map(t => {
           const on = t.id === active;
-          return <button key={t.id} type="button" role="tab" aria-selected={on} onClick={() => setPicked(t.id)}
+          // The other tabs are drop targets with their column's id, so a card can still be dragged on to the next stage.
+          const pill = <button type="button" role="tab" aria-selected={on} onClick={() => setPicked(t.id)}
             className="inline-flex h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold" style={on ? CHIP.on : CHIP.off}>
             {t.title}<span className="text-[12px]" style={NUM}>{t.count}</span>
           </button>;
+          return on ? <span key={t.id} className="flex-none">{pill}</span> : <DropZone key={t.id} id={t.id} className="flex-none rounded-full">{pill}</DropZone>;
         })}
       </div>
       <TabsContext.Provider value={{ active }}>{children}</TabsContext.Provider>
