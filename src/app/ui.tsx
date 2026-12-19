@@ -2,7 +2,7 @@
 // so screens look and behave the same. Change a value here, not on a screen.
 import { toCsv } from "./mock/csv";
 import React from "react";
-import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from "@dnd-kit/core";
 import { BORDER, ERROR, MUTED, PRIMARY, SUBTLE, TEXT, TEAL_INK, display } from "./constants";
 import { CARD_SHADOW, MAIN_FILL } from "./tokens";
 
@@ -189,6 +189,10 @@ const FloatingDrag = React.createContext(false);
 /** Wraps an area with draggable cards and drop zones. `onDrop` returns why not (shown by the caller) or nothing.
  *  Give `overlay` when cards sit inside a scrolling box (the till's menu): the card then stays in place, dimmed, and
  *  `overlay(id)` is drawn above the page under the pointer, so it is never cut off by the box's edge. */
+/** Drop where the finger or mouse is; with the keyboard (no pointer) fall back to the card's overlap.
+ *  Without this, a card dropped on a small target such as a phone's column tab lands back in its own column. */
+const dropTarget: CollisionDetection = args => { const hit = pointerWithin(args); return hit.length ? hit : rectIntersection(args); };
+
 export function DragArea({ onDrop, children, overlay }: { onDrop: (item: string, target: string) => void; children: React.ReactNode; overlay?: (item: string) => React.ReactNode }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: DRAG_START_PX } }), // a click, or a hand that shakes a little, stays a click
@@ -196,7 +200,7 @@ export function DragArea({ onDrop, children, overlay }: { onDrop: (item: string,
     useSensor(KeyboardSensor),
   );
   const [active, setActive] = React.useState<string | null>(null);
-  return <DndContext sensors={sensors} onDragStart={e => setActive(String(e.active.id))} onDragCancel={() => setActive(null)}
+  return <DndContext sensors={sensors} collisionDetection={dropTarget} onDragStart={e => setActive(String(e.active.id))} onDragCancel={() => setActive(null)}
     onDragEnd={(e: DragEndEvent) => { setActive(null); if (e.over) onDrop(String(e.active.id), String(e.over.id)); }}>
     <FloatingDrag.Provider value={!!overlay}>{children}</FloatingDrag.Provider>
     {overlay && <DragOverlay dropAnimation={null}>{active ? <div className="cursor-grabbing" style={{ boxShadow: "0 12px 28px rgba(15,23,42,0.18)", borderRadius: 12 }}>{overlay(active)}</div> : null}</DragOverlay>}
@@ -299,12 +303,47 @@ export function useShortcuts(map: Partial<Record<"/" | "n" | "Escape", () => voi
   }, []);
 }
 
+/** True below 640 px: a phone browser. */
+export function useIsPhone() {
+  const query = "(max-width: 639px)";
+  const [phone, setPhone] = React.useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  React.useEffect(() => {
+    const m = window.matchMedia(query), on = () => setPhone(m.matches);
+    m.addEventListener("change", on); return () => m.removeEventListener("change", on);
+  }, []);
+  return phone;
+}
+
 // ─── Split view (PRD B2): a list with the selected record's detail beside it. The list keeps its place when the panel opens.
 export type SplitColumn<T> = { label: string; cell: (row: T) => React.ReactNode; width?: string };
 export function SplitView<T>({ rows, rowKey, columns, selected, onSelect, detail, toolbar, empty, rowLabel }: {
   rows: T[]; rowKey: (row: T) => string; columns: SplitColumn<T>[]; selected?: string; onSelect: (key: string | undefined) => void;
   detail?: React.ReactNode; toolbar?: React.ReactNode; empty: string; rowLabel: (row: T) => string;
 }) {
+  const phone = useIsPhone();
+  // Phone (guide v2.1, 7): the list is stacked cards; a tapped card opens its record full width with a Back link.
+  if (phone) {
+    if (detail && selected) return (
+      <div className="overflow-hidden bg-white" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
+        <button type="button" onClick={() => onSelect(undefined)} className="flex h-11 w-full items-center gap-1.5 px-4 text-sm font-semibold" style={{ color: TEAL_INK, borderBottom: `1px solid ${BORDER}` }}>← Back</button>
+        <div aria-label="Details">{detail}</div>
+      </div>
+    );
+    return (
+      <div>
+        {toolbar && <div className="mb-3 flex flex-wrap items-center gap-3">{toolbar}</div>}
+        {rows.length === 0 ? <p className="rounded-2xl border bg-white px-4 py-6 text-sm" style={{ borderColor: BORDER, color: MUTED }}>{empty}</p> :
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">{rows.map(r => {
+          const key = rowKey(r), [first, ...rest] = columns;
+          return <li key={key}><button type="button" aria-label={rowLabel(r)} onClick={() => onSelect(key)} className="block w-full rounded-2xl border bg-white p-4 text-left" style={{ borderColor: BORDER }}>
+            <div className="text-[15px]" style={{ color: TEXT }}>{first.cell(r)}</div>
+            <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">{rest.map(c => <div key={c.label} className="contents">
+              <dt style={{ color: MUTED }}>{c.label}</dt><dd className="m-0 min-w-0 break-words" style={{ color: TEXT }}>{c.cell(r)}</dd></div>)}</dl>
+          </button></li>;
+        })}</ul>}
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-[420px] overflow-hidden bg-white" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
       <div className="flex min-w-0 flex-1 flex-col">

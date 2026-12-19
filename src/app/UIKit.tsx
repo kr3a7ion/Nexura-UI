@@ -50,7 +50,7 @@ export function Badge({ label, colors }: { label: string; colors: { bg: string; 
 
 // Shown while a screen's data is on its way from the hotel server.
 export function ScreenLoading() {
-  const bar = (w: string, h = 12) => <div className="rounded-md animate-pulse" style={{ width: w, height: h, backgroundColor: "#E4E4E7" }} />;
+  const bar = (w: string, h = 12) => <div className="rounded-md motion-safe:animate-pulse" style={{ width: w, height: h, backgroundColor: SURFACE.subtle }} />;
   return (
     <div role="status" aria-label="Loading" className="space-y-6">
       <div className="space-y-2">{bar("220px", 22)}{bar("320px")}</div>
@@ -91,16 +91,18 @@ export function EmptyState({ icon: Icon, message, cta, onCta }: { icon: React.El
 
 export function ToastC({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: string) => void }) {
   const cfg: Record<ToastType, { bg: string; border: string; icon: React.ElementType; accent: string }> = {
-    success: { bg: "#EFFEF7", border: "#86EFAC", icon: CircleCheck, accent: "#16A34A" },
-    error:   { bg: "#FFF1F2", border: "#FDA4AF", icon: CircleAlert, accent: "#E11D48" },
-    info:    { bg: "#EFF6FF", border: "#93C5FD", icon: CircleAlert, accent: "#2563EB" },
-    warning: { bg: "#FFFBEB", border: "#FCD34D", icon: TriangleAlert, accent: "#D97706" },
+    success: { bg: SURFACE.card, border: SURFACE.line, icon: CircleCheck, accent: STATUS.ready.ink },
+    error:   { bg: SURFACE.card, border: SURFACE.line, icon: CircleAlert, accent: STATUS.vip.ink },
+    info:    { bg: SURFACE.card, border: SURFACE.line, icon: CircleAlert, accent: STATUS.checkedIn.ink },
+    warning: { bg: SURFACE.card, border: SURFACE.line, icon: TriangleAlert, accent: STATUS.dirty.ink },
   };
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none" style={{ maxWidth: 360 }}>
+    // Guide v2.1, 9: top right, under the top bar, gone after 4 s. role=status so screen readers hear it.
+    <div role="status" aria-live="polite" className="fixed right-3 top-[76px] z-50 flex flex-col gap-2.5 pointer-events-none sm:right-5" style={{ maxWidth: "min(360px, calc(100vw - 24px))" }}>
       {toasts.map(t => { const c = cfg[t.type]; const Icon = c.icon; return (
-        <div key={t.id} className="pointer-events-auto flex items-start gap-3 px-4 py-3.5 rounded-2xl shadow-xl border min-w-72"
+        <div key={t.id} className="pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl border px-4 py-3.5 shadow-xl sm:min-w-72 motion-safe:animate-[toast-in_180ms_ease-out]"
           style={{ backgroundColor: c.bg, borderColor: c.border }}>
+          <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: c.accent }} />
           <div className="w-7 h-7 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
             style={{ backgroundColor: `${c.accent}15` }}>
             <Icon size={14} style={{ color: c.accent }} />

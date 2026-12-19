@@ -9,7 +9,7 @@ import { Dialog, DragArea, DragCard, DropZone, Field, Segmented, SplitView, cont
 import { NUM, StatusPill } from "./suite/glass";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
 import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
-import { BoardCard, BoardColumn, ElapsedBadge, fmtSpan, useTicker } from "./suite/board";
+import { BoardCard, BoardColumn, ElapsedBadge, fmtSpan, useTicker, BoardGrid } from "./suite/board";
 import { STAYS } from "./mock/frontOffice";
 import { now } from "./mock/maintenance";
 import { LATE_MINUTES, MOOD_WORD, billMood, floorCards, kitchenLine, restaurantToday, type BillMood } from "./mock/restaurant-posHome";
@@ -266,7 +266,7 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
         {line.oldest !== null && <StatusPill status="checkedIn" label={`Oldest ${age(new Date(now().getTime() - line.oldest * 60000))}`} />}
       </span>} />
     <DragArea onDrop={drop}>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <BoardGrid tabs={COLUMNS.map(({ col, title }) => ({ id: col, title, count: tickets.filter(t => columnOf(t) === col).length }))} className="grid grid-cols-1 gap-4 md:grid-cols-3">
         {COLUMNS.map(({ col, title, tone, hint }) => { const here = tickets.filter(t => columnOf(t) === col).sort((a, b) => a.at.getTime() - b.at.getTime());
           return <BoardColumn key={col} id={col} title={title} tone={tone} count={here.length} hint={hint}>
             {here.map(t => { const id = `${t.orderId}:${t.line.n}`, late = mins(t.at) > LATE_MINUTES && col !== "Ready";
@@ -290,7 +290,7 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
                 </div>
               </BoardCard>; })}
           </BoardColumn>; })}
-      </div>
+      </BoardGrid>
     </DragArea>
   </div>;
 }
