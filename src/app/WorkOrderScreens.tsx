@@ -12,7 +12,9 @@ import {
   assignable, assignee, WO_CATEGORIES, PRIORITIES, HOLD_REASONS, priorityLabel, type WorkOrder, type WOPriority, type WOStatus,
   slaRule, describeRule, recordPurchase, type Move, woBoardDrop, woColumn, woStage, type WOColumn,
 } from "./mock/maintenance";
-import { BoardCard, BoardColumn, BoardProgress } from "./suite/board";
+import { BoardCard, BoardColumn, BoardProgress, ElapsedBadge, fmtSpan, useTicker } from "./suite/board";
+import { HandshakeChip } from "./suite/handshake";
+import { originOfJob } from "./mock/handshake";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
 import { Initials, NUM, StatusPill } from "./suite/glass";
 import { BRAND_COLOR, INK, STATUS, SURFACE, type Status } from "./tokens";
@@ -262,11 +264,13 @@ const WO_COLS: { id: WOColumn; title: string; hint: string }[] = [
   { id: "check", title: "To sign off", hint: "Nothing to verify" }, { id: "done", title: "Closed", hint: "Nothing closed yet" },
 ];
 const PRI_TONE: Record<WOPriority, Status> = { P1: "vip", P2: "dirty", P3: "checkedIn", P4: "outOfOrder" };
+const PRI_BAR: Record<WOPriority, string> = { P1: STATUS.vip.ink, P2: STATUS.dirty.ink, P3: STATUS.checkedIn.ink, P4: STATUS.outOfOrder.ink };
 /** Closed jobs shown on the board; the List view has every one. */
 const CLOSED_SHOWN = 6;
 const initialsOf = (name: string) => name.split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
 
 function WorkBoard({ orders, add, staffName, open, refresh }: { orders: WorkOrder[]; add: Add; staffName: string; open: (id: string) => void; refresh: () => void }) {
+  useTicker();
   const drop = (id: string, col: string) => {
     const before = workOrder(id) && woColumn(workOrder(id)!);
     const r = woBoardDrop(id, col as WOColumn, staffName);
@@ -288,7 +292,7 @@ function WorkBoard({ orders, add, staffName, open, refresh }: { orders: WorkOrde
                 const sheet = sheetFor(w), late = isOverdue(w), who = assignee(w);
                 const bar = sheet ? { done: w.checklist?.length ?? 0, total: sheet.items.length, label: "Checklist" } : { ...woStage(w), label: statusLabel(w) };
                 return (
-                  <BoardCard key={w.id} id={w.id} label={`${w.id}, ${w.title}, ${statusLabel(w)}`} drag={col.id !== "done"} ring={late ? STATUS.vip.ink : undefined}>
+                  <BoardCard key={w.id} id={w.id} label={`${w.id}, ${w.title}, ${statusLabel(w)}`} drag={col.id !== "done"} urgency={isOpen(w) ? (late ? STATUS.vip.ink : PRI_BAR[w.priority]) : undefined}>
                     <div className="flex items-start justify-between gap-2">
                       <span className="whitespace-nowrap text-[12px] font-semibold" style={{ color: INK.caption, ...NUM }}>{w.id}</span>
                       <StatusPill status={PRI_TONE[w.priority]} label={priorityLabel(w.priority)} />
@@ -301,9 +305,12 @@ function WorkBoard({ orders, add, staffName, open, refresh }: { orders: WorkOrde
                       <div className="flex items-center gap-1.5 text-[13px]">
                         {who ? <><Initials text={initialsOf(who)} size={24} /><span className="font-semibold" style={{ color: INK.primary }}>{who}</span></> : <span className="font-semibold" style={{ color: STATUS.dirty.ink }}>Nobody yet</span>}
                       </div>
-                      {isOpen(w) && <p className="m-0 text-[12px]" style={{ color: late ? STATUS.vip.ink : INK.secondary, fontWeight: late ? 600 : 400 }}>
-                        {late ? `${isLateToRespond(w) ? "Not accepted in time" : "Overdue"} · ` : ""}{w.status === "On hold" ? "Clock stopped" : `${deadline(w).label} ${fmtWhen(deadline(w).at)}`}
-                      </p>}
+                      {isOpen(w) && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]" style={{ color: late ? STATUS.vip.ink : INK.secondary, fontWeight: late ? 600 : 400 }}>
+                        <span>{late ? `${isLateToRespond(w) ? "Not accepted in time" : "Overdue"} · ` : ""}{w.status === "On hold" ? "Clock stopped" : `${deadline(w).label} ${fmtWhen(deadline(w).at)}`}</span>
+                        {w.status !== "On hold" && <ElapsedBadge strong={late} color={late ? STATUS.vip.ink : INK.caption}
+                          text={late ? `-${fmtSpan(now().getTime() - deadline(w).at.getTime())} overdue` : `${fmtSpan(deadline(w).at.getTime() - now().getTime())} left`} />}
+                      </div>}
+                      {originOfJob(w) && <HandshakeChip origin={originOfJob(w)!} />}
                     </div>
                     <BoardProgress done={bar.done} total={bar.total} tone={col.id} label={bar.label} />
                   </BoardCard>

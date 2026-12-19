@@ -19,6 +19,8 @@ import {
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK } from "./constants";
 import { TextOrDate } from "./DateInput";
+import { originOfCharge } from "./mock/handshake";
+import { HandshakeChip } from "./suite/handshake";
 import { CHARGES, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, gridBookings, unassignedArrivals, type GridBooking, reservations, unassignedFuture } from "./mock/frontOffice";
 import { UI, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row } from "./ui";
 import { ROOM_TYPES, roomPrice, roomTypeNames } from "./mock/property";
@@ -1164,6 +1166,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
                       <td className="px-3 py-3"><span className="text-xs px-2 py-0.5 rounded font-medium whitespace-nowrap" style={{ backgroundColor: (catColor[c.cat] ?? MUTED) + "18", color: catColor[c.cat] ?? MUTED }}>{c.cat}</span></td>
                       <td className="px-3 py-3 text-sm" style={{ color: c.reversed || c.movedTo ? CK_MUT : TEXT }}>
                         {c.reversed ? <span className="line-through">{c.desc}</span> : c.desc}
+                        {!c.reversed && !c.movedTo && originOfCharge(c) && <span className="mt-1 block"><HandshakeChip origin={originOfCharge(c)!} /></span>}
                         {c.qty > 1 && <span className="block text-xs" style={{ color: SUBTLE }}>{c.qty} × ₦{c.unit.toLocaleString()}</span>}
                         {c.movedTo && <span className="block text-xs font-medium mt-0.5" style={{ color: TEAL_INK }}>Moved to {c.movedTo}</span>}
                       </td>
@@ -2248,6 +2251,7 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
                   <td className="px-3 py-3"><span className="text-xs px-1.5 py-0.5 rounded font-semibold whitespace-nowrap" style={{ backgroundColor: (catColor[l.cat] ?? MUTED) + "18", color: catColor[l.cat] ?? MUTED }}>{l.cat}</span></td>
                   <td className="px-3 py-3 text-sm max-w-48" style={{ color: l.reversed ? MUTED : TEXT }}>
                     {l.reversed ? <><span className="line-through">{l.desc}</span><span className="ml-1.5 text-xs font-semibold" style={{ color: ERROR }}>Reversed</span></> : l.desc}
+                    {!l.reversed && originOfCharge(l) && <span className="mt-1 block"><HandshakeChip origin={originOfCharge(l)!} /></span>}
                   </td>
                   <td className="px-3 py-3 text-xs text-center" style={{ color: MUTED }}>{l.qty}</td>
                   <td className="px-3 py-3 text-xs" style={{ color: MUTED, fontFamily: mono }}>{l.unit.toLocaleString()}</td>

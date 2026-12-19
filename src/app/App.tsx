@@ -20,7 +20,7 @@ import { VehicleRequests } from "./VehicleRequestScreens";
 import { canOpen } from "./mock/staff";
 import { canSeeDoorHistory } from "./mock/doors";
 import { storesFor } from "./mock/stores";
-import { OpensContext } from "./suite/opens";
+import { NavContext, OpensContext, type NavFn } from "./suite/opens";
 import { DepartmentLevels, levelDepartments } from "./TeamScreens";
 import { Component, createContext, type ReactNode, useContext, useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { lazy, Suspense } from "react";
@@ -126,7 +126,6 @@ function PlaceholderScreen({ title, desc, icon: Icon }: { title: string; desc: s
 
 // ─── Nav type ─────────────────────────────────────────────────────────────────
 // Screens pass plain strings; the shell narrows them when it navigates.
-type NavFn = (s: string, label: string, param?: string) => void;
 
 // ─── Router ───────────────────────────────────────────────────────────────────
 function Router({ screen, add, role, nav, staffName, navParam }: { screen: Screen; add: (t: Omit<Toast, "id">) => void; role: Role; nav: NavFn; staffName: string; navParam: string }) {
@@ -468,7 +467,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const [navParam, setNavParam] = useState("");
   const [role, setRole] = useState<Role>(initialRole);
   // One answer to "can this person open that screen?" for the menu, search, homes and links.
-  const opens = (s: string) => canOpen(staffName, role, s) && (s !== "mx-setup" || canSetUp(staffName, role)) && (s !== "door-history" || canSeeDoorHistory(role));
+  const opens = (s: string) => roleReaches(role, s) && canOpen(staffName, role, s) && (s !== "mx-setup" || canSetUp(staffName, role)) && (s !== "door-history" || canSeeDoorHistory(role));
   const [currentDepartmentId, setCurrentDepartmentId] = useState<DepartmentId>(initialDepartments[0]?.id ?? "front-office");
   const [pinned, setPinned] = useState<DepartmentId[]>(initialDepartments.slice(0, 2).map(department => department.id));
   const [commandOpen, setCommandOpen] = useState(false);
@@ -708,5 +707,3 @@ function NoAccess({ what, who }: { what: string; who: string }) {
   </div>;
 }
 
-/** Lets the no-access card send the person home without threading `nav` through every refusal. */
-const NavContext = createContext<NavFn | null>(null);

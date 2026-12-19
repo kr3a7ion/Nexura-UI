@@ -142,7 +142,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
                     </BoardCard>
                   );
                   return (
-                    <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, ${col.label}, ${r.attendant ?? "unassigned"}`} ring={sel ? BRAND_COLOR.solid : r.priority ? STATUS.dirty.ink : undefined}>
+                    <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, ${col.label}, ${r.attendant ?? "unassigned"}`} ring={sel ? BRAND_COLOR.solid : undefined} urgency={r.priority ? STATUS.dirty.ink : undefined}>
                       <div className="flex items-start justify-between gap-2">
                         <label className="flex items-baseline gap-2" onPointerDown={e => e.stopPropagation()}>
                           <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 self-center accent-[#2D5BFF]" />
