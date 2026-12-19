@@ -140,7 +140,7 @@ The work is **built once**, as a shared Roster, Handover and Setup module driven
 
 | Portal | Guide | Today | Mark | WP |
 |---|---|---|---|---|
-| Staff sign-in | **Centred 420 px frosted card** on the canvas; after 5 wrong tries, locked with a `15:00` countdown | Split frame, form on the right (approved Nov 2026, spacing and scaling tuned 18 Dec). Lock after 5 tries exists, shown as text, no live countdown | **Decide** + Partial | WP7 |
+| Staff sign-in | **Centred 420 px frosted card** on the canvas; after 5 wrong tries, locked with a `15:00` countdown | Split frame, form on the right (approved Nov 2026, spacing and scaling tuned 18 Dec). Lock after 5 tries exists, shown as text, no live countdown | Settled: keep split frame; countdown Partial | WP7 |
 | First-run setup | Full-screen card + horizontal 5-step stepper | `SetupWizard.tsx` exists, older look | Partial | WP7 |
 | Owner portal | Light header, no sidebar, branch-switcher glass pills, comparison cards | `OrgPortalScreens.tsx` (45 raw colours), older look | Partial | WP7 |
 | Platform admin | Dark sidebar + "Nexura Platform" badge, tenant directory, health, backups, support logs | `PlatformAdminConsole.tsx` (63 raw colours) | Partial | WP7 |
@@ -193,7 +193,7 @@ Risks to the time frame:
 
 ## 12. Decisions needed from Gideon
 
-1. **Sign-in layout.** Should it be v2.1's centred 420 px card, or the split frame you approved in November and tuned today? Recommended: centred card, because it is the newer guide.
+1. **Sign-in layout.** Settled 19 Dec: keep the split frame; add only the live lockout countdown.
 2. **Status colours.** Should we follow v2.1 (violet = awaiting inspection, indigo = group, no separate green Inspected)? Recommended: yes. This analysis assumes yes.
 3. **Readable darker shades.** v2.1's Ready ink `#007A62` and VIP bar are a little light for white or small text. Recommended: keep the slightly darker shades we use for 4.5:1, as B5 already says.
 

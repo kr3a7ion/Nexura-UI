@@ -299,7 +299,7 @@ Added 18 December 2026 from `docs/design/master-guide-v2.1.md`. The full compari
   - The tape chart also gets an hourly "Today" view on desktop.
   - Acceptance: the sweep's 390 px pass shows the Housekeeping board as tabs and Arrivals as cards.
 - **G9. Shared states.** Loading uses skeletons that match the content. Success shows a top-right toast for 4 s. A refusal shows the data's sentence in a banner with a next-action button (for example "Room 204 is not clean yet" with **Notify Housekeeping**). — Acceptance: a check-in to a dirty room shows that banner and button.
-- **G10. Portals.** Staff sign-in, first-run setup, owner portal and platform console follow v2.1 section 8 (sign-in layout per open question 11). The lockout shows a live `15:00` countdown. — Acceptance: after five wrong tries, the countdown runs down each second.
+- **G10. Portals.** Staff sign-in, first-run setup, owner portal and platform console follow v2.1 section 8 (sign-in keeps the split frame, open question 11). The lockout shows a live `15:00` countdown. — Acceptance: after five wrong tries, the countdown runs down each second.
 
 ## Non-goals
 
@@ -332,7 +332,7 @@ Added 18 December 2026 from `docs/design/master-guide-v2.1.md`. The full compari
 8. Logo: the image shows an infinity mark; Gideon approved the white N on a tile in November. Which one stays?
 9. The tape chart runs by nights (one column per day), not the image's mixed hours and days. Gideon to confirm, or ask for an hourly "today" view beside it.
 10. Settled on 18 December: the three boards went back to ordinary full-width cards, keeping the 20 px padding inside.
-11. Sign-in layout: v2.1 draws a centred 420 px card, and the split frame (form on the right) was approved in November. Gideon to choose; recommended: the centred card.
+11. Settled on 19 December: sign-in keeps the split frame (form on the right, as tuned on 18 December), not v2.1's centred card. Only the live `15:00` lockout countdown is added.
 12. Status colours: follow v2.1 (violet Awaiting inspection, indigo Group, no separate green Inspected)? Assumed yes in G1.
 
 ## Evaluation rubric
