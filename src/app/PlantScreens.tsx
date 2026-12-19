@@ -1,5 +1,6 @@
 // Power as it happens, on Power & Diesel: mains and sets changing over, the generator log for this shift, and the
 // building load from clamp readings. PowerStrip is the one line on every screen that says whether mains is on.
+import type { Role } from "./constants";
 import React, { useState } from "react";
 import type { Toast } from "./constants";
 import { BORDER, TEXT, MUTED, ERROR, SUCCESS, WARNING_INK, TEAL_INK } from "./constants";
@@ -25,6 +26,11 @@ const num = (id: string, label: string, value: string, set: (v: string) => void,
 const tone = { OK: { bg: "#DCFCE7", text: "#166534" }, Watch: { bg: "#FEF3C7", text: "#92400E" }, Act: { bg: "#FEE2E2", text: "#991B1B" } };
 
 /** One line under the header on every screen: mains, and any set running. Red while the building is off mains. */
+/** Who sees the power line on every screen: the people who run the generators and the diesel (Maintenance, the Store House,
+ *  which holds the diesel) and managers. Who else hears about an outage is set in Settings, Who Is Told ("The mains go off"). */
+export const POWER_STRIP_ROLES: Role[] = ["MX", "STH", "MGT"];
+export const seesPowerStrip = (role: Role) => POWER_STRIP_ROLES.includes(role);
+
 export function PowerStrip({ onOpen }: { onOpen: () => void }) {
   const p = plantNow(), running = p.sets.filter(s => s.runningSince), off = p.mains === "off";
   const text = `${off ? `Mains off since ${clock(p.offSince!)} (${span(mins(p.offSince!))})` : "Mains on"}. ${running.length ? running.map(s => `${s.name} running ${span(mins(s.runningSince!))}`).join(", ") : off ? "No generator running" : "Generators stopped"}.`;

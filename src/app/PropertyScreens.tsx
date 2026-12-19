@@ -36,7 +36,7 @@ import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./to
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
 
-import { Badge, EmptyState, ToastC, LiveClock, SyncPill, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
+import { Badge, EmptyState, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
 import { Av } from "./AdminScreens";
 import { DateInput, TextOrDate } from "./DateInput";
 import { roomPrice, roomTypeNames } from "./mock/property";

@@ -3,7 +3,10 @@
 import type { Role } from "../constants";
 import { ARRIVALS, departures } from "../mock/frontOffice";
 import { roomsTonight } from "../mock/rooms";
-import { STATUS } from "../tokens";
+import { STATUS, type NetState } from "../tokens";
+import { activity } from "../mock/activity";
+import { locks, openAlarms } from "../mock/doors";
+import { route } from "../mock/notify";
 
 /** Occupancy tonight, arrivals still due today, and departures today, as the top bar's glass pills. */
 export const liveCounts = () => {
@@ -33,3 +36,28 @@ export const mainActionFor = (role: Role, opens: (screen: string) => boolean) =>
   const action = MAIN[role];
   return action && opens(action.screen) ? action : undefined;
 };
+
+// ── Where the hotel's data stands (guide v2.1, 1.4 and 6) ────────────────────────────────────────────────────────
+// The hotel server is always the source of truth; the cloud only keeps a copy. So "offline" means the internet is down
+// and the hotel keeps working; only an unreachable hotel server stops work.
+
+/** The top bar's sync pill state. */
+export const netState = (s: { serverDown: boolean; offline: boolean; syncing: number }): NetState =>
+  s.serverDown ? "lanError" : s.offline ? "offline" : s.syncing > 0 ? "syncing" : "online";
+
+/** A mark in the activity log, taken when the internet drops; `changesSince` counts what was recorded after it. */
+export const changeMark = () => activity().length;
+export const changesSince = (mark: number) => Math.max(0, activity().length - mark);
+
+/** What the red Urgent banner shows this role: open door alarms and offline locks, to the roles those alerts go to.
+ *  It stays until Security clears the alarm or the lock comes back, so nobody misses it on another screen.
+ *  It follows Who Is Told: if an admin lowers either alert below Urgent, it leaves the banner too. */
+const isUrgentFor = (event: "door.alarm" | "lock.offline", role: Role) => { const r = route(event); return r.level === "Urgent" && r.roles.includes(role); };
+export const urgentFor = (role: Role): { id: string; text: string }[] => [
+  ...(isUrgentFor("door.alarm", role)
+    ? openAlarms().map(e => ({ id: e.id, text: `Room ${e.room}: door ${e.kind === "Forced" ? "forced" : e.kind === "Held open" ? "held open" : "tampered with"}` }))
+    : []),
+  ...(isUrgentFor("lock.offline", role)
+    ? locks().filter(l => !l.online).map(l => ({ id: `lock-${l.room}`, text: `Room ${l.room}'s lock is offline` }))
+    : []),
+];

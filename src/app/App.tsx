@@ -22,7 +22,7 @@ import { canSeeDoorHistory } from "./mock/doors";
 import { storesFor } from "./mock/stores";
 import { OpensContext } from "./suite/opens";
 import { DepartmentLevels, levelDepartments } from "./TeamScreens";
-import { Component, type ReactNode, useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { Component, createContext, type ReactNode, useContext, useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { lazy, Suspense } from "react";
 import { Bell, BriefcaseMedical, Car, ChevronDown, ChevronRight, CircleCheck, CircleX, Clock, LayoutGrid, Lock, LogOut, Package, Plus, Search, Shield, TriangleAlert, User, Users, WifiOff } from "lucide-react";
 
@@ -42,8 +42,9 @@ import { FieldApp } from "./FieldApp";
 import { GuestPortal } from "./GuestPortal";
 import { Sidebar } from "./suite/Sidebar";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
-import { BRAND_COLOR, INK, STATUS, SURFACE } from "./tokens";
-import { liveCounts, mainActionFor } from "./suite/live";
+import { BRAND_COLOR, CARD_SHADOW, INK, MAIN_FILL, STATUS, SURFACE } from "./tokens";
+import { changeMark, changesSince, liveCounts, mainActionFor, netState, urgentFor } from "./suite/live";
+import { NetPill, OfflineStrip, ServerDownStrip, UrgentBanner } from "./suite/NetStatus";
 import FrontOfficeHome from "./suite/home/front-officeHome";
 import AccessSecurityHome from "./suite/home/access-securityHome";
 import HousekeepingHome from "./suite/home/housekeepingHome";
@@ -57,7 +58,7 @@ const FleetHome = lazy(() => import("./suite/home/fleetHome"));
 import { SuiteHome, DepartmentHome } from "./suite/SuiteHome";
 import { escalate } from "./mock/maintenance";
 import { generateDue } from "./mock/ppm";
-import { PowerStrip } from "./PlantScreens";
+import { PowerStrip, seesPowerStrip } from "./PlantScreens";
 import { canSetUp } from "./mock/roster";
 import { Safety, IncidentDialog } from "./SafetyScreens";
 import { Stores } from "./StoreScreens";
@@ -84,7 +85,7 @@ type AuthState = "login" | "field-app" | "choose-hotel" | "guest-access" | "hms"
 // ─── Screen components & primitives ──────────────────────────────────────────
 import {
   // Primitives used in the shell
-  EmptyState, ScreenLoading, ScreenError, ToastC, LiveClock, SyncPill,
+  EmptyState, ScreenLoading, ScreenError, ToastC, LiveClock,
   // All screen components
   DashboardMgmt, DashboardRole,
   ReservationGrid, NewReservation, ReservationSearch, ReservationDetail,
@@ -478,6 +479,16 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const [notifFilter, setNotifFilter] = useState("All");
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [offline, setOffline] = useState(DEMO_STATE === "offline");
+  // Where the activity log stood when the internet dropped, and how many changes are still copying to the cloud after it returns.
+  const offlineMark = useRef(changeMark());
+  const [syncing, setSyncing] = useState(0);
+  const goOffline = () => { offlineMark.current = changeMark(); setOffline(true); add({ type: "warning", title: "Simulating offline mode" }); };
+  const goOnline = () => {
+    const queued = changesSince(offlineMark.current);
+    setOffline(false); setSyncing(queued);
+    add({ type: "success", title: queued ? `Back online, copying ${queued} ${queued === 1 ? "change" : "changes"} to the cloud` : "Back online" });
+    if (queued) setTimeout(() => setSyncing(0), 2500);
+  };
   // Loading and server-error states; driven by ?state= until the hotel server supplies real ones.
   const [loadState, setLoadState] = useState<"ready" | "loading" | "error">(DEMO_STATE === "loading" ? "loading" : DEMO_STATE === "error" ? "error" : "ready");
   const retry = () => { setLoadState("loading"); setTimeout(() => setLoadState("ready"), 600); };
@@ -604,13 +615,15 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
               {liveCounts().map(c => <span key={c.label} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-semibold" style={{ backgroundColor: c.bg, color: c.ink, borderColor: "rgba(255, 255, 255, 0.7)", boxShadow: "inset 0 0 0 1px rgba(17, 19, 40, 0.04)", fontVariantNumeric: "tabular-nums" }}>{c.value} {c.label}</span>)}
             </div>
             <div className="flex flex-shrink-0 items-center gap-2">
-              <button onClick={() => { setOffline(previous => !previous); add({ type: offline ? "success" : "warning", title: offline ? "Back online — syncing…" : "Simulating offline mode" }); }} title="Show what working offline looks like (demo)" className="hidden items-center gap-2 whitespace-nowrap px-2 text-[13px] sm:flex" style={{ color: loadState === "error" ? ERROR : offline ? "#92400E" : NEXURA_INK }}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: loadState === "error" ? ERROR : offline ? WARNING : TEAL }} />{loadState === "error" ? "Server not reachable" : offline ? "Working offline" : "Hotel server online"}</button>
+              <NetPill state={netState({ serverDown: loadState === "error", offline, syncing })} syncing={syncing} onToggle={() => offline ? goOnline() : goOffline()} />
               <button aria-label={unread ? `Inbox, ${unread} unread` : "Inbox"} onClick={() => { setNotifOpen(previous => !previous); setUserMenuOpen(false); }} className="relative flex h-10 w-10 items-center justify-center rounded-full border bg-white" style={{ borderColor: SURFACE.line }}><Bell size={17} style={{ color: TEXT }} />{unread > 0 && <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-bold text-white" style={{ backgroundColor: "#EF4444", fontVariantNumeric: "tabular-nums" }}>{unread}</span>}</button>
               {mainAction && <button onClick={() => nav(mainAction.screen as SuiteScreen, mainAction.title)} title={mainAction.title} className="hidden h-10 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-4 text-[13px] font-semibold text-white sm:flex" style={{ backgroundImage: BRAND_COLOR.gradient, boxShadow: BRAND_COLOR.shadow, fontFamily: display }}><Plus size={14} />{mainAction.label}</button>}
               <div className="relative"><button onClick={() => { setUserMenuOpen(previous => !previous); setNotifOpen(false); }} aria-label="Your account" className="flex items-center gap-1.5 rounded-full p-0.5 pr-2 hover:bg-[#EFF4FF]"><div className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}>{initials}</div><ChevronDown size={11} style={{ color: NEXURA_INK }} /></button>{userMenuOpen && <div className="absolute right-0 top-full mt-2 w-56 overflow-hidden rounded-xl border bg-white shadow-xl" style={{ borderColor: BORDER }}><div className="border-b px-4 py-3" style={{ borderColor: BORDER }}><div className="text-xs font-semibold" style={{ color: TEXT }}>{staffName}</div><div className="mt-0.5 text-xs" style={{ color: MUTED }}>{roleLabels[role]}</div></div><button onClick={() => nav("my-preferences", "My Preferences")} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><User size={13} />My profile</button><button onClick={() => setShowSessionExpired(true)} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Lock size={13} />Auth demo</button><button onClick={() => { setIncidentOpen(true); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><BriefcaseMedical size={13} />Report an incident</button><button onClick={() => { setAskOpen(true); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Package size={13} />Ask the store house</button><button onClick={() => { nav("vehicle-requests", "Vehicle Requests"); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Car size={13} />Vehicle requests</button>{levelDepartments(role, staffName).length > 0 && <button onClick={() => { nav("department-levels", "Department Team"); setUserMenuOpen(false); }} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: TEXT }}><Users size={13} />Department team</button>}<button onClick={onLogout} className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs" style={{ color: ERROR }}><LogOut size={13} />Sign out</button></div>}</div>
             </div>
           </div>
         </header>
+        <UrgentBanner items={urgentFor(role)} onOpen={opens("room-access") ? () => nav("room-access" as SuiteScreen, "Locks & Doors") : undefined} />
+        {loadState === "error" ? <ServerDownStrip /> : offline && <OfflineStrip queued={changesSince(offlineMark.current)} onReconnect={goOnline} />}
 
         {currentFlow.length > 0 && (
           <nav aria-label={`${currentDepartment?.name} flow`} className="flex flex-shrink-0 items-center gap-1.5 overflow-x-auto border-b bg-white px-4 py-2 lg:px-6" style={{ borderColor: SURFACE.line }}>
@@ -629,8 +642,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
 
         <main data-suite-content className="flex-1 overflow-y-auto p-4 pb-8 md:p-6" style={{ scrollbarWidth: "none", backgroundColor: SURFACE.canvas }}>
           <div className="mx-auto max-w-screen-2xl">
-            {offline && <div className="mb-5 flex items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm font-medium" style={{ backgroundColor: "#FEF3C7", color: "#92400E", borderColor: "#FDE68A" }}><WifiOff size={15} /><span>Working offline. Everything you do is saved on this hotel's server and will sync later.</span><button onClick={() => setOffline(false)} className="ml-auto rounded-lg px-2.5 py-1 text-xs font-medium text-white" style={{ backgroundColor: WARNING }}>Go online</button></div>}
-            <PowerStrip onOpen={() => nav("generator-diesel", "Power & Diesel")} />
+            {seesPowerStrip(role) && <PowerStrip onOpen={() => nav("generator-diesel", "Power & Diesel")} />}
             <OpensContext.Provider value={opens}>
             <ScreenErrorBoundary key={screen} screen={activeLabel || screen} who={staffName} onHome={() => nav("suite-home", "Suite Home")}>
             {loadState === "loading" ? <ScreenLoading /> : loadState === "error" ? <ScreenError onRetry={retry} /> : screen === "suite-home" ? (
@@ -638,7 +650,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
             ) : (screen as string).startsWith("dept-") && !["dept-front-office", "dept-access-security", "dept-housekeeping", "dept-maintenance", "dept-restaurant-pos", "dept-finance", "dept-inventory", "dept-hr", "dept-communications", "dept-fleet", "dept-reports", "dept-it-system", "dept-properties-settings"].includes(screen as string) && currentDepartment ? (
               <DepartmentHome department={currentDepartment} nav={(nextScreen, label) => nav(nextScreen, label)} />
             ) : (
-              <Router screen={screen as Screen} add={add} role={role} nav={screenNav} staffName={staffName} navParam={navParam} />
+              <NavContext.Provider value={screenNav}><Router screen={screen as Screen} add={add} role={role} nav={screenNav} staffName={staffName} navParam={navParam} /></NavContext.Provider>
             )}
             </ScreenErrorBoundary>
             </OpensContext.Provider>
@@ -685,9 +697,16 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   );
 }
 
+/** The one "no access" card (guide v2.1, 8): an icon, the plain refusal, who the screen is for, and one way out. */
 function NoAccess({ what, who }: { what: string; who: string }) {
-  return <div className="mx-auto mt-16 max-w-md rounded-2xl border bg-white p-8 text-center" style={{ borderColor: BORDER }}>
-    <p className="text-sm font-semibold" style={{ color: TEXT }}>{what} is for {who}.</p>
-    <p className="mt-1 text-sm" style={{ color: MUTED }}>Ask one of them if something here needs changing.</p>
+  const nav = useContext(NavContext);
+  return <div className="mx-auto mt-16 max-w-md rounded-2xl border bg-white p-8 text-center" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+    <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: STATUS.outOfOrder.pill, color: STATUS.outOfOrder.ink }}><Lock size={20} aria-hidden="true" /></span>
+    <h2 className="m-0 text-[17px] font-bold" style={{ color: INK.primary }}>You can't open this screen</h2>
+    <p className="m-0 mt-2 text-[13px]" style={{ color: INK.secondary }}>{what} is for {who}. Ask one of them if something here needs changing.</p>
+    {nav && <button onClick={() => nav("suite-home", "Suite Home")} className="mt-5 h-10 rounded-[10px] px-4 text-[13px] font-semibold" style={MAIN_FILL}>Go to Home</button>}
   </div>;
 }
+
+/** Lets the no-access card send the person home without threading `nav` through every refusal. */
+const NavContext = createContext<NavFn | null>(null);
