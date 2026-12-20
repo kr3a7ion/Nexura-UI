@@ -37,6 +37,9 @@ const STAFF: StaffRecord[] = [
   { id:"EMP-030", name:"Emeka Eze",   role:"Driver",                dept:"Fleet",       phone:"0831-030-1030", email:"e.eze@grandpalms.ng",empType:"Full-time",  hireDate:"2 May 2021", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
   { id:"EMP-031", name:"Blessing Okafor",   role:"Driver",                dept:"Fleet",       phone:"0832-031-1031", email:"b.okafor@grandpalms.ng",empType:"Full-time",  hireDate:"2 May 2021", status:"Active",   shift:"Morning 07:00–15:00", gender:"F" },
   { id:"EMP-028", name:"Ngozi Ike",   role:"Housekeeping Attendant",                dept:"Housekeeping",       phone:"0829-028-1028", email:"n.ike@grandpalms.ng",empType:"Full-time",  hireDate:"4 Jan 2024", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
+  { id:"EMP-032", name:"Kemi Adebayo",     role:"Security Officer",      dept:"Security",    phone:"0833-032-1032", email:"k.adebayo@grandpalms.ng",  empType:"Full-time",  hireDate:"6 Jun 2024", status:"Active",   shift:"Morning 07:00–15:00", gender:"F" },
+  { id:"EMP-033", name:"Femi Ogunleye",    role:"Waiter",                dept:"Restaurant",  phone:"0834-033-1033", email:"f.ogunleye@grandpalms.ng", empType:"Full-time",  hireDate:"3 Mar 2025", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
+  { id:"EMP-034", name:"Zainab Lawal",     role:"Night Auditor",         dept:"Front Desk",  phone:"0835-034-1034", email:"z.lawal@grandpalms.ng",    empType:"Full-time",  hireDate:"9 Jan 2024", status:"Active",   shift:"Night 23:00–07:00",   gender:"F" },
 ];export const staffAll = () => STAFF;
 /** A person who gets a sign-in also gets an HR record, so they count as at work. HR fills in the rest. */
 export const hireStaff = (p: { name: string; role: string; dept: string; level?: Level }) => {

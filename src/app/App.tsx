@@ -22,6 +22,8 @@ import { canSeeDoorHistory } from "./mock/doors";
 import { storesFor } from "./mock/stores";
 import { NavContext, OpensContext, type NavFn } from "./suite/opens";
 import { DepartmentLevels, levelDepartments } from "./TeamScreens";
+import { teamScreen } from "./mock/teams";
+import { TeamRoster } from "./suite/team/RosterScreen";
 import { Component, createContext, type ReactNode, useContext, useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { lazy, Suspense } from "react";
 import { Bell, BriefcaseMedical, Car, ChevronDown, ChevronRight, CircleCheck, CircleX, Clock, LayoutGrid, Lock, LogOut, Package, Plus, Search, Shield, TriangleAlert, User, Users, WifiOff } from "lucide-react";
@@ -202,6 +204,8 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "mx-permits") return <Permits add={add} nav={nav} staffName={staffName} />;
   if (screen === "mx-handover") return <MaintenanceHandover add={add} nav={nav} staffName={staffName} />;
   if (screen === "mx-roster") return <MaintenanceRoster add={add} staffName={staffName} />;
+  const team = teamScreen(screen);
+  if (team?.kind === "roster") return <TeamRoster key={screen} dept={team.team.id} add={add} staffName={staffName} role={role} />;
   if (screen === "work-order-detail") return <WorkOrderDetail key={navParam} add={add} nav={nav} id={navParam} staffName={staffName} />;
   if (screen === "asset-register") return <AssetRegister add={add} nav={nav} staffName={staffName} />;
   if (screen === "preventive-schedule") return <PlannedWork add={add} nav={nav} />;
