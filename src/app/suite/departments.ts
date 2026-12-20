@@ -52,7 +52,7 @@ export const DEPARTMENTS: Department[] = [
       group("Overview", [["Management Overview", "dashboard-mgmt"]]),
       group("Reservations", [["Reservation Grid", "reservation-grid"], ["New Reservation", "new-reservation"], ["Group Bookings", "group-bookings"], ["Waitlist", "waitlist"], ["Rate Management", "rate-management"], ["Reservation Lookup", "reservation-search"], ["Cancellation & Refund", "cancellation"], ["Room Types", "room-types"], ["Rate Calendar", "rate-calendar"], ["Availability Board", "availability-board"]]),
       group("Guest Journey", [["Check-In", "check-in"], ["Check-Out", "check-out"], ["In-House Guests", "in-house-guests"], ["Arrivals List", "arrivals"], ["Departures List", "departures"], ["Guest Profiles", "guest-profiles"], ["Room Assignment", "room-assignment"], ["Walk-In Registration", "walk-in"], ["Folio Management", "folio"], ["Fault Reports", "fault-reports"]]),
-      group("Shifts", [["Roster", "fo-roster"], ["Shift Handover", "fo-handover"]]),
+      group("Shifts", [["Roster", "fo-roster"], ["Shift Handover", "fo-handover"]]), group("Configuration", [["Front Office Setup", "fo-setup"]]),
     ],
   },
   {
@@ -64,7 +64,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Monitor", screen: "key-card-log" },
       { label: "Doors", screen: "room-access" },
     ],
-    screens: [group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"], ["Store requests", "my-store-requests"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Shifts", [["Roster", "sec-roster"], ["Shift Handover", "sec-handover"]]), group("Configuration", [["Door Lock Settings", "door-lock-settings"]])],
+    screens: [group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"], ["Store requests", "my-store-requests"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Shifts", [["Roster", "sec-roster"], ["Shift Handover", "sec-handover"]]), group("Configuration", [["Access & Security Setup", "sec-setup"], ["Door Lock Settings", "door-lock-settings"]])],
   },
   {
     id: "housekeeping", name: "Housekeeping", icon: Bed, accent: "#7C3AED",
@@ -75,7 +75,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Inspect", screen: "hk-inspection" },
       { label: "Ready", screen: "hk-board" },
     ],
-    screens: [group("Rooms", [["Housekeeping Board", "hk-board"], ["My Tasks", "hk-tasks"], ["Schedule", "hk-schedule"], ["Inspection Log", "hk-inspection"], ["Fault Reports", "fault-reports"], ["Store requests", "my-store-requests"]]), group("Logs & Supplies", [["Lost & Found", "lost-found"], ["Linen & Supplies", "linen-supplies"], ["Do Not Disturb Log", "dnd-log"]]), group("Shifts", [["Roster", "hk-roster"], ["Shift Handover", "hk-handover"]])],
+    screens: [group("Rooms", [["Housekeeping Board", "hk-board"], ["My Tasks", "hk-tasks"], ["Schedule", "hk-schedule"], ["Inspection Log", "hk-inspection"], ["Fault Reports", "fault-reports"], ["Store requests", "my-store-requests"]]), group("Logs & Supplies", [["Lost & Found", "lost-found"], ["Linen & Supplies", "linen-supplies"], ["Do Not Disturb Log", "dnd-log"]]), group("Shifts", [["Roster", "hk-roster"], ["Shift Handover", "hk-handover"]]), group("Configuration", [["Housekeeping Setup", "hk-setup"]])],
   },
   {
     id: "maintenance", name: "Maintenance", icon: Wrench, accent: "#EA580C",
@@ -98,7 +98,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Serve", screen: "room-service" },
       { label: "Pay or charge to room", screen: "room-charges" },
     ],
-    screens: [group("Service", [["POS Terminal", "pos-terminal"], ["Kitchen Display", "kitchen-display"], ["Dining Reservations", "dining-reservations"], ["Room Service Orders", "room-service"], ["Store requests", "my-store-requests"]]), group("Management", [["Menu", "menu-management"], ["Room charges", "room-charges"], ["Takings", "cash-drawer"]]), group("Shifts", [["Roster", "rt-roster"], ["Shift Handover", "rt-handover"]])],
+    screens: [group("Service", [["POS Terminal", "pos-terminal"], ["Kitchen Display", "kitchen-display"], ["Dining Reservations", "dining-reservations"], ["Room Service Orders", "room-service"], ["Store requests", "my-store-requests"]]), group("Management", [["Menu", "menu-management"], ["Room charges", "room-charges"], ["Takings", "cash-drawer"]]), group("Shifts", [["Roster", "rt-roster"], ["Shift Handover", "rt-handover"]]), group("Configuration", [["Restaurant Setup", "rt-setup"]])],
   },
   {
     id: "finance", name: "Finance", icon: Banknote, accent: "#047857",
@@ -109,7 +109,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Payments", screen: "daily-summary" },
       { label: "Accounting export", screen: "accounting-export" },
     ],
-    screens: [group("Daily Control", [["Night audit", "night-audit"], ["Payments", "daily-summary"], ["City ledger", "city-ledger"], ["Folios", "finance-folio"], ["Invoice & Receipts", "invoices"], ["Credit Notes", "credit-notes"], ["Refunds and write-offs", "refund-processing"], ["Store requests", "my-store-requests"]]), group("Accounting", [["Tax Configuration", "tax-config"], ["Accounts Payable", "accounts-payable"], ["Accounting Export", "accounting-export"], ["Revenue Reports", "revenue-reports"]]), group("Shifts", [["Roster", "fin-roster"], ["Shift Handover", "fin-handover"]])],
+    screens: [group("Daily Control", [["Night audit", "night-audit"], ["Payments", "daily-summary"], ["City ledger", "city-ledger"], ["Folios", "finance-folio"], ["Invoice & Receipts", "invoices"], ["Credit Notes", "credit-notes"], ["Refunds and write-offs", "refund-processing"], ["Store requests", "my-store-requests"]]), group("Accounting", [["Tax Configuration", "tax-config"], ["Accounts Payable", "accounts-payable"], ["Accounting Export", "accounting-export"], ["Revenue Reports", "revenue-reports"]]), group("Shifts", [["Roster", "fin-roster"], ["Shift Handover", "fin-handover"]]), group("Configuration", [["Finance Setup", "fin-setup"]])],
   },
   {
     id: "inventory", name: "Store House", icon: Package, accent: "#B45309",
@@ -120,7 +120,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Stock in", screen: "inv-stores" },
       { label: "Issue to department", screen: "store-requests" },
     ],
-    screens: [group("Stock & Procurement", [["Requests", "store-requests"], ["Products", "products"], ["Suppliers", "suppliers"], ["Purchase Orders", "purchase-orders"], ["Stores", "inv-stores"], ["Power & Diesel", "generator-diesel"]]), group("Shifts", [["Roster", "sth-roster"], ["Shift Handover", "sth-handover"]])],
+    screens: [group("Stock & Procurement", [["Requests", "store-requests"], ["Products", "products"], ["Suppliers", "suppliers"], ["Purchase Orders", "purchase-orders"], ["Stores", "inv-stores"], ["Power & Diesel", "generator-diesel"]]), group("Shifts", [["Roster", "sth-roster"], ["Shift Handover", "sth-handover"]]), group("Configuration", [["Store House Setup", "sth-setup"]])],
   },
   {
     id: "hr", name: "HR & Staff", icon: Users, accent: "#BE185D",
@@ -138,7 +138,7 @@ export const DEPARTMENTS: Department[] = [
     id: "fleet", name: "Fleet", icon: Car, accent: "#0E7490",
     // New trip, Trip detail, Driver roster, Driver access log and Fleet costing stay off the menu until they run on the data (plan).
     roles: ["MGT", "FLT", "DRV"], home: "dept-fleet", flow: [],
-    screens: [group("Fleet", [["Vehicle requests", "vehicle-requests"], ["Dispatch", "dispatch-board"], ["Trips", "fleet-trips"], ["Vehicles", "vehicle-register"], ["Fuel", "fuel-log"], ["Store requests", "my-store-requests"]]), group("Shifts", [["Roster", "fleet-roster"], ["Shift Handover", "fleet-handover"]])],
+    screens: [group("Fleet", [["Vehicle requests", "vehicle-requests"], ["Dispatch", "dispatch-board"], ["Trips", "fleet-trips"], ["Vehicles", "vehicle-register"], ["Fuel", "fuel-log"], ["Store requests", "my-store-requests"]]), group("Shifts", [["Roster", "fleet-roster"], ["Shift Handover", "fleet-handover"]]), group("Configuration", [["Fleet Setup", "fleet-setup"]])],
   },
   {
     id: "reports", name: "Reports & Insights", icon: ChartColumn, accent: "#6D28D9",

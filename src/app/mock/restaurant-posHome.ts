@@ -7,7 +7,10 @@ import { dayNo } from "./day";
 export type Takings = Record<"Cash" | "Card" | "Transfer" | "Room", number>;
 
 /** A ticket still with the kitchen after this many minutes is late. */
-export const LATE_MINUTES = 20;
+/** Minutes before a kitchen ticket gets its red edge. Restaurant Setup changes it (mock/deptSetup.ts). */
+export let LATE_MINUTES = 20;
+export const kitchenLateMinutes = () => LATE_MINUTES;
+export const setKitchenLateMinutes = (m: number) => { LATE_MINUTES = m; };
 const minutesSince = (d: Date) => Math.max(0, Math.round((now().getTime() - d.getTime()) / 60000));
 
 export const restaurantToday = () => {

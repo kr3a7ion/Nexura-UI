@@ -25,6 +25,7 @@ import { DepartmentLevels, levelDepartments } from "./TeamScreens";
 import { teamScreen } from "./mock/teams";
 import { TeamRoster } from "./suite/team/RosterScreen";
 import { TeamHandoverScreen } from "./suite/team/HandoverScreen";
+import { TeamSetup } from "./suite/team/SetupScreen";
 import { Component, createContext, type ReactNode, useContext, useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { lazy, Suspense } from "react";
 import { Bell, BriefcaseMedical, Car, ChevronDown, ChevronRight, CircleCheck, CircleX, Clock, LayoutGrid, Lock, LogOut, Package, Plus, Search, Shield, TriangleAlert, User, Users, WifiOff } from "lucide-react";
@@ -208,6 +209,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   const team = teamScreen(screen);
   if (team?.kind === "roster") return <TeamRoster key={screen} dept={team.team.id} add={add} staffName={staffName} role={role} />;
   if (team?.kind === "handover") return <TeamHandoverScreen key={screen} dept={team.team.id} add={add} staffName={staffName} role={role} />;
+  if (team?.kind === "setup") return <TeamSetup key={screen} dept={team.team.id} add={add} staffName={staffName} role={role} />;
   if (screen === "work-order-detail") return <WorkOrderDetail key={navParam} add={add} nav={nav} id={navParam} staffName={staffName} />;
   if (screen === "asset-register") return <AssetRegister add={add} nav={nav} staffName={staffName} />;
   if (screen === "preventive-schedule") return <PlannedWork add={add} nav={nav} />;
