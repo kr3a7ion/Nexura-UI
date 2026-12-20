@@ -1,7 +1,7 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Banknote, Bed, Car, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleMinus, CircleX, ClipboardList, Clock, Coffee, Download, FileText, Gift, Globe, Layers, Lock, LogOut, Mail, Package, Plus, Receipt, Search, Star, TrendingDown, TrendingUp, TriangleAlert, User, Users, Wine } from "lucide-react";
+import { Banknote, Bed, CalendarPlus, Car, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleMinus, CircleX, ClipboardList, Clock, Coffee, Download, FileText, Gift, Globe, Layers, Lock, LogOut, Mail, Package, Phone, Plus, Receipt, Search, Star, TrendingDown, TrendingUp, TriangleAlert, User, Users, Wine } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -23,8 +23,8 @@ import { originOfCharge } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
 import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
 import { approvalFor, approvalsForStay } from "./mock/approvals";
-import { CHARGES, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, gridBookings, unassignedArrivals, type GridBooking, reservations, unassignedFuture } from "./mock/frontOffice";
-import { UI, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row, useIsPhone } from "./ui";
+import { CHARGES, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, leavesToday, gridBookings, unassignedArrivals, type GridBooking, reservations, unassignedFuture } from "./mock/frontOffice";
+import { UI, Dialog, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row, useIsPhone } from "./ui";
 import { ROOM_TYPES, roomPrice, roomTypeNames } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
 import { activeKeysFor, keysFor, stopAllKeys } from "./mock/access";
@@ -32,11 +32,12 @@ import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, exten
 import { requestApproval } from "./mock/approvals";
 import { addDiscount, discountOf, postCharge, moveCharges, takePayment, paymentsFor, DESK_LIMIT } from "./mock/frontOffice";
 import { ReportFaultDialog } from "./FaultScreens";
+import { PAY_METHODS, paymentCovers } from "./mock/settle";
 import { GuestStayPanel } from "./suite/GuestStayPanel";
 import { MainButton, PlainButton } from "./suite/kit";
-import { AgendaHead, CalendarToolbar, Drawer, Facts, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
-import { NUM, StatusPill, TapeChart } from "./suite/glass";
-import { tapeStays } from "./mock/front-officeHome";
+import { AgendaHead, CalendarToolbar, DataTable, DetailCard, DetailLayout, Drawer, Facts, FilterBar, FormCard, FormFooter, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
+import { Initials, NUM, StatusPill, TapeChart } from "./suite/glass";
+import { initialsOf, tapeStays } from "./mock/front-officeHome";
 import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
 
 // ─── UI Primitives ──────────────────────────────────────────────────────────
@@ -880,6 +881,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const [keyReturned, setKeyReturned]       = useState<Record<string, boolean>>({});
   const [feedbackStatus, setFeedbackStatus] = useState<Record<string, "sent" | "skipped">>({});
   const [guestSearch, setGuestSearch]       = useState("");
+  const [listFilter, setListFilter]         = useState("Leaving today");
   const [showReleaseConfirm, setShowReleaseConfirm] = useState(false);
   const [earlyDepartureReason, setEarlyDepartureReason] = useState("");
   const [showSplitFolio, setShowSplitFolio] = useState(false);
@@ -949,16 +951,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
     payMethod === "POS / Card" ? cardNum :
     payMethod === "Cash + POS" ? cashNum + cardNum : balance;
   const changeAmt    = Math.max(0, totalReceived - balance);
-  const paymentEvidenceOk =
-    payMethod === "Cash" ? cashNum >= balance :
-    payMethod === "POS / Card" ? cardNum >= balance && !!cardRef.trim() :
-    payMethod === "Cash + POS" ? cashNum > 0 && cardNum > 0 && cashNum + cardNum >= balance && !!cardRef.trim() :
-    payMethod === "Bank Transfer" ? !!bankRef.trim() :
-    payMethod === "Corporate Account" ? !!corporateAccount && !!corporateRef.trim() :
-    false;
-  const balanceCovered =
-    balance === 0 ||
-    paymentEvidenceOk;
+  const balanceCovered = paymentCovers(payMethod, balance, { cash: cashNum, card: cardNum, cardRef, bankRef, account: corporateAccount, accountRef: corporateRef });
   const canCheckOut  = balanceCovered && gKey && !isCheckedOut;
   const releaseConfirmed = g.dueToday || !!earlyDepartureReason.trim();
   const splitTotal = splitLines.reduce((sum, index) => {
@@ -971,791 +964,300 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const extensionTax = Math.round(extensionSubtotal * 0.075);
   const extensionCheckout = addDaysLabel(g.checkout, extensionCount);
 
-  const catColor: Record<string, string> = { Room: BRAND_COLOR.solid, Restaurant: TEAL, Bar: ORANGE, Laundry: MUTED, "Late Charge": ERROR };
-
-  const CK_BG  = "white";
-  const CK_BD  = SURFACE.line;
-  const CK_DSH = TONE.neutral.line;
-  const CK_MUT = INK.secondary;
-
-  const Notch = () => (
-    <div className="flex items-center px-5" style={{ margin: "-1px 0", position: "relative", zIndex: 2, backgroundColor: CK_BG }}>
-      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: "white", border: `1.5px solid ${CK_BD}`, marginLeft: -8 }} />
-      <div className="flex-1 border-t-2 border-dashed" style={{ borderColor: CK_DSH }} />
-      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: "white", border: `1.5px solid ${CK_BD}`, marginRight: -8 }} />
-    </div>
+  const money = (n: number) => `₦${n.toLocaleString()}`;
+  const amountInput = (id: string, label: string, value: string, set: (v: string) => void, opts: { placeholder?: string; required?: boolean; mono?: boolean; type?: string } = {}) => (
+    <Field label={label} htmlFor={id} required={opts.required}>
+      <input id={id} type={opts.type ?? "text"} value={value} onChange={e => set(e.target.value)} placeholder={opts.placeholder} className={controlClass} style={{ ...controlStyle(), ...(opts.mono ? NUM : {}) }} />
+    </Field>
   );
+  const closeDiscount = () => { setShowDiscount(false); setDiscountAmt(""); setDiscountReason(""); };
+  const closeLate = () => { setShowLateCharge(false); setLateChargeDesc(""); setLateChargeAmt(""); };
+  const closeVoid = () => { setVoidLine(null); setVoidReason(""); };
 
-  // ── POST-CHECKOUT SUCCESS STATE ─────────────────────────────────────────
   if (ALL_GUESTS.length === 0) return (
     <div>
-      <PageHeader title="Guest Check-Out" sub={`Business date ${fmtDate(BUSINESS_DATE)}`} />
-      <div className="rounded-2xl border bg-white" style={{ borderColor: BORDER }}>
-        <EmptyState icon={LogOut} message="Nobody is checked in, so there is no one to check out. Guests appear here once they check in." />
-      </div>
-    </div>
-  );
-  if (isCheckedOut) return (
-    <div>
-      <PageHeader title="Guest Check-Out" sub={`${g.guest} · Room ${g.room}`} />
-      <div className="overflow-hidden bg-white" style={{ border: `1px solid ${CK_BD}`, borderRadius: UI.radius.card }}>
-        <BillApprovals stayId={selectedId} />
-                <div className="p-10 text-center">
-          <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5" style={{ backgroundColor: TONE.success.bg }}>
-            <CircleCheck size={32} style={{ color: SUCCESS }} />
-          </div>
-          <p className="text-sm font-medium mb-2" style={{ color: SUCCESS }}>Checked out · {g.id}</p>
-          <p className="text-2xl font-bold mb-1" style={{ color: TEXT }}>{g.guest}</p>
-          <p className="text-sm mb-3" style={{ color: CK_MUT }}>Room {g.room} · {g.type} · {g.nights} night{g.nights !== 1 ? "s" : ""}</p>
-          <p className="text-xs mb-6 px-4 py-2 rounded-xl inline-block font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>
-            Folio closed · Room {g.room} queued for housekeeping · Access revoked
-          </p>
-          <div className="grid grid-cols-2 gap-3 max-w-xs mx-auto mb-6">
-            {([["Print Invoice", FileText], ["Email Invoice", Mail], ["Print Reg. Card", ClipboardList], ["Guest Portal", Globe]] as [string, typeof FileText][]).map(([l, Ic]) => (
-              <button key={l} onClick={() => add({ type: "success", title: l })}
-                className="flex flex-col items-center gap-2 p-4 rounded-xl transition-all hover:shadow-md"
-                style={{ border: `1.5px dashed ${CK_DSH}`, backgroundColor: "white" }}>
-                <Ic size={20} style={{ color: BRAND_COLOR.solid }} />
-                <span className="text-xs font-semibold text-center" style={{ color: TEXT }}>{l}</span>
-              </button>
-            ))}
-          </div>
-          {ALL_GUESTS.some(d => !checkedOutIds.includes(d.id)) && (
-            <button onClick={() => {
-              const remaining = ALL_GUESTS.filter(d => !checkedOutIds.includes(d.id));
-              if (remaining.length > 0) setSelectedId(remaining[0].id);
-            }} className="text-sm px-6 py-2.5 rounded-xl font-bold text-white" style={MAIN_FILL}>
-              Next Guest
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader title="Check-Out" sub="Settle the bill, take the keys back and close the stay." />
+      <EmptyState icon={LogOut} message="Nobody is checked in, so there is no one to check out. Guests appear here once they check in." />
     </div>
   );
 
   // ── MAIN CHECKOUT VIEW ──────────────────────────────────────────────────
   const q = guestSearch.toLowerCase();
-  const filteredDue = ALL_GUESTS.filter(d => d.dueToday && !(extensionMap[d.id] > 0) && (!q || d.guest.toLowerCase().includes(q) || d.room.includes(q)));
-  const filteredIH  = ALL_GUESTS.filter(d => (!d.dueToday || extensionMap[d.id] > 0) && (!q || d.guest.toLowerCase().includes(q) || d.room.includes(q)));
+  const leavingToday = (d: typeof ALL_GUESTS[0]) => d.dueToday && !(extensionMap[d.id] > 0);
+  const LIST: [string, (d: typeof ALL_GUESTS[0]) => boolean][] = [["Leaving today", leavingToday], ["Leaving later", d => !leavingToday(d)], ["All", () => true]];
+  const inList = LIST.find(([l]) => l === listFilter)?.[1] ?? (() => true);
+  const shown = ALL_GUESTS.filter(d => inList(d) && (!q || d.guest.toLowerCase().includes(q) || d.room.includes(q)));
 
   const pick = (id: string) => {
     setSelectedId(id); setPayMethod("Cash"); setCashAmt(""); setCardAmt(""); setCardRef(""); setBankRef(""); setCorporateRef("");
     setEarlyDepartureReason(""); setShowReleaseConfirm(false);
     setShowSplitFolio(false); setSplitLines([]); setShowTransferCharge(false); setTransferLine(null); setShowExtendStay(false);
   };
-  const GuestRow = ({ d }: { d: typeof ALL_GUESTS[0] }) => {
-    const active = d.id === selectedId;
-    const done   = checkedOutIds.includes(d.id);
-    const displayedCheckout = checkoutOverrides[d.id] ?? d.checkout;
-    return (
-      <button onClick={() => pick(d.id)}
-        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl mb-0.5 text-left transition-all relative"
-        style={{ backgroundColor: done ? `${SUCCESS}10` : active ? UI.selectedBg : "transparent", boxShadow: active ? `inset 3px 0 0 ${UI.focus}` : undefined }}>
-        {done && <div className="absolute top-1.5 right-2 w-3.5 h-3.5 rounded-full flex items-center justify-center" style={{ backgroundColor: SUCCESS }}><CircleCheck size={9} color="white" /></div>}
-        <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0"
-          style={{ backgroundColor: done ? SUCCESS : d.vip ? ORANGE : BRAND_COLOR.solid }}>
-          <User size={13} color="white" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium truncate" style={{ color: done ? SUCCESS : TEXT }}>{d.guest}</p>
-          <p className="text-xs truncate" style={{ color: CK_MUT }}>Room {d.room} · {displayedCheckout}</p>
-        </div>
-        {!d.dueToday && !done
-          ? <span className="text-xs font-bold flex-shrink-0" style={{ color: TEAL_INK, fontSize: 12 }}>Early</span>
-          : d.vip && !done && <span className="text-xs font-bold flex-shrink-0" style={{ color: ORANGE_INK, fontSize: 12 }}>VIP</span>}
-      </button>
-    );
-  };
+  const steps: [boolean, string][] = [[balanceCovered, balance === 0 ? "Nothing to pay" : "Bill settled"], [gKey, "Key cards back"]];
+  const mainLabel = isCheckedOut ? "Checked out" : !gKey ? "Confirm the keys are back" : !balanceCovered ? "Settle the bill first" : "Check out and release the room";
 
   return (
     <div>
-      <PageHeader title="Guest Check-Out" sub={`Settle the bill, take the key back and close the stay. Business date ${fmtDate(BUSINESS_DATE)}.`} />
-
-      <div className="flex flex-col xl:flex-row gap-5 items-start">
-        {/* ── GUEST LIST PANEL ── */}
-        <div className="hidden xl:block w-64 flex-shrink-0 overflow-hidden bg-white sticky top-4" style={{ border: `1px solid ${CK_BD}`, borderRadius: UI.radius.card }}>
-          <div className="px-4 pt-4 pb-2">
-            <h2 className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Guests in house</h2>
-            <p className="text-sm" style={{ color: MUTED }}>{ALL_GUESTS.length} guests</p>
-          </div>
-          <div className="p-2.5 border-b" style={{ borderColor: CK_BD }}>
-            <div className="flex items-center gap-2 px-2.5 py-2 rounded-xl" style={{ backgroundColor: "white", border: `1.5px solid ${CK_DSH}` }}>
-              <Search size={12} style={{ color: CK_MUT }} />
-              <input value={guestSearch} onChange={e => setGuestSearch(e.target.value)} placeholder="Name or room…" aria-label="Name or room"
-                className="flex-1 text-xs outline-none bg-transparent" style={{ color: TEXT }} />
-              {guestSearch && <button aria-label="Close" onClick={() => setGuestSearch("")} style={{ color: CK_MUT }}><CircleX size={12} /></button>}
-            </div>
-          </div>
-          <div className="p-2.5 overflow-y-auto" style={{ maxHeight: 420 }}>
-            {filteredDue.length > 0 && (
-              <>
-                <div className="flex items-center justify-between px-2 mb-1.5">
-                  <span className="font-medium" style={{ color: ERROR, fontSize: 13 }}>Leaving today</span>
-                  <span className="font-bold px-1.5 py-0.5 rounded-full" style={{ backgroundColor: `${ERROR}15`, color: ERROR, fontSize: 12 }}>{filteredDue.length}</span>
-                </div>
-                {filteredDue.map(d => <GuestRow key={d.id} d={d} />)}
-              </>
-            )}
-            {filteredIH.length > 0 && (
-              <div className={filteredDue.length > 0 ? "mt-3" : ""}>
-                <div className="flex items-center justify-between px-2 mb-1.5">
-                  <span className="font-medium" style={{ color: TEAL_INK, fontSize: 13 }}>Leaving later</span>
-                  <span className="font-bold px-1.5 py-0.5 rounded-full" style={{ backgroundColor: `${TEAL}15`, color: TEAL_INK, fontSize: 12 }}>{filteredIH.length}</span>
-                </div>
-                {filteredIH.map(d => <GuestRow key={d.id} d={d} />)}
-              </div>
-            )}
-            {filteredDue.length === 0 && filteredIH.length === 0 && (
-              <p className="text-xs text-center py-6" style={{ color: CK_MUT }}>No guests found</p>
-            )}
-          </div>
-        </div>
-
-        {/* ── MAIN CONTENT ── */}
-        <div className="flex-1 min-w-0 w-full">
-          {/* Narrow screens: pick the guest from a list instead of the side panel */}
-          <div className="xl:hidden mb-4 max-w-md">
-            <Field label="Guest" htmlFor="co-guest">
-              <select id="co-guest" value={selectedId} onChange={e => pick(e.target.value)} className={controlClass} style={controlStyle()}>
-                {ALL_GUESTS.map(d => <option key={d.id} value={d.id}>{d.guest} · room {d.room}{d.dueToday ? " · leaving today" : ""}</option>)}
-              </select>
-            </Field>
-          </div>
-
-      <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_360px] gap-5 items-start">
-        {/* ── FOLIO ── */}
-        <div className="space-y-4 min-w-0">
-          <div className="overflow-hidden bg-white" style={{ border: `1px solid ${CK_BD}`, borderRadius: UI.radius.card }}>
-            <div className="flex flex-col gap-3 px-5 pt-5 pb-4">
-              <div className="min-w-0">
-                <h2 className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>{g.vip && "★ "}{g.guest} · Room {g.room}</h2>
-                <p className="text-sm mt-0.5" style={{ color: MUTED }}>{g.id} · {g.checkin} to {g.checkout} · {g.visits === 1 ? "First stay" : `${g.visits} stays with us`}</p>
-              </div>
-              <div className="flex gap-2 flex-wrap">
-                <button onClick={() => setShowDiscount(true)} className="text-sm px-3 rounded-lg font-medium flex-shrink-0 bg-white" style={{ height: 34, color: TEXT, border: `1px solid ${TONE.neutral.line}` }}>{discountNum > DESK_LIMIT ? "Send for approval" : "Apply discount"}</button>
-                <button onClick={() => setShowLateCharge(true)} className="text-sm px-3 rounded-lg font-medium flex-shrink-0 bg-white" style={{ height: 34, color: TEXT, border: `1px solid ${TONE.neutral.line}` }}>Add late charge</button>
-                <button onClick={() => { setSplitLines([]); setSplitTarget("Guest Folio B"); setSplitReference(""); setShowSplitFolio(true); }} className="text-sm px-3 rounded-lg font-medium flex-shrink-0 bg-white" style={{ height: 34, color: TEXT, border: `1px solid ${TONE.neutral.line}` }}>Split folio</button>
-                <button onClick={() => { setTransferLine(null); setTransferTarget("Guest Folio"); setTransferReference(""); setTransferReason(""); setShowTransferCharge(true); }} className="text-sm px-3 rounded-lg font-medium flex-shrink-0 bg-white" style={{ height: 34, color: TEXT, border: `1px solid ${TONE.neutral.line}` }}>Transfer a charge</button>
-                <button onClick={() => add({ type: "info", title: "Folio sent to printer" })} className="text-sm px-3 rounded-lg font-medium flex-shrink-0 bg-white" style={{ height: 34, color: TEXT, border: `1px solid ${TONE.neutral.line}` }}>Print folio</button>
-                <button onClick={() => add({ type: "info", title: "Folio emailed", body: g.guest })} className="text-sm px-3 rounded-lg font-medium flex-shrink-0 bg-white" style={{ height: 34, color: TEXT, border: `1px solid ${TONE.neutral.line}` }}>Email folio</button>
-              </div>
-            </div>
+      <PageHeader title="Check-Out" sub="Settle the bill, take the keys back and close the stay. The room then goes to Housekeeping to be cleaned." />
+      <DetailLayout label="Guests in house" items={shown.map(d => ({ key: d.id, title: d.guest, initials: initialsOf(d.guest), vip: d.vip,
+          sub: `Rm ${d.room} · ${checkedOutIds.includes(d.id) ? "Checked out" : `leaves ${checkoutOverrides[d.id] ?? d.checkout}${!d.dueToday ? ", early" : ""}`}` }))}
+        selected={selectedId} onSelect={pick} total={ALL_GUESTS.length}
+        query={guestSearch} onQuery={setGuestSearch} placeholder="Name or room"
+        chips={LIST.map(([l, f]) => ({ id: l, label: l, count: ALL_GUESTS.filter(f).length }))} chip={listFilter} onChip={setListFilter}
+        empty="No guests match." backLabel="All guests">
+        {isCheckedOut ? (
+          <DetailCard label="Checked out">
             <BillApprovals stayId={selectedId} />
-                        <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr style={{ backgroundColor: CK_BG }}>
-                    {["Date", "Type", "Item", "Amount", "VAT", "Posted by", ""].map((h, i) => (
-                      <th key={i} className={`px-3 py-2.5 text-sm font-medium whitespace-nowrap ${i === 3 || i === 4 ? "text-right" : "text-left"}`} style={{ color: MUTED, backgroundColor: UI.surface }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {charges.map((c, i) => (
-                    <tr key={i} className="border-t transition-colors hover:bg-white" style={{ borderColor: CK_BD, opacity: c.reversed || c.movedTo ? 0.5 : 1 }}>
-                      <td className="px-3 py-3 text-sm whitespace-nowrap" style={{ color: CK_MUT }}>{c.date}</td>
-                      <td className="px-3 py-3"><span className="text-xs px-2 py-0.5 rounded font-medium whitespace-nowrap" style={{ backgroundColor: (catColor[c.cat] ?? MUTED) + "18", color: catColor[c.cat] ?? MUTED }}>{c.cat}</span></td>
-                      <td className="px-3 py-3 text-sm" style={{ color: c.reversed || c.movedTo ? CK_MUT : TEXT }}>
-                        {c.reversed ? <span className="line-through">{c.desc}</span> : c.desc}
-                        {!c.reversed && !c.movedTo && originOfCharge(c) && <span className="mt-1 block"><HandshakeChip origin={originOfCharge(c)!} /></span>}
-                        {approvalFor("Void", `${selectedId}/${i}`) && <span className="mt-1 block"><ApprovalPill approval={approvalFor("Void", `${selectedId}/${i}`)!} compact /></span>}
-                        {c.qty > 1 && <span className="block text-xs" style={{ color: SUBTLE }}>{c.qty} × ₦{c.unit.toLocaleString()}</span>}
-                        {c.movedTo && <span className="block text-xs font-medium mt-0.5" style={{ color: TEAL_INK }}>Moved to {c.movedTo}</span>}
-                      </td>
-                      <td className="px-3 py-3 text-sm font-medium text-right whitespace-nowrap" style={{ color: c.reversed ? CK_MUT : TEXT }}>₦{c.amount.toLocaleString()}</td>
-                      <td className="px-3 py-3 text-sm text-right whitespace-nowrap" style={{ color: SUBTLE }}>₦{c.tax.toLocaleString()}</td>
-                      <td className="px-3 py-3 text-sm whitespace-nowrap" style={{ color: SUBTLE }}>{c.by}</td>
-                      <td className="px-3 py-3">
-                        {!c.reversed && !c.movedTo
-                          ? <button onClick={() => { setVoidLine(i); setVoidReason(""); }} className="text-xs px-2 py-1 rounded-lg border font-semibold" style={{ color: ERROR, borderColor: `${ERROR}30` }}>Void</button>
-                          : <span className="text-xs px-1.5 py-0.5 rounded font-bold" style={{ backgroundColor: c.movedTo ? TONE.info.line : TONE.danger.bg, color: c.movedTo ? TEAL : ERROR }}>{c.movedTo ? "Moved" : "Voided"}</span>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <span className="flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}><CircleCheck size={26} /></span>
+            <h2 className="m-0 mt-4 text-[20px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{g.guest} has checked out</h2>
+            <p className="m-0 mt-1 text-[13px]" style={{ color: INK.secondary }}>The bill is closed, the keys are stopped and room {g.room} is on the Housekeeping board to be cleaned.</p>
+            <div className="mt-5"><Facts rows={[["Booking", g.id], ["Room", `${g.room}, ${g.type}`], ["Nights", String(g.nights)]]} /></div>
+            <div className="mt-6 flex flex-wrap gap-2">
+              {ALL_GUESTS.some(d => !checkedOutIds.includes(d.id)) && <MainButton onClick={() => { const next = ALL_GUESTS.find(d => !checkedOutIds.includes(d.id)); if (next) pick(next.id); }}>Next guest</MainButton>}
+              {([["Print invoice", FileText], ["Email invoice", Mail], ["Print registration card", ClipboardList]] as [string, typeof FileText][]).map(([l, Ic]) =>
+                <PlainButton key={l} onClick={() => add({ type: "success", title: l })}><Ic size={15} />{l}</PlainButton>)}
             </div>
-            <div className="px-5 py-4 border-t" style={{ borderColor: CK_BD, backgroundColor: "white" }}>
-              <div className="flex justify-end">
-                <div className="w-64 space-y-1.5 text-sm">
-                  <div className="flex justify-between"><span style={{ color: CK_MUT }}>Charges subtotal</span><span style={{ fontFamily: mono }}>₦{subtotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between"><span style={{ color: CK_MUT }}>VAT (7.5%)</span><span style={{ fontFamily: mono }}>₦{taxTotal.toLocaleString()}</span></div>
-                  <div className="flex justify-between font-medium"><span style={{ color: TEXT }}>Total charges</span><span>₦{(subtotal + taxTotal).toLocaleString()}</span></div>
-                  <div className="flex justify-between"><span style={{ color: CK_MUT }}>Deposit paid</span><span style={{ color: TEXT, fontFamily: mono }}>−₦{g.deposit.toLocaleString()}</span></div>
-                  {gDiscount > 0 && <div className="flex justify-between"><span style={{ color: CK_MUT }}>Discount</span><span style={{ color: TEXT, fontFamily: mono }}>−₦{gDiscount.toLocaleString()}</span></div>}
-                  <div className="flex justify-between font-semibold text-base border-t pt-2" style={{ borderColor: CK_BD, color: balance > 0 ? ERROR : SUCCESS }}>
-                    <span>Balance due</span><span style={{ fontFamily: mono }}>₦{balance.toLocaleString()}</span>
-                  </div>
-                </div>
+          </DetailCard>
+        ) : <>
+          <DetailCard label="Guest">
+            <div className="flex flex-wrap items-center gap-4">
+              <Initials text={initialsOf(g.guest)} size={52} />
+              <div className="min-w-0 flex-1">
+                <p className="m-0 flex flex-wrap items-center gap-2 text-[20px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{g.guest}{g.vip && <StatusPill status="vip" label="VIP" />}{!g.dueToday && <StatusPill status="inspect" label="Leaving early" />}</p>
+                <p className="m-0 mt-0.5 text-[13px]" style={{ color: INK.secondary, ...NUM }}>{g.id} · Room {g.room}, {g.type} · {g.checkin} to {g.checkout} · {g.visits === 1 ? "First stay" : `${g.visits} stays with us`}</p>
               </div>
             </div>
-          </div>
-
-          {/* Checkout checklist card */}
-          <div className="overflow-hidden bg-white" style={{ border: `1px solid ${CK_BD}`, borderRadius: UI.radius.card }}>
-            <div className="px-5 pt-5"><h2 className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Before the guest leaves</h2></div>
-                        <div className="p-5 space-y-4">
-              {/* Access revocation */}
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: TONE.success.bg }}>
-                    <Lock size={15} style={{ color: SUCCESS }} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold" style={{ color: TEXT }}>Room access credentials</p>
-                    <p className="text-xs mt-0.5" style={{ color: CK_MUT }}>{keysEnded ? "Every key already stopped" : liveKeys.map(k => k.kind === "Card" ? `Card ${k.serial}` : "Door passcode").join(", ")}. Room {g.room}</p>
-                    <p className="text-xs mt-0.5" style={{ color: SUBTLE }}>They stop at check-out, in the same step</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Key return */}
-              <div className="flex items-center gap-3 pt-3 border-t" style={{ borderColor: CK_DSH }}>
-                <button aria-label="Physical key card returned" role="checkbox" aria-checked={!!(gKey)} onClick={() => setKeyReturned(p => ({ ...p, [selectedId]: !gKey }))}
-                  className="w-5 h-5 rounded flex items-center justify-center flex-shrink-0 transition-all"
-                  style={{ border: `2px solid ${gKey ? SUCCESS : CK_DSH}`, backgroundColor: gKey ? SUCCESS : "white" }}>
-                  {gKey && <CircleCheck size={12} color="white" />}
-                </button>
-                <div>
-                  <p className="text-sm font-semibold" style={{ color: TEXT }}>Physical key card returned</p>
-                  <p className="text-xs" style={{ color: CK_MUT }}>Confirm guest has returned all issued key cards</p>
-                </div>
-              </div>
-
-              {/* Feedback */}
-              <div className="pt-3 border-t" style={{ borderColor: CK_DSH }}>
-                <p className="text-sm font-semibold mb-1" style={{ color: TEXT }}>Guest feedback</p>
-                <p className="text-xs mb-3" style={{ color: CK_MUT }}>Send a post-stay feedback request to the guest.</p>
-                {!gFeedback ? (
-                  <div className="flex gap-2">
-                    <button onClick={() => { setFeedbackStatus(p => ({ ...p, [selectedId]: "sent" })); add({ type: "success", title: "Feedback sent via WhatsApp", body: g.guest }); }}
-                      className="text-xs px-3 py-1.5 rounded-lg border font-bold" style={{ color: TEAL_INK, borderColor: `${TEAL}40` }}>WhatsApp</button>
-                    <button onClick={() => { setFeedbackStatus(p => ({ ...p, [selectedId]: "sent" })); add({ type: "success", title: "Feedback sent via Email", body: g.guest }); }}
-                      className="text-xs px-3 py-1.5 rounded-lg border font-bold" style={{ color: BRAND_COLOR.solid, borderColor: `${BRAND_COLOR.solid}30` }}>Email</button>
-                    <button onClick={() => setFeedbackStatus(p => ({ ...p, [selectedId]: "skipped" }))}
-                      className="text-xs px-3 py-1.5 rounded-lg border font-bold" style={{ color: CK_MUT, borderColor: CK_DSH }}>Skip</button>
-                  </div>
-                ) : (
-                  <span className="flex items-center gap-1.5 text-xs font-bold" style={{ color: gFeedback === "sent" ? SUCCESS : CK_MUT }}>
-                    {gFeedback === "sent" ? <CircleCheck size={12} /> : <CircleMinus size={12} />}
-                    {gFeedback === "sent" ? "Feedback request sent" : "Feedback request skipped"}
-                  </span>
-                )}
-              </div>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <PlainButton onClick={() => setShowLateCharge(true)}><Plus size={15} />Late charge</PlainButton>
+              <PlainButton onClick={() => setShowDiscount(true)}>Discount</PlainButton>
+              <PlainButton onClick={() => { setSplitLines([]); setSplitTarget("Guest Folio B"); setSplitReference(""); setShowSplitFolio(true); }}>Split the bill</PlainButton>
+              <PlainButton onClick={() => { setTransferLine(null); setTransferTarget("Guest Folio"); setTransferReference(""); setTransferReason(""); setShowTransferCharge(true); }}>Move a charge</PlainButton>
+              <PlainButton disabled={keysEnded} title={keysEnded ? "Every key was stopped, so the stay can't be extended" : undefined} onClick={() => { setExtensionNights("1"); setExtensionReason(""); setShowExtendStay(true); }}>Extend the stay</PlainButton>
+              <PlainButton onClick={() => add({ type: "info", title: "Bill sent to printer" })}><FileText size={15} />Print</PlainButton>
+              <PlainButton onClick={() => add({ type: "info", title: "Bill emailed", body: g.guest })}><Mail size={15} />Email</PlainButton>
             </div>
-          </div>
-        </div>
+          </DetailCard>
+          <BillApprovals stayId={selectedId} />
 
-        {/* ── SETTLEMENT SIDEBAR ── */}
-        <div className="space-y-4 2xl:sticky 2xl:top-4">
-          <div className="overflow-hidden bg-white" style={{ border: `1px solid ${CK_BD}`, borderRadius: UI.radius.card }}>
-            <div className="px-5 pt-5"><h2 className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Settle the bill</h2></div>
-                        <div className="p-5">
-              <div className="font-bold mb-0.5" style={{ fontSize: 28, color: balance > 0 ? ERROR : SUCCESS }}>₦{balance.toLocaleString()}</div>
-              <div className="text-xs mb-4" style={{ color: CK_MUT }}>Balance due after deposit{gDiscount > 0 ? " & discount" : ""}</div>
+          <FormCard title="1. Check the bill" sub="A posted charge is never edited: a wrong one is voided and stays on the bill.">
+            <DataTable rows={charges.map((c, i) => ({ ...c, i }))} rowKey={c => String(c.i)} rowLabel={c => `${c.desc}, ${money(c.amount + c.tax)}`}
+              empty={{ title: "No charges", body: "This bill has no charges yet." }}
+              columns={[
+                { label: "Charge", cell: c => <span className="block min-w-0">
+                  <span className="flex flex-wrap items-center gap-1.5"><span className={c.reversed ? "line-through" : ""} style={{ color: c.reversed || c.movedTo ? INK.caption : INK.primary }}>{c.desc}</span>
+                    {c.reversed && <StatusPill status="vip" label="Voided" />}{c.movedTo && <StatusPill status="group" label={`Moved to ${c.movedTo}`} />}</span>
+                  <span className="block text-[12px]" style={{ color: INK.caption }}>{c.cat} · {c.date} · {c.by}{c.qty > 1 ? ` · ${c.qty} × ${money(c.unit)}` : ""}</span>
+                  {!c.reversed && !c.movedTo && originOfCharge(c) && <span className="mt-1 block"><HandshakeChip origin={originOfCharge(c)!} /></span>}
+                  {approvalFor("Void", `${selectedId}/${c.i}`) && <span className="mt-1 block"><ApprovalPill approval={approvalFor("Void", `${selectedId}/${c.i}`)!} compact /></span>}
+                </span> },
+                { label: "Amount", align: "right", cell: c => <span style={{ color: c.reversed || c.movedTo ? INK.caption : INK.primary }}>{money(c.amount)}</span> },
+                { label: "VAT", align: "right", cell: c => <span style={{ color: INK.caption }}>{money(c.tax)}</span> },
+                { label: "", width: "88px", cell: c => !c.reversed && !c.movedTo ? <PlainButton danger onClick={() => { setVoidLine(c.i); setVoidReason(""); }}>Void</PlainButton> : null },
+              ]} />
+            <dl className="m-0 ml-auto max-w-[300px] space-y-1.5 text-[13px]">
+              {([["Charges", money(subtotal)], ["VAT (7.5%)", money(taxTotal)], ["Total", money(grand)], ["Deposit paid", `−${money(g.deposit)}`], ...(gDiscount > 0 ? [["Discount", `−${money(gDiscount)}`]] : [])] as [string, string][]).map(([k, v]) => (
+                <div key={k} className="flex justify-between"><dt style={{ color: INK.secondary }}>{k}</dt><dd className="m-0" style={{ color: INK.primary, ...NUM }}>{v}</dd></div>))}
+              <div className="flex justify-between border-t pt-2 text-[15px] font-bold" style={{ borderColor: SURFACE.line, color: balance > 0 ? TONE.danger.ink : STATUS.ready.ink }}>
+                <dt>Balance to pay</dt><dd className="m-0" style={NUM}>{money(balance)}</dd></div>
+            </dl>
+          </FormCard>
 
-              {balance === 0 && (
-                <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl mb-4 text-xs font-bold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>
-                  <CircleCheck size={14} />Zero balance — express check-out ready
-                </div>
+          <FormCard title="2. Take payment" sub={balance === 0 ? undefined : `${money(balance)} to pay after the deposit${gDiscount > 0 ? " and discount" : ""}.`}>
+            {balance === 0 ? <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}>Nothing to pay. The guest can leave by express check-out.</p> : <>
+              <div role="radiogroup" aria-label="Paid by" className="flex flex-wrap gap-2">
+                {PAY_METHODS.map(m => <button key={m.value} type="button" role="radio" aria-checked={payMethod === m.value} onClick={() => setPayMethod(m.value)}
+                  className="h-10 rounded-[10px] border px-3.5 text-[13px] font-semibold" style={payMethod === m.value ? CHIP.on : CHIP.off}>{m.label}</button>)}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {(payMethod === "Cash" || payMethod === "Cash + POS") && amountInput("co-cash", "Cash received (₦)", cashAmt, setCashAmt, { type: "number", placeholder: String(balance), mono: true })}
+                {(payMethod === "POS / Card" || payMethod === "Cash + POS") && <>
+                  {amountInput("co-card", "Card amount (₦)", cardAmt, setCardAmt, { type: "number", placeholder: String(balance), mono: true })}
+                  {amountInput("co-card-ref", "POS receipt number", cardRef, setCardRef, { placeholder: "POS-00124381", required: true, mono: true })}
+                </>}
+                {payMethod === "Bank Transfer" && amountInput("co-bank-ref", "Transfer reference", bankRef, setBankRef, { placeholder: "NGBT-20260624-0042", required: true, mono: true })}
+                {payMethod === "Corporate Account" && <>
+                  <Field label="Company account" htmlFor="co-account"><select id="co-account" value={corporateAccount} onChange={e => setCorporateAccount(e.target.value)} className={controlClass} style={controlStyle()}>
+                    {["Bello & Associates Ltd.", "Lagos Corp Group", "Federal Ministry of Works"].map(o => <option key={o}>{o}</option>)}</select></Field>
+                  {amountInput("co-po", "Purchase order number", corporateRef, setCorporateRef, { placeholder: "PO-2026-0042", required: true, mono: true })}
+                </>}
+              </div>
+              {(payMethod === "Cash" || payMethod === "POS / Card" || payMethod === "Cash + POS") && totalReceived > 0 && (
+                <dl className="m-0 space-y-1.5 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: SURFACE.subtle }}>
+                  <div className="flex justify-between"><dt style={{ color: INK.secondary }}>Received</dt><dd className="m-0 font-semibold" style={NUM}>{money(totalReceived)}</dd></div>
+                  {changeAmt > 0 && <div className="flex justify-between"><dt style={{ color: INK.secondary }}>Change to give</dt><dd className="m-0 font-semibold" style={NUM}>{money(changeAmt)}</dd></div>}
+                  {totalReceived < balance && <div className="flex justify-between" style={{ color: TONE.danger.ink }}><dt>Still short</dt><dd className="m-0 font-semibold" style={NUM}>{money(balance - totalReceived)}</dd></div>}
+                </dl>
               )}
+            </>}
+          </FormCard>
 
-              {balance > 0 && (
-                <>
-                  <p className="text-sm font-medium mb-2" style={{ color: TEXT }}>Payment method</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 2xl:grid-cols-1 gap-2 mb-4">
-                    {["Cash", "POS / Card", "Cash + POS", "Bank transfer", "Corporate account"].map(m => (
-                      <button key={m} onClick={() => setPayMethod(m)}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all"
-                        style={{ border: payMethod === m ? `2px solid ${BRAND_COLOR.solid}` : `1px solid ${CK_BD}`, backgroundColor: payMethod === m ? `${BRAND_COLOR.solid}08` : "white" }}>
-                        <div className="w-4 h-4 rounded-full border-2 flex-shrink-0 flex items-center justify-center"
-                          style={{ borderColor: payMethod === m ? BRAND_COLOR.solid : CK_DSH, backgroundColor: payMethod === m ? BRAND_COLOR.solid : "transparent" }}>
-                          {payMethod === m && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
-                        </div>
-                        <span className="text-sm" style={{ color: TEXT }}>{m}</span>
-                      </button>
-                    ))}
-                  </div>
-
-                  {(payMethod === "Cash" || payMethod === "Cash + POS") && (
-                    <div className="mb-3">
-                      <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Cash received (₦)</label>
-                      <input aria-label="Cash received (₦)" type="number" value={cashAmt} onChange={e => setCashAmt(e.target.value)} placeholder={balance.toLocaleString()}
-                        className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                        style={{ border: `1.5px solid ${CK_DSH}`, backgroundColor: "white", color: TEXT, fontFamily: mono }} />
-                    </div>
-                  )}
-                  {(payMethod === "POS / Card" || payMethod === "Cash + POS") && (
-                    <div className="mb-3 space-y-3">
-                      <div>
-                        <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Card amount (₦)</label>
-                        <input aria-label="Card amount (₦)" type="number" value={cardAmt} onChange={e => setCardAmt(e.target.value)} placeholder={balance.toLocaleString()}
-                          className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                          style={{ border: `1.5px solid ${CK_DSH}`, backgroundColor: "white", color: TEXT, fontFamily: mono }} />
-                      </div>
-                      <div>
-                        <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>POS reference *</label>
-                        <input value={cardRef} onChange={e => setCardRef(e.target.value)} placeholder="POS-2025-XXXXXX" aria-label="POS-2025-XXXXXX"
-                          className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                          style={{ border: `1.5px solid ${cardRef ? CK_DSH : ERROR}`, backgroundColor: "white", color: TEXT, fontFamily: mono }} />
-                      </div>
-                    </div>
-                  )}
-                  {payMethod === "Bank Transfer" && (
-                    <div className="mb-3">
-                      <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Transfer reference *</label>
-                      <input value={bankRef} onChange={e => setBankRef(e.target.value)} placeholder="TRN-2025-XXXXXX" aria-label="TRN-2025-XXXXXX"
-                        className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                        style={{ border: `1.5px solid ${bankRef ? CK_DSH : ERROR}`, backgroundColor: "white", color: TEXT, fontFamily: mono }} />
-                    </div>
-                  )}
-                  {payMethod === "Corporate Account" && (
-                    <div className="mb-4 space-y-3">
-                      <div>
-                        <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Corporate account</label>
-                        <select aria-label="Corporate account" value={corporateAccount} onChange={e => setCorporateAccount(e.target.value)}
-                          className="w-full px-4 py-3 rounded-xl text-sm outline-none appearance-none"
-                          style={{ border: `1.5px solid ${CK_DSH}`, backgroundColor: "white", color: TEXT }}>
-                          {["Bello & Associates Ltd.", "Lagos Corp Group", "Federal Ministry of Works"].map(o => <option key={o}>{o}</option>)}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Purchase order number *</label>
-                        <input value={corporateRef} onChange={e => setCorporateRef(e.target.value)} placeholder="PO-2025-XXXX" aria-label="PO-2025-XXXX"
-                          className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                          style={{ border: `1.5px solid ${corporateRef ? CK_DSH : ERROR}`, backgroundColor: "white", color: TEXT, fontFamily: mono }} />
-                      </div>
-                    </div>
-                  )}
-
-                  {(payMethod === "Cash" || payMethod === "POS / Card" || payMethod === "Cash + POS") && totalReceived > 0 && (
-                    <div className="p-3 rounded-xl mb-3 space-y-1.5 text-xs" style={{ backgroundColor: "white", border: `1.5px solid ${CK_DSH}` }}>
-                      <div className="flex justify-between"><span style={{ color: CK_MUT }}>Total received</span><span className="font-bold" style={{ color: TEXT, fontFamily: mono }}>₦{totalReceived.toLocaleString()}</span></div>
-                      <div className="flex justify-between"><span style={{ color: CK_MUT }}>Balance due</span><span className="font-bold" style={{ color: TEXT, fontFamily: mono }}>₦{balance.toLocaleString()}</span></div>
-                      {changeAmt > 0 && <div className="flex justify-between border-t pt-1.5" style={{ borderColor: CK_DSH }}><span style={{ color: CK_MUT }}>Change due</span><span className="font-bold" style={{ color: TEXT, fontFamily: mono }}>₦{changeAmt.toLocaleString()}</span></div>}
-                      {totalReceived < balance && <div className="flex justify-between border-t pt-1.5" style={{ borderColor: CK_DSH }}><span style={{ color: ERROR }}>Shortfall</span><span className="font-bold" style={{ color: ERROR, fontFamily: mono }}>₦{(balance - totalReceived).toLocaleString()}</span></div>}
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* Pre-checkout checklist summary */}
-              <div className="space-y-2 mb-4 p-3 rounded-xl" style={{ backgroundColor: "white", border: `1.5px solid ${CK_DSH}` }}>
-                <p className="text-sm font-medium mb-2" style={{ color: TEXT }}>Before check-out</p>
-                {([
-                  [balanceCovered, "Balance settled"],
-                  [gKey, "Key cards returned"],
-                ] as [boolean, string][]).map(([done, label]) => (
-                  <div key={label} className="flex items-center gap-2">
-                    <div className="w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: done ? SUCCESS : CK_DSH }}>
-                      {done && <CircleCheck size={10} color="white" />}
-                    </div>
-                    <span className="text-xs font-semibold" style={{ color: done ? SUCCESS : CK_MUT }}>{label}</span>
-                  </div>
-                ))}
-              </div>
-
-              {!g.dueToday && (
-                <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl mb-4 text-xs" style={{ backgroundColor: TONE.warning.bg, border: `1px solid ${TONE.warning.line}`, color: TONE.warning.ink }}>
-                  <TriangleAlert size={14} className="flex-shrink-0 mt-0.5" />
-                  <span><strong>Early departure:</strong> review unused-night policy and record a reason before releasing the room.</span>
-                </div>
-              )}
-              <button disabled={!canCheckOut}
-                onClick={() => { setEarlyDepartureReason(""); setShowReleaseConfirm(true); }}
-                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl text-sm font-bold text-white disabled:opacity-30 hover:opacity-90 transition-opacity"
-                style={{ backgroundColor: canCheckOut ? SUCCESS : BRAND_COLOR.solid }}>
-                {canCheckOut ? <CircleCheck size={15} /> : <Banknote size={15} />}
-                {!gKey ? "Confirm key return" : !balanceCovered ? "Settle balance first" : "Process & Release Room"}
-              </button>
+          <FormCard title="3. Before the guest leaves">
+            <label className="flex cursor-pointer items-start gap-3">
+              <input type="checkbox" checked={gKey} onChange={() => setKeyReturned(p => ({ ...p, [selectedId]: !gKey }))} className="mt-0.5 h-4 w-4 flex-none" style={{ accentColor: BRAND_COLOR.solid }} />
+              <span><span className="block text-[14px] font-semibold" style={{ color: INK.primary }}>Key cards are back</span>
+                <span className="block text-[13px]" style={{ color: INK.secondary }}>{keysEnded ? "Every key is already stopped." : `${liveKeys.map(k => k.kind === "Card" ? `Card ${k.serial}` : "Door passcode").join(", ")} for room ${g.room}. They stop at check-out.`}</span></span>
+            </label>
+            <div className="border-t pt-4" style={{ borderColor: SURFACE.line }}>
+              <p className="m-0 text-[14px] font-semibold" style={{ color: INK.primary }}>Ask for feedback</p>
+              {!gFeedback ? <div className="mt-2 flex flex-wrap gap-2">
+                <PlainButton onClick={() => { setFeedbackStatus(p => ({ ...p, [selectedId]: "sent" })); add({ type: "success", title: "Feedback sent via WhatsApp", body: g.guest }); }}>WhatsApp</PlainButton>
+                <PlainButton onClick={() => { setFeedbackStatus(p => ({ ...p, [selectedId]: "sent" })); add({ type: "success", title: "Feedback sent via Email", body: g.guest }); }}>Email</PlainButton>
+                <PlainButton onClick={() => setFeedbackStatus(p => ({ ...p, [selectedId]: "skipped" }))}>Skip</PlainButton>
+              </div> : <p className="m-0 mt-1 flex items-center gap-1.5 text-[13px]" style={{ color: gFeedback === "sent" ? STATUS.ready.ink : INK.secondary }}>{gFeedback === "sent" ? <CircleCheck size={14} /> : <CircleMinus size={14} />}{gFeedback === "sent" ? "Feedback request sent" : "Feedback request skipped"}</p>}
             </div>
-          </div>
+            {!g.dueToday && <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}><b>Leaving early.</b> Check the unused nights against the policy; you give the reason when you release the room.</p>}
+          </FormCard>
 
-          {/* Guest summary card */}
-          <div className="overflow-hidden bg-white" style={{ border: `1px solid ${CK_BD}`, borderRadius: UI.radius.card }}>
-            <div className="px-5 pt-5"><h2 className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Stay details</h2></div>
-            <div className="p-5 pt-2">
-              <div>
-                {([
-                  ["Check-in",  `${g.checkin} 14:00`],
-                  ["Check-out", `${g.checkout} ${PROPERTY_PROFILE.checkOutTime}`],
-                  ["Nights",    `${g.nights} night${g.nights !== 1 ? "s" : ""}`],
-                  ["Phone",     g.phone],
-                ] as [string, string][]).map(([k, v]) => <Row key={k} label={k} value={v} />)}
-              </div>
-              <button disabled={keysEnded} onClick={() => { setExtensionNights("1"); setExtensionReason(""); setShowExtendStay(true); }}
-                className="w-full mt-4 text-sm font-medium bg-white disabled:opacity-40"
-                style={{ height: 40, borderRadius: 10, border: `1px solid ${TONE.neutral.line}`, color: TEXT }}>
-                {keysEnded ? "Every key was stopped, so the stay can't be extended" : "Extend the stay"}
-              </button>
-            </div>
-          </div>
-        </div>
-        </div>{/* /flex-1 main content */}
-      </div>{/* /flex gap-5 */}
+          <FormFooter summary={<span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span><b className="text-[15px]" style={{ color: balance > 0 ? TONE.danger.ink : STATUS.ready.ink, ...NUM }}>{money(balance)}</b> to pay</span>
+            {steps.map(([done, label]) => <span key={label} className="inline-flex items-center gap-1.5" style={{ color: done ? STATUS.ready.ink : INK.caption }}>{done ? <CircleCheck size={14} /> : <CircleMinus size={14} />}{label}</span>)}
+          </span>}>
+            <MainButton disabled={!canCheckOut} onClick={() => { setEarlyDepartureReason(""); setShowReleaseConfirm(true); }}><LogOut size={15} />{mainLabel}</MainButton>
+          </FormFooter>
+        </>}
+      </DetailLayout>
 
       {showSplitFolio && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowSplitFolio(false)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-2xl overflow-hidden" style={{ border: `1.5px solid ${CK_BD}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
-              <p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Split the folio · {g.guest}</p>
-            </div>
-            <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: CK_MUT }}>Select charges to move</p>
-                <div className="space-y-2">
-                  {charges.map((charge, index) => {
-                    if (charge.reversed || charge.movedTo) return null;
-                    const selected = splitLines.includes(index);
-                    return (
-                      <button key={index} onClick={() => setSplitLines(lines => selected ? lines.filter(i => i !== index) : [...lines, index])}
-                        className="w-full flex items-center gap-3 p-3 rounded-xl text-left"
-                        style={{ border: `1.5px solid ${selected ? BRAND_COLOR.solid : CK_DSH}`, backgroundColor: selected ? `${BRAND_COLOR.solid}08` : "white" }}>
-                        <div className="w-5 h-5 rounded flex items-center justify-center flex-shrink-0" style={{ border: `2px solid ${selected ? BRAND_COLOR.solid : CK_DSH}`, backgroundColor: selected ? BRAND_COLOR.solid : "white" }}>
-                          {selected && <CircleCheck size={12} color="white" />}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold truncate" style={{ color: TEXT }}>{charge.desc}</p>
-                          <p className="text-xs" style={{ color: CK_MUT }}>{charge.cat} · {charge.date}</p>
-                        </div>
-                        <p className="text-sm font-bold" style={{ color: TEXT, fontFamily: mono }}>₦{(charge.amount + charge.tax).toLocaleString()}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Destination</label>
-                  <select aria-label="Destination" value={splitTarget} onChange={e => setSplitTarget(e.target.value)} className="w-full px-4 py-3 rounded-xl text-sm outline-none appearance-none" style={{ border: `1.5px solid ${CK_DSH}`, backgroundColor: "white", color: TEXT }}>
-                    {["Guest Folio B", "Company Master Folio", "Shared Guest Folio"].map(option => <option key={option}>{option}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Reference / Bill To *</label>
-                  <input value={splitReference} onChange={e => setSplitReference(e.target.value)} placeholder="Guest, company, or folio reference" aria-label="Guest, company, or folio reference"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${splitReference.trim() ? CK_DSH : ERROR}` }} />
-                </div>
-              </div>
-              <div className="flex items-center justify-between p-3 rounded-xl" style={{ backgroundColor: CK_BG, border: `1px solid ${CK_BD}` }}>
-                <span className="text-sm font-semibold" style={{ color: CK_MUT }}>{splitLines.length} charge{splitLines.length === 1 ? "" : "s"} selected</span>
-                <span className="text-base font-black" style={{ color: BRAND_COLOR.solid, fontFamily: mono }}>₦{splitTotal.toLocaleString()}</span>
-              </div>
-              <div className="flex gap-3">
-                <button onClick={() => setShowSplitFolio(false)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ borderColor: CK_DSH, color: CK_MUT }}>Cancel</button>
-                <button disabled={splitLines.length === 0 || !splitReference.trim()} onClick={() => {
-                  const destination = `${splitTarget} · ${splitReference.trim()}`;
-                  if (!moveCharges(selectedId, splitLines, destination)) { add({ type: "error", title: "Those lines can no longer be moved." }); return; }
-                  redrawBill(n => n + 1);
-                  add({ type: "success", title: "Folio split complete", body: `${splitLines.length} charge${splitLines.length === 1 ? "" : "s"} · ₦${splitTotal.toLocaleString()} moved to ${splitReference.trim()}` });
-                  setShowSplitFolio(false); setSplitLines([]); setSplitReference("");
-                }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={MAIN_FILL}>Create split folio</button>
-              </div>
-            </div>
+        <Drawer eyebrow={`${g.guest} · room ${g.room}`} title="Split the bill" onClose={() => setShowSplitFolio(false)}
+          footer={<><MainButton full disabled={splitLines.length === 0 || !splitReference.trim()} onClick={() => {
+            const destination = `${splitTarget} · ${splitReference.trim()}`;
+            if (!moveCharges(selectedId, splitLines, destination)) { add({ type: "error", title: "Those lines can no longer be moved." }); return; }
+            redrawBill(n => n + 1);
+            add({ type: "success", title: "Bill split", body: `${splitLines.length} charge${splitLines.length === 1 ? "" : "s"} · ${money(splitTotal)} moved to ${splitReference.trim()}` });
+            setShowSplitFolio(false); setSplitLines([]); setSplitReference("");
+          }}>Move {splitLines.length || ""} charge{splitLines.length === 1 ? "" : "s"}</MainButton><PlainButton onClick={() => setShowSplitFolio(false)}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <fieldset className="m-0 border-0 p-0"><legend className="mb-2 text-sm font-medium" style={{ color: INK.primary }}>Charges to move</legend>
+              <div className="space-y-2">{charges.map((charge, index) => charge.reversed || charge.movedTo ? null : (
+                <label key={index} className="flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3" style={{ borderColor: splitLines.includes(index) ? BRAND_COLOR.solid : SURFACE.line, backgroundColor: splitLines.includes(index) ? STATUS.checkedIn.pill : SURFACE.card }}>
+                  <input type="checkbox" checked={splitLines.includes(index)} onChange={() => setSplitLines(l => l.includes(index) ? l.filter(i => i !== index) : [...l, index])} className="h-4 w-4" style={{ accentColor: BRAND_COLOR.solid }} />
+                  <span className="min-w-0 flex-1 text-[13px]"><span className="block truncate font-semibold" style={{ color: INK.primary }}>{charge.desc}</span><span style={{ color: INK.caption }}>{charge.cat} · {charge.date}</span></span>
+                  <b className="text-[13px]" style={{ color: INK.primary, ...NUM }}>{money(charge.amount + charge.tax)}</b>
+                </label>))}</div>
+            </fieldset>
+            <Field label="Move to" htmlFor="co-split-to"><select id="co-split-to" value={splitTarget} onChange={e => setSplitTarget(e.target.value)} className={controlClass} style={controlStyle()}>{["Guest Folio B", "Company Master Folio", "Shared Guest Folio"].map(o => <option key={o}>{o}</option>)}</select></Field>
+            {amountInput("co-split-ref", "Bill to", splitReference, setSplitReference, { placeholder: "Guest, company or folio number", required: true })}
+            <p className="m-0 flex justify-between rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: SURFACE.subtle, color: INK.secondary }}><span>{splitLines.length} charge{splitLines.length === 1 ? "" : "s"} chosen</span><b style={{ color: INK.primary, ...NUM }}>{money(splitTotal)}</b></p>
           </div>
-        </>
+        </Drawer>
       )}
 
       {showTransferCharge && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowTransferCharge(false)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-lg overflow-hidden" style={{ border: `1.5px solid ${CK_BD}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
-              <p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Transfer charge</p>
-            </div>
-            <div className="p-6 space-y-4">
-              <div>
-                <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Charge *</label>
-                <select aria-label="Charge" value={transferLine ?? ""} onChange={e => setTransferLine(e.target.value === "" ? null : Number(e.target.value))}
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none appearance-none" style={{ border: `1.5px solid ${CK_DSH}`, backgroundColor: "white", color: TEXT }}>
-                  <option value="">Select a charge</option>
-                  {charges.map((charge, index) => !charge.reversed && !charge.movedTo ? <option key={index} value={index}>{charge.desc} · ₦{(charge.amount + charge.tax).toLocaleString()}</option> : null)}
-                </select>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Transfer to</label>
-                  <select aria-label="Transfer to" value={transferTarget} onChange={e => setTransferTarget(e.target.value)} className="w-full px-4 py-3 rounded-xl text-sm outline-none appearance-none" style={{ border: `1.5px solid ${CK_DSH}`, backgroundColor: "white", color: TEXT }}>
-                    {["Guest Folio", "Company Folio", "Group Master Folio"].map(option => <option key={option}>{option}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Folio / Company Reference *</label>
-                  <input value={transferReference} onChange={e => setTransferReference(e.target.value)} placeholder="FO-XXXX or company" aria-label="FO-XXXX or company"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${transferReference.trim() ? CK_DSH : ERROR}`, fontFamily: mono }} />
-                </div>
-              </div>
-              <div>
-                <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Transfer Reason *</label>
-                <textarea value={transferReason} onChange={e => setTransferReason(e.target.value)} rows={2} placeholder="Why is this charge being transferred?" aria-label="Why is this charge being transferred?"
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none" style={{ border: `1.5px solid ${CK_DSH}` }} />
-              </div>
-              {transferLine !== null && charges[transferLine] && (
-                <div className="flex justify-between p-3 rounded-xl text-sm" style={{ backgroundColor: CK_BG, border: `1px solid ${CK_BD}` }}>
-                  <span style={{ color: CK_MUT }}>Transfer total incl. tax</span>
-                  <span className="font-black" style={{ color: TEAL_INK, fontFamily: mono }}>₦{(charges[transferLine].amount + charges[transferLine].tax).toLocaleString()}</span>
-                </div>
-              )}
-              <div className="flex gap-3">
-                <button onClick={() => setShowTransferCharge(false)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ borderColor: CK_DSH, color: CK_MUT }}>Cancel</button>
-                <button disabled={transferLine === null || !transferReference.trim() || !transferReason.trim()} onClick={() => {
-                  if (transferLine === null) return;
-                  const destination = `${transferTarget} · ${transferReference.trim()}`;
-                  const charge = charges[transferLine];
-                  if (!moveCharges(selectedId, [transferLine], destination)) { add({ type: "error", title: "That line can no longer be moved." }); return; }
-                  redrawBill(n => n + 1);
-                  add({ type: "success", title: "Charge transferred", body: `${charge.desc} → ${transferReference.trim()} · ${transferReason.trim()}` });
-                  setShowTransferCharge(false); setTransferLine(null); setTransferReference(""); setTransferReason("");
-                }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: TEAL_INK }}>Confirm transfer</button>
-              </div>
-            </div>
+        <Drawer eyebrow={`${g.guest} · room ${g.room}`} title="Move a charge" onClose={() => setShowTransferCharge(false)}
+          footer={<><MainButton full disabled={transferLine === null || !transferReference.trim() || !transferReason.trim()} onClick={() => {
+            if (transferLine === null) return;
+            const destination = `${transferTarget} · ${transferReference.trim()}`;
+            const charge = charges[transferLine];
+            if (!moveCharges(selectedId, [transferLine], destination)) { add({ type: "error", title: "That line can no longer be moved." }); return; }
+            redrawBill(n => n + 1);
+            add({ type: "success", title: "Charge moved", body: `${charge.desc} → ${transferReference.trim()} · ${transferReason.trim()}` });
+            setShowTransferCharge(false); setTransferLine(null); setTransferReference(""); setTransferReason("");
+          }}>Move charge</MainButton><PlainButton onClick={() => setShowTransferCharge(false)}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <Field label="Charge" htmlFor="co-tr-line" required><select id="co-tr-line" value={transferLine ?? ""} onChange={e => setTransferLine(e.target.value === "" ? null : Number(e.target.value))} className={controlClass} style={controlStyle()}>
+              <option value="">Choose a charge</option>
+              {charges.map((charge, index) => !charge.reversed && !charge.movedTo ? <option key={index} value={index}>{charge.desc} · {money(charge.amount + charge.tax)}</option> : null)}</select></Field>
+            <Field label="Move to" htmlFor="co-tr-to"><select id="co-tr-to" value={transferTarget} onChange={e => setTransferTarget(e.target.value)} className={controlClass} style={controlStyle()}>{["Guest Folio", "Company Folio", "Group Master Folio"].map(o => <option key={o}>{o}</option>)}</select></Field>
+            {amountInput("co-tr-ref", "Folio or company", transferReference, setTransferReference, { placeholder: "FO-2843 or company name", required: true })}
+            <Field label="Why" htmlFor="co-tr-why" required><textarea id="co-tr-why" rows={2} value={transferReason} onChange={e => setTransferReason(e.target.value)} className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} /></Field>
+            {transferLine !== null && charges[transferLine] && <p className="m-0 flex justify-between rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: SURFACE.subtle, color: INK.secondary }}><span>With VAT</span><b style={{ color: INK.primary, ...NUM }}>{money(charges[transferLine].amount + charges[transferLine].tax)}</b></p>}
           </div>
-        </>
+        </Drawer>
       )}
 
       {showExtendStay && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowExtendStay(false)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-lg overflow-hidden" style={{ border: `1.5px solid ${CK_BD}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
-              <p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Extend the stay · room {g.room}</p>
-            </div>
-            <div className="p-6 space-y-4">
-              <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink, border: `1px solid ${TONE.success.line}` }}>
-                <CircleCheck size={14} />Room {g.room} is available through {extensionCheckout}
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-xl" style={{ backgroundColor: CK_BG, border: `1px solid ${CK_BD}` }}>
-                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: CK_MUT }}>Current checkout</p>
-                  <p className="text-sm font-bold mt-1" style={{ color: TEXT }}>{g.checkout} · {PROPERTY_PROFILE.checkOutTime}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Additional nights</label>
-                  <select aria-label="Additional nights" value={extensionNights} onChange={e => setExtensionNights(e.target.value)} className="w-full px-4 py-3 rounded-xl text-sm outline-none appearance-none" style={{ border: `1.5px solid ${CK_DSH}`, backgroundColor: "white", color: TEXT }}>
-                    {["1", "2", "3", "4", "5", "7"].map(count => <option key={count} value={count}>{count} night{count === "1" ? "" : "s"}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Extension Reason *</label>
-                <textarea value={extensionReason} onChange={e => setExtensionReason(e.target.value)} rows={2} placeholder="Guest request, flight change, business extension…" aria-label="Guest request, flight change, business extension"
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none" style={{ border: `1.5px solid ${CK_DSH}` }} />
-              </div>
-              <div className="rounded-xl p-4 space-y-2 text-sm" style={{ backgroundColor: CK_BG, border: `1px solid ${CK_BD}` }}>
-                <div className="flex justify-between"><span style={{ color: CK_MUT }}>{extensionCount} night{extensionCount === 1 ? "" : "s"} × ₦{nightlyRate.toLocaleString()}</span><span style={{ fontFamily: mono }}>₦{extensionSubtotal.toLocaleString()}</span></div>
-                <div className="flex justify-between"><span style={{ color: CK_MUT }}>VAT 7.5%</span><span style={{ fontFamily: mono }}>₦{extensionTax.toLocaleString()}</span></div>
-                <div className="flex justify-between font-black border-t pt-2" style={{ borderColor: CK_DSH, color: TEXT }}><span>Added to folio</span><span style={{ fontFamily: mono }}>₦{(extensionSubtotal + extensionTax).toLocaleString()}</span></div>
-                <div className="flex justify-between font-bold"><span style={{ color: CK_MUT }}>New checkout</span><span style={{ color: SUCCESS }}>{extensionCheckout} · {PROPERTY_PROFILE.checkOutTime}</span></div>
-              </div>
-              <div className="flex gap-3">
-                <button onClick={() => setShowExtendStay(false)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ borderColor: CK_DSH, color: CK_MUT }}>Cancel</button>
-                <button disabled={!extensionReason.trim()} onClick={() => {
-                  const why = extendStay(selectedId, extensionCount, staffName);
-                  if (why) { add({ type: "error", title: why }); return; }
-                  redrawBill(n => n + 1);
-                  setExtensionMap(map => ({ ...map, [selectedId]: (map[selectedId] ?? 0) + extensionCount }));
-                  setCheckoutOverrides(map => ({ ...map, [selectedId]: STAYS.find(x => x.id === selectedId)?.checkout ?? extensionCheckout }));
-                  setShowExtendStay(false);
-                  add({ type: "success", title: "Stay extended", body: `Room ${g.room}. New check-out ${STAYS.find(x => x.id === selectedId)?.checkout} ${PROPERTY_PROFILE.checkOutTime}; the guest's keys now run to then.` });
-                }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={MAIN_FILL}>Confirm extension</button>
-              </div>
-            </div>
+        <Drawer eyebrow={`${g.guest} · room ${g.room}`} title="Extend the stay" onClose={() => setShowExtendStay(false)}
+          footer={<><MainButton full disabled={!extensionReason.trim()} onClick={() => {
+            const why = extendStay(selectedId, extensionCount, staffName);
+            if (why) { add({ type: "error", title: why }); return; }
+            redrawBill(n => n + 1);
+            setExtensionMap(map => ({ ...map, [selectedId]: (map[selectedId] ?? 0) + extensionCount }));
+            setCheckoutOverrides(map => ({ ...map, [selectedId]: STAYS.find(x => x.id === selectedId)?.checkout ?? extensionCheckout }));
+            setShowExtendStay(false);
+            add({ type: "success", title: "Stay extended", body: `Room ${g.room}. New check-out ${STAYS.find(x => x.id === selectedId)?.checkout} ${PROPERTY_PROFILE.checkOutTime}; the guest's keys now run to then.` });
+          }}>Extend to {extensionCheckout}</MainButton><PlainButton onClick={() => setShowExtendStay(false)}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <Facts rows={[["Leaves now", `${g.checkout}, ${PROPERTY_PROFILE.checkOutTime}`], ["Would leave", `${extensionCheckout}, ${PROPERTY_PROFILE.checkOutTime}`]]} />
+            <Field label="More nights" htmlFor="co-ext-n"><select id="co-ext-n" value={extensionNights} onChange={e => setExtensionNights(e.target.value)} className={controlClass} style={controlStyle()}>{["1", "2", "3", "4", "5", "7"].map(n => <option key={n} value={n}>{n} night{n === "1" ? "" : "s"}</option>)}</select></Field>
+            <Field label="Why" htmlFor="co-ext-why" required><textarea id="co-ext-why" rows={2} value={extensionReason} onChange={e => setExtensionReason(e.target.value)} placeholder="Guest request, flight change" className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} /></Field>
+            <dl className="m-0 space-y-1.5 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: SURFACE.subtle }}>
+              <div className="flex justify-between"><dt style={{ color: INK.secondary }}>{extensionCount} night{extensionCount === 1 ? "" : "s"} × {money(nightlyRate)}</dt><dd className="m-0" style={NUM}>{money(extensionSubtotal)}</dd></div>
+              <div className="flex justify-between"><dt style={{ color: INK.secondary }}>VAT 7.5%</dt><dd className="m-0" style={NUM}>{money(extensionTax)}</dd></div>
+              <div className="flex justify-between font-semibold"><dt>Added to the bill</dt><dd className="m-0" style={NUM}>{money(extensionSubtotal + extensionTax)}</dd></div>
+            </dl>
           </div>
-        </>
+        </Drawer>
       )}
-
 
       {showReleaseConfirm && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.55)" }} onClick={() => setShowReleaseConfirm(false)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-lg overflow-hidden" style={{ border: `1.5px solid ${CK_BD}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
-              <p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Release room {g.room} to housekeeping</p>
-            </div>
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                {[
-                  ["Guest", g.guest],
-                  ["Final balance", `₦${balance.toLocaleString()}`],
-                  ["Settlement", balance === 0 ? "No payment due" : payMethod],
-                  ["Access", "Revoked · TTLock"],
-                ].map(([label, value]) => (
-                  <div key={label} className="p-3 rounded-xl" style={{ backgroundColor: CK_BG, border: `1px solid ${CK_BD}` }}>
-                    <p className="text-xs font-bold uppercase tracking-wider" style={{ color: CK_MUT }}>{label}</p>
-                    <p className="text-sm font-semibold mt-1" style={{ color: TEXT }}>{value}</p>
-                  </div>
-                ))}
-              </div>
-              {!g.dueToday && (
-                <div>
-                  <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Early Departure Reason *</label>
-                  <textarea value={earlyDepartureReason} onChange={e => setEarlyDepartureReason(e.target.value)} rows={3}
-                    placeholder="Record the guest's reason and confirm unused-night charges were reviewed…" aria-label="Record the guest's reason and confirm unused-night charges were reviewed"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none"
-                    style={{ border: `1.5px solid ${earlyDepartureReason.trim() ? CK_DSH : ERROR}` }} />
-                  <p className="text-xs mt-1.5" style={{ color: CK_MUT }}>This reason is added to the reservation audit trail.</p>
-                </div>
-              )}
-              <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>
-                <CircleCheck size={14} className="flex-shrink-0 mt-0.5" />
-                The stay ends and the room goes on the Housekeeping board to be cleaned.
-              </div>
-              <div className="flex gap-3">
-                <button onClick={() => setShowReleaseConfirm(false)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ borderColor: CK_DSH, color: CK_MUT }}>Cancel</button>
-                <button disabled={!releaseConfirmed} onClick={() => {
-                  // What the guest pays now is saved on the stay before it ends, so Finance sees every naira taken.
-                  const ref = payMethod === "Bank Transfer" ? bankRef : payMethod === "Corporate Account" ? `${corporateAccount} ${corporateRef}` : cardRef || undefined;
-                  if (balance > 0) takePayment(selectedId, balance, payMethod, staffName, ref);
-                  checkOut(selectedId, staffName);
-                  setCheckedOutIds(p => p.includes(selectedId) ? p : [...p, selectedId]);
-                  setShowReleaseConfirm(false);
-                  add({ type: "success", title: "Check-out complete", body: `Room ${g.room} is on the Housekeeping board to be cleaned.` });
-                }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: SUCCESS }}>Confirm & release</button>
-              </div>
-            </div>
-          </div>
-        </>
+        <Dialog title={`Check out ${g.guest}?`} sub={`Room ${g.room} goes on the Housekeeping board to be cleaned, and the keys stop.`} onClose={() => setShowReleaseConfirm(false)}
+          footer={<><PlainButton onClick={() => setShowReleaseConfirm(false)}>Cancel</PlainButton>
+            <MainButton disabled={!releaseConfirmed} onClick={() => {
+              // What the guest pays now is saved on the stay before it ends, so Finance sees every naira taken.
+              const ref = payMethod === "Bank Transfer" ? bankRef : payMethod === "Corporate Account" ? `${corporateAccount} ${corporateRef}` : cardRef || undefined;
+              if (balance > 0) takePayment(selectedId, balance, payMethod, staffName, ref);
+              checkOut(selectedId, staffName);
+              setCheckedOutIds(p => p.includes(selectedId) ? p : [...p, selectedId]);
+              setShowReleaseConfirm(false);
+              add({ type: "success", title: "Check-out complete", body: `Room ${g.room} is on the Housekeeping board to be cleaned.` });
+            }}>Check out</MainButton></>}>
+          <Facts rows={[["Final balance", money(balance)], ["Paid by", balance === 0 ? "Nothing to pay" : PAY_METHODS.find(m => m.value === payMethod)?.label ?? payMethod], ["Keys", "Stop now"]]} />
+          {!g.dueToday && <div className="mt-4"><Field label="Why the guest is leaving early" htmlFor="co-early" required hint="This goes on the booking's history.">
+            <textarea id="co-early" rows={3} value={earlyDepartureReason} onChange={e => setEarlyDepartureReason(e.target.value)} placeholder="The guest's reason, and that the unused nights were checked" className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
+          </Field></div>}
+        </Dialog>
       )}
 
-      {/* ── VOID MODAL ── */}
       {voidLine !== null && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => { setVoidLine(null); setVoidReason(""); }} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-full max-w-md" style={{ border: `1.5px solid ${CK_BD}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
-              <p className="text-base font-semibold" style={{ color: ERROR, fontFamily: display }}>Void charge</p>
-            </div>
-            <div className="px-6 py-4">
-              <p className="text-xs mb-4 p-3 rounded-xl" style={{ color: CK_MUT, backgroundColor: CK_BG }}>
-                Voiding: <strong style={{ color: TEXT }}>{charges[voidLine]?.desc}</strong> — ₦{charges[voidLine]?.amount.toLocaleString()}. A reversal entry will be posted and cannot be undone.
-              </p>
-              <div className="space-y-2 mb-4">
-                {["Guest complaint", "Incorrectly posted", "Complimentary — VIP service", "Manager override", "Other"].map(r => (
-                  <label key={r} className="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition-all"
-                    style={{ borderColor: voidReason === r ? ERROR : CK_DSH, backgroundColor: voidReason === r ? TONE.danger.bg : "white" }}>
-                    <div className="w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0"
-                      style={{ borderColor: voidReason === r ? ERROR : CK_DSH }}>
-                      {voidReason === r && <div className="w-2 h-2 rounded-full" style={{ backgroundColor: ERROR }} />}
-                    </div>
-                    <input type="radio" className="hidden" onChange={() => setVoidReason(r)} />
-                    <span className="text-sm" style={{ color: TEXT }}>{r}</span>
-                  </label>
-                ))}
-              </div>
-              <div className="flex gap-3">
-                <button onClick={() => { setVoidLine(null); setVoidReason(""); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ borderColor: CK_DSH, color: CK_MUT }}>Cancel</button>
-                <button disabled={!voidReason}
-                  onClick={() => {
-                    if (voidLine !== null) askVoid(voidLine, voidReason);
-                    setVoidLine(null); setVoidReason("");
-                  }}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: ERROR }}>Confirm void</button>
-              </div>
-            </div>
-          </div>
-        </>
+        <Dialog danger title="Void this charge?" sub={`${charges[voidLine]?.desc}, ${money(charges[voidLine]?.amount ?? 0)}. A reversal goes on the bill and can't be undone. Above ${money(DESK_LIMIT)} a manager approves it first.`} onClose={closeVoid}
+          footer={<><PlainButton onClick={closeVoid}>Cancel</PlainButton><PlainButton danger disabled={!voidReason} onClick={() => { if (voidLine !== null) askVoid(voidLine, voidReason); closeVoid(); }}>Void charge</PlainButton></>}>
+          <fieldset className="m-0 border-0 p-0"><legend className="mb-2 text-[13px] font-semibold" style={{ color: INK.primary }}>Why</legend>
+            <div className="space-y-2">{["Guest complaint", "Incorrectly posted", "Complimentary — VIP service", "Manager override", "Other"].map(r => (
+              <label key={r} className="flex cursor-pointer items-center gap-2.5 rounded-xl border px-4 py-3 text-[13px]" style={{ borderColor: voidReason === r ? TONE.danger.line : SURFACE.line, backgroundColor: voidReason === r ? TONE.danger.bg : SURFACE.card, color: INK.primary }}>
+                <input type="radio" name="co-void" checked={voidReason === r} onChange={() => setVoidReason(r)} style={{ accentColor: TONE.danger.ink }} />{r}</label>))}</div>
+          </fieldset>
+        </Dialog>
       )}
 
-      {/* ── DISCOUNT MODAL ── */}
       {showDiscount && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }}
-            onClick={() => { setShowDiscount(false); setDiscountAmt(""); setDiscountReason(""); }} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-full max-w-md" style={{ border: `1.5px solid ${CK_BD}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
-              <p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Apply discount</p>
-            </div>
-            <div className="px-6 py-4 space-y-3">
-              <div>
-                <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Discount Amount (₦) *</label>
-                <input type="number" value={discountAmt} onChange={e => setDiscountAmt(e.target.value)} placeholder="0" aria-label="Discount amount (₦)"
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${CK_DSH}`, fontFamily: mono }} />
-                {discountNum > balance && <p className="text-xs font-semibold mt-1.5" style={{ color: ERROR }}>Discount cannot exceed the ₦{balance.toLocaleString()} outstanding balance.</p>}
-              </div>
-              <div>
-                <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Reason *</label>
-                <textarea value={discountReason} onChange={e => setDiscountReason(e.target.value)} rows={2}
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none"
-                  style={{ border: `1.5px solid ${CK_DSH}` }} placeholder="Guest complaint, loyalty benefit, etc." aria-label="Guest complaint, loyalty benefit, etc" />
-              </div>
-              {discountNum > DESK_LIMIT && (
-                <div>
-                  <p className="text-sm" style={{ color: CK_MUT }}>Discounts above ₦{DESK_LIMIT.toLocaleString()} go to a manager to approve from their dashboard. The bill changes once they approve.</p>
-                </div>
-              )}
-              <div className="flex gap-3 pt-1">
-                <button onClick={() => { setShowDiscount(false); setDiscountAmt(""); setDiscountReason(""); }}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ borderColor: CK_DSH, color: CK_MUT }}>Cancel</button>
-                <button
-                  disabled={!discountReason || discountNum <= 0 || discountNum > balance }
-                  onClick={() => {
-                    const amt = discountNum;
-                    if (amt > DESK_LIMIT) {
-                      requestApproval({ kind: "Discount", dept: "Front Office", ref: selectedId, title: `${g.guest}, room ${g.room}`, detail: `₦${amt.toLocaleString()} off the bill`,
-                        reason: discountReason, requestedBy: staffName, apply: () => addDiscount(selectedId, amt) });
-                      add({ type: "info", title: `Discount of ₦${amt.toLocaleString()} sent for approval`, body: "A manager approves it from their dashboard." });
-                    } else {
-                      addDiscount(selectedId, amt);
-                      add({ type: "success", title: `Discount applied: ₦${amt.toLocaleString()}`, body: discountReason });
-                    }
-                    setShowDiscount(false); setDiscountAmt(""); setDiscountReason("");
-                  }}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: ORANGE }}>{discountNum > 5000 ? "Send for approval" : "Apply discount"}</button>
-              </div>
-            </div>
+        <Drawer eyebrow={`${g.guest} · room ${g.room}`} title="Give a discount" onClose={closeDiscount}
+          footer={<><MainButton full disabled={!discountReason || discountNum <= 0 || discountNum > balance} onClick={() => {
+            const amt = discountNum;
+            if (amt > DESK_LIMIT) {
+              requestApproval({ kind: "Discount", dept: "Front Office", ref: selectedId, title: `${g.guest}, room ${g.room}`, detail: `₦${amt.toLocaleString()} off the bill`,
+                reason: discountReason, requestedBy: staffName, apply: () => addDiscount(selectedId, amt) });
+              add({ type: "info", title: `Discount of ₦${amt.toLocaleString()} sent for approval`, body: "A manager approves it from their dashboard." });
+            } else {
+              addDiscount(selectedId, amt);
+              add({ type: "success", title: `Discount applied: ₦${amt.toLocaleString()}`, body: discountReason });
+            }
+            closeDiscount();
+          }}>{discountNum > DESK_LIMIT ? "Send for approval" : "Give discount"}</MainButton><PlainButton onClick={closeDiscount}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <Field label="Amount (₦)" htmlFor="co-disc" required error={discountNum > balance ? `It can't be more than the ${money(balance)} still to pay.` : undefined}
+              hint={discountNum > DESK_LIMIT ? `Above ${money(DESK_LIMIT)} a manager approves it from their dashboard; the bill changes once they do.` : `Up to ${money(DESK_LIMIT)} is given at the desk.`}>
+              <input id="co-disc" type="number" min={0} value={discountAmt} onChange={e => setDiscountAmt(e.target.value)} className={controlClass} style={{ ...controlStyle(discountNum > balance), ...NUM }} /></Field>
+            <Field label="Why" htmlFor="co-disc-why" required><textarea id="co-disc-why" rows={2} value={discountReason} onChange={e => setDiscountReason(e.target.value)} placeholder="Guest complaint, loyalty benefit" className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} /></Field>
           </div>
-        </>
+        </Drawer>
       )}
 
-      {/* ── LATE CHARGE MODAL ── */}
       {showLateCharge && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }}
-            onClick={() => { setShowLateCharge(false); setLateChargeDesc(""); setLateChargeAmt(""); }} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-full max-w-md" style={{ border: `1.5px solid ${CK_BD}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
-              <p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Post late charge</p>
-            </div>
-            <div className="px-6 py-4 space-y-3">
-              <div>
-                <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Category</label>
-                <select aria-label="Category" value={lateChargeCat} onChange={e => setLateChargeCat(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none appearance-none"
-                  style={{ border: `1.5px solid ${CK_DSH}`, color: TEXT, backgroundColor: "white" }}>
-                  {["Bar", "Restaurant", "Laundry", "Room", "Other"].map(o => <option key={o}>{o}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Description *</label>
-                <input value={lateChargeDesc} onChange={e => setLateChargeDesc(e.target.value)} placeholder="e.g. Minibar — 2× Beer" aria-label="What the late charge is for"
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${CK_DSH}` }} />
-              </div>
-              <div>
-                <label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Amount (₦) *</label>
-                <input type="number" value={lateChargeAmt} onChange={e => setLateChargeAmt(e.target.value)} placeholder="0" aria-label="Late charge amount (₦)"
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none"
-                  style={{ border: `1.5px solid ${CK_DSH}`, fontFamily: mono }} />
-              </div>
-              <div className="flex gap-3 pt-1">
-                <button onClick={() => { setShowLateCharge(false); setLateChargeDesc(""); setLateChargeAmt(""); }}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ borderColor: CK_DSH, color: CK_MUT }}>Cancel</button>
-                <button disabled={!lateChargeDesc || (parseInt(lateChargeAmt) || 0) <= 0}
-                  onClick={() => {
-                    const amt = parseInt(lateChargeAmt) || 0;
-                    const tax = Math.round(amt * 0.075);
-                    if (!postCharge(selectedId, lateChargeCat, lateChargeDesc, amt, 1, staffName)) { add({ type: "error", title: "That guest is no longer in house." }); return; }
-                    redrawBill(n => n + 1);
-                    add({ type: "success", title: "Late charge posted", body: `₦${amt.toLocaleString()} · ${lateChargeDesc}` });
-                    setShowLateCharge(false); setLateChargeDesc(""); setLateChargeAmt("");
-                  }}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={MAIN_FILL}>Post charge</button>
-              </div>
-            </div>
+        <Drawer eyebrow={`${g.guest} · room ${g.room}`} title="Post a late charge" onClose={closeLate}
+          footer={<><MainButton full disabled={!lateChargeDesc || (parseInt(lateChargeAmt) || 0) <= 0} onClick={() => {
+            const amt = parseInt(lateChargeAmt) || 0;
+            if (!postCharge(selectedId, lateChargeCat, lateChargeDesc, amt, 1, staffName)) { add({ type: "error", title: "That guest is no longer in house." }); return; }
+            redrawBill(n => n + 1);
+            add({ type: "success", title: "Late charge posted", body: `₦${amt.toLocaleString()} · ${lateChargeDesc}` });
+            closeLate();
+          }}>Post charge</MainButton><PlainButton onClick={closeLate}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <Field label="Type" htmlFor="co-late-cat"><select id="co-late-cat" value={lateChargeCat} onChange={e => setLateChargeCat(e.target.value)} className={controlClass} style={controlStyle()}>{["Bar", "Restaurant", "Laundry", "Room", "Other"].map(o => <option key={o}>{o}</option>)}</select></Field>
+            {amountInput("co-late-desc", "What it is for", lateChargeDesc, setLateChargeDesc, { placeholder: "Minibar, 2 beers", required: true })}
+            {amountInput("co-late-amt", "Amount before VAT (₦)", lateChargeAmt, setLateChargeAmt, { type: "number", required: true, mono: true })}
           </div>
-        </>
+        </Drawer>
       )}
-      </div>{/* /flex gap-5 outer */}
     </div>
   );
 }
@@ -2001,7 +1503,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
 
 export function GuestProfiles({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void }) {
   const [search, setSearch] = useState("");
-  const [filterTab, setFilterTab] = useState("All");
+  const [filterTab, setFilterTab] = useState<string>("All");
   const [showNew, setShowNew] = useState(false);
   const [showMerge, setShowMerge] = useState(false);
   const [newGuest, setNewGuest] = useState({ name: "", phone: "", email: "", nationality: "Nigerian" });
@@ -2021,12 +1523,13 @@ export function GuestProfiles({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
     const stay = STAYS.find(x => x.guest === g.name);
     return stay ? { ...g, activeStay: true, balance: balanceOf(stay) } : { ...g, activeStay: false };
   }));
+  type G = (typeof guests)[number];
   const filtered = guests.filter(g => {
     const query = search.trim().toLowerCase();
     if (query && ![g.name, g.id, g.phone, g.email, g.nationality].some(value => value.toLowerCase().includes(query))) return false;
     if (filterTab === "VIP") return g.vip;
-    if (filterTab === "Active Stay") return g.activeStay;
-    if (filterTab === "Has Balance") return g.balance > 0;
+    if (filterTab === "In house") return g.activeStay;
+    if (filterTab === "Balance") return g.balance > 0;
     if (filterTab === "Blacklisted") return g.blacklist;
     return true;
   });
@@ -2072,96 +1575,90 @@ export function GuestProfiles({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
     setShowMerge(false);
     add({ type: "success", title: "Duplicate profiles merged", body: `${duplicate.name} was consolidated into ${primary.name}.` });
   };
-  const tierColor = (t: string) => t === "Platinum" ? { bg: TONE.violet.bg, text: TONE.violet.ink } : t === "Gold" ? { bg: TONE.warning.bg, text: TONE.warning.ink } : { bg: TONE.info.bg, text: BRAND_COLOR.solid };
+  const [selId, setSelId] = useState<string | undefined>();
+  const selected = filtered.find(g => g.id === selId) ?? filtered[0];
+  const TABS = [["All", () => true], ["In house", (g: G) => g.activeStay], ["VIP", (g: G) => g.vip], ["Balance", (g: G) => g.balance > 0], ["Blacklisted", (g: G) => g.blacklist]] as const;
+  const money = (n: number) => `₦${n.toLocaleString()}`;
+  const merging = { primary: guests.find(g => g.id === mergeForm.primaryId), duplicate: guests.find(g => g.id === mergeForm.duplicateId) };
   return (
     <div>
-      <PageHeader title="Guest Profiles" sub={`${filtered.length} of ${guests.length} profiles`} actions={<><BtnO label="Merge duplicates" icon={Layers} onClick={() => setShowMerge(true)} /><BtnP label="New profile" icon={Plus} onClick={() => setShowNew(true)} /></>} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Total profiles" value={String(guests.length)} sub="Registered guests" icon={Users} accent={BRAND_COLOR.solid} />
-        <StatCard label="VIP members" value={String(guests.filter(g=>g.vip).length)} sub="Loyalty & VIP tier" icon={Star} accent={ORANGE} />
-        <StatCard label="Active stay" value={String(guests.filter(g=>g.activeStay).length)} sub="Currently in-house" icon={Bed} accent={TEAL} />
-        <StatCard label="With balance" value={String(guests.filter(g=>g.balance>0).length)} sub="Open folios" icon={Banknote} accent={ERROR} />
-      </div>
-      <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <div className="relative w-full sm:w-72"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, contact, ID, nationality…" aria-label="Search name, contact, ID, nationality" className="pl-9 pr-9 py-2 text-xs rounded-xl border bg-white outline-none w-full" style={{ borderColor: BORDER }} />{search && <button aria-label="Clear search" onClick={() => setSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2" style={{ color: MUTED }}><CircleX size={16} /></button>}</div>
-        {["All", "Active Stay", "Blacklisted", "VIP", "Has Balance"].map(f => (
-          <button key={f} onClick={() => setFilterTab(f)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all"
-            style={filterTab === f ? CHIP.on : CHIP.off}>{f}</button>
-        ))}
-      </div>
-      {filtered.length === 0 ? <EmptyState icon={User} message={`No guest profiles match ${search ? `"${search}"` : `the ${filterTab} filter`}.`} cta="Clear filters" onCta={() => { setSearch(""); setFilterTab("All"); }} /> : (
-        <div className="bg-white rounded-xl border overflow-x-auto" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
-          <table className="w-full min-w-[920px]">
-            <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["Guest", "Contact", "Stays / last stay", "Lifetime value", "Tier / flags", "Actions"].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
-            <tbody>
-              {filtered.map(g => (
-                <tr key={g.id} className="border-t hover:bg-[var(--bg-surface-subtle)] transition-colors cursor-pointer" style={{ borderColor: BORDER }} onClick={() => nav && nav("guest-profile-detail", g.name, g.id)}>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ backgroundColor: g.vip ? TONE.warning.bg : TONE.info.bg, color: g.vip ? ORANGE : BRAND_COLOR.solid }}><User size={18} /></div>
-                      <div>
-                        <div className="flex items-center gap-1.5"><span className="text-sm font-semibold" style={{ color: g.blacklist ? ERROR : TEXT }}>{g.name}</span>{g.vip && <Star size={10} fill={ORANGE} style={{ color: ORANGE_INK }} />}</div>
-                        <div className="text-xs" style={{ color: MUTED, fontFamily: mono }}>{g.id}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="text-xs" style={{ color: TEXT }}>{g.phone}</div>
-                    <div className="text-xs truncate max-w-[190px]" style={{ color: MUTED }}>{g.email}</div>
-                    <div className="text-xs" style={{ color: SUBTLE }}>{g.nationality}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="text-sm font-semibold" style={{ color: TEXT }}>{g.stays} stay{g.stays !== 1 ? "s" : ""}</div>
-                    <div className="text-xs" style={{ color: MUTED }}>Last: {g.lastStay}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="text-sm font-bold" style={{ color: g.lifetimeValue >= 500000 ? BRAND_COLOR.solid : TEXT, fontFamily: mono }}>₦{g.lifetimeValue.toLocaleString()}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1 flex-wrap">
-                      {g.vipTier && <span className="text-xs px-2 py-0.5 rounded-full font-semibold" style={{ backgroundColor: tierColor(g.vipTier).bg, color: tierColor(g.vipTier).text }}>{g.vipTier}</span>}
-                      {g.activeStay && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>In-house</span>}
-                      {g.blacklist && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: TONE.danger.bg, color: ERROR }}>Blacklist</span>}
-                      {g.balance > 0 && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: TONE.danger.bg, color: ERROR }}>Balance</span>}
-                      {g.allergy && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: TONE.warning.bg, color: ORANGE_INK }}>Allergy</span>}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5" onClick={e => e.stopPropagation()}>
-                      <button onClick={() => nav && nav("guest-profile-detail", g.name, g.id)} className="text-xs px-2.5 py-1.5 rounded-lg border font-semibold hover:bg-[var(--bg-surface-subtle)] transition-colors" style={{ color: BRAND_COLOR.solid, borderColor: BORDER }}>View</button>
-                      <button onClick={() => nav && nav("new-reservation", "New Reservation", g.name)} className="text-xs px-2.5 py-1.5 rounded-lg font-semibold text-white transition-colors hover:opacity-90" style={MAIN_FILL}>Reserve</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {showNew && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: "rgba(13,27,46,0.55)" }} onMouseDown={() => setShowNew(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl" onMouseDown={e => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor: BORDER }}><div><h3 className="font-bold" style={{ color: TEXT }}>Create guest profile</h3><p className="text-xs mt-0.5" style={{ color: MUTED }}>Add a searchable identity before creating a stay.</p></div><button aria-label="Close" onClick={() => setShowNew(false)}><CircleX size={21} style={{ color: MUTED }} /></button></div>
-            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[["Full name *", "name", "e.g. Amina Yusuf"], ["Phone", "phone", "+234…"], ["Email", "email", "guest@example.com"], ["Nationality", "nationality", "Nationality"]].map(([label, key, placeholder]) => <label key={key} className="text-xs font-semibold" style={{ color: MUTED }}>{label}<input value={newGuest[key as keyof typeof newGuest]} onChange={e => setNewGuest(p => ({ ...p, [key]: e.target.value }))} placeholder={placeholder} className="w-full mt-1.5 px-3 py-2.5 rounded-xl border text-sm outline-none font-normal" style={{ borderColor: BORDER, color: TEXT }} /></label>)}
-              <p className="sm:col-span-2 text-xs" style={{ color: MUTED }}>A phone number or email address is required to reduce duplicate profiles.</p>
+      <PageHeader title="Guest Profiles" sub="Everyone who has stayed or booked: contacts, stays, spending and anything the desk must know."
+        actions={<><PlainButton onClick={() => setShowMerge(true)}><Layers size={15} />Merge duplicates</PlainButton><MainButton onClick={() => setShowNew(true)}><Plus size={15} />New profile</MainButton></>} />
+      <DetailLayout label="Guest profiles" items={filtered.map(g => ({ key: g.id, title: g.name, initials: initialsOf(g.name), vip: g.vip,
+          sub: `${g.id} · ${g.stays} stay${g.stays === 1 ? "" : "s"}${g.activeStay ? " · In house" : ""}${g.blacklist ? " · Blacklisted" : ""}`,
+          right: g.balance > 0 ? <span style={{ color: g.id === selected?.id ? undefined : STATUS.vip.ink }}>{money(g.balance)}</span> : undefined }))}
+        selected={selected?.id} onSelect={setSelId} total={guests.length}
+        query={search} onQuery={setSearch} placeholder="Name, phone, email or ID"
+        chips={TABS.map(([t, f]) => ({ id: t, label: t, count: guests.filter(f).length }))} chip={filterTab} onChip={setFilterTab}
+        empty={search ? `No profile matches "${search}".` : "No profiles in this group."} backLabel="All profiles">
+        {selected && <>
+          <DetailCard label="Guest">
+            <div className="flex flex-wrap items-center gap-4">
+              <Initials text={initialsOf(selected.name)} size={52} />
+              <div className="min-w-0 flex-1">
+                <p className="m-0 flex flex-wrap items-center gap-2 text-[20px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{selected.name}
+                  {selected.vipTier && <StatusPill status={selected.vipTier === "Platinum" ? "inspect" : "vip"} label={selected.vipTier} />}
+                  {selected.activeStay && <StatusPill status="checkedIn" label="In house" />}
+                  {selected.blacklist && <StatusPill status="outOfOrder" label="Blacklisted" />}</p>
+                <p className="m-0 mt-0.5 text-[13px]" style={{ color: INK.secondary }}>{selected.id}{selected.tag ? ` · ${selected.tag}` : ""} · {selected.nationality}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <PlainButton onClick={() => nav?.("guest-profile-detail", selected.name, selected.id)}><User size={15} />Full profile</PlainButton>
+                <PlainButton disabled={selected.blacklist} title={selected.blacklist ? "Blacklisted guests can't be booked" : undefined} onClick={() => nav?.("new-reservation", "New Reservation", selected.name)}><CalendarPlus size={15} />Reserve</PlainButton>
+              </div>
             </div>
-            <div className="px-5 py-4 border-t flex justify-end gap-2" style={{ borderColor: BORDER }}><button onClick={() => setShowNew(false)} className="px-4 py-2 rounded-xl border text-sm font-semibold" style={{ borderColor: BORDER, color: MUTED }}>Cancel</button><button onClick={createGuest} className="px-4 py-2 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: SURFACE.sidebar }}>Create profile</button></div>
+            <dl className="m-0 mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {([["Stays", String(selected.stays)], ["Last stay", selected.lastStay === "—" ? "Never" : selected.lastStay], ["Spent with us", money(selected.lifetimeValue)], ["Balance to pay", money(selected.balance)]] as const).map(([k, v]) => (
+                <div key={k} className="rounded-xl px-4 py-3" style={{ backgroundColor: SURFACE.subtle }}>
+                  <dt className="text-[12px] font-semibold" style={{ color: INK.secondary }}>{k}</dt>
+                  <dd className="m-0 mt-0.5 text-[18px] font-bold" style={{ color: k === "Balance to pay" && selected.balance > 0 ? TONE.danger.ink : INK.primary, fontFamily: display, ...NUM }}>{v}</dd>
+                </div>))}
+            </dl>
+          </DetailCard>
+          <div className="grid gap-5 xl:grid-cols-2">
+            <DetailCard title="Contact" icon={<Phone size={16} />}>
+              <Facts rows={[["Phone", selected.phone], ["Email", <span key="e" className="break-all">{selected.email}</span>], ["Nationality", selected.nationality]]} />
+            </DetailCard>
+            <DetailCard title="The desk should know" icon={<TriangleAlert size={16} />}>
+              {!selected.allergy && !selected.blacklist && selected.balance <= 0 && !selected.vip
+                ? <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Nothing to flag for this guest.</p>
+                : <ul className="m-0 list-none space-y-2 p-0 text-[13px]">
+                  {selected.blacklist && <li className="rounded-xl px-4 py-3" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>Blacklisted. Do not book without a manager.</li>}
+                  {selected.allergy && <li className="rounded-xl px-4 py-3" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>Allergic to {selected.allergy.toLowerCase()}. Tell the kitchen and room service.</li>}
+                  {selected.balance > 0 && <li className="rounded-xl px-4 py-3" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>{money(selected.balance)} still to pay.</li>}
+                  {selected.vip && <li className="rounded-xl px-4 py-3" style={{ backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>{selected.vipTier || "VIP"} guest. Greet by name and offer an upgrade when one is free.</li>}
+                </ul>}
+            </DetailCard>
           </div>
-        </div>
+        </>}
+      </DetailLayout>
+
+      {showNew && (
+        <Drawer eyebrow="Guest profiles" title="New profile" onClose={() => setShowNew(false)}
+          footer={<><MainButton full onClick={createGuest} disabled={!newGuest.name.trim() || (!newGuest.phone.trim() && !newGuest.email.trim())}>Create profile</MainButton><PlainButton onClick={() => setShowNew(false)}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <Field label="Full name" htmlFor="gp-name" required><input id="gp-name" value={newGuest.name} onChange={e => setNewGuest(p => ({ ...p, name: e.target.value }))} placeholder="Amina Yusuf" className={controlClass} style={controlStyle()} /></Field>
+            <Field label="Phone" htmlFor="gp-phone" hint="A phone number or an email is needed, so the same guest isn't added twice."><input id="gp-phone" value={newGuest.phone} onChange={e => setNewGuest(p => ({ ...p, phone: e.target.value }))} placeholder="+234" className={controlClass} style={controlStyle()} /></Field>
+            <Field label="Email" htmlFor="gp-email"><input id="gp-email" type="email" value={newGuest.email} onChange={e => setNewGuest(p => ({ ...p, email: e.target.value }))} placeholder="guest@example.com" className={controlClass} style={controlStyle()} /></Field>
+            <Field label="Nationality" htmlFor="gp-nat"><input id="gp-nat" value={newGuest.nationality} onChange={e => setNewGuest(p => ({ ...p, nationality: e.target.value }))} className={controlClass} style={controlStyle()} /></Field>
+          </div>
+        </Drawer>
       )}
       {showMerge && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: "rgba(13,27,46,0.55)" }} onMouseDown={() => setShowMerge(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl" onMouseDown={e => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b flex items-center justify-between" style={{ borderColor: BORDER }}><div><h3 className="font-bold" style={{ color: TEXT }}>Merge duplicate profiles</h3><p className="text-xs mt-0.5" style={{ color: MUTED }}>Choose the profile that should remain on record.</p></div><button aria-label="Close" onClick={() => setShowMerge(false)}><CircleX size={21} style={{ color: MUTED }} /></button></div>
-            <div className="p-5 space-y-4">
-              <div className="p-3 rounded-xl flex gap-2 text-xs" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}><TriangleAlert size={17} className="flex-shrink-0" /><span>Stays, balances, flags, and lifetime value from the duplicate will be consolidated into the primary profile. This action cannot be undone.</span></div>
-              {[["Primary profile (keep) *", "primaryId"], ["Duplicate profile (remove) *", "duplicateId"]].map(([label, key]) => <label key={key} className="block text-xs font-semibold" style={{ color: MUTED }}>{label}<select value={mergeForm[key as "primaryId" | "duplicateId"]} onChange={e => setMergeForm(p => ({ ...p, [key]: e.target.value }))} className="w-full mt-1.5 px-3 py-2.5 rounded-xl border text-sm bg-white outline-none" style={{ borderColor: BORDER, color: TEXT }}><option value="">Select guest profile</option>{guests.filter(g => key === "primaryId" ? g.id !== mergeForm.duplicateId : g.id !== mergeForm.primaryId).map(g => <option key={g.id} value={g.id}>{g.name} · {g.id} · {g.phone}</option>)}</select></label>)}
-              <label className="block text-xs font-semibold" style={{ color: MUTED }}>Merge reason *<textarea value={mergeForm.reason} onChange={e => setMergeForm(p => ({ ...p, reason: e.target.value }))} rows={3} placeholder="How was the duplicate verified?" aria-label="How was the duplicate verified?" className="w-full mt-1.5 px-3 py-2.5 rounded-xl border text-sm outline-none resize-none font-normal" style={{ borderColor: BORDER, color: TEXT }} /></label>
-            </div>
-            <div className="px-5 py-4 border-t flex justify-end gap-2" style={{ borderColor: BORDER }}><button onClick={() => setShowMerge(false)} className="px-4 py-2 rounded-xl border text-sm font-semibold" style={{ borderColor: BORDER, color: MUTED }}>Cancel</button><button onClick={mergeGuests} className="px-4 py-2 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: ERROR }}>Confirm merge</button></div>
+        <Drawer eyebrow="Guest profiles" title="Merge duplicate profiles" onClose={() => setShowMerge(false)}
+          footer={<><PlainButton danger full disabled={!merging.primary || !merging.duplicate || !mergeForm.reason.trim()} onClick={mergeGuests}>Merge into {merging.primary?.name ?? "the kept profile"}</PlainButton><PlainButton onClick={() => setShowMerge(false)}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>The duplicate's stays, balance, flags and spending move to the kept profile, and the duplicate is removed. This can't be undone.</p>
+            {([["Keep this profile", "primaryId"], ["Remove this duplicate", "duplicateId"]] as const).map(([label, key]) => (
+              <Field key={key} label={label} htmlFor={`gp-${key}`} required>
+                <select id={`gp-${key}`} value={mergeForm[key]} onChange={e => setMergeForm(p => ({ ...p, [key]: e.target.value }))} className={controlClass} style={controlStyle()}>
+                  <option value="">Choose a profile</option>
+                  {guests.filter(g => key === "primaryId" ? g.id !== mergeForm.duplicateId : g.id !== mergeForm.primaryId).map(g => <option key={g.id} value={g.id}>{g.name} · {g.id} · {g.phone}</option>)}
+                </select>
+              </Field>))}
+            <Field label="How you checked they are the same person" htmlFor="gp-reason" required><textarea id="gp-reason" rows={3} value={mergeForm.reason} onChange={e => setMergeForm(p => ({ ...p, reason: e.target.value }))} className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} /></Field>
           </div>
-        </div>
+        </Drawer>
       )}
     </div>
   );
@@ -2173,17 +1670,18 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
   const [id, setId] = useState(STAYS.some(s => s.id === stayId) ? stayId! : STAYS[0]?.id ?? "");
   const [, redraw] = useState(0);
   const stay = STAYS.find(s => s.id === id);
+  const [search, setSearch] = useState("");
+  const [listFilter, setListFilter] = useState<"All" | "To pay" | "Leaving today">("All");
   const [catFilter, setCatFilter] = useState("All");
-  const [showCharge, setShowCharge] = useState(false);
-  const [showPayment, setShowPayment] = useState(false);
+  const [panel, setPanel] = useState<"charge" | "payment" | null>(null);
   const [charge, setCharge] = useState({ cat: "Restaurant", desc: "", qty: "1", amount: "" });
   const [payAmt, setPayAmt] = useState("");
   const [payMethod, setPayMethod] = useState("Cash");
+  const [voidId, setVoidId] = useState<number | null>(null);
+  const [voidReason, setVoidReason] = useState("");
   const lines = (CHARGES[id] ?? []).map((c, i) => ({ ...c, id: i })).filter(l => !l.movedTo);
   const PAYMENTS = paymentsFor(id).map((p, i) => ({ date: p.at, desc: p.ref ?? "Payment", method: p.method, amount: p.amount, by: p.by, id: `P${i}` }));
   const roomLine = lines.find(l => l.cat === "Room" && !l.reversed);
-  const [voidId, setVoidId] = useState<number | null>(null);
-  const [voidReason, setVoidReason] = useState("");
   const cats = ["All", ...Array.from(new Set(lines.map(l => l.cat)))];
   const visibleLines = catFilter === "All" ? lines : lines.filter(l => l.cat === catFilter);
   const chargesTotal = lines.filter(l => !l.reversed).reduce((s, l) => s + l.amount, 0);
@@ -2191,156 +1689,139 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
   const grand = chargesTotal + taxTotal;
   const paidTotal = PAYMENTS.reduce((s, p) => s + p.amount, 0);
   const balance = grand - paidTotal;
-  let runningBal = paidTotal;
-  const catColor: Record<string, string> = { Room: BRAND_COLOR.solid, Restaurant: TEAL, Bar: ORANGE, Laundry: MUTED, Minibar: TONE.violet.ink };
+  // Payments less the charges so far, line by line from the top: below zero is what the guest owes. A reversed line has none.
+  let running = paidTotal;
+  const after = new Map(visibleLines.map(l => { running += l.reversed ? l.amount + l.tax : -(l.amount + l.tax); return [l.id, l.reversed ? null : running]; }));
+  const leaving = leavesToday;
+  const LIST: [typeof listFilter, (s: (typeof STAYS)[number]) => boolean][] = [["All", () => true], ["To pay", s => balanceOf(s) > 0], ["Leaving today", leaving]];
+  const shown = STAYS.filter(s => (LIST.find(([f]) => f === listFilter)?.[1] ?? (() => true))(s)
+    && (!search || [s.guest, s.room, s.folio].some(v => v.toLowerCase().includes(search.toLowerCase()))));
+  const qtyN = parseInt(charge.qty) || 1, amtN = parseInt(charge.amount) || 0;
   const submitCharge = () => {
     if (!charge.desc || !charge.amount) { add({ type: "warning", title: "Fill in description and amount" }); return; }
-    const amt = parseInt(charge.amount) || 0; const qty = parseInt(charge.qty) || 1;
-    const total = amt * qty; const tax = Math.round(total * 0.075);
-    if (!postCharge(id, charge.cat, charge.desc, amt, qty, staffName)) { add({ type: "error", title: "That guest is no longer in house." }); return; }
+    if (!postCharge(id, charge.cat, charge.desc, amtN, qtyN, staffName)) { add({ type: "error", title: "That guest is no longer in house." }); return; }
     redraw(n => n + 1);
-    setShowCharge(false); setCharge({ cat: "Restaurant", desc: "", qty: "1", amount: "" });
-    add({ type: "success", title: "Charge posted", body: `${charge.cat} · ₦${total.toLocaleString()}` });
+    setPanel(null); setCharge({ cat: "Restaurant", desc: "", qty: "1", amount: "" });
+    add({ type: "success", title: "Charge posted", body: `${charge.cat} · ₦${(amtN * qtyN).toLocaleString()}` });
   };
+  const submitPayment = () => {
+    const amt = parseInt(payAmt || "0");
+    if (!takePayment(id, amt, payMethod, staffName)) { add({ type: "error", title: "Enter an amount above zero." }); return; }
+    setPanel(null); setPayAmt(""); redraw(n => n + 1);
+    add({ type: "success", title: "Payment posted", body: `₦${amt.toLocaleString()} ${payMethod}` });
+  };
+  const voiding = voidId !== null ? lines.find(l => l.id === voidId) : undefined;
+  const money = (n: number) => `₦${n.toLocaleString()}`;
+
   if (STAYS.length === 0) return (
     <div>
-      <PageHeader title="Folio Management" sub="Open guest folios" />
-      <div className="rounded-2xl border bg-white" style={{ borderColor: BORDER }}>
-        <EmptyState icon={Receipt} message="No open folios. A folio opens when a guest checks in." cta="Go to Check-In" onCta={() => nav?.("check-in", "Check-In")} />
-      </div>
+      <PageHeader title="Folio Management" sub="Every in-house guest's bill." />
+      <EmptyState icon={Receipt} message="No open bills. A bill opens when a guest checks in." cta="Go to Check-In" onCta={() => nav?.("check-in", "Check-In")} />
     </div>
   );
   return (
     <div>
-      <PageHeader title={`Folio ${stay?.folio ?? ""}`} sub={stay ? `${stay.guest}, room ${stay.room}, ${stay.checkin} to ${stay.checkout}` : ""}
-        actions={<><select aria-label="Guest" value={id} onChange={e => setId(e.target.value)} className="h-10 rounded-xl border px-3 text-sm" style={{ borderColor: BORDER, color: TEXT }}>
-          {STAYS.map(s => <option key={s.id} value={s.id}>Room {s.room}, {s.guest}</option>)}</select>
-          <BtnP label="Post charge" icon={Plus} onClick={() => setShowCharge(true)} /></>} />
-      {/* Header stat bar */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Charges + Tax" value={`₦${grand.toLocaleString()}`} sub={`${lines.filter(l=>!l.reversed).length} active lines`} icon={FileText} accent={BRAND_COLOR.solid} />
-        <StatCard label="Payments" value={`₦${paidTotal.toLocaleString()}`} sub={`${PAYMENTS.length} payment${PAYMENTS.length !== 1 ? "s" : ""}`} icon={CircleCheck} accent={SUCCESS} />
-        <StatCard label="Balance due" value={`₦${Math.max(0,balance).toLocaleString()}`} sub="Remaining" icon={Banknote} accent={balance > 0 ? ERROR : SUCCESS} />
-        <StatCard label="Room night rate" value={`₦${(roomLine?.unit ?? 0).toLocaleString()}`} sub={`${stay?.type ?? ""}, ${stay?.nights ?? 0} night${stay?.nights === 1 ? "" : "s"}`} icon={Bed} accent={TEAL} />
-      </div>
-      {/* Charge lines */}
-      <div className="bg-white rounded-xl border overflow-hidden mb-4" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
-        <div className="flex items-center gap-3 px-5 py-3 border-b flex-wrap" style={{ backgroundColor: SURFACE.subtle, borderColor: BORDER }}>
-          <span className="text-sm font-semibold" style={{ color: TEXT }}>Charge lines</span>
-          <div className="flex gap-1.5 ml-2">
-            {cats.map(c => <button key={c} onClick={() => setCatFilter(c)} className="text-xs px-2.5 py-1 rounded-lg border font-semibold transition-all" style={catFilter === c ? CHIP.on : CHIP.off}>{c}</button>)}
-          </div>
-          <span className="ml-auto text-xs" style={{ color: SUBTLE }}>Posted charges are reversal-only — no direct editing</span>
-        </div>
-        <BillApprovals stayId={id} />
-        <table className="w-full">
-          <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["Date", "Cat", "Description", "Qty", "Unit (₦)", "Amount (₦)", "Tax (₦)", "Running bal", "By", ""].map((h,i) => <th key={i} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
-          <tbody>
-            {visibleLines.map((l) => {
-              if (!l.reversed) runningBal -= l.amount + l.tax; else runningBal += l.amount + l.tax;
-              const rowBal = l.reversed ? null : runningBal;
-              return (
-                <tr key={l.id} className="border-t hover:bg-[var(--bg-surface-subtle)] transition-colors" style={{ borderColor: BORDER, opacity: l.reversed ? 0.45 : 1 }}>
-                  <td className="px-3 py-3 text-xs whitespace-nowrap" style={{ color: MUTED, fontFamily: mono }}>{l.date}</td>
-                  <td className="px-3 py-3"><span className="text-xs px-1.5 py-0.5 rounded font-semibold whitespace-nowrap" style={{ backgroundColor: (catColor[l.cat] ?? MUTED) + "18", color: catColor[l.cat] ?? MUTED }}>{l.cat}</span></td>
-                  <td className="px-3 py-3 text-sm max-w-48" style={{ color: l.reversed ? MUTED : TEXT }}>
-                    {l.reversed ? <><span className="line-through">{l.desc}</span><span className="ml-1.5 text-xs font-semibold" style={{ color: ERROR }}>Reversed</span></> : l.desc}
-                    {!l.reversed && originOfCharge(l) && <span className="mt-1 block"><HandshakeChip origin={originOfCharge(l)!} /></span>}
-                    {approvalFor("Void", `${id}/${l.id}`) && <span className="mt-1 block"><ApprovalPill approval={approvalFor("Void", `${id}/${l.id}`)!} compact /></span>}
-                  </td>
-                  <td className="px-3 py-3 text-xs text-center" style={{ color: MUTED }}>{l.qty}</td>
-                  <td className="px-3 py-3 text-xs" style={{ color: MUTED, fontFamily: mono }}>{l.unit.toLocaleString()}</td>
-                  <td className="px-3 py-3 text-sm font-semibold" style={{ color: l.reversed ? MUTED : TEXT, fontFamily: mono }}>{l.amount.toLocaleString()}</td>
-                  <td className="px-3 py-3 text-xs" style={{ color: SUBTLE, fontFamily: mono }}>{l.tax.toLocaleString()}</td>
-                  <td className="px-3 py-3 text-xs font-bold" style={{ color: rowBal !== null ? (rowBal < 0 ? ERROR : MUTED) : SUBTLE, fontFamily: mono }}>
-                    {rowBal !== null ? `₦${Math.abs(rowBal).toLocaleString()}` : "—"}
-                  </td>
-                  <td className="px-3 py-3 text-xs whitespace-nowrap" style={{ color: SUBTLE }}>{l.by}</td>
-                  <td className="px-3 py-3">
-                    {!l.reversed ? (
-                      <button onClick={() => setVoidId(l.id)} className="text-xs px-2 py-1 rounded border whitespace-nowrap" style={{ color: ERROR, borderColor: `${ERROR}30` }}>Reverse</button>
-                    ) : <span className="text-xs" style={{ color: SUBTLE }}>—</span>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {/* Payments section */}
-        <div className="border-t" style={{ borderColor: BORDER }}>
-          <div className="px-5 py-2.5 flex items-center justify-between" style={{ backgroundColor: TONE.success.bg }}>
-            <span className="text-xs font-semibold" style={{ color: SUCCESS }}>Payments</span>
-            <button onClick={() => setShowPayment(true)} className="text-xs px-2.5 py-1 rounded-lg font-semibold" style={{ color: SUCCESS, border: `1px solid ${SUCCESS}30` }}>+ Post Payment</button>
-          </div>
-          {PAYMENTS.map(p => (
-            <div key={p.id} className="flex items-center gap-4 px-5 py-3 border-t" style={{ borderColor: BORDER }}>
-              <div className="text-xs" style={{ color: MUTED, fontFamily: mono }}>{p.date}</div>
-              <div className="flex-1 text-sm" style={{ color: TEXT }}>{p.desc} · {p.method}</div>
-              <div className="text-sm font-bold" style={{ color: TEXT, fontFamily: mono }}>−₦{p.amount.toLocaleString()}</div>
-              <div className="text-xs" style={{ color: SUBTLE }}>{p.by}</div>
-            </div>
-          ))}
-        </div>
-        {/* Totals footer */}
-        <div className="px-5 py-4 border-t" style={{ borderColor: BORDER, backgroundColor: SURFACE.subtle }}>
-          <div className="flex justify-end">
-            <div className="w-64 space-y-1.5 text-sm">
-              {[["Charges", `₦${chargesTotal.toLocaleString()}`], ["VAT (7.5%)", `₦${taxTotal.toLocaleString()}`], ["Gross Total", `₦${grand.toLocaleString()}`], ["Less Payments", `−₦${paidTotal.toLocaleString()}`]].map(([k, v]) => (
-                <div key={k} className="flex justify-between"><span style={{ color: MUTED }}>{k}</span><span style={{ fontFamily: mono, color: k.startsWith("Less") ? SUCCESS : TEXT }}>{v}</span></div>
-              ))}
-              <div className="flex justify-between font-black text-base pt-2 border-t" style={{ borderColor: BORDER, color: balance > 0 ? ERROR : SUCCESS }}>
-                <span>Balance due</span><span style={{ fontFamily: mono }}>₦{Math.max(0, balance).toLocaleString()}</span>
+      <PageHeader title="Folio Management" sub={`Every in-house guest's bill. A posted charge is never edited: a wrong one is reversed and stays on the bill.`} />
+      <DetailLayout label="Bills" items={shown.map(s => ({ key: s.id, title: s.guest, initials: s.av, vip: s.vip, sub: `Rm ${s.room} · ${s.folio}${leaving(s) ? " · Leaves today" : ""}`,
+          right: balanceOf(s) > 0 ? <span style={{ color: s.id === id ? undefined : STATUS.vip.ink }}>{money(balanceOf(s))}</span> : undefined }))}
+        selected={stay?.id} onSelect={k => { setId(k); setCatFilter("All"); }} total={STAYS.length}
+        query={search} onQuery={setSearch} placeholder="Guest, room or folio"
+        chips={LIST.map(([f, fn]) => ({ id: f, label: f, count: STAYS.filter(fn).length }))} chip={listFilter} onChip={setListFilter}
+        empty="No bills match." backLabel="All bills">
+        {stay && <>
+          <DetailCard label="Guest">
+            <div className="flex flex-wrap items-center gap-4">
+              <Initials text={stay.av} size={52} />
+              <div className="min-w-0 flex-1">
+                <p className="m-0 flex flex-wrap items-center gap-2 text-[20px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{stay.guest}{stay.vip && <StatusPill status="vip" label="VIP" />}{leaving(stay) && <StatusPill status="dirty" label="Leaves today" />}</p>
+                <p className="m-0 mt-0.5 text-[13px]" style={{ color: INK.secondary, ...NUM }}>Folio {stay.folio} · Room {stay.room}, {stay.type} · {stay.checkin} to {stay.checkout}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <PlainButton onClick={() => setPanel("payment")}><Banknote size={15} />Take payment</PlainButton>
+                <MainButton onClick={() => setPanel("charge")}><Plus size={15} />Post charge</MainButton>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
-      {/* Post Charge Modal */}
-      {showCharge && (
-        <>
-          <div className="fixed inset-0 z-40 backdrop-blur-sm" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowCharge(false)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-full max-w-md p-6" style={{ border: `1px solid ${BORDER}` }}>
-            <div className="flex items-center justify-between mb-4"><h3 className="text-base font-bold" style={{ color: TEXT }}>Post charge</h3><button aria-label="Close" onClick={() => setShowCharge(false)} style={{ color: SUBTLE }}><CircleX size={18} /></button></div>
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-xs font-semibold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Category</label><select aria-label="Category" value={charge.cat} onChange={e => setCharge(p => ({...p, cat: e.target.value}))} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }}>{["Room","Restaurant","Bar","Laundry","Minibar","Telephone","Other"].map(c=><option key={c}>{c}</option>)}</select></div>
-                <div><label className="text-xs font-semibold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Quantity</label><input aria-label="Quantity" type="number" min="1" value={charge.qty} onChange={e => setCharge(p => ({...p, qty: e.target.value}))} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }} /></div>
-              </div>
-              <div><label className="text-xs font-semibold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Description</label><input value={charge.desc} onChange={e => setCharge(p=>({...p,desc:e.target.value}))} placeholder="e.g. Room Service #RS-055" aria-label="e.g. Room Service #RS-055" className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }} /></div>
-              <div><label className="text-xs font-semibold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Unit amount (₦)</label><input type="number" value={charge.amount} onChange={e => setCharge(p=>({...p,amount:e.target.value}))} placeholder="0" aria-label="Charge amount (₦)" className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }} /></div>
-              {charge.amount && charge.qty && <div className="p-3 rounded-xl text-xs" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}>Total: ₦{((parseInt(charge.amount)||0)*(parseInt(charge.qty)||1)).toLocaleString()} + VAT ₦{Math.round((parseInt(charge.amount)||0)*(parseInt(charge.qty)||1)*0.075).toLocaleString()}</div>}
+            <dl className="m-0 mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {([["Charges with VAT", money(grand), INK.primary], ["Paid", money(paidTotal), STATUS.ready.ink], ["Balance to pay", money(Math.max(0, balance)), balance > 0 ? TONE.danger.ink : STATUS.ready.ink], ["Nightly rate", money(roomLine?.unit ?? 0), INK.primary]] as const).map(([k, v, c]) => (
+                <div key={k} className="rounded-xl px-4 py-3" style={{ backgroundColor: SURFACE.subtle }}>
+                  <dt className="text-[12px] font-semibold" style={{ color: INK.secondary }}>{k}</dt>
+                  <dd className="m-0 mt-0.5 text-[18px] font-bold" style={{ color: c, fontFamily: display, ...NUM }}>{v}</dd>
+                </div>))}
+            </dl>
+          </DetailCard>
+          <BillApprovals stayId={id} />
+          <DetailCard title="Charges" icon={<Receipt size={16} />} actions={nav && <PlainButton onClick={() => nav("check-out", "Check-Out", id)}><LogOut size={15} />Check out</PlainButton>}>
+            <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Charge type">
+              {cats.map(c => <button key={c} type="button" onClick={() => setCatFilter(c)} aria-pressed={catFilter === c} className="h-8 rounded-full border px-3 text-[12px] font-semibold" style={catFilter === c ? CHIP.on : CHIP.off}>{c}</button>)}
             </div>
-            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowCharge(false)} /><BtnP label="Post charge" icon={Banknote} onClick={submitCharge} /></div>
+            <DataTable rows={visibleLines} rowKey={l => String(l.id)} rowLabel={l => `${l.desc}, ${money(l.amount + l.tax)}`}
+              empty={{ title: "No charges of this type", body: "Charges posted from the desk, the restaurant, the bar or laundry appear here." }}
+              columns={[
+                { label: "Charge", cell: l => <span className="block min-w-0">
+                  <span className="flex flex-wrap items-center gap-1.5"><span className={l.reversed ? "line-through" : ""} style={{ color: l.reversed ? INK.caption : INK.primary }}>{l.desc}</span>{l.reversed && <StatusPill status="vip" label="Reversed" />}</span>
+                  <span className="block text-[12px]" style={{ color: INK.caption }}>{l.cat} · {l.date} · {l.by}</span>
+                  {!l.reversed && originOfCharge(l) && <span className="mt-1 block"><HandshakeChip origin={originOfCharge(l)!} /></span>}
+                  {approvalFor("Void", `${id}/${l.id}`) && <span className="mt-1 block"><ApprovalPill approval={approvalFor("Void", `${id}/${l.id}`)!} compact /></span>}
+                </span> },
+                { label: "Qty", align: "right", cell: l => l.qty },
+                { label: "Amount", align: "right", cell: l => <span style={{ color: l.reversed ? INK.caption : INK.primary }}>{money(l.amount)}</span> },
+                { label: "VAT", align: "right", cell: l => <span style={{ color: INK.caption }}>{money(l.tax)}</span> },
+                { label: "Owing after", align: "right", phoneHide: true, cell: l => { const r = after.get(l.id); return r == null ? "–" : r < 0 ? <span style={{ color: TONE.danger.ink }}>{money(-r)}</span> : <span style={{ color: STATUS.ready.ink }}>{r ? `${money(r)} in credit` : "Nothing"}</span>; } },
+                { label: "", width: "104px", cell: l => !l.reversed ? <PlainButton danger onClick={() => setVoidId(l.id)}>Reverse</PlainButton> : null },
+              ]} />
+          </DetailCard>
+          <DetailCard title="Payments" icon={<Banknote size={16} />}>
+            {PAYMENTS.length === 0 ? <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>No payments yet. Take a deposit or a payment with Take payment.</p> :
+              <ul className="m-0 list-none p-0">{PAYMENTS.map(p => (
+                <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b py-2.5 text-[13px] last:border-b-0" style={{ borderColor: SURFACE.line }}>
+                  <span className="min-w-0 flex-1" style={{ color: INK.primary }}>{p.desc} · {p.method}<span className="block text-[12px]" style={{ color: INK.caption }}>{p.date} · {p.by}</span></span>
+                  <b style={{ color: STATUS.ready.ink, ...NUM }}>−{money(p.amount)}</b>
+                </li>))}</ul>}
+            <dl className="m-0 mt-4 ml-auto max-w-[300px] space-y-1.5 border-t pt-4 text-[13px]" style={{ borderColor: SURFACE.line }}>
+              {[["Charges", money(chargesTotal)], ["VAT (7.5%)", money(taxTotal)], ["Total", money(grand)], ["Paid", `−${money(paidTotal)}`]].map(([k, v]) => (
+                <div key={k} className="flex justify-between"><dt style={{ color: INK.secondary }}>{k}</dt><dd className="m-0" style={{ color: INK.primary, ...NUM }}>{v}</dd></div>))}
+              <div className="flex justify-between border-t pt-2 text-[15px] font-bold" style={{ borderColor: SURFACE.line, color: balance > 0 ? TONE.danger.ink : STATUS.ready.ink }}>
+                <dt>Balance to pay</dt><dd className="m-0" style={NUM}>{money(Math.max(0, balance))}</dd></div>
+            </dl>
+          </DetailCard>
+        </>}
+      </DetailLayout>
+
+      {panel === "charge" && stay && (
+        <Drawer eyebrow={`${stay.guest} · room ${stay.room}`} title="Post a charge" onClose={() => setPanel(null)}
+          footer={<><MainButton full disabled={!charge.desc.trim() || amtN <= 0} onClick={submitCharge}>Post charge</MainButton><PlainButton onClick={() => setPanel(null)}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Type" htmlFor="fo-cat"><select id="fo-cat" value={charge.cat} onChange={e => setCharge(p => ({ ...p, cat: e.target.value }))} className={controlClass} style={controlStyle()}>{["Room", "Restaurant", "Bar", "Laundry", "Minibar", "Telephone", "Other"].map(c => <option key={c}>{c}</option>)}</select></Field>
+              <Field label="Quantity" htmlFor="fo-qty"><input id="fo-qty" type="number" min="1" value={charge.qty} onChange={e => setCharge(p => ({ ...p, qty: e.target.value }))} className={controlClass} style={controlStyle()} /></Field>
+            </div>
+            <Field label="What it is for" htmlFor="fo-desc" required><input id="fo-desc" value={charge.desc} onChange={e => setCharge(p => ({ ...p, desc: e.target.value }))} placeholder="Room service RS-055" className={controlClass} style={controlStyle()} /></Field>
+            <Field label="Price each, before VAT (₦)" htmlFor="fo-amt" required><input id="fo-amt" type="number" min="0" value={charge.amount} onChange={e => setCharge(p => ({ ...p, amount: e.target.value }))} className={controlClass} style={{ ...controlStyle(), ...NUM }} /></Field>
+            {amtN > 0 && <div className="flex justify-between rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.info.bg, color: TONE.info.ink }}><span>{money(amtN * qtyN)} + VAT {money(Math.round(amtN * qtyN * 0.075))}</span><b style={NUM}>{money(Math.round(amtN * qtyN * 1.075))}</b></div>}
           </div>
-        </>
+        </Drawer>
       )}
-      {/* Post Payment Modal */}
-      {showPayment && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowPayment(false)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-full max-w-md p-6" style={{ border: `1px solid ${BORDER}` }}>
-            <div className="flex items-center justify-between mb-4"><h3 className="text-base font-bold" style={{ color: TEXT }}>Post payment</h3><button aria-label="Close" onClick={() => setShowPayment(false)} style={{ color: SUBTLE }}><CircleX size={18} /></button></div>
-            <div className="space-y-3">
-              <div><label className="text-xs font-semibold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Amount (₦)</label><input aria-label="Amount (₦)" value={payAmt} onChange={e => setPayAmt(e.target.value)} placeholder={Math.max(0,balance).toLocaleString()} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }} /></div>
-              <div><label className="text-xs font-semibold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Payment method</label>
-                <div className="grid grid-cols-2 gap-2">{["Cash","POS / Card","Bank Transfer","Corporate Account"].map(m=><label key={m} className="flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer" style={{ borderColor: payMethod===m ? SUCCESS : BORDER, backgroundColor: payMethod===m ? TONE.success.bg : "white" }}><div className="w-3.5 h-3.5 rounded-full border-2 flex-shrink-0" style={{ borderColor: payMethod===m ? SUCCESS : TONE.neutral.line, backgroundColor: payMethod===m ? SUCCESS : "transparent" }} /><input type="radio" className="hidden" onChange={() => setPayMethod(m)} /><span className="text-xs" style={{ color: TEXT }}>{m}</span></label>)}</div>
-              </div>
-            </div>
-            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowPayment(false)} /><button onClick={() => { const amt = parseInt(payAmt || "0"); if (!takePayment(id, amt, payMethod, staffName)) { add({ type: "error", title: "Enter an amount above zero." }); return; } setShowPayment(false); setPayAmt(""); redraw(n => n + 1); add({ type: "success", title: "Payment posted", body: `₦${amt.toLocaleString()} ${payMethod}` }); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: SUCCESS }}>Post payment</button></div>
+      {panel === "payment" && stay && (
+        <Drawer eyebrow={`${stay.guest} · room ${stay.room}`} title="Take a payment" onClose={() => setPanel(null)}
+          footer={<><MainButton full disabled={!(parseInt(payAmt) > 0)} onClick={submitPayment}>Take payment</MainButton><PlainButton onClick={() => setPanel(null)}>Cancel</PlainButton></>}>
+          <div className="space-y-4">
+            <Field label="Amount (₦)" htmlFor="fo-pay" required hint={`Balance to pay: ${money(Math.max(0, balance))}`}><input id="fo-pay" type="number" min="0" value={payAmt} onChange={e => setPayAmt(e.target.value)} placeholder={String(Math.max(0, balance))} className={controlClass} style={{ ...controlStyle(), ...NUM }} /></Field>
+            <Field label="Paid by" htmlFor="fo-method"><select id="fo-method" value={payMethod} onChange={e => setPayMethod(e.target.value)} className={controlClass} style={controlStyle()}>{["Cash", "POS / Card", "Bank Transfer", "Corporate Account"].map(m => <option key={m}>{m}</option>)}</select></Field>
           </div>
-        </>
+        </Drawer>
       )}
-      {/* Void / Reverse modal */}
-      {voidId !== null && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setVoidId(null)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-full max-w-md p-6" style={{ border: `1px solid ${BORDER}` }}>
-            <h3 className="text-base font-bold mb-1" style={{ color: ERROR }}>Reverse charge</h3>
-            <p className="text-xs mb-4" style={{ color: MUTED }}>A manager approves it first. The line stays on the bill, marked reversed. Choose a reason:</p>
-            <div className="space-y-2 mb-4">{["Guest complaint / dispute","Incorrectly posted","Complimentary by manager","Other"].map(r=><label key={r} className="flex items-center gap-2.5 p-3 rounded-lg border cursor-pointer" style={{ borderColor: voidReason===r ? ERROR : BORDER, backgroundColor: voidReason===r ? TONE.danger.bg : "white" }}><div className="w-4 h-4 rounded-full border-2 flex items-center justify-center" style={{ borderColor: voidReason===r ? ERROR : TONE.neutral.line }}>{voidReason===r && <div className="w-2 h-2 rounded-full" style={{ backgroundColor: ERROR }} />}</div><input type="radio" className="hidden" onChange={() => setVoidReason(r)} /><span className="text-sm" style={{ color: TEXT }}>{r}</span></label>)}</div>
-            <div className="flex gap-3"><button onClick={() => { setVoidId(null); setVoidReason(""); }} className="flex-1 py-2.5 rounded-xl border text-sm font-semibold" style={{ borderColor: BORDER, color: MUTED }}>Cancel</button><button disabled={!voidReason} onClick={() => { const c = CHARGES[id]?.[voidId!], r = voidOrAsk(id, voidId!, staffName, voidReason); add(r === "Voided" ? { type: "success", title: "Charge reversed", body: `${c?.desc}. ${voidReason}` } : r === "Asked" ? { type: "info", title: "Reversal sent for approval", body: `${c?.desc}. Above ₦${DESK_LIMIT.toLocaleString()}, a manager approves it from their dashboard.` } : { type: "error", title: r }); redraw(n => n + 1); setVoidId(null); setVoidReason(""); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: ERROR }}>Confirm reversal</button></div>
-          </div>
-        </>
+      {voiding && (
+        <Dialog danger title="Reverse this charge?" sub={`${voiding.desc}, ${money(voiding.amount + voiding.tax)}. The line stays on the bill, marked reversed. Above ${money(DESK_LIMIT)} a manager approves it first.`}
+          onClose={() => { setVoidId(null); setVoidReason(""); }}
+          footer={<><PlainButton onClick={() => { setVoidId(null); setVoidReason(""); }}>Cancel</PlainButton>
+            <PlainButton danger disabled={!voidReason} onClick={() => { const c = CHARGES[id]?.[voidId!], r = voidOrAsk(id, voidId!, staffName, voidReason); add(r === "Voided" ? { type: "success", title: "Charge reversed", body: `${c?.desc}. ${voidReason}` } : r === "Asked" ? { type: "info", title: "Reversal sent for approval", body: `${c?.desc}. Above ₦${DESK_LIMIT.toLocaleString()}, a manager approves it from their dashboard.` } : { type: "error", title: r }); redraw(n => n + 1); setVoidId(null); setVoidReason(""); }}>Reverse charge</PlainButton></>}>
+          <fieldset className="m-0 border-0 p-0">
+            <legend className="mb-2 text-[13px] font-semibold" style={{ color: INK.primary }}>Why</legend>
+            <div className="space-y-2">{["Guest complaint / dispute", "Incorrectly posted", "Complimentary by manager", "Other"].map(r => (
+              <label key={r} className="flex cursor-pointer items-center gap-2.5 rounded-xl border px-4 py-3 text-[13px]" style={{ borderColor: voidReason === r ? TONE.danger.line : SURFACE.line, backgroundColor: voidReason === r ? TONE.danger.bg : SURFACE.card, color: INK.primary }}>
+                <input type="radio" name="fo-void" checked={voidReason === r} onChange={() => setVoidReason(r)} style={{ accentColor: TONE.danger.ink }} />{r}</label>))}</div>
+          </fieldset>
+        </Dialog>
       )}
     </div>
   );
@@ -2352,9 +1833,11 @@ function BillApprovals({ stayId }: { stayId: string }) {
   const list = approvalsForStay(stayId);
   if (!list.length) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b px-5 py-2.5" style={{ borderColor: BORDER }} aria-label="Approvals on this bill">
-      <span className="text-xs font-semibold" style={{ color: INK.secondary }}>Approvals</span>
-      {list.map(a => <ApprovalPill key={a.id} approval={a} />)}
-    </div>
+    <DetailCard label="Approvals on this bill">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[13px] font-semibold" style={{ color: INK.secondary }}>Approvals</span>
+        {list.map(a => <ApprovalPill key={a.id} approval={a} />)}
+      </div>
+    </DetailCard>
   );
 }

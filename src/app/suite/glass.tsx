@@ -51,11 +51,13 @@ const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(
 /** Optional parts, used by the Reservation Grid; the Front Office home leaves them out:
  *  - `isFree` + `onFree`: a free night becomes a button that books that room from that night.
  *  - `selectedId`: rings the open booking.  - `maxHeight`: how tall the rows may grow before they scroll.
- *  - `footer`: one summary row under the rooms, such as rooms booked per night. */
-export function TapeChart({ rows, bars, from, days, today, now, isFree, onFree, selectedId, maxHeight = "372px", footer, labelWidth = 128 }: {
+ *  - `footer`: one summary row under the rooms, such as rooms booked per night.
+ *  - `freeLabel`: what a free night's button says to a screen reader, when it does something other than book. */
+export function TapeChart({ rows, bars, from, days, today, now, isFree, onFree, selectedId, maxHeight = "372px", footer, labelWidth = 128, freeLabel }: {
   rows: TapeRow[]; bars: TapeBar[]; from: Date; days: number; today: Date; now: Date;
   isFree?: (room: string, day: Date) => boolean; onFree?: (room: string, day: Date) => void; selectedId?: string; maxHeight?: string;
   footer?: { label: string; cell: (day: Date) => React.ReactNode }; labelWidth?: number;
+  freeLabel?: (room: string, day: Date) => string;
 }) {
   const start = dayStart(from).getTime(), span = days * DAY;
   const pct = (t: number) => Math.min(100, Math.max(0, ((t - start) / span) * 100));
@@ -88,7 +90,7 @@ export function TapeChart({ rows, bars, from, days, today, now, isFree, onFree, 
                   {cols.map((d, i) => {
                     const cell = { borderColor: SURFACE.line, backgroundColor: i === todayIndex ? "#F3F7FF" : undefined };
                     return onFree && isFree?.(row.room, d)
-                      ? <button key={i} type="button" onClick={() => onFree(row.room, d)} aria-label={`Book room ${row.room} from ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
+                      ? <button key={i} type="button" onClick={() => onFree(row.room, d)} aria-label={freeLabel ? freeLabel(row.room, d) : `Book room ${row.room} from ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
                           className="border-l transition-colors duration-150 hover:!bg-[rgba(45,91,255,0.08)] motion-reduce:transition-none" style={cell} />
                       : <div key={i} aria-hidden="true" className="border-l" style={cell} />;
                   })}

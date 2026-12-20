@@ -1,7 +1,7 @@
 // The shared inner-screen layouts of PRD F1, built once so every department's screens look and behave the same.
-// List: FilterBar + DataTable (rows open a Drawer). Form: FormCard groups + FormFooter. Calendar: CalendarToolbar,
-// DayHead, Legend and, on a phone, AgendaHead (one night at a time). The Detail layout is ui.tsx's SplitView, and the
-// Board layout is suite/board.tsx.
+// List: FilterBar + DataTable (rows open a Drawer). Detail: DetailLayout + DetailCard. Form: FormCard groups + FormFooter.
+// Calendar: CalendarToolbar, DayHead, Legend and, on a phone, AgendaHead (one night at a time). The Board layout is
+// suite/board.tsx.
 import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
@@ -291,6 +291,96 @@ export function DataTable<T>({
   );
 }
 
+// ─── Detail ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export type DetailItem = { key: string; title: string; initials: string; sub?: string; vip?: boolean; right?: React.ReactNode };
+
+/** The Detail layout (guide Screen 2, as In-house guests): a 340 px list card on the left, the chosen record's cards on
+ *  the right. On a phone the list fills the screen; a tapped record opens full width with a back link (`backLabel`). */
+export function DetailLayout<T extends string>({
+  label, items, selected, onSelect, query, onQuery, placeholder, chips, chip, onChip, total, empty, backLabel, children,
+}: {
+  label: string;
+  items: DetailItem[];
+  selected?: string;
+  onSelect: (key: string) => void;
+  query: string;
+  onQuery: (q: string) => void;
+  placeholder: string;
+  chips?: { id: T; label: string; count?: number }[];
+  chip?: T;
+  onChip?: (id: T) => void;
+  /** how many records there are before filtering, for the "4 of 9" line */ total: number;
+  empty: string;
+  backLabel: string;
+  children: React.ReactNode;
+}) {
+  const phone = useIsPhone();
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const pick = (k: string) => { onSelect(k); setPhoneOpen(true); };
+  if (phone && phoneOpen && selected) return (
+    <div>
+      <button type="button" onClick={() => setPhoneOpen(false)} className="mb-3 inline-flex h-10 items-center gap-1 text-[14px] font-semibold" style={{ color: BRAND_COLOR.solid }}>
+        <ChevronLeft size={16} />{backLabel}
+      </button>
+      <div className="space-y-5">{children}</div>
+    </div>
+  );
+  const list = (
+    <section aria-label={label} className="rounded-2xl border bg-white p-3 lg:sticky lg:top-0" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+      <label className="relative mb-2 block">
+        <Search size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: INK.caption }} />
+        <input value={query} onChange={e => onQuery(e.target.value)} placeholder={placeholder} aria-label={placeholder}
+          className="h-10 w-full rounded-[10px] border pl-9 pr-3 text-[13px] outline-none focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle, color: INK.primary }} />
+      </label>
+      {chips && <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Show">
+        {chips.map(c => <button key={c.id} type="button" onClick={() => onChip?.(c.id)} aria-pressed={chip === c.id} className="h-8 rounded-full px-3 text-[12px] font-semibold"
+          style={chip === c.id ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF" } : { backgroundColor: SURFACE.subtle, color: INK.secondary }}>
+          {c.label}{c.count !== undefined && <span className="ml-1 opacity-80" style={NUM}>{c.count}</span>}</button>)}
+      </div>}
+      <p className="m-0 mb-1.5 px-1 text-[12px]" style={{ color: INK.caption, ...NUM }}>{items.length} of {total}</p>
+      {items.length === 0 && <p className="m-0 px-1 py-6 text-center text-[13px]" style={{ color: INK.secondary }}>{empty}</p>}
+      <div className="space-y-1.5 overflow-y-auto pr-0.5 lg:max-h-[calc(100vh-300px)]" style={{ scrollbarWidth: "thin" }}>
+        {items.map(it => {
+          const on = it.key === selected && !phone;
+          return (
+            <button key={it.key} type="button" onClick={() => pick(it.key)} aria-current={on ? "true" : undefined}
+              className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-shadow duration-150 motion-reduce:transition-none"
+              style={on ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF", boxShadow: BRAND_COLOR.shadow } : { border: `1px solid ${SURFACE.line}`, color: INK.primary }}>
+              <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[12px] font-bold" style={on ? { backgroundColor: "rgba(255, 255, 255, 0.25)" } : { backgroundColor: STATUS.group.pill, color: STATUS.group.ink }}>{it.initials}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{it.title}</span>
+                  {it.vip && <span className="rounded-full px-1.5 text-[10px] font-bold" style={on ? { backgroundColor: "rgba(255, 255, 255, 0.25)" } : { backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>VIP</span>}</span>
+                {it.sub && <span className="block truncate text-[12px]" style={{ color: on ? "rgba(255, 255, 255, 0.9)" : INK.caption, ...NUM }}>{it.sub}</span>}
+              </span>
+              {it.right !== undefined && <span className="flex-none text-[12px] font-semibold" style={{ color: on ? "#FFFFFF" : undefined, ...NUM }}>{it.right}</span>}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+      {list}
+      {!phone && <div className="min-w-0 space-y-5">{selected ? children : <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Pick one on the left.</p>}</div>}
+    </div>
+  );
+}
+
+/** A white card on the right of the Detail layout, with an optional heading, icon and actions. */
+export function DetailCard({ title, icon, actions, children, label }: { title?: string; icon?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; label?: string }) {
+  return (
+    <section aria-label={label ?? title} className="min-w-0 rounded-2xl border bg-white p-5" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+      {(title || actions) && <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        {title && <h2 className="m-0 flex items-center gap-2 text-[15px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{icon && <span aria-hidden="true" style={{ color: BRAND_COLOR.solid }}>{icon}</span>}{title}</h2>}
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>}
+      {children}
+    </section>
+  );
+}
+
 // ─── Drawer ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The 440 px panel from the right (guide Screen 4): a record's detail, or a short form. Esc and the backdrop close it. */
@@ -451,6 +541,17 @@ export function FormCard({
       )}
       <div className="mt-4 space-y-4">{children}</div>
     </section>
+  );
+}
+
+/** The Form layout's footer: stays in view at the bottom of the form with the total (where there is one) and the main button. */
+export function FormFooter({ summary, children }: { summary?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="sticky bottom-0 z-10 -mx-1 mt-5 flex flex-wrap items-center gap-3 rounded-2xl border bg-white px-5 py-3.5"
+      style={{ borderColor: SURFACE.line, boxShadow: "0 -8px 24px -12px rgba(17, 19, 40, 0.18)" }}>
+      {summary && <div className="min-w-0 flex-1 text-[13px]" style={{ color: INK.secondary }}>{summary}</div>}
+      <div className="ml-auto flex flex-wrap gap-2">{children}</div>
+    </div>
   );
 }
 

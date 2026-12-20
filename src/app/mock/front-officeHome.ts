@@ -39,7 +39,7 @@ export const frontOfficeExceptions = (): FrontOfficeException[] => [
 
 // ---- The design guide's Front Office home (PRD B4.1). Each function reads the record; nothing is written in. ----
 
-const initialsOf = (name: string) => name.replace(/^(Dr\.|Prof\.|Chief|Alhaji|Mrs?\.)\s+/i, "").split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
+export const initialsOf = (name: string) => name.replace(/^(Dr\.|Prof\.|Chief|Alhaji|Mrs?\.)\s+/i, "").split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase();
 const roomReady = (room: string) => ["Clean", "Inspected"].includes(hkStatus(room) ?? "");
 const nightsBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / 86_400_000);
 

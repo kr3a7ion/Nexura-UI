@@ -18,14 +18,17 @@ import {
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, stampNow, display } from "./constants";
-import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
+import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "./tokens";
+import { DataTable, Drawer, Facts, FilterBar, FormFooter, MainButton, PlainButton } from "./suite/layouts";
+import { NUM, StatusPill } from "./suite/glass";
+import { GuestCell, bookingTone } from "./suite/guest";
 
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
 
 import { Badge, EmptyState, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
 import { TextOrDate } from "./DateInput";
-import { ARRIVALS as FO_ARRIVALS, departures, STAYS, setLateCheckout, checkedInToday, noShowsToday, addArrivalNote, balanceOf, type ArrivalNote } from "./mock/frontOffice";
+import { ARRIVALS as FO_ARRIVALS, departures, STAYS, setLateCheckout, checkedInToday, noShowsToday, addArrivalNote, balanceOf, postCharge, type ArrivalNote } from "./mock/frontOffice";
 import { isManagerLogin } from "./mock/accounts";
 import { FOUND_ITEMS, logFoundItem, hkRooms } from "./mock/housekeeping";
 import { UI, controlClass, controlStyle, SectionTitle, Stepper, Row, Dialog, Field } from "./ui";
@@ -209,23 +212,13 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                       <button key={a.id} onClick={() => selectReservation(a.id)}
                         className="w-full flex items-center gap-4 p-4 rounded-xl text-left transition-all"
                         style={{ border: selRes === a.id ? `2px solid ${BRAND_COLOR.solid}` : `1px solid ${CK_BD}`, backgroundColor: selRes === a.id ? `${BRAND_COLOR.solid}08` : "white" }}>
-                        <div className="w-10 h-10 rounded-full flex items-center justify-center text-white flex-shrink-0"
-                          style={{ backgroundColor: a.vip ? ORANGE : BRAND_COLOR.solid }}><User size={18} /></div>
-                        <div className="w-1 self-stretch rounded-full flex-shrink-0" style={{ backgroundColor: selRes === a.id ? BRAND_COLOR.solid : CK_DSH }} />
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-semibold" style={{ color: TEXT }}>{a.guest}</span>
-                            {a.vip && <span className="flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-full font-semibold" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}><Star size={9} color={ORANGE_INK} />VIP</span>}
-                          </div>
-                          <div className="text-xs mt-0.5 flex items-center gap-2 flex-wrap" style={{ color: CK_MUT }}>
-                            <span style={{ fontFamily: mono }}>{a.id}</span><span>·</span>
-                            <span>{a.type}{a.room ? ` · Rm ${a.room}` : " · unassigned"}</span><span>·</span>
-                            <span>ETA {a.eta}</span><span>·</span><span>{a.nights}n</span>
-                          </div>
-                          {a.requests && <div className="text-xs mt-0.5 italic" style={{ color: CK_MUT }}>{a.requests}</div>}
+                          <GuestCell name={a.guest} vip={a.vip}
+                            sub={<>{`${a.id} · ${a.type}${a.room ? ` · Rm ${a.room}` : " · no room yet"} · ETA ${a.eta} · ${a.nights} night${a.nights > 1 ? "s" : ""}`}
+                              {a.requests && <span className="block italic">{a.requests}</span>}</>} />
                         </div>
                         <div className="text-right flex-shrink-0">
-                          <div className="text-sm font-bold" style={{ color: TEXT, fontFamily: mono }}>₦{(a.rate * a.nights).toLocaleString()}</div>
+                          <div className="text-sm font-semibold" style={{ color: TEXT, ...NUM }}>₦{(a.rate * a.nights).toLocaleString()}</div>
                           <div className="text-xs" style={{ color: CK_MUT }}>{a.nights}n total</div>
                         </div>
                         {selRes === a.id && <CircleCheck size={18} style={{ color: BRAND_COLOR.solid, flexShrink: 0 }} />}
@@ -512,28 +505,24 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
 
             </div>
 
-            {/* Navigation footer */}
-            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 px-6 py-4" style={{ borderTop: `1px solid ${BORDER}`, backgroundColor: UI.surface }}>
-              <div className="flex items-center gap-3">
-                {step > 1 && step < 7 && <BtnO label="Back" icon={ChevronLeft} onClick={() => setStep(s => Math.max(1, s - 1))} />}
-                {!canNext && step < 7 && <span className="text-sm" style={{ color: MUTED }}>{nextRequirement}</span>}
-              </div>
+          </div>
+
+          {/* Sticky footer: what is still missing on the left, Back + the one main action on the right. */}
+          <FormFooter summary={step < 7 ? (!canNext ? nextRequirement : `Step ${step} of 7 done. Continue when ready.`) : "All steps done. Finish to hand over the key."}>
+              {step > 1 && step < 7 && <PlainButton onClick={() => setStep(s => Math.max(1, s - 1))}><ChevronLeft size={15} />Back</PlainButton>}
               {step < 7 ? (
-                <button onClick={() => setStep(s => s + 1)} disabled={!canNext}
-                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 text-sm font-semibold text-white disabled:opacity-40"
-                  style={{ backgroundColor: BRAND_COLOR.solid, height: 40, borderRadius: 10 }}>
+                <MainButton onClick={() => setStep(s => s + 1)} disabled={!canNext}>
                   {`Continue to ${STEP_SHORT[step].toLowerCase()}`}
-                </button>
+                </MainButton>
               ) : (
-                <BtnP label="Finish" onClick={() => {
+                <MainButton onClick={() => {
                   const room = selRoom ?? selData?.room;
                   const stay = selData && room ? checkIn(selData.id, room, nightlyRate, selData.rate * selData.nights - selData.balance + (payMethod === "Corporate Account" ? 0 : selData.deposit), staffName, { cards: credType === "pin" ? 0 : cardCount, passcode: credType !== "card", code: pinCode }) : null;
                   if (!stay) { add({ type: "error", title: `Room ${room} already has a guest`, body: "Go back and choose another room." }); return; }
                   const ks = activeKeysFor(stay.id), code = ks.find(k => k.kind === "Passcode")?.code, cards = ks.filter(k => k.kind === "Card").length;
-                  add({ type: "success", title: "Check-in complete", body: `${stay.guest}, room ${stay.room}. ${cards ? `${cards} card${cards > 1 ? "s" : ""} encoded` : "No card"}${code ? `; door passcode ${code}` : ""}, valid until check-out.` }); doReset(); }} />
+                  add({ type: "success", title: "Check-in complete", body: `${stay.guest}, room ${stay.room}. ${cards ? `${cards} card${cards > 1 ? "s" : ""} encoded` : "No card"}${code ? `; door passcode ${code}` : ""}, valid until check-out.` }); doReset(); }}>Finish check-in</MainButton>
               )}
-            </div>
-          </div>
+          </FormFooter>
         </div>
 
         {/* ── Summary sidebar ──────────────────────────────────────────────── */}
@@ -546,11 +535,13 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   <p className="text-base font-semibold" style={{ color: TEXT }}>{selData.vip && "★ "}{selData.guest}</p>
                   <p className="text-sm" style={{ color: MUTED }}>{selData.id} · {selData.type}</p>
                 </div>
-                <div className="pt-2" style={{ borderTop: `1px solid ${BORDER}` }}>
-                  <Row label="Room" value={selRoom ?? (selData.room || "Not assigned yet")} />
-                  <Row label="Check-in" value={fmtDate(BUSINESS_DATE)} />
-                  <Row label="Check-out" value={fmtDate(new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + selData.nights))} />
-                  <Row label="Nights" value={selData.nights} />
+                <div className="pt-1" style={{ borderTop: `1px solid ${BORDER}` }}>
+                  <Facts rows={[
+                    ["Room", selRoom ?? (selData.room || "Not assigned yet")],
+                    ["Check-in", fmtDate(BUSINESS_DATE)],
+                    ["Check-out", fmtDate(new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + selData.nights))],
+                    ["Nights", selData.nights],
+                  ]} />
                 </div>
                 {(selData.notes ?? []).length > 0 && (
                   <div className="text-xs space-y-1" style={{ color: TEAL_INK }}>{selData.notes!.map((n, i) => <p key={i}>{n.kind}: {n.text} ({n.by})</p>)}</div>
@@ -564,10 +555,12 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                     </div>
                   </div>
                 )}
-                <div className="pt-2" style={{ borderTop: `1px solid ${BORDER}` }}>
-                  <Row label="Room charges" value={`₦${subtotal.toLocaleString()}`} />
-                  <Row label="VAT 7.5%" value={`₦${vat.toLocaleString()}`} />
-                  <Row label="Total" value={`₦${total.toLocaleString()}`} strong />
+                <div className="pt-1" style={{ borderTop: `1px solid ${BORDER}` }}>
+                  <Facts rows={[
+                    ["Room charges", <span style={NUM}>₦{subtotal.toLocaleString()}</span>],
+                    ["VAT 7.5%", <span style={NUM}>₦{vat.toLocaleString()}</span>],
+                    ["Total", <strong style={NUM}>₦{total.toLocaleString()}</strong>],
+                  ]} />
                 </div>
                 <div className="px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: TONE.info.bg, borderRadius: UI.radius.control }}>
                   <span className="text-sm" style={{ color: TEAL_INK }}>Deposit due now</span>
@@ -627,7 +620,7 @@ const MENU_ALL = [
 
 export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; staffName: string }) {
   const [arSearch, setArSearch] = useState("");
-  const [arTab, setArTab] = useState("All");
+  const [arTab, setArTab] = useState("Still to come");
   const [, refresh] = useState(0);
   // Everything here comes from Front Office, so a change made here shows on the grid, Check-In and Reservation Search.
   const hk = hkRooms();
@@ -637,145 +630,145 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
     ...noShowsToday().map(n => ({ id: n.id, guest: n.guest, type: n.type, room: "", nights: n.nights, eta: "Did not arrive", rate: n.rate, balance: 0, vip: false, requests: n.reason, status: "No Show", risk: false, notes: [] as ArrivalNote[] })),
   ];
   type Arrival = typeof arrivals[number];
-  const [arrivalAction, setArrivalAction] = useState<{ type: "assign" | "note" | "noshow"; id: string } | null>(null);
+  // The open record, and which panel it shows: its details, or one of the three short forms.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [mode, setMode] = useState<"view" | "assign" | "note" | "noshow">("view");
   const [selectedRoom, setSelectedRoom] = useState("");
   const [noteType, setNoteType] = useState("Internal note");
   const [noteText, setNoteText] = useState("");
   const [noShowReason, setNoShowReason] = useState("");
-  const activeArrival = arrivals.find(arrival => arrival.id === arrivalAction?.id);
+  const open = arrivals.find(a => a.id === openId);
   const expecting = (a: Arrival) => a.status !== "Checked In" && a.status !== "No Show";
   // How the guest's room stands right now on the Housekeeping board.
   const readiness = (room: string) => {
     const r = hk.find(x => x.id === room);
-    if (!r) return { label: "", ready: false, color: MUTED, priority: false };
-    if (isOutOfOrder(room)) return { label: "Out of order", ready: false, color: ERROR, priority: r.priority };
-    if (r.hkSt === "Inspected") return { label: "Ready", ready: true, color: SUCCESS, priority: r.priority };
-    if (r.hkSt === "Clean") return { label: "Clean, waiting for inspection", ready: true, color: TEAL_INK, priority: r.priority };
-    if (r.hkSt === "In Progress") return { label: `Being cleaned${r.attendant ? ` by ${r.attendant}` : ""}`, ready: false, color: WARNING_INK, priority: r.priority };
-    return { label: `Not cleaned yet${r.attendant ? `, ${r.attendant}` : ", nobody assigned"}`, ready: false, color: ERROR, priority: r.priority };
+    if (!r) return { label: "", ready: false, color: INK.secondary, priority: false };
+    if (isOutOfOrder(room)) return { label: "Out of order", ready: false, color: TONE.danger.ink, priority: r.priority };
+    if (r.hkSt === "Inspected") return { label: "Ready", ready: true, color: STATUS.ready.ink, priority: r.priority };
+    if (r.hkSt === "Clean") return { label: "Clean, waiting for inspection", ready: true, color: STATUS.inspect.ink, priority: r.priority };
+    if (r.hkSt === "In Progress") return { label: `Being cleaned${r.attendant ? ` by ${r.attendant}` : ""}`, ready: false, color: TONE.warning.ink, priority: r.priority };
+    return { label: `Not cleaned yet${r.attendant ? `, ${r.attendant}` : ", nobody assigned"}`, ready: false, color: TONE.danger.ink, priority: r.priority };
   };
-  const filtered = arrivals.filter(a => {
-    const ms = !arSearch || a.guest.toLowerCase().includes(arSearch.toLowerCase()) || a.id.includes(arSearch);
-    const mt = arTab === "All" ? true : arTab === "VIP" ? a.vip : arTab === "Unassigned" ? expecting(a) && !a.room : arTab === "Room not ready" ? expecting(a) && !!a.room && !readiness(a.room).ready : arTab === "No-show risk" ? a.risk : arTab === "Checked in" ? a.status === "Checked In" : true;
-    return ms && mt;
-  });
+  const TABS: [string, (a: Arrival) => boolean][] = [
+    ["Still to come", expecting],
+    ["No room yet", a => expecting(a) && !a.room],
+    ["Room not ready", a => expecting(a) && !!a.room && !readiness(a.room).ready],
+    ["No-show risk", a => expecting(a) && a.risk],
+    ["VIP", a => a.vip],
+    ["Checked in", a => a.status === "Checked In"],
+    ["All", () => true],
+  ];
+  const inTab = TABS.find(([t]) => t === arTab)?.[1] ?? (() => true);
+  const filtered = arrivals.filter(a => inTab(a) && (!arSearch || a.guest.toLowerCase().includes(arSearch.toLowerCase()) || a.id.toLowerCase().includes(arSearch.toLowerCase())));
   const arrived = arrivals.filter(a => a.status === "Checked In").length;
   const noShows = arrivals.filter(a => a.status === "No Show").length;
-  const pending = arrivals.filter(expecting);
-  const notReady = pending.filter(a => a.room && !readiness(a.room).ready).length;
-  const openArrivalAction = (type: "assign" | "note" | "noshow", arrival: Arrival) => {
-    setArrivalAction({ type, id: arrival.id });
-    setSelectedRoom(arrival.room);
-    setNoteType("Internal note"); setNoteText(""); setNoShowReason("");
+  const openAs = (a: Arrival, m: typeof mode) => {
+    setOpenId(a.id); setMode(m);
+    setSelectedRoom(a.room); setNoteType("Internal note"); setNoteText(""); setNoShowReason("");
   };
-  const done = () => { setArrivalAction(null); refresh(n => n + 1); };
+  const close = () => { setOpenId(null); setMode("view"); };
+  const done = () => { setMode("view"); refresh(n => n + 1); };
+  // The drawer's Check in is the gradient action; on the rows it is a plain button, so the page keeps one main action.
+  const checkInBtn = (a: Arrival, full?: boolean) => { const B = full ? MainButton : PlainButton; return <B full={full} onClick={e => { e.stopPropagation(); nav?.("check-in", "Check-In", a.id); }}><Key size={14} />Check in</B>; };
+  const roomLine = (a: Arrival) => {
+    if (!expecting(a)) return null;
+    const rd = a.room ? readiness(a.room) : null;
+    return rd
+      ? <span className="block text-[12px] font-semibold" style={{ color: rd.color }}>{rd.label}{rd.priority && !rd.ready ? ", Housekeeping doing it next" : ""}</span>
+      : <span className="block text-[12px] font-semibold" style={{ color: TONE.danger.ink }}>No room yet</span>;
+  };
+
   return (
     <div>
-      <PageHeader title="Today's Arrivals" sub={`${fmtDate(BUSINESS_DATE)} · Check-in from ${PROPERTY_PROFILE.checkInTime}`} actions={<><BtnO label="Print manifest" icon={FileText} onClick={() => window.print()} /><BtnP label="Quick check-in" icon={Key} onClick={() => nav && nav("check-in", "Check-In")} /></>} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Expected" value={String(arrivals.length)} sub="Booked to arrive today" icon={CalendarCheck} accent={BRAND_COLOR.solid} />
-        <StatCard label="Arrived" value={String(arrived)} sub="Checked in" icon={CircleCheck} accent={SUCCESS} />
-        <StatCard label="Still to come" value={String(pending.length)} sub={`${pending.filter(a => !a.room).length} without a room, ${notReady} room${notReady === 1 ? "" : "s"} not ready`} icon={Clock} accent={WARNING} />
-        <StatCard label="No-show" value={String(noShows)} sub={`${pending.filter(a => a.risk).length} at risk`} icon={CircleAlert} accent={noShows > 0 ? ERROR : ORANGE} />
-      </div>
-      <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <div className="relative w-full sm:w-64"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={arSearch} onChange={e => setArSearch(e.target.value)} placeholder="Search guest or reservation…" aria-label="Search guest or reservation" className="w-full pl-7 pr-8 py-2 text-xs rounded-xl border bg-white outline-none" style={{ borderColor: BORDER }} /></div>
-        {["All", "VIP", "Unassigned", "Room not ready", "No-show risk", "Checked in"].map(f => <button key={f} onClick={() => setArTab(f)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all" style={arTab === f ? CHIP.on : CHIP.off}>{f}</button>)}
-        <span className="ml-auto text-xs font-medium" style={{ color: SUBTLE }}>{filtered.length} results</span>
-      </div>
-      <div className="bg-white rounded-xl border overflow-x-auto" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
-        <table className="w-full min-w-[1040px]">
-          <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["ETA / res#", "Guest", "Room", "Nights", "Rate / night", "Balance", "Status", "Actions"].map((h,i) => <th key={i} className={`px-4 py-3 text-left text-xs font-semibold whitespace-nowrap ${h === "Actions" ? "sticky right-0 bg-[var(--bg-surface-subtle)]" : ""}`} style={{ color: MUTED }}>{h}</th>)}</tr></thead>
-          <tbody>
-            {filtered.map(a => {
-              const open = expecting(a);
-              const rd = a.room ? readiness(a.room) : null;
-              return (
-                <tr key={a.id} className="border-t hover:bg-[var(--bg-surface-subtle)] transition-colors" style={{ borderColor: BORDER, opacity: open ? 1 : 0.55 }}>
-                  <td className="px-4 py-3">
-                    <div className="text-sm font-semibold" style={{ color: TEXT }}>{a.eta || "No time given"}</div>
-                    <div className="text-xs" style={{ color: MUTED }}>{a.id}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: a.vip ? ORANGE : BRAND_COLOR.solid }}><User size={14} /></div>
-                      <div>
-                        <div className="flex items-center gap-1.5"><span className="text-sm font-semibold" style={{ color: TEXT }}>{a.guest}</span>{a.vip && <Star size={10} style={{ color: ORANGE_INK }} />}{a.risk && open && <span className="text-xs px-1.5 py-0.5 rounded font-semibold" style={{ backgroundColor: TONE.danger.bg, color: ERROR }}>No-show risk</span>}</div>
-                        {a.requests && <div className="text-xs mt-0.5 max-w-[260px] truncate" title={a.requests} style={{ color: MUTED }}>{a.requests}</div>}
-                        {(a.notes ?? []).map((n, i) => <div key={i} className="text-xs mt-0.5 max-w-[260px] truncate" title={n.text} style={{ color: TEAL_INK }}>{n.kind}: {n.text}</div>)}
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="text-sm" style={{ color: TEXT }}>{a.type}{a.room ? `, room ${a.room}` : ""}</div>
-                    {open && (rd ? <div className="text-xs font-semibold" style={{ color: rd.color }}>{rd.label}{rd.priority && !rd.ready ? ", Housekeeping asked to do it next" : ""}</div> : <div className="text-xs font-semibold" style={{ color: ERROR }}>No room yet</div>)}
-                  </td>
-                  <td className="px-4 py-3 text-sm font-semibold" style={{ color: TEXT }}>{a.nights}n</td>
-                  <td className="px-4 py-3 text-sm" style={{ color: TEXT }}>₦{a.rate.toLocaleString()}</td>
-                  <td className="px-4 py-3">
-                    {a.balance > 0 ? <span className="text-xs font-bold px-2 py-0.5 rounded-lg" style={{ backgroundColor: TONE.danger.bg, color: ERROR }}>₦{a.balance.toLocaleString()}</span> : <span className="text-xs font-semibold" style={{ color: SUCCESS }}>Settled</span>}
-                  </td>
-                  <td className="px-4 py-3"><Badge label={a.status} colors={resStC[a.status] ?? { bg: TONE.neutral.bg, text: INK.secondary }} /></td>
-                  <td className="sticky right-0 w-[220px] border-l bg-white px-4 py-3" style={{ borderColor: BORDER }}>
-                    {open && (
-                      <div className="flex w-[200px] flex-wrap items-center gap-1.5">
-                        <button onClick={() => openArrivalAction("assign", a)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: BRAND_COLOR.solid, borderColor: BORDER }}>{a.room ? "Change room" : "Assign room"}</button>
-                        {rd && !rd.ready && !rd.priority && rd.label !== "Out of order" && <button onClick={() => { rushRoom(a.room, a.guest); add({ type: "success", title: `Room ${a.room} is next for Housekeeping`, body: `${a.guest} is on the way.` }); refresh(n => n + 1); }} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: WARNING_INK, borderColor: BORDER }}>Clean it next</button>}
-                        <button onClick={() => openArrivalAction("note", a)} className="w-8 h-8 rounded-xl border flex items-center justify-center" style={{ color: MUTED, borderColor: BORDER }} title="Add note" aria-label="Add note"><NotebookPen size={14} /></button>
-                        <button onClick={() => openArrivalAction("noshow", a)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: ERROR, borderColor: `${ERROR}30` }}>No-show</button>
-                        <button onClick={() => nav && nav("check-in", "Check-In", a.id)} className="text-xs px-3 py-1.5 rounded-xl font-bold text-white hover:opacity-90 transition-all whitespace-nowrap" style={MAIN_FILL}>Check in</button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {filtered.length === 0 && <div className="py-16 text-center"><CalendarCheck size={28} className="mx-auto mb-3" style={{ color: SUBTLE }} /><p className="text-sm" style={{ color: MUTED }}>{arrivals.length === 0 ? "No arrivals today. New bookings for today appear here as soon as they are made." : "No arrivals match your filters"}</p></div>}
-      </div>
-      {arrivalAction && activeArrival && (
-        <Dialog title={arrivalAction.type === "assign" ? "Assign a room" : arrivalAction.type === "note" ? "Add an arrival note" : "Mark as no-show"} sub={`${activeArrival.guest} · ${activeArrival.id}${activeArrival.eta ? ` · ETA ${activeArrival.eta}` : ""}`} danger={arrivalAction.type === "noshow"} onClose={() => setArrivalAction(null)}
-          footer={<>
-            <BtnO label="Cancel" onClick={() => setArrivalAction(null)} />
-            {arrivalAction.type === "assign" && <BtnP label="Assign room" onClick={() => {
-              if (!selectedRoom || !assignRoom(activeArrival.id, selectedRoom)) { add({ type: "error", title: "Choose a free room" }); return; }
-              add({ type: "success", title: `Room ${selectedRoom} assigned to ${activeArrival.guest}`, body: readiness(selectedRoom).label }); done(); }} />}
-            {arrivalAction.type === "note" && <BtnP label="Save note" onClick={() => {
-              if (!noteText.trim()) return;
-              addArrivalNote(activeArrival.id, { kind: noteType, text: noteText.trim(), by: staffName, at: stampNow() });
-              add({ type: "success", title: `${noteType} saved`, body: "It shows here and at check-in." }); done(); }} />}
-            {arrivalAction.type === "noshow" && <BtnP label="Mark as no-show" onClick={() => {
-              if (!noShowReason.trim()) return;
-              markNoShow(activeArrival.id, noShowReason.trim());
-              add({ type: "info", title: `${activeArrival.guest} marked as no-show`, body: activeArrival.room ? `Room ${activeArrival.room} can be sold again.` : undefined }); done(); }} />}
-          </>}>
-          {arrivalAction.type === "assign" && (() => {
-            const rooms = roomsForBooking(activeArrival.id);
-            return (
-              <Field label="Room" htmlFor="ar-room" required hint={`${activeArrival.type} rooms free for all ${activeArrival.nights} night${activeArrival.nights === 1 ? "" : "s"}, ready rooms first.`}>
-                <select id="ar-room" value={selectedRoom} onChange={e => setSelectedRoom(e.target.value)} className={controlClass} style={controlStyle(!selectedRoom)}>
-                  <option value="">Choose a room</option>
-                  {rooms.map(r => <option key={r} value={r}>{r}: {readiness(r).label}</option>)}
-                </select>
-              </Field>
+      <PageHeader title="Arrivals" sub={`Guests booked to arrive today, ${fmtDate(BUSINESS_DATE)}. Check-in from ${PROPERTY_PROFILE.checkInTime}.`}
+        actions={<><PlainButton onClick={() => window.print()}><FileText size={15} />Print manifest</PlainButton><MainButton onClick={() => nav?.("check-in", "Check-In")}><Key size={15} />Check in a guest</MainButton></>} />
+
+      <FilterBar query={arSearch} onQuery={setArSearch} placeholder="Search guest or booking number"
+        chips={TABS.map(([t, f]) => ({ id: t, label: t, count: arrivals.filter(f).length }))} chip={arTab} onChip={setArTab}>
+        <span className="text-[13px]" style={{ color: INK.secondary }}><b style={{ color: INK.primary, ...NUM }}>{arrived} of {arrivals.length}</b> arrived{noShows ? ` · ${noShows} no-show${noShows === 1 ? "" : "s"}` : ""}</span>
+      </FilterBar>
+
+      <DataTable rows={filtered} rowKey={a => a.id} rowLabel={a => `${a.guest}, ${a.id}, ${a.status}`} onRow={a => openAs(a, "view")}
+        empty={{ title: arrivals.length === 0 ? "No arrivals today" : "Nobody matches", body: arrivals.length === 0 ? "New bookings for today appear here as soon as they are made." : "Try another filter, or clear the search." }}
+        columns={[
+          { label: "Guest", cell: a => <GuestCell name={a.guest} vip={a.vip} sub={a.requests || a.id}
+            extra={a.risk && expecting(a) ? <StatusPill status="dirty" label="No-show risk" /> : undefined} /> },
+          { label: "Arrives", cell: a => <span style={{ color: expecting(a) ? INK.primary : INK.caption, ...NUM }}>{a.eta || "No time given"}</span> },
+          { label: "Room", cell: a => <span><span>{a.type}{a.room ? `, room ${a.room}` : ""}</span>{roomLine(a)}</span> },
+          { label: "Nights", align: "right", cell: a => a.nights },
+          { label: "Balance", align: "right", cell: a => a.balance > 0 ? <span className="font-semibold" style={{ color: TONE.danger.ink }}>₦{a.balance.toLocaleString()}</span> : <span style={{ color: STATUS.ready.ink }}>Settled</span> },
+          { label: "Status", cell: a => <StatusPill status={bookingTone(a.status)} label={a.status} /> },
+          { label: "", width: "128px", cell: a => expecting(a) ? <span className="flex justify-end">{checkInBtn(a)}</span> : null },
+        ]} />
+
+      {open && mode === "view" && (
+        <Drawer eyebrow={`${open.id} · ${open.status}`} title={open.guest} onClose={close}
+          footer={expecting(open) ? <>{checkInBtn(open, true)}
+            <PlainButton onClick={() => openAs(open, "assign")}>{open.room ? "Change room" : "Assign room"}</PlainButton>
+            <PlainButton onClick={() => openAs(open, "note")}><NotebookPen size={14} />Note</PlainButton>
+            <PlainButton danger onClick={() => openAs(open, "noshow")}>No-show</PlainButton></> : undefined}>
+          <Facts rows={[
+            ["Arrives", open.eta || "No time given"],
+            ["Room", <span key="r">{open.type}{open.room ? `, room ${open.room}` : ""}{roomLine(open)}</span>],
+            ["Nights", String(open.nights)],
+            ["Rate a night", `₦${open.rate.toLocaleString()}`],
+            ["Balance", open.balance > 0 ? `₦${open.balance.toLocaleString()} to pay` : "Settled"],
+          ]} />
+          {(() => {
+            const rd = open.room && expecting(open) ? readiness(open.room) : null;
+            return rd && !rd.ready && !rd.priority && rd.label !== "Out of order" && (
+              <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3" style={{ backgroundColor: TONE.warning.bg }}>
+                <p className="m-0 min-w-0 flex-1 text-[13px]" style={{ color: TONE.warning.ink }}>Room {open.room} is not ready yet.</p>
+                <PlainButton onClick={() => { rushRoom(open.room, open.guest); add({ type: "success", title: `Room ${open.room} is next for Housekeeping`, body: `${open.guest} is on the way.` }); refresh(n => n + 1); }}>Clean it next</PlainButton>
+              </div>
             );
           })()}
-          {arrivalAction.type === "note" && (<>
+          {open.requests && <p className="m-0 mt-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: SURFACE.subtle, color: INK.primary }}>{open.requests}</p>}
+          {(open.notes ?? []).length > 0 && (
+            <ul className="m-0 mt-4 list-none space-y-2 p-0">
+              {(open.notes ?? []).map((n, i) => <li key={i} className="rounded-xl border px-4 py-3 text-[13px]" style={{ borderColor: SURFACE.line, color: INK.primary }}><b className="font-semibold">{n.kind}</b>: {n.text}<span className="block text-[12px]" style={{ color: INK.caption }}>{n.by} · {n.at}</span></li>)}
+            </ul>
+          )}
+        </Drawer>
+      )}
+
+      {open && mode !== "view" && (
+        <Drawer eyebrow={`${open.guest} · ${open.id}`} title={mode === "assign" ? (open.room ? "Change room" : "Assign a room") : mode === "note" ? "Add an arrival note" : "Mark as no-show"} onClose={() => setMode("view")}
+          footer={<>
+            {mode === "assign" && <MainButton full disabled={!selectedRoom} onClick={() => {
+              if (!selectedRoom || !assignRoom(open.id, selectedRoom)) { add({ type: "error", title: "Choose a free room" }); return; }
+              add({ type: "success", title: `Room ${selectedRoom} assigned to ${open.guest}`, body: readiness(selectedRoom).label }); done(); }}>Assign room</MainButton>}
+            {mode === "note" && <MainButton full disabled={!noteText.trim()} onClick={() => {
+              addArrivalNote(open.id, { kind: noteType, text: noteText.trim(), by: staffName, at: stampNow() });
+              add({ type: "success", title: `${noteType} saved`, body: "It shows here and at check-in." }); done(); }}>Save note</MainButton>}
+            {mode === "noshow" && <PlainButton danger full disabled={!noShowReason.trim()} onClick={() => {
+              markNoShow(open.id, noShowReason.trim());
+              add({ type: "info", title: `${open.guest} marked as no-show`, body: open.room ? `Room ${open.room} can be sold again.` : undefined }); close(); refresh(n => n + 1); }}>Mark as no-show</PlainButton>}
+            <PlainButton onClick={() => setMode("view")}>Back</PlainButton>
+          </>}>
+          {mode === "assign" && (
+            <Field label="Room" htmlFor="ar-room" required hint={`${open.type} rooms free for all ${open.nights} night${open.nights === 1 ? "" : "s"}, ready rooms first.`}>
+              <select id="ar-room" value={selectedRoom} onChange={e => setSelectedRoom(e.target.value)} className={controlClass} style={controlStyle()}>
+                <option value="">Choose a room</option>
+                {roomsForBooking(open.id).map(r => <option key={r} value={r}>{r}: {readiness(r).label}</option>)}
+              </select>
+            </Field>
+          )}
+          {mode === "note" && <div className="space-y-4">
             <Field label="Note type" htmlFor="ar-note-type">
               <select id="ar-note-type" value={noteType} onChange={e => setNoteType(e.target.value)} className={controlClass} style={controlStyle()}>{["Internal note", "Guest request", "Payment", "Transport"].map(t => <option key={t}>{t}</option>)}</select>
             </Field>
             <Field label="Note" htmlFor="ar-note" required hint="Shown on this list and at check-in.">
-              <textarea id="ar-note" value={noteText} onChange={e => setNoteText(e.target.value)} rows={3} className={`${controlClass} py-2.5 resize-none`} style={controlStyle(!noteText.trim())} />
+              <textarea id="ar-note" value={noteText} onChange={e => setNoteText(e.target.value)} rows={3} className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
             </Field>
-          </>)}
-          {arrivalAction.type === "noshow" && (<>
-            <p className="text-sm mb-3" style={{ color: TEXT }}>The booking shows No-show in Reservation Search{activeArrival.room ? ` and room ${activeArrival.room} can be sold again` : ""}.</p>
+          </div>}
+          {mode === "noshow" && <div className="space-y-4">
+            <p className="m-0 text-[13px]" style={{ color: INK.primary }}>The booking shows No-show in Reservation Lookup{open.room ? ` and room ${open.room} can be sold again` : ""}.</p>
             <Field label="Why the guest is a no-show" htmlFor="ar-noshow" required hint="Say how you tried to reach them.">
-              <textarea id="ar-noshow" value={noShowReason} onChange={e => setNoShowReason(e.target.value)} rows={3} className={`${controlClass} py-2.5 resize-none`} style={controlStyle(!noShowReason.trim())} />
+              <textarea id="ar-noshow" value={noShowReason} onChange={e => setNoShowReason(e.target.value)} rows={3} className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
             </Field>
-          </>)}
-        </Dialog>
+          </div>}
+        </Drawer>
       )}
     </div>
   );
@@ -785,134 +778,140 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
   const [dep, setDep] = useState(departures);
   type Departure = typeof dep[number];
   const [depSearch, setDepSearch] = useState("");
-  const [depFilter, setDepFilter] = useState("All");
+  const [depFilter, setDepFilter] = useState("Still here");
   const [selectedRooms, setSelectedRooms] = useState<string[]>([]);
-  const [depAction, setDepAction] = useState<{ type: "late" | "charge"; id: string } | null>(null);
+  // The open record, and which panel it shows: its details, or the late check-out or charge form.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [mode, setMode] = useState<"view" | "late" | "charge">("view");
   const [lateTime, setLateTime] = useState("14:00");
   const [lateReason, setLateReason] = useState("");
   const [chargeDesc, setChargeDesc] = useState("");
   const [chargeAmount, setChargeAmount] = useState("");
   const [showBulkConfirm, setShowBulkConfirm] = useState(false);
-  const activeDeparture = dep.find(item => item.id === depAction?.id);
-  const filteredDep = dep.filter(item => {
-    const matchesSearch = !depSearch || item.guest.toLowerCase().includes(depSearch.toLowerCase()) || item.room.includes(depSearch) || item.id.toLowerCase().includes(depSearch.toLowerCase());
-    const matchesFilter = depFilter === "All" ? true : depFilter === "Pending" ? item.status === "Pending" : depFilter === "Departed" ? item.status === "Departed" : depFilter === "Outstanding" ? item.balance > 0 : depFilter === "Late" ? item.lateFlag : item.overstay;
-    return matchesSearch && matchesFilter;
-  });
-  const departed = dep.filter(item => item.status === "Departed").length;
-  const eligibleForExpress = dep.filter(item => item.status === "Pending" && item.balance <= 0);
-  const selectedEligible = eligibleForExpress.filter(item => selectedRooms.includes(item.room));
-  const openDepartureAction = (type: "late" | "charge", item: Departure) => {
-    setDepAction({ type, id: item.id });
-    setLateTime("14:00"); setLateReason("");
-    setChargeDesc(""); setChargeAmount("");
+  const open = dep.find(d => d.id === openId);
+  const left = (d: Departure) => d.status === "Departed";
+  const FILTERS: [string, (d: Departure) => boolean][] = [
+    ["Still here", d => !left(d)],
+    ["Balance to pay", d => !left(d) && d.balance > 0],
+    ["Late check-out", d => d.lateFlag],
+    ["Overstay", d => d.overstay && !left(d)],
+    ["Departed", left],
+    ["All", () => true],
+  ];
+  const inFilter = FILTERS.find(([f]) => f === depFilter)?.[1] ?? (() => true);
+  const filteredDep = dep.filter(d => inFilter(d) && (!depSearch || d.guest.toLowerCase().includes(depSearch.toLowerCase()) || d.room.includes(depSearch) || d.id.toLowerCase().includes(depSearch.toLowerCase())));
+  const departed = dep.filter(left).length;
+  const eligibleForExpress = dep.filter(d => d.status === "Pending" && d.balance <= 0);
+  const selectedEligible = eligibleForExpress.filter(d => selectedRooms.includes(d.room));
+  const openAs = (d: Departure, m: typeof mode) => {
+    setOpenId(d.id); setMode(m);
+    setLateTime("14:00"); setLateReason(""); setChargeDesc(""); setChargeAmount("");
   };
+  const close = () => { setOpenId(null); setMode("view"); };
+  const checkOutBtn = (d: Departure, full?: boolean) => { const B = full ? MainButton : PlainButton; return <B full={full} onClick={e => { e.stopPropagation(); add({ type: "info", title: "Check-out started", body: `Room ${d.room} · ${d.guest}` }); nav?.("check-out", "Check-Out", d.id); }}><LogOut size={14} />Check out</B>; };
+  const toggle = (room: string) => setSelectedRooms(rs => rs.includes(room) ? rs.filter(r => r !== room) : [...rs, room]);
+  const chargeTotal = Math.round((parseInt(chargeAmount) || 0) * 1.075);
+
   return (
     <div>
-      <PageHeader title="Today's Departures" sub={`${fmtDate(BUSINESS_DATE)} · Standard check-out ${PROPERTY_PROFILE.checkOutTime}`} actions={<><BtnO label="Print list" icon={FileText} onClick={() => add({ type: "info", title: "Departure list sent to printer" })} /><BtnP label={`Express check-out${selectedEligible.length ? ` (${selectedEligible.length})` : ""}`} icon={ArrowRight} onClick={() => setShowBulkConfirm(true)} /></>} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Expected" value={String(dep.length)} sub="Departures today" icon={ArrowRight} accent={BRAND_COLOR.solid} />
-        <StatCard label="Departed" value={String(departed)} sub="Rooms released" icon={CircleCheck} accent={SUCCESS} />
-        <StatCard label="Pending" value={String(dep.length - departed)} sub={`${eligibleForExpress.length} express-ready`} icon={Clock} accent={WARNING} />
-        <StatCard label="Overstay" value={String(dep.filter(item => item.overstay && item.status !== "Departed").length)} sub="Past checkout time" icon={TriangleAlert} accent={ERROR} />
-      </div>
-      <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <div className="relative w-full sm:w-64"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={depSearch} onChange={e => setDepSearch(e.target.value)} placeholder="Guest, room, or reservation…" aria-label="Guest, room, or reservation" className="w-full pl-7 pr-8 py-2 text-xs rounded-xl border bg-white outline-none" style={{ borderColor: BORDER }} />{depSearch && <button onClick={() => setDepSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }}><CircleX size={13} /></button>}</div>
-        {["All", "Pending", "Outstanding", "Late", "Overstay", "Departed"].map(filter => <button key={filter} onClick={() => setDepFilter(filter)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold transition-all" style={depFilter === filter ? CHIP.on : CHIP.off}>{filter}</button>)}
-        <span className="ml-auto text-xs" style={{ color: SUBTLE }}>{filteredDep.length} results</span>
-      </div>
-      <div className="bg-white rounded-xl border overflow-x-auto" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
-        <table className="w-full min-w-[980px]">
-          <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["", "Room", "Guest", "Checkout time", "Balance", "Payment on file", "HK status", "Late CO", "Actions"].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
-          <tbody>
-            {filteredDep.map(d => {
-              const done = d.status === "Departed";
-              const rowBg = d.overstay && !done ? TONE.warning.bg : done ? TONE.success.bg : "transparent";
-              return (
-                <tr key={d.room} className="border-t transition-colors" style={{ borderColor: BORDER, backgroundColor: rowBg, opacity: done ? 0.6 : 1 }}>
-                  <td className="px-4 py-3">
-                    {!done && d.balance === 0 ? <button onClick={() => setSelectedRooms(rooms => rooms.includes(d.room) ? rooms.filter(room => room !== d.room) : [...rooms, d.room])} role="checkbox" aria-checked={selectedRooms.includes(d.room)} aria-label={`Select room ${d.room}`} className="w-5 h-5 rounded flex items-center justify-center" style={{ border: `2px solid ${selectedRooms.includes(d.room) ? BRAND_COLOR.solid : BORDER}`, backgroundColor: selectedRooms.includes(d.room) ? BRAND_COLOR.solid : "white" }}>{selectedRooms.includes(d.room) && <Check size={11} color="white" />}</button> : <span className="text-xs" style={{ color: SUBTLE }}>—</span>}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-black text-white" style={{ backgroundColor: d.overstay && !done ? ERROR : BRAND_COLOR.solid }}>{d.room}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: SURFACE.sidebar }}><User size={14} /></div>
-                      <div>
-                        <div className="text-sm font-semibold" style={{ color: TEXT }}>{d.guest}</div>
-                        <div className="text-xs" style={{ color: MUTED }}>{d.nights} night{d.nights !== 1 ? "s" : ""}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="text-sm font-bold" style={{ color: d.overstay && !done ? ERROR : TEXT, fontFamily: mono }}>{d.checkout}</div>
-                    {d.overstay && !done && <div className="text-xs font-semibold" style={{ color: ERROR }}>Overstay</div>}
-                  </td>
-                  <td className="px-4 py-3">
-                    {d.balance > 0 ? <span className="text-xs font-bold px-2 py-1 rounded-lg" style={{ backgroundColor: TONE.danger.bg, color: ERROR }}>₦{d.balance.toLocaleString()}</span> : <span className="flex items-center gap-1 text-xs font-semibold" style={{ color: SUCCESS }}><CheckCircle2 size={11} />Settled</span>}
-                  </td>
-                  <td className="px-4 py-3 text-sm" style={{ color: MUTED }}>{d.method}</td>
-                  <td className="px-4 py-3"><Badge label={d.hkSt} colors={hkC[d.hkSt] ?? { bg: TONE.neutral.bg, text: INK.secondary }} /></td>
-                  <td className="px-4 py-3">{d.lateFlag && <Badge label={`Late, ${d.checkout}`} colors={{ bg: TONE.warning.bg, text: TONE.warning.ink }} />}</td>
-                  <td className="px-4 py-3">
-                    {!done && (
-                      <div className="flex max-w-[210px] flex-wrap gap-1.5">
-                        <button onClick={() => { add({ type: "info", title: "Check-out initiated", body: `Room ${d.room} · ${d.guest}` }); nav && nav("check-out", "Check-Out", d.id); }} className="text-xs px-3 py-1.5 rounded-xl font-bold text-white hover:opacity-90 transition-all whitespace-nowrap" style={MAIN_FILL}>Check out</button>
-                        <button onClick={() => openDepartureAction("charge", d)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold whitespace-nowrap" style={{ color: BRAND_COLOR.solid, borderColor: BORDER }}>Post charge</button>
-                        {!d.lateFlag && !d.overstay && (
-                          <button onClick={() => openDepartureAction("late", d)} className="text-xs px-2.5 py-1.5 rounded-xl border font-semibold hover:bg-[var(--bg-surface-subtle)] transition-all whitespace-nowrap" style={{ color: MUTED, borderColor: BORDER }}>Late check-out</button>
-                        )}
-                      </div>
-                    )}
-                    {done && <span className="inline-flex items-center gap-1 text-xs font-semibold" style={{ color: SUCCESS }}><CircleCheck size={12} />Departed</span>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {filteredDep.length === 0 && <div className="py-16 text-center"><ArrowRight size={28} className="mx-auto mb-3" style={{ color: SUBTLE }} /><p className="text-sm" style={{ color: MUTED }}>{dep.length === 0 ? "No departures today. Guests due to leave today appear here." : "No departures match your filters"}</p></div>}
-      </div>
-      {showBulkConfirm && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowBulkConfirm(false)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-lg overflow-hidden" style={{ border: `1.5px solid ${BORDER}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}><p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>Bulk check-out</p></div>
-            <div className="p-6 space-y-4">
-              {selectedEligible.length === 0 ? <div className="text-center py-5"><SquareCheck size={28} className="mx-auto mb-2" style={{ color: SUBTLE }} /><p className="text-sm font-semibold" style={{ color: TEXT }}>Select one or more zero-balance rooms.</p><p className="text-xs mt-1" style={{ color: MUTED }}>{eligibleForExpress.length} departure{eligibleForExpress.length === 1 ? "" : "s"} currently eligible.</p></div> : <>
-                <div className="space-y-2">{selectedEligible.map(item => <div key={item.id} className="flex items-center justify-between p-3 rounded-xl" style={{ backgroundColor: SURFACE.subtle, border: `1px solid ${BORDER}` }}><div><p className="text-sm font-bold" style={{ color: TEXT }}>Room {item.room} · {item.guest}</p><p className="text-xs" style={{ color: MUTED }}>Zero balance · {item.method} on file</p></div><CircleCheck size={16} style={{ color: SUCCESS }} /></div>)}</div>
-                <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink, border: `1px solid ${TONE.warning.line}` }}><TriangleAlert size={14} className="flex-shrink-0" />The stays end and the rooms go on the Housekeeping board to be cleaned.</div>
-              </>}
-              <div className="flex gap-3"><button onClick={() => setShowBulkConfirm(false)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ color: MUTED, borderColor: BORDER }}>Cancel</button><button disabled={selectedEligible.length === 0} onClick={() => { const rooms = selectedEligible.map(item => item.room); selectedEligible.forEach(item => checkOut(item.id, staffName)); setDep(list => list.map(item => rooms.includes(item.room) ? { ...item, status: "Departed", hkSt: "Dirty", checkout: "Now" } : item)); setSelectedRooms([]); setShowBulkConfirm(false); add({ type: "success", title: `${rooms.length} express check-out${rooms.length === 1 ? "" : "s"} complete`, body: `Rooms ${rooms.join(", ")} are on the Housekeeping board to be cleaned.` }); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: SUCCESS }}>Confirm express check-out</button></div>
-            </div>
-          </div>
-        </>
+      <PageHeader title="Departures" sub={`Guests due to leave today, ${fmtDate(BUSINESS_DATE)}. Check-out by ${PROPERTY_PROFILE.checkOutTime}.`}
+        actions={<><PlainButton onClick={() => add({ type: "info", title: "Departure list sent to printer" })}><FileText size={15} />Print list</PlainButton>
+          <MainButton onClick={() => setShowBulkConfirm(true)}><LogOut size={15} />Express check-out{selectedEligible.length ? ` (${selectedEligible.length})` : ""}</MainButton></>} />
+
+      <FilterBar query={depSearch} onQuery={setDepSearch} placeholder="Search guest, room or booking"
+        chips={FILTERS.map(([f, fn]) => ({ id: f, label: f, count: dep.filter(fn).length }))} chip={depFilter} onChip={setDepFilter}>
+        <span className="text-[13px]" style={{ color: INK.secondary }}><b style={{ color: INK.primary, ...NUM }}>{departed} of {dep.length}</b> gone · {eligibleForExpress.length} can leave by express</span>
+      </FilterBar>
+
+      <DataTable rows={filteredDep} rowKey={d => d.id} rowLabel={d => `${d.guest}, room ${d.room}, ${d.status}`} onRow={d => openAs(d, "view")}
+        empty={{ title: dep.length === 0 ? "No departures today" : "Nobody matches", body: dep.length === 0 ? "Guests due to leave today appear here." : "Try another filter, or clear the search." }}
+        columns={[
+          { label: "Guest", cell: d => <GuestCell name={d.guest} sub={`Room ${d.room} · ${d.nights} night${d.nights === 1 ? "" : "s"}`} /> },
+          { label: "Leaves", cell: d => <span className="flex flex-wrap items-center gap-1.5"><span style={{ color: d.overstay && !left(d) ? TONE.danger.ink : INK.primary, ...NUM }}>{d.checkout}</span>
+            {d.overstay && !left(d) && <StatusPill status="vip" label="Overstay" />}{d.lateFlag && !left(d) && <StatusPill status="inspect" label="Late" />}</span> },
+          { label: "Balance", align: "right", cell: d => d.balance > 0 ? <span className="font-semibold" style={{ color: TONE.danger.ink }}>₦{d.balance.toLocaleString()}</span> : <span style={{ color: STATUS.ready.ink }}>Settled</span> },
+          { label: "Pays by", cell: d => d.method },
+          { label: "Status", cell: d => <StatusPill status={left(d) ? "dirty" : "checkedIn"} label={left(d) ? "Departed, room to clean" : "In house"} /> },
+          { label: "Express", width: "80px", phoneHide: true, cell: d => !left(d) && d.balance <= 0
+            ? <span className="flex justify-center" onClick={e => e.stopPropagation()}><input type="checkbox" checked={selectedRooms.includes(d.room)} onChange={() => toggle(d.room)} aria-label={`Choose room ${d.room} for express check-out`} className="h-4 w-4 cursor-pointer" style={{ accentColor: BRAND_COLOR.solid }} /></span>
+            : <span className="block text-center" style={{ color: INK.caption }} title={left(d) ? "Already gone" : "Pay the balance first"}>–</span> },
+          { label: "", width: "136px", cell: d => !left(d) ? <span className="flex justify-end">{checkOutBtn(d)}</span> : null },
+        ]} />
+
+      {open && mode === "view" && (
+        <Drawer eyebrow={`Room ${open.room} · ${open.id}`} title={open.guest} onClose={close}
+          footer={!left(open) ? <>{checkOutBtn(open, true)}
+            <PlainButton onClick={() => openAs(open, "charge")}>Post charge</PlainButton>
+            {!open.lateFlag && !open.overstay && <PlainButton onClick={() => openAs(open, "late")}>Late check-out</PlainButton>}</> : undefined}>
+          <Facts rows={[
+            ["Leaves", `${open.checkout}${open.lateFlag ? " (late check-out)" : ""}${open.overstay && !left(open) ? ", past check-out time" : ""}`],
+            ["Nights", String(open.nights)],
+            ["Balance", open.balance > 0 ? `₦${open.balance.toLocaleString()} to pay` : "Settled"],
+            ["Pays by", open.method],
+            ["Status", left(open) ? "Departed. The room is on the Housekeeping board." : "In house"],
+          ]} />
+          {!left(open) && open.balance <= 0 && <p className="m-0 mt-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}>Nothing to pay. This guest can leave by express check-out.</p>}
+        </Drawer>
       )}
-      {depAction && activeDeparture && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setDepAction(null)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-lg overflow-hidden" style={{ border: `1.5px solid ${BORDER}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}><p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>{depAction.type === "late" ? "Set a late check-out" : "Post a late charge"}</p><p className="text-sm mt-0.5" style={{ color: MUTED }}>{activeDeparture.guest} · Room {activeDeparture.room}</p></div>
-            <div className="p-6 space-y-4">
-              {depAction.type === "late" ? <>
-                <div className="grid grid-cols-2 gap-3"><div><label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>New checkout</label><input aria-label="New checkout" type="time" value={lateTime} onChange={e => setLateTime(e.target.value)} className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${BORDER}` }} /></div><p className="text-xs self-end" style={{ color: MUTED }}>Post a late charge separately if one applies.</p></div>
-                <div><label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Reason *</label><textarea value={lateReason} onChange={e => setLateReason(e.target.value)} rows={3} placeholder="Flight delay, guest request, loyalty benefit…" aria-label="Flight delay, guest request, loyalty benefit" className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none" style={{ border: `1.5px solid ${BORDER}` }} /></div>
-              </> : <>
-                <div><label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Description *</label><input value={chargeDesc} onChange={e => setChargeDesc(e.target.value)} placeholder="Minibar, room service, damages…" aria-label="Minibar, room service, damages" className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${BORDER}` }} /></div>
-                <div><label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Amount (₦) *</label><input type="number" value={chargeAmount} onChange={e => setChargeAmount(e.target.value)} placeholder="0" aria-label="0" className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${BORDER}`, fontFamily: mono }} /></div>
-                {(parseInt(chargeAmount) || 0) > 0 && <div className="flex justify-between p-3 rounded-xl text-sm" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}><span>Total incl. VAT</span><span className="font-black" style={{ fontFamily: mono }}>₦{Math.round((parseInt(chargeAmount) || 0) * 1.075).toLocaleString()}</span></div>}
-              </>}
-              <div className="flex gap-3"><button onClick={() => setDepAction(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ color: MUTED, borderColor: BORDER }}>Cancel</button>
-                {depAction.type === "late" ? <button disabled={!lateReason.trim()} onClick={() => { const d = activeDeparture; setLateCheckout(d.id, lateTime); setDep(list => list.map(item => item.id === d.id ? { ...item, lateFlag: true, checkout: lateTime, overstay: false } : item)); add({ type: "success", title: `Late check-out set for room ${d.room}`, body: `${lateTime} · ${lateReason}` }); setDepAction(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: ORANGE }}>Set late check-out</button> : <button disabled={!chargeDesc.trim() || (parseInt(chargeAmount) || 0) <= 0} onClick={() => { const total = Math.round((parseInt(chargeAmount) || 0) * 1.075); setDep(list => list.map(item => item.id === activeDeparture.id ? { ...item, balance: item.balance + total } : item)); add({ type: "success", title: "Charge posted", body: `Room ${activeDeparture.room} · ₦${total.toLocaleString()} incl. VAT` }); setDepAction(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={MAIN_FILL}>Post charge</button>}
-              </div>
-            </div>
-          </div>
-        </>
+
+      {open && mode !== "view" && (
+        <Drawer eyebrow={`${open.guest} · room ${open.room}`} title={mode === "late" ? "Set a late check-out" : "Post a charge"} onClose={() => setMode("view")}
+          footer={<>
+            {mode === "late" ? <MainButton full disabled={!lateReason.trim()} onClick={() => {
+              setLateCheckout(open.id, lateTime);
+              setDep(list => list.map(d => d.id === open.id ? { ...d, lateFlag: true, checkout: lateTime, overstay: false } : d));
+              add({ type: "success", title: `Late check-out set for room ${open.room}`, body: `${lateTime} · ${lateReason}` }); setMode("view");
+            }}>Set late check-out</MainButton>
+            : <MainButton full disabled={!chargeDesc.trim() || chargeTotal <= 0} onClick={() => {
+              // The charge goes on the guest's bill, so Check-Out and Folio Management see it too.
+              postCharge(open.id, "Other", chargeDesc.trim(), parseInt(chargeAmount) || 0, 1, staffName);
+              setDep(list => list.map(d => d.id === open.id ? { ...d, balance: d.balance + chargeTotal } : d));
+              setSelectedRooms(rs => rs.filter(r => r !== open.room));
+              add({ type: "success", title: "Charge posted", body: `Room ${open.room} · ₦${chargeTotal.toLocaleString()} with VAT` }); setMode("view");
+            }}>Post charge</MainButton>}
+            <PlainButton onClick={() => setMode("view")}>Back</PlainButton>
+          </>}>
+          {mode === "late" ? <div className="space-y-4">
+            <Field label="New check-out time" htmlFor="dep-late-time" hint="Post a late charge separately if one applies.">
+              <input id="dep-late-time" type="time" value={lateTime} onChange={e => setLateTime(e.target.value)} className={controlClass} style={controlStyle()} />
+            </Field>
+            <Field label="Reason" htmlFor="dep-late-reason" required>
+              <textarea id="dep-late-reason" value={lateReason} onChange={e => setLateReason(e.target.value)} rows={3} placeholder="Flight delay, guest request, loyalty benefit" className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
+            </Field>
+          </div> : <div className="space-y-4">
+            <Field label="What it is for" htmlFor="dep-charge-desc" required>
+              <input id="dep-charge-desc" value={chargeDesc} onChange={e => setChargeDesc(e.target.value)} placeholder="Minibar, room service, damage" className={controlClass} style={controlStyle()} />
+            </Field>
+            <Field label="Amount before VAT (₦)" htmlFor="dep-charge-amt" required>
+              <input id="dep-charge-amt" type="number" min={0} value={chargeAmount} onChange={e => setChargeAmount(e.target.value)} className={controlClass} style={{ ...controlStyle(), ...NUM }} />
+            </Field>
+            {chargeTotal > 0 && <div className="flex justify-between rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.info.bg, color: TONE.info.ink }}><span>With 7.5% VAT</span><b style={NUM}>₦{chargeTotal.toLocaleString()}</b></div>}
+          </div>}
+        </Drawer>
+      )}
+
+      {showBulkConfirm && (
+        <Dialog title="Express check-out" sub={selectedEligible.length ? `${selectedEligible.length} room${selectedEligible.length === 1 ? "" : "s"} with nothing to pay.` : undefined} onClose={() => setShowBulkConfirm(false)}
+          footer={<><PlainButton onClick={() => setShowBulkConfirm(false)}>Cancel</PlainButton>
+            <MainButton disabled={selectedEligible.length === 0} onClick={() => {
+              const rooms = selectedEligible.map(d => d.room);
+              selectedEligible.forEach(d => checkOut(d.id, staffName));
+              setDep(list => list.map(d => rooms.includes(d.room) ? { ...d, status: "Departed", hkSt: "Dirty", checkout: "Now" } : d));
+              setSelectedRooms([]); setShowBulkConfirm(false);
+              add({ type: "success", title: `${rooms.length} express check-out${rooms.length === 1 ? "" : "s"} done`, body: `Rooms ${rooms.join(", ")} are on the Housekeeping board to be cleaned.` });
+            }}>Check them out</MainButton></>}>
+          {selectedEligible.length === 0
+            ? <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Tick the Express box on one or more rooms with nothing to pay. {eligibleForExpress.length} room{eligibleForExpress.length === 1 ? " is" : "s are"} ready for it now.</p>
+            : <>
+              <ul className="m-0 list-none space-y-2 p-0">{selectedEligible.map(d => <li key={d.id} className="flex items-center justify-between rounded-xl border px-4 py-3 text-[13px]" style={{ borderColor: SURFACE.line }}><span><b className="font-semibold" style={{ color: INK.primary }}>Room {d.room} · {d.guest}</b><span className="block text-[12px]" style={{ color: INK.caption }}>Nothing to pay · {d.method} on file</span></span><CircleCheck size={16} style={{ color: STATUS.ready.ink }} /></li>)}</ul>
+              <p className="m-0 mt-3 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>The stays end and the rooms go on the Housekeeping board to be cleaned.</p>
+            </>}
+        </Dialog>
       )}
     </div>
   );
 }
+
 
 export function ShiftHandover({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   type HSection = { key: string; label: string; placeholder: string };
