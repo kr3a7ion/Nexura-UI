@@ -2,7 +2,7 @@
 export { Badge, EmptyState, ScreenLoading, ScreenError, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, ReservationGrid, NewReservation, CheckOut, InHouseGuests, GuestProfiles, FolioScreen } from "./UIKit";
 export { DashboardMgmt, DashboardRole } from "./DashboardScreens";
 export { HKBoard, TableManagement, StockDashboard, RoomTypeManagement, RateCalendar, AvailabilityBoard } from "./OperationsScreens";
-export { CheckInWizard, PlaceholderScreen, ArrivalsScreen, DeparturesScreen, ShiftHandover, GuestMessaging, LostFound, DNDLog, InvoiceReceipts, AccountsPayable } from "./FrontDeskScreens";
+export { CheckInWizard, PlaceholderScreen, ArrivalsScreen, DeparturesScreen, GuestMessaging, LostFound, DNDLog, InvoiceReceipts, AccountsPayable } from "./FrontDeskScreens";
 export { ShiftScheduler, ReservationSearch, ReservationDetail, RoomAssignmentBoard, GuestProfileDetail, TaxConfiguration, AccountingExport, CreditNotes, ComplaintManagement, ComplaintDashboard } from "./AdminScreens";
 export { WalkInReg, InspectionLog, LinenSupplies, HousekeepingSchedule, DiningReservations, PayrollSummary, GroupBookings, Waitlist, RateManagement, CancellationRefund, HKMyTasks, VendorContacts, StockTransactions } from "./PropertyScreens";
 export { ReportsHome, DailyReport, OccupancyReports, RevenueReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports } from "./ReportsScreens";

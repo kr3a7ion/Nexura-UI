@@ -24,6 +24,7 @@ import { NavContext, OpensContext, type NavFn } from "./suite/opens";
 import { DepartmentLevels, levelDepartments } from "./TeamScreens";
 import { teamScreen } from "./mock/teams";
 import { TeamRoster } from "./suite/team/RosterScreen";
+import { TeamHandoverScreen } from "./suite/team/HandoverScreen";
 import { Component, createContext, type ReactNode, useContext, useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { lazy, Suspense } from "react";
 import { Bell, BriefcaseMedical, Car, ChevronDown, ChevronRight, CircleCheck, CircleX, Clock, LayoutGrid, Lock, LogOut, Package, Plus, Search, Shield, TriangleAlert, User, Users, WifiOff } from "lucide-react";
@@ -100,7 +101,7 @@ import {
   WorkOrders, WorkOrderDetail, MaintenanceRoster, MaintenanceHandover, Permits, MaintenanceSetup, AssetRegister, PlannedWork, VendorContacts,
   TableManagement,
   DiningReservations,
-  GuestMessaging, ShiftHandover,
+  GuestMessaging,
   InvoiceReceipts, AccountsPayable, RevenueReports, TaxConfiguration, AccountingExport, CreditNotes,
   ComplaintManagement, ComplaintDashboard,
   StockDashboard, StockTransactions,
@@ -206,6 +207,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "mx-roster") return <MaintenanceRoster add={add} staffName={staffName} />;
   const team = teamScreen(screen);
   if (team?.kind === "roster") return <TeamRoster key={screen} dept={team.team.id} add={add} staffName={staffName} role={role} />;
+  if (team?.kind === "handover") return <TeamHandoverScreen key={screen} dept={team.team.id} add={add} staffName={staffName} role={role} />;
   if (screen === "work-order-detail") return <WorkOrderDetail key={navParam} add={add} nav={nav} id={navParam} staffName={staffName} />;
   if (screen === "asset-register") return <AssetRegister add={add} nav={nav} staffName={staffName} />;
   if (screen === "preventive-schedule") return <PlannedWork add={add} nav={nav} />;
@@ -223,7 +225,6 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "inbox") return <InboxScreen add={add} staffName={staffName} role={role} nav={nav as (s: string, l: string, p?: string) => void} param={navParam} />;
   if (screen === "guest-messaging") return <GuestMessaging add={add} />;
   if (screen === "announcements") return <AnnouncementsScreen add={add} staffName={staffName} role={role} />;
-  if (screen === "shift-handover") return <ShiftHandover add={add} />;
   if (screen === "complaint-management") return <ComplaintManagement add={add} />;
   if (screen === "complaint-dashboard") return <ComplaintDashboard />;
   // Finance — Batch 11
