@@ -669,14 +669,15 @@ export function Legend({ items, note }: { items: { label: string; swatch: React.
 }
 
 /** On a phone a calendar becomes a list for one night (guide v2.1, 7): ‹ Today › above the night's rows. */
-export function AgendaHead({ day, today, onPrev, onNext, onToday, prevDisabled }: { day: Date; today: Date; onPrev: () => void; onNext: () => void; onToday: () => void; prevDisabled?: boolean }) {
+/** `todayWord` names the current day: "Tonight" for nights of a stay, "Today" for a roster. */
+export function AgendaHead({ day, today, onPrev, onNext, onToday, prevDisabled, todayWord = "Tonight" }: { day: Date; today: Date; onPrev: () => void; onNext: () => void; onToday: () => void; prevDisabled?: boolean; todayWord?: string }) {
   const now = sameDay(day, today);
   return (
     <div className="flex items-center justify-between gap-2 px-4 py-3" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
       <button type="button" aria-label="Night before" onClick={onPrev} disabled={prevDisabled} className={navBtn} style={{ borderColor: SURFACE.line, color: INK.secondary }}><ChevronLeft size={16} /></button>
       <div className="text-center">
         <p className="m-0 text-[15px] font-bold" style={{ color: now ? BRAND_COLOR.solid : INK.primary, fontFamily: display }}>
-          {now ? "Tonight" : day.toLocaleDateString("en-GB", { weekday: "long" })}
+          {now ? todayWord : day.toLocaleDateString("en-GB", { weekday: "long" })}
         </p>
         <button type="button" onClick={onToday} disabled={now} className="text-[12px] font-medium disabled:cursor-default" style={{ color: now ? INK.caption : BRAND_COLOR.solid }}>
           {now ? shortDate(day) : `${shortDate(day)} · back to today`}
