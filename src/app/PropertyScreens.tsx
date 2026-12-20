@@ -1752,7 +1752,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
       {selectedPlan && (
         <Drawer eyebrow={`${selectedPlan.id} · ${selectedPlan.active ? "Offered to guests" : "Switched off"}`} title={selectedPlan.name} onClose={closePlan}
           footer={<>
-            <MainButton onClick={() => openEdit(selectedPlan)}>Change plan</MainButton>
+            <MainButton onClick={() => { const plan = selectedPlan; closePlan(); openEdit(plan); }}>Change plan</MainButton>
             <PlainButton onClick={() => { toggleActive(selectedPlan.id); setSelectedPlan(p => p ? { ...p, active: !p.active } : null); }}>{selectedPlan.active ? "Switch off" : "Offer again"}</PlainButton>
           </>}>
           <Facts rows={[["When it applies", selectedPlan.dates], ["Room types", (selectedPlan.rooms as string[]).join(", ")]]} />
