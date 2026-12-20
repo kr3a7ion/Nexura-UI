@@ -28,7 +28,7 @@ import { TeamHandoverScreen } from "./suite/team/HandoverScreen";
 import { TeamSetup } from "./suite/team/SetupScreen";
 import { Component, createContext, type ReactNode, useContext, useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { lazy, Suspense } from "react";
-import { Bell, BriefcaseMedical, Car, ChevronDown, ChevronRight, CircleCheck, CircleX, Clock, LayoutGrid, Lock, LogOut, Package, Plus, Search, Shield, TriangleAlert, User, Users, WifiOff } from "lucide-react";
+import { Bell, BriefcaseMedical, Car, ChevronDown, CircleCheck, CircleX, Clock, LayoutGrid, Lock, LogOut, Package, Plus, Search, Shield, TriangleAlert, User, Users, WifiOff } from "lucide-react";
 
 // ─── Shared data & types ─────────────────────────────────────────────────────
 import {
@@ -505,7 +505,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   // Worked out again on every screen change, so a role access change in Settings reaches this person's menu at their next screen (PRD E8).
   const access = accessVersion();
   const allowedDepartments = useMemo(() => departmentsForRole(role), [role, screen, access]);
-  // On Suite Home no department is open, so the sidebar lists departments and no flow bar shows.
+  // On Suite Home no department is open, so the sidebar lists departments.
   const currentDepartment = screen === "suite-home" ? undefined : allowedDepartments.find(department => department.id === currentDepartmentId) ?? allowedDepartments[0];
   const searchableScreens = useMemo(() => {
     const seen = new Set<string>();
@@ -605,8 +605,6 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const openNotice = (n: Notice) => { markRead(n.id, staffName); setNotifOpen(false); if (n.link) nav(n.link.screen as SuiteScreen, n.link.label, n.link.param ?? ""); };
   const roleLabels: Record<Role, string> = { MGT: "Manager", FLT: "Fleet Supervisor", FD: "Front Desk", HK: "Housekeeping", MX: "Maintenance", FIN: "Finance", RT: "Restaurant", RSV: "Reservations", IT: "IT Admin", DRV: "Driver", SEC: "Security", STH: "Store House" };
   const mainAction = mainActionFor(role, opens);
-  const currentFlow = currentDepartment?.flow ?? [];
-  const activeFlowIndex = currentFlow.findIndex(step => step.screen === screen);
 
   return (
     <div className="flex h-screen overflow-hidden" style={{ fontFamily: sans, backgroundColor: BG, WebkitFontSmoothing: "antialiased" }}>
@@ -638,20 +636,6 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
         <UrgentBanner items={urgentFor(role)} onOpen={opens("room-access") ? () => nav("room-access" as SuiteScreen, "Locks & Doors") : undefined} />
         {loadState === "error" ? <ServerDownStrip /> : offline && <OfflineStrip queued={changesSince(offlineMark.current)} onReconnect={goOnline} />}
 
-        {currentFlow.length > 0 && (
-          <nav aria-label={`${currentDepartment?.name} flow`} className="flex flex-shrink-0 items-center gap-1.5 overflow-x-auto border-b bg-white px-4 py-2 lg:px-6" style={{ borderColor: SURFACE.line }}>
-            <span className="mr-1.5 text-[11px] font-semibold uppercase tracking-[0.04em]" style={{ color: INK.caption }}>Flow</span>
-            {currentFlow.map((step, index) => {
-              const active = index === activeFlowIndex, complete = activeFlowIndex > index;
-              return <span key={`${step.screen}-${index}`} className="flex items-center gap-1.5">
-                <button onClick={() => nav(step.screen, step.label)} aria-current={active ? "step" : undefined} className="flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full pl-1 pr-3 text-[12px] font-semibold"
-                  style={active ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF" } : { backgroundColor: complete ? STATUS.ready.pill : SURFACE.subtle, color: complete ? STATUS.ready.ink : INK.secondary }}>
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full text-[11px]" style={{ backgroundColor: active ? "rgba(255, 255, 255, 0.25)" : "#FFFFFF", fontVariantNumeric: "tabular-nums" }}>{complete ? <CircleCheck size={12} /> : index + 1}</span>{step.label}</button>
-                {index < currentFlow.length - 1 && <ChevronRight size={10} style={{ color: INK.muted }} aria-hidden="true" />}
-              </span>;
-            })}
-          </nav>
-        )}
 
         <main data-suite-content className="flex-1 overflow-y-auto p-4 pb-8 md:p-6" style={{ scrollbarWidth: "none", backgroundColor: SURFACE.canvas }}>
           <div className="mx-auto max-w-screen-2xl">

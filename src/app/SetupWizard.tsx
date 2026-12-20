@@ -136,7 +136,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
                       </label>
                     ))}
                   </div>
-                  <p className="mt-2 text-[13px]" style={{ color: MUTED }}>HR & Staff, Reports & Insights, IT & System and Properties & Settings are always on.</p>
+                  <p className="mt-2 text-[13px]" style={{ color: MUTED }}>Communications, HR & Staff, Reports & Insights, IT & System and Properties & Settings are always on.</p>
                 </fieldset>
                 <fieldset>
                   <legend className="mb-2 text-sm font-medium" style={{ color: TEXT }}>Shifts</legend>
