@@ -587,7 +587,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
   );
   const ToggleRow = ({ title, sub, on, toggle }: { title: string; sub?: string; on: boolean; toggle: () => void }) => (
     <div className="flex items-center justify-between gap-4 py-3">
-      <div><p className="text-sm font-medium" style={{ color: TEXT }}>{title}</p>{sub && <p className="text-sm" style={{ color: MUTED }}>{sub}</p>}</div>
+      <div><p className="text-sm font-medium" style={{ color: INK.primary }}>{title}</p>{sub && <p className="text-sm" style={{ color: INK.secondary }}>{sub}</p>}</div>
       <Tog on={on} toggle={toggle} label={title} />
     </div>
   );
@@ -597,7 +597,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
         const on = value === o.v;
         return (
           <button key={o.v} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.v)}
-            className="px-4 text-sm transition-colors" style={{ height: 40, borderRadius: UI.radius.control, border: `${on ? 2 : 1}px solid ${on ? UI.focus : TONE.neutral.line}`, backgroundColor: on ? UI.selectedBg : "white", color: TEXT, fontWeight: on ? 600 : 400 }}>
+            className="px-4 text-sm transition-colors" style={{ height: 40, borderRadius: UI.radius.control, border: `${on ? 2 : 1}px solid ${on ? UI.focus : TONE.neutral.line}`, backgroundColor: on ? UI.selectedBg : "white", color: INK.primary, fontWeight: on ? 600 : 400 }}>
             {o.l}
           </button>
         );
@@ -613,23 +613,23 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
       <Card>
         <div className="pt-8 text-center">
           <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-4" style={{ backgroundColor: TONE.info.line }}>
-            <CircleCheck size={28} style={{ color: TEAL_INK }} />
+            <CircleCheck size={28} style={{ color: BRAND_COLOR.solid }} />
           </div>
-          <p className="text-sm" style={{ color: MUTED }}>Reservation confirmed</p>
-          <h1 className="text-2xl font-semibold mt-1" style={{ color: TEXT, fontFamily: display }}>{confirmedId}</h1>
-          <p className="text-sm mt-1" style={{ color: TEXT }}>{form.guestName} · {form.roomType}{form.roomNumber ? `, room ${form.roomNumber}` : ""}</p>
-          <p className="text-sm" style={{ color: MUTED }}>{fmtDate(form.checkin)} to {fmtDate(form.checkout)} · {nights} night{nights === 1 ? "" : "s"} · {naira(total)} with VAT</p>
+          <p className="text-sm" style={{ color: INK.secondary }}>Reservation confirmed</p>
+          <h1 className="text-2xl font-semibold mt-1" style={{ color: INK.primary, fontFamily: display }}>{confirmedId}</h1>
+          <p className="text-sm mt-1" style={{ color: INK.primary }}>{form.guestName} · {form.roomType}{form.roomNumber ? `, room ${form.roomNumber}` : ""}</p>
+          <p className="text-sm" style={{ color: INK.secondary }}>{fmtDate(form.checkin)} to {fmtDate(form.checkout)} · {nights} night{nights === 1 ? "" : "s"} · {naira(total)} with VAT</p>
           {(form.sendEmail || form.sendSMS || form.printRegCard) && (
-            <p className="text-sm mt-4" style={{ color: MUTED }}>
+            <p className="text-sm mt-4" style={{ color: INK.secondary }}>
               {[form.sendEmail && "Email confirmation queued", form.sendSMS && "SMS queued", form.printRegCard && "Registration card sent to the printer"].filter(Boolean).join(" · ")}
             </p>
           )}
           <div className="grid grid-cols-2 gap-3 mt-6">
-            {form.checkin === "2026-06-24" ? <BtnP label="Check in now" onClick={() => nav?.("check-in", "Check-In")} /> : <BtnP label="Open reservation" onClick={() => nav?.("reservation-detail", confirmedId)} />}
-            <BtnO label="Back to the grid" onClick={() => nav?.("reservation-grid", "Reservation Grid")} />
+            {form.checkin === "2026-06-24" ? <MainButton full onClick={() => nav?.("check-in", "Check-In")}>Check in now</MainButton> : <MainButton full onClick={() => nav?.("reservation-detail", confirmedId)}>Open reservation</MainButton>}
+            <PlainButton full onClick={() => nav?.("reservation-grid", "Reservation Grid")}>Back to the grid</PlainButton>
           </div>
           <button type="button" onClick={() => { setConfirmed(false); setStep(1); setForm(f => ({ ...f, guestName: "", phone: "", email: "", idNum: "", extras: [], roomNumber: "", depositAmount: "", payRef: "", specialNotes: "" })); }}
-            className="mt-3 h-10 text-sm font-medium" style={{ color: TEAL_INK }}>Book another room</button>
+            className="mt-3 h-10 text-sm font-medium" style={{ color: BRAND_COLOR.solid }}>Book another room</button>
         </div>
       </Card>
     </div>
@@ -638,10 +638,15 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
   const types = roomTypeNames();
   return (
     <div>
-      <PageHeader title="New reservation" sub="Book a room in six short steps. The summary on the right updates as you go." />
+      <PageHeader title="New reservation" sub="Book a room in six short steps. The total updates as you go." />
 
-      <div className="bg-white px-5 py-4 mb-5" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
+      <div className="mb-5 overflow-x-auto rounded-2xl bg-white px-5 py-4" style={{ border: `1px solid ${SURFACE.line}`, boxShadow: CARD_SHADOW }}>
         <Stepper steps={STEPS} current={step} onStep={setStep} />
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-2xl px-4 py-3 xl:hidden" style={{ backgroundColor: TONE.info.bg }} aria-label="Booking so far">
+        <span className="min-w-0 truncate text-[13px]" style={{ color: INK.secondary }}>{form.guestName || "New guest"} · {form.roomType}{form.roomNumber ? ` ${form.roomNumber}` : ""} · {nights} night{nights === 1 ? "" : "s"}</span>
+        <span className="text-[14px] font-semibold" style={{ color: INK.primary, ...NUM }}>{naira(total)}{Number(form.depositPct) > 0 && <span className="ml-2 text-[12px] font-normal" style={{ color: BRAND_COLOR.solid }}>{naira(depositAmt)} now</span>}</span>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
@@ -649,7 +654,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
           footer={<>
             {step > 1 ? <BtnO label="Back" icon={ChevronLeft} onClick={() => setStep(s => s - 1)} /> : <span />}
             <div className="flex items-center gap-3">
-              {step === 6 && <button type="button" onClick={() => add({ type: "info", title: "Saved as a draft", body: "Find it in Reservation Lookup." })} className="h-10 px-3 text-sm font-medium" style={{ color: MUTED }}>Save as draft</button>}
+              {step === 6 && <button type="button" onClick={() => add({ type: "info", title: "Saved as a draft", body: "Find it in Reservation Lookup." })} className="h-10 px-3 text-sm font-medium" style={{ color: INK.secondary }}>Save as draft</button>}
               <BtnP label={step === 6 ? "Confirm reservation" : `Continue to ${STEPS[step].toLowerCase()}`} onClick={proceed} />
             </div>
           </>}>
@@ -674,7 +679,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                       <Choice key={t} name="room-type" selected={form.roomType === t} title={t} sub={ROOM_DESC(t)}
                         badge={<span className="text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: free ? TONE.success.bg : TONE.danger.bg, color: free ? TONE.success.ink : TONE.danger.ink }}>{free ? `${free} free` : "Full"}</span>}
                         onSelect={() => { upd("roomType", t); upd("roomNumber", ""); upd("nightlyRate", String(roomPrice(t))); upd("ratePlan", "Standard Rate"); setManualRate(false); }}
-                        aside={<><span className="block text-base font-semibold" style={{ color: TEXT }}>{naira(roomPrice(t))}</span><span className="text-sm" style={{ color: MUTED }}>per night</span></>} />
+                        aside={<><span className="block text-base font-semibold" style={{ color: INK.primary }}>{naira(roomPrice(t))}</span><span className="text-sm" style={{ color: INK.secondary }}>per night</span></>} />
                     );
                   })}
                 </div>
@@ -691,12 +696,12 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
               <div className="space-y-2.5">
                 {RATE_PLANS.filter(r => r.active && r.rooms.includes(form.roomType)).map((plan, idx) => (
                   <Choice key={plan.id} name="rate-plan" selected={form.ratePlan === plan.name && !manualRate} title={plan.name} sub={plan.dates}
-                    badge={idx === 0 ? <span className="text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: TONE.info.bg, color: TEAL_INK }}>Usual rate</span> : undefined}
+                    badge={idx === 0 ? <span className="text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}>Usual rate</span> : undefined}
                     onSelect={() => { upd("ratePlan", plan.name); upd("nightlyRate", String(planPrice(plan.base))); setManualRate(false); }}
-                    aside={<><span className="block text-base font-semibold" style={{ color: TEXT }}>{naira(planPrice(plan.base))}</span><span className="text-sm" style={{ color: MUTED }}>per night</span></>} />
+                    aside={<><span className="block text-base font-semibold" style={{ color: INK.primary }}>{naira(planPrice(plan.base))}</span><span className="text-sm" style={{ color: INK.secondary }}>per night</span></>} />
                 ))}
               </div>
-              <div className="px-4" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.control + 2 }}>
+              <div className="px-4" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: UI.radius.control + 2 }}>
                 <ToggleRow title="Agreed price" sub="A price agreed with the guest. A manager approves it at check-in." on={manualRate} toggle={() => setManualRate(m => !m)} />
                 {manualRate && (
                   <div className="pb-4 max-w-xs"><Field label="Price per night (₦)" htmlFor="nr-rate"><Input id="nr-rate" type="number" value={form.manualRateVal} onChange={v => upd("manualRateVal", v)} placeholder="45000" /></Field></div>
@@ -705,19 +710,19 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
               <div className="p-4" style={{ backgroundColor: UI.surface, borderRadius: UI.radius.control + 2 }}>
                 <Row label={`${naira(baseRate)} × ${nights} night${nights === 1 ? "" : "s"}`} value={naira(baseRate * nights)} />
                 <Row label="VAT 7.5%" value={naira(Math.round(baseRate * nights * 0.075))} />
-                <div className="mt-1 pt-1" style={{ borderTop: `1px solid ${BORDER}` }}><Row label="Room total" value={naira(Math.round(baseRate * nights * 1.075))} strong /></div>
+                <div className="mt-1 pt-1" style={{ borderTop: `1px solid ${SURFACE.line}` }}><Row label="Room total" value={naira(Math.round(baseRate * nights * 1.075))} strong /></div>
               </div>
             </>)}
 
             {step === 3 && (<>
               <Field label="Returning guest" htmlFor="nr-find" hint="Type at least two letters of a name or a booking number.">
                 <div className="relative">
-                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: SUBTLE }} />
+                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: INK.caption }} />
                   <input id="nr-find" value={guestSearchQ} onChange={e => { setGuestSearchQ(e.target.value); setShowGuestResults(true); }} onFocus={() => setShowGuestResults(true)}
                     placeholder="Search guests" className={controlClass} style={{ ...controlStyle(), paddingLeft: 40 }} />
                 </div>
                 {showGuestResults && GUEST_SUGGESTIONS.length > 0 && (
-                  <div className="mt-1 overflow-hidden bg-white" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.control, boxShadow: "0 8px 24px rgba(15,23,42,0.08)" }}>
+                  <div className="mt-1 overflow-hidden bg-white" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: UI.radius.control, boxShadow: "0 8px 24px rgba(15,23,42,0.08)" }}>
                     {GUEST_SUGGESTIONS.map(g => (
                       <button key={g.id} type="button" className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 text-left"
                         onClick={() => {
@@ -726,8 +731,8 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                           upd("idNum", `NG${g.id.replace(/\D/g, "").slice(-8).padStart(8, "0")}`);
                           setGuestSearchQ(g.guest); setShowGuestResults(false); add({ type: "info", title: `${g.guest}'s details filled in` });
                         }}>
-                        <span><span className="block text-sm font-medium" style={{ color: TEXT }}>{g.guest}</span><span className="text-sm" style={{ color: MUTED }}>{g.id} · stayed {g.checkin} to {g.checkout}</span></span>
-                        <span className="text-sm font-medium" style={{ color: TEAL_INK }}>Use</span>
+                        <span><span className="block text-sm font-medium" style={{ color: INK.primary }}>{g.guest}</span><span className="text-sm" style={{ color: INK.secondary }}>{g.id} · stayed {g.checkin} to {g.checkout}</span></span>
+                        <span className="text-sm font-medium" style={{ color: BRAND_COLOR.solid }}>Use</span>
                       </button>
                     ))}
                   </div>
@@ -744,9 +749,9 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
               </div>
               <Field label="Special requests" htmlFor="nr-notes">
                 <textarea id="nr-notes" value={form.specialNotes} onChange={e => upd("specialNotes", e.target.value)} placeholder="High floor, anniversary, allergies…" rows={3}
-                  className="w-full px-3.5 py-2.5 text-sm outline-none resize-none focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]" style={{ border: `1px solid ${TONE.neutral.line}`, borderRadius: UI.radius.control, color: TEXT }} />
+                  className="w-full px-3.5 py-2.5 text-sm outline-none resize-none focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]" style={{ border: `1px solid ${TONE.neutral.line}`, borderRadius: UI.radius.control, color: INK.primary }} />
               </Field>
-              <div className="px-4" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.control + 2 }}>
+              <div className="px-4" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: UI.radius.control + 2 }}>
                 <ToggleRow title="VIP guest" sub="Flags the booking for priority service and amenities." on={form.vip as boolean} toggle={() => upd("vip", !form.vip)} />
               </div>
             </>)}
@@ -758,8 +763,8 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                   return (
                     <label key={ex.name} className="flex items-center gap-3 p-3.5 cursor-pointer" style={{ borderRadius: UI.radius.control + 2, border: `${on ? 2 : 1}px solid ${on ? UI.focus : TONE.neutral.line}`, backgroundColor: on ? UI.selectedBg : "white", margin: on ? 0 : 1 }}>
                       <input type="checkbox" checked={on} onChange={() => upd("extras", on ? form.extras.filter(e => e !== ex.name) : [...form.extras, ex.name])} className="w-4 h-4 accent-[var(--primary)]" />
-                      <span className="flex-1 text-sm font-medium" style={{ color: TEXT }}>{ex.name}</span>
-                      <span className="text-sm" style={{ color: MUTED }}>{price === 0 ? "Free" : naira(price)}</span>
+                      <span className="flex-1 text-sm font-medium" style={{ color: INK.primary }}>{ex.name}</span>
+                      <span className="text-sm" style={{ color: INK.secondary }}>{price === 0 ? "Free" : naira(price)}</span>
                     </label>
                   );
                 })}
@@ -776,9 +781,9 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                   options={[{ v: "0", l: "No deposit" }, { v: "25", l: "25%" }, { v: "50", l: "50%" }, { v: "100", l: "Full amount" }]} />
               </div>
               <div className="p-5" style={{ backgroundColor: UI.surface, borderRadius: UI.radius.control + 2 }}>
-                <p className="text-sm" style={{ color: MUTED }}>Deposit due now</p>
-                <p className="mt-1" style={{ color: TEXT, fontSize: 28, fontWeight: 600 }}>{naira(depositAmt)}</p>
-                <p className="text-sm" style={{ color: MUTED }}>{form.depositAmount ? "Amount entered by hand" : `${form.depositPct}% of ${naira(total)}`}</p>
+                <p className="text-sm" style={{ color: INK.secondary }}>Deposit due now</p>
+                <p className="mt-1" style={{ color: INK.primary, fontSize: 28, fontWeight: 600 }}>{naira(depositAmt)}</p>
+                <p className="text-sm" style={{ color: INK.secondary }}>{form.depositAmount ? "Amount entered by hand" : `${form.depositPct}% of ${naira(total)}`}</p>
               </div>
               <Field label="Different amount (₦)" htmlFor="nr-dep" hint="Leave empty to use the percentage above."><Input id="nr-dep" type="number" value={form.depositAmount} onChange={v => upd("depositAmount", v)} /></Field>
               {Number(form.depositPct) > 0 && (<>
@@ -802,8 +807,8 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                 ["Extras", 4, form.extras.length ? form.extras.map(e => [e, extraPrice(e) ? naira(extraPrice(e)) : "Free"]) : [["Extras", "None"]]],
                 ["Deposit", 5, [["Due now", naira(depositAmt)], ["Paid by", Number(form.depositPct) > 0 ? form.payMethod : "No deposit"], ...(form.payRef ? [["Reference", form.payRef]] : [])]],
               ] as [string, number, string[][]][]).map(([title, n, rows]) => (
-                <div key={title} style={{ borderBottom: `1px solid ${BORDER}` }} className="pb-4">
-                  <div className="flex items-center justify-between mb-1"><h3 className="text-sm font-semibold" style={{ color: TEXT }}>{title}</h3><button type="button" onClick={() => setStep(n)} className="text-sm font-medium h-8" style={{ color: TEAL_INK }}>Change</button></div>
+                <div key={title} style={{ borderBottom: `1px solid ${SURFACE.line}` }} className="pb-4">
+                  <div className="flex items-center justify-between mb-1"><h3 className="text-sm font-semibold" style={{ color: INK.primary }}>{title}</h3><button type="button" onClick={() => setStep(n)} className="text-sm font-medium h-8" style={{ color: BRAND_COLOR.solid }}>Change</button></div>
                   {rows.map(([k, v]) => <Row key={k} label={k} value={v} />)}
                 </div>
               ))}
@@ -818,25 +823,25 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
         </Card>
 
         {/* Summary */}
-        <aside className="xl:sticky xl:top-4">
+        <aside className="hidden xl:sticky xl:top-4 xl:block">
           <Card title="Summary">
             <p className="text-base font-semibold" style={{ color: form.guestName ? TEXT : MUTED }}>{form.vip && "★ "}{form.guestName || "Guest not added yet"}</p>
-            <p className="text-sm" style={{ color: MUTED }}>{form.roomType}{form.roomNumber ? ` · Room ${form.roomNumber}` : " · Room at check-in"}</p>
-            <div className="mt-3 pt-2" style={{ borderTop: `1px solid ${BORDER}` }}>
+            <p className="text-sm" style={{ color: INK.secondary }}>{form.roomType}{form.roomNumber ? ` · Room ${form.roomNumber}` : " · Room at check-in"}</p>
+            <div className="mt-3 pt-2" style={{ borderTop: `1px solid ${SURFACE.line}` }}>
               <Row label="Check-in" value={fmtDate(form.checkin)} />
               <Row label="Check-out" value={fmtDate(form.checkout)} />
               <Row label="Guests" value={`${form.adults} + ${form.children}`} />
             </div>
-            <div className="mt-2 pt-2" style={{ borderTop: `1px solid ${BORDER}` }}>
+            <div className="mt-2 pt-2" style={{ borderTop: `1px solid ${SURFACE.line}` }}>
               <Row label={`Room, ${nights} night${nights === 1 ? "" : "s"}`} value={naira(baseRate * nights)} />
               {extrasTotal > 0 && <Row label={`Extras (${form.extras.length})`} value={naira(extrasTotal)} />}
               <Row label="VAT 7.5%" value={naira(vat)} />
-              <div className="mt-1 pt-1" style={{ borderTop: `1px solid ${BORDER}` }}><Row label="Total" value={naira(total)} strong /></div>
+              <div className="mt-1 pt-1" style={{ borderTop: `1px solid ${SURFACE.line}` }}><Row label="Total" value={naira(total)} strong /></div>
             </div>
             {Number(form.depositPct) > 0 && (
               <div className="mt-3 px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: TONE.info.bg, borderRadius: UI.radius.control }}>
-                <span className="text-sm" style={{ color: TEAL_INK }}>Deposit due now</span>
-                <span className="text-sm font-semibold" style={{ color: TEAL_INK }}>{naira(depositAmt)}</span>
+                <span className="text-sm" style={{ color: BRAND_COLOR.solid }}>Deposit due now</span>
+                <span className="text-sm font-semibold" style={{ color: BRAND_COLOR.solid }}>{naira(depositAmt)}</span>
               </div>
             )}
           </Card>

@@ -23,7 +23,7 @@ import {
 } from "recharts";
 import {
   type Role, type Toast, type ToastType, type AddToast, fmtN, BUSINESS_DATE, fmtDate, uid, actC, actBg,
-  mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
+  display, mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
   hkC, woC, priC, tblC, stC, roomStC, resStC,
   occData, revCat, deptKPIs, recentAct, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
   ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
@@ -31,7 +31,7 @@ import {
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel } from "./constants";
-import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "./tokens";
+import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "./tokens";
 import { DataTable, Drawer, Facts, FilterBar, MainButton, PlainButton } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
 import { Dialog, Field, controlClass, controlStyle } from "./ui";
@@ -415,6 +415,8 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
   const PASS_BORDER = SURFACE.line;
   const PASS_MUTED  = INK.secondary;
   const PASS_DASH   = TONE.neutral.line;
+  // This screen was teal; it now takes the brand blue like the rest of the suite.
+  const TEAL = BRAND_COLOR.solid, TEAL_INK = BRAND_COLOR.solid;
 
   const RATE_PLANS      = ["Group Rate", "Corporate Rate", "Negotiated", "Full Package"];
   const STATUS_PIPELINE = ["Tentative", "Contracted", "Confirmed", "Active", "Departed"];
@@ -517,14 +519,6 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
   ]);
 
   // ── Helpers ────────────────────────────────────────────────────────────────
-  const PassNotch = () => (
-    <div className="flex items-center" style={{ marginLeft: -1, marginRight: -1 }}>
-      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: TONE.info.bg, border: `1.5px solid ${PASS_BORDER}`, marginLeft: -8 }} />
-      <div className="flex-1 border-t-2 border-dashed" style={{ borderColor: PASS_DASH }} />
-      <div className="w-4 h-4 rounded-full flex-shrink-0" style={{ backgroundColor: TONE.info.bg, border: `1.5px solid ${PASS_BORDER}`, marginRight: -8 }} />
-    </div>
-  );
-
   const totalBlocked = (g: Group) => blockTotal(g.rooms);
   const pickupPct    = (g: Group) => totalBlocked(g) === 0 ? 0 : Math.round((g.rooming.length / totalBlocked(g)) * 100);
   const cutoffDays   = (g: Group) => Math.round((new Date(g.cutoffDate).getTime() - BUSINESS_DATE.getTime()) / 86400000);
@@ -662,79 +656,70 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
 
       {/* ── Quick Create Modal ─────────────────────────────────────────────── */}
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor: "rgba(15,23,42,0.55)", backdropFilter: "blur(4px)" }}>
-          <div className="w-full max-w-2xl mx-4 rounded-2xl overflow-hidden shadow-2xl" style={{ backgroundColor: PASS_BG, border: `1.5px solid ${PASS_BORDER}`, maxHeight: "90vh", overflowY: "auto" }}>
-            {/* Modal header */}
-            <div className="flex items-center justify-between px-6 py-4" style={{ backgroundColor: TEAL }}>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-white opacity-60">New group booking</p>
-                <p className="text-base font-bold text-white mt-0.5">Quick Create — saved as Tentative</p>
-              </div>
-              <button aria-label="Close" onClick={() => setShowCreate(false)} className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: "rgba(255,255,255,0.2)" }}>
-                <X size={16} color="white" />
-              </button>
-            </div>
-            <PassNotch />
-
-            <div className="px-6 py-5 space-y-5">
+        <Drawer eyebrow="New group · saved as tentative" title="New group booking" onClose={() => setShowCreate(false)}
+          footer={<>
+            <MainButton onClick={doCreateGroup}><CheckCircle2 size={16} />Create group booking</MainButton>
+            <PlainButton onClick={() => setShowCreate(false)}>Cancel</PlainButton>
+          </>}>
+            <div className="space-y-5">
               {/* Group name + type */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: PASS_MUTED }}>Group Name <span style={{ color: ERROR }}>*</span></label>
+                  <label className="mb-1.5 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Group Name <span style={{ color: ERROR }}>*</span></label>
                   <input value={form.name} onChange={e => upd("name", e.target.value)} placeholder="e.g. Zenith Bank Team Offsite" aria-label="e.g. Zenith Bank Team Offsite"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${PASS_DASH}`, backgroundColor: "white" }} />
+                    className={controlClass} style={controlStyle()} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: PASS_MUTED }}>Group type</label>
+                  <label className="mb-1.5 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Group type</label>
                   <select aria-label="Group type" value={form.type} onChange={e => upd("type", e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none appearance-none cursor-pointer" style={{ border: `1.5px solid ${PASS_DASH}`, backgroundColor: "white" }}>
+                    className={controlClass} style={controlStyle()}>
                     {allTypes.map(t => <option key={t}>{t}</option>)}
                   </select>
                 </div>
               </div>
 
               {/* Organizer + contact */}
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: PASS_MUTED }}>Organizer <span style={{ color: ERROR }}>*</span></label>
+                  <label className="mb-1.5 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Organizer <span style={{ color: ERROR }}>*</span></label>
                   <input value={form.organizer} onChange={e => upd("organizer", e.target.value)} placeholder="Full name" aria-label="Full name"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${PASS_DASH}`, backgroundColor: "white" }} />
+                    className={controlClass} style={controlStyle()} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: PASS_MUTED }}>Phone</label>
+                  <label className="mb-1.5 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Phone</label>
                   <input value={form.phone} onChange={e => upd("phone", e.target.value)} placeholder="+234 …" aria-label="+234"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${PASS_DASH}`, backgroundColor: "white" }} />
+                    className={controlClass} style={controlStyle()} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: PASS_MUTED }}>Email</label>
+                  <label className="mb-1.5 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Email</label>
                   <input value={form.email} onChange={e => upd("email", e.target.value)} placeholder="organizer@company.com" aria-label="organizer@company.com"
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${PASS_DASH}`, backgroundColor: "white" }} />
+                    className={controlClass} style={controlStyle()} />
                 </div>
               </div>
 
               {/* Dates */}
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: PASS_MUTED }}>Check-In</label>
+                  <label className="mb-1.5 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Check-In</label>
                   <DateInput aria-label="Check-In" type="date" value={form.checkin} onChange={e => upd("checkin", e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${PASS_DASH}`, backgroundColor: "white" }} />
+                    className={controlClass} style={controlStyle()} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: PASS_MUTED }}>Check-Out</label>
+                  <label className="mb-1.5 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Check-Out</label>
                   <DateInput aria-label="Check-Out" type="date" value={form.checkout} onChange={e => upd("checkout", e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${PASS_DASH}`, backgroundColor: "white" }} />
+                    className={controlClass} style={controlStyle()} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: PASS_MUTED }}>Cut-off date</label>
+                  <label className="mb-1.5 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Cut-off date</label>
                   <DateInput aria-label="Cut-Off Date" type="date" value={form.cutoffDate} onChange={e => upd("cutoffDate", e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${PASS_DASH}`, backgroundColor: "white" }} />
+                    className={controlClass} style={controlStyle()} />
                 </div>
               </div>
 
               {/* Room block */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-widest mb-2" style={{ color: PASS_MUTED }}>Room block</label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <label className="mb-2 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Room block</label>
+                <div className="grid grid-cols-2 gap-3">
                   {roomTypeNames().map(label => [label, label, `₦${roomPrice(label).toLocaleString()}/night`] as const).map(([label, key, rate]) => (
                     <div key={key} className="rounded-xl p-4 text-center" style={{ border: `1.5px solid ${PASS_DASH}`, backgroundColor: "white" }}>
                       <p className="text-xs font-bold" style={{ color: PASS_MUTED }}>{label}</p>
@@ -754,11 +739,11 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
               </div>
 
               {/* Rate plan + live estimate */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: PASS_MUTED }}>Rate plan</label>
+                  <label className="mb-1.5 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Rate plan</label>
                   <select aria-label="Rate Plan" value={form.ratePlan} onChange={e => upd("ratePlan", e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl text-sm outline-none appearance-none cursor-pointer" style={{ border: `1.5px solid ${PASS_DASH}`, backgroundColor: "white" }}>
+                    className={controlClass} style={controlStyle()}>
                     {RATE_PLANS.map(r => <option key={r}>{r}</option>)}
                   </select>
                 </div>
@@ -774,37 +759,27 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
 
               {/* Notes */}
               <div>
-                <label className="block text-xs font-bold uppercase tracking-widest mb-1.5" style={{ color: PASS_MUTED }}>Notes</label>
+                <label className="mb-1.5 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Notes</label>
                 <textarea value={form.notes} onChange={e => upd("notes", e.target.value)} placeholder="Special requirements, inclusions, concessions…" aria-label="Special requirements, inclusions, concessions" rows={2}
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none" style={{ border: `1.5px solid ${PASS_DASH}`, backgroundColor: "white" }} />
+                  className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
               </div>
             </div>
 
-            {/* Footer */}
-            <div className="px-6 pb-6 flex gap-3">
-              <button onClick={doCreateGroup} className="flex-1 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2" style={{ backgroundColor: TEAL_INK }}>
-                <CheckCircle2 size={16} /> Create Group Booking
-              </button>
-              <button onClick={() => setShowCreate(false)} className="px-6 py-3 rounded-xl text-sm font-bold" style={{ border: `1.5px solid ${PASS_BORDER}`, color: PASS_MUTED }}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
+        </Drawer>
       )}
 
       {/* ── Page header ────────────────────────────────────────────────────── */}
       <PageHeader title="Group bookings" sub="Room blocks for weddings, conferences and companies: pick-up, rooming lists and the group bill."
         actions={<BtnP label="New group" icon={Plus} onClick={() => setShowCreate(true)} />} />
 
-      <div className="flex gap-5 items-start">
+      <div className="flex flex-col gap-5 items-stretch md:flex-row md:items-start">
 
         {/* ── Left column: KPI strip + filter + table ─────────────────────── */}
-        <div className={selectedId ? "w-96 flex-shrink-0" : "flex-1"}>
+        <div className={selectedId ? "hidden w-80 flex-shrink-0 md:block" : "min-w-0 flex-1"}>
 
           {/* KPI strip — hidden when detail panel is open */}
           {!selectedId && (
-            <div className="grid grid-cols-4 gap-4 mb-5">
+            <div className="grid grid-cols-2 gap-4 mb-5 lg:grid-cols-4">
               {([
                 ["Active Groups",  String(groups.length),                        "Confirmed & Tentative", Users,        TEAL   ],
                 ["Rooms Blocked",  String(totalBlock),                           "Across all groups",      BedDouble,    BRAND_COLOR.solid],
@@ -817,28 +792,11 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
           )}
 
           {/* Search + type filter */}
-          <div className="flex items-center gap-3 mb-2 flex-wrap">
-            <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl flex-1 min-w-48" style={{ border: `1.5px solid ${PASS_BORDER}`, backgroundColor: "white" }}>
-              <Search size={14} style={{ color: PASS_MUTED }} />
-              <input value={searchTerm} onChange={e => setSearchTerm(e.target.value)} placeholder="Search groups…" aria-label="Search groups"
-                className="flex-1 text-sm outline-none bg-transparent" style={{ color: TEXT }} />
-            </div>
-            <div className="flex gap-1.5 flex-wrap">
-              {filterOptions.map(t => (
-                <button key={t} onClick={() => setFilterType(t)}
-                  className="px-3 py-2 rounded-xl text-xs font-bold transition-all"
-                  style={{ backgroundColor: filterType === t ? CHIP.on.backgroundColor : "white", color: filterType === t ? CHIP.on.color : PASS_MUTED, border: `1.5px solid ${filterType === t ? CHIP.on.borderColor : PASS_BORDER}` }}>
-                  {t}
-                </button>
-              ))}
-              <button onClick={() => setShowTypeManager(v => !v)}
-                className="px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1"
-                style={{ backgroundColor: showTypeManager ? `${TEAL}14` : "white", color: showTypeManager ? TEAL : PASS_MUTED, border: `1.5px solid ${showTypeManager ? TEAL + "40" : PASS_BORDER}` }}
-                title="Manage group types">
-                <Settings size={12} />Types
-              </button>
-            </div>
-          </div>
+          <FilterBar query={searchTerm} onQuery={setSearchTerm} placeholder="Search groups" />
+          {!selectedId && <FilterBar chips={filterOptions.map(t => ({ id: t, label: t, count: t === "All" ? groups.length : groups.filter(g => g.type === t).length }))}
+            chip={filterType} onChip={setFilterType}>
+            <PlainButton onClick={() => setShowTypeManager(v => !v)} className="!h-9"><Settings size={14} />Group types</PlainButton>
+          </FilterBar>}
 
           {/* Type manager panel */}
           {showTypeManager && (
@@ -889,85 +847,55 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
             </div>
           )}
 
-          {/* Table */}
-          <div className="rounded-2xl overflow-hidden shadow-sm" style={{ border: `1.5px solid ${PASS_BORDER}` }}>
-            {/* Header row */}
-            <div className="flex items-center px-4 py-2.5" style={{ backgroundColor: TONE.neutral.bg, borderBottom: `1.5px solid ${PASS_BORDER}` }}>
-              <div className="flex-1 font-bold" style={{ fontSize: 12, color: PASS_MUTED }}>Group</div>
-              {!selectedId && (
-                <>
-                  <div className="w-36 font-bold flex-shrink-0" style={{ fontSize: 12, color: PASS_MUTED }}>Organizer</div>
-                  <div className="w-28 font-bold flex-shrink-0" style={{ fontSize: 12, color: PASS_MUTED }}>Dates</div>
-                  <div className="w-16 font-bold flex-shrink-0 text-center" style={{ fontSize: 12, color: PASS_MUTED }}>Rooms</div>
-                  <div className="w-24 font-bold flex-shrink-0" style={{ fontSize: 12, color: PASS_MUTED }}>Pick-up</div>
-                  <div className="w-24 font-bold flex-shrink-0 text-right" style={{ fontSize: 12, color: PASS_MUTED }}>Value</div>
-                  <div className="w-24 font-bold flex-shrink-0 text-right" style={{ fontSize: 12, color: PASS_MUTED }}>Status</div>
-                </>
-              )}
-            </div>
-
-            {/* Data rows */}
-            {filtered.map(g => {
-              const pct        = pickupPct(g);
-              const sc         = statusColor(g.status);
-              const isSelected = selectedId === g.id;
-              const cd         = cutoffDays(g);
-              return (
-                <button key={g.id} onClick={() => { setSelectedId(isSelected ? null : g.id); setDetailTab("overview"); setAssignSlot(null); }}
-                  className="w-full flex items-center px-4 py-3.5 text-left transition-all"
-                  style={{ borderBottom: `1px solid ${PASS_DASH}`, backgroundColor: isSelected ? `${TEAL}08` : "white", borderLeft: `3px solid ${isSelected ? TEAL : "transparent"}` }}>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap mb-0.5">
-                      <span className="font-bold" style={{ fontSize: 12, color: PASS_MUTED, fontFamily: mono }}>{g.id}</span>
-                      <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ fontSize: 12, backgroundColor: `${TEAL}15`, color: TEAL_INK }}>{g.type}</span>
-                      {cd > 0 && cd <= 5 && <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ fontSize: 12, backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>⚠ {cd}d cut-off</span>}
-                      {cd <= 0 && <span className="px-1.5 py-0.5 rounded-full font-bold" style={{ fontSize: 12, backgroundColor: TONE.danger.bg, color: ERROR }}>Cut-off passed</span>}
+          {/* Table: the shared list when nothing is open */}
+          {!selectedId ? (
+            <DataTable rows={filtered} rowKey={g => g.id} rowLabel={g => `${g.name}, ${g.status}`}
+              onRow={g => { setSelectedId(g.id); setDetailTab("overview"); setAssignSlot(null); }}
+              empty={{ title: "No groups found", body: "Clear the search or pick another group type." }}
+              columns={[
+                { label: "Group", cell: g => {
+                  const cd = cutoffDays(g);
+                  return <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[12px]" style={{ color: INK.caption, ...NUM }}>{g.id}</span>
+                      <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}>{g.type}</span>
+                      {cd > 0 && cd <= 5 && <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>Cut-off in {cd}d</span>}
+                      {cd <= 0 && <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>Cut-off passed</span>}
                     </div>
-                    <p className="font-semibold text-sm truncate" style={{ color: TEXT }}>{g.name}</p>
-                    {selectedId && <p className="text-xs mt-0.5 truncate" style={{ color: PASS_MUTED }}>{g.organizer}</p>}
-                  </div>
-                  {!selectedId && (
-                    <>
-                      <div className="w-36 flex-shrink-0 pl-2">
-                        <p className="text-xs font-semibold truncate" style={{ color: TEXT }}>{g.organizer}</p>
-                        <p className="text-xs truncate" style={{ color: PASS_MUTED }}>{g.email}</p>
-                      </div>
-                      <div className="w-28 flex-shrink-0 pl-2">
-                        <p className="text-xs font-semibold" style={{ color: TEXT }}>{fmtDate(g.checkin)}</p>
-                        <p className="text-xs" style={{ color: PASS_MUTED }}>{g.nights}n · {fmtDate(g.checkout)}</p>
-                      </div>
-                      <div className="w-16 flex-shrink-0 text-center">
-                        <p className="text-sm font-bold" style={{ color: TEXT, fontFamily: mono }}>{totalBlocked(g)}</p>
-                      </div>
-                      <div className="w-24 flex-shrink-0 pl-2">
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-xs font-bold" style={{ color: pct >= 80 ? SUCCESS : pct >= 50 ? ORANGE : ERROR, fontFamily: mono }}>{pct}%</span>
-                          <span className="text-xs" style={{ color: PASS_MUTED, fontSize: 12 }}>{g.rooming.length}/{totalBlocked(g)}</span>
-                        </div>
-                        <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: PASS_DASH }}>
-                          <div className="h-1.5 rounded-full" style={{ width: `${pct}%`, backgroundColor: pct >= 80 ? SUCCESS : pct >= 50 ? ORANGE : ERROR }} />
-                        </div>
-                      </div>
-                      <div className="w-24 flex-shrink-0 text-right">
-                        <p className="text-sm font-bold" style={{ color: TEXT, fontFamily: mono }}>{fmtN(g.estValue)}</p>
-                      </div>
-                      <div className="w-24 flex-shrink-0 text-right">
-                        <span className="text-xs px-2 py-1 rounded-full font-bold" style={{ backgroundColor: sc.bg, color: sc.text }}>{g.status}</span>
-                      </div>
-                    </>
-                  )}
-                </button>
-              );
-            })}
-
-            {filtered.length === 0 && (
-              <div className="flex flex-col items-center justify-center py-12" style={{ color: PASS_MUTED }}>
-                <Building2 size={32} style={{ opacity: 0.3 }} />
-                <p className="text-sm mt-3 font-semibold">No groups found</p>
-                <p className="text-xs mt-1">Adjust search or filters</p>
-              </div>
-            )}
-          </div>
+                    <p className="m-0 mt-0.5 truncate text-[14px] font-semibold" style={{ color: INK.primary }}>{g.name}</p>
+                  </div>;
+                } },
+                { label: "Organizer", cell: g => <div className="min-w-0"><p className="m-0 truncate text-[13px]" style={{ color: INK.primary }}>{g.organizer}</p><p className="m-0 truncate text-[12px]" style={{ color: INK.caption }}>{g.email}</p></div>, phoneHide: true },
+                { label: "Dates", cell: g => <div><p className="m-0 text-[13px]" style={{ color: INK.primary }}>{fmtDate(g.checkin)}</p><p className="m-0 text-[12px]" style={{ color: INK.caption }}>{g.nights} night{g.nights === 1 ? "" : "s"} · out {fmtDate(g.checkout)}</p></div> },
+                { label: "Rooms", align: "right", cell: g => <span style={NUM}>{totalBlocked(g)}</span> },
+                { label: "Pick-up", cell: g => {
+                  const pct = pickupPct(g), tone = pct >= 80 ? TONE.success : pct >= 50 ? TONE.warning : TONE.danger;
+                  return <div className="w-28">
+                    <div className="mb-1 flex justify-between text-[12px]"><span className="font-semibold" style={{ color: tone.ink, ...NUM }}>{pct}%</span><span style={{ color: INK.caption, ...NUM }}>{g.rooming.length}/{totalBlocked(g)}</span></div>
+                    <div className="h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: TONE.neutral.bg }}><div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: tone.ink }} /></div>
+                  </div>;
+                } },
+                { label: "Value", align: "right", cell: g => <span className="font-semibold" style={NUM}>{fmtN(g.estValue)}</span> },
+                { label: "Status", align: "right", cell: g => { const sc = statusColor(g.status); return <span className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ backgroundColor: sc.bg, color: sc.text }}>{g.status}</span>; } },
+              ]} />
+          ) : (
+            // Beside an open group: a short list to hop between groups.
+            <ul className="m-0 list-none overflow-hidden rounded-2xl border bg-white p-0" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }} aria-label="Groups">
+              {filtered.map(g => {
+                const on = selectedId === g.id;
+                return <li key={g.id} style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
+                  <button type="button" aria-current={on || undefined} onClick={() => { setSelectedId(on ? null : g.id); setDetailTab("overview"); setAssignSlot(null); }}
+                    className="block w-full px-4 py-3 text-left transition-colors duration-150 hover:bg-[rgba(45,91,255,0.04)]"
+                    style={{ backgroundColor: on ? TONE.info.bg : undefined, boxShadow: on ? `inset 3px 0 0 ${BRAND_COLOR.solid}` : undefined }}>
+                    <span className="block text-[12px]" style={{ color: INK.caption, ...NUM }}>{g.id} · {g.type}</span>
+                    <span className="block truncate text-[14px] font-semibold" style={{ color: INK.primary }}>{g.name}</span>
+                    <span className="block truncate text-[12px]" style={{ color: INK.secondary }}>{g.organizer} · {fmtDate(g.checkin)}</span>
+                  </button>
+                </li>;
+              })}
+              {filtered.length === 0 && <li className="px-4 py-6 text-center text-[13px]" style={{ color: INK.secondary }}>No groups match.</li>}
+            </ul>
+          )}
         </div>
 
         {/* ── Right column: Detail panel ──────────────────────────────────── */}
@@ -985,30 +913,32 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
           const nextBtnLabel = stage === 0 ? "Send Contract" : stage === 1 ? "Mark Confirmed" : stage === 2 ? "Set Active" : stage === 3 ? "Mark Departed" : "Completed";
 
           return (
-            <div className="flex-1 rounded-2xl overflow-hidden shadow-sm flex flex-col" style={{ border: `1.5px solid ${PASS_BORDER}`, minWidth: 0 }}>
+            <div className="flex-1 rounded-2xl overflow-hidden bg-white flex flex-col" style={{ border: `1px solid ${SURFACE.line}`, boxShadow: CARD_SHADOW, minWidth: 0 }}>
 
-              {/* Panel header — boarding-pass style */}
-              <div className="px-5 py-4" style={{ backgroundColor: TEAL }}>
+              {/* Panel header */}
+              <div className="px-5 py-4" style={{ backgroundColor: "#FFFFFF", borderBottom: `1px solid ${SURFACE.line}` }}>
+                <button type="button" onClick={() => { setSelectedId(null); setDetailTab("overview"); setAssignSlot(null); setEditingFolio(false); }}
+                  className="mb-2 inline-flex items-center gap-1 text-[13px] font-semibold md:hidden" style={{ color: BRAND_COLOR.solid }}>
+                  <ChevronLeft size={15} />All groups
+                </button>
                 <div className="flex items-start justify-between">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
-                      <span className="text-xs font-bold text-white opacity-60" style={{ fontFamily: mono }}>{g.id}</span>
-                      <span className="text-xs px-2 py-0.5 rounded-full font-bold" style={{ backgroundColor: "rgba(255,255,255,0.18)", color: "white" }}>{g.type}</span>
+                      <span className="text-[12px]" style={{ color: INK.caption, ...NUM }}>{g.id}</span>
+                      <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}>{g.type}</span>
                     </div>
-                    <p className="text-lg font-bold text-white truncate">{g.name}</p>
-                    <p className="text-xs text-white opacity-60 mt-0.5">{g.organizer} · {g.email}</p>
+                    <h2 className="m-0 truncate text-[18px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{g.name}</h2>
+                    <p className="m-0 mt-0.5 text-[13px]" style={{ color: INK.secondary }}>{g.organizer} · {g.email}</p>
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0 ml-3">
-                    <span className="text-xs px-2.5 py-1 rounded-full font-bold" style={{ backgroundColor: sc.bg, color: sc.text }}>{g.status}</span>
+                    <span className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ backgroundColor: sc.bg, color: sc.text }}>{g.status}</span>
                     <button aria-label="Close" onClick={() => { setSelectedId(null); setDetailTab("overview"); setAssignSlot(null); setEditingFolio(false); }}
-                      className="w-7 h-7 rounded-full flex items-center justify-center" style={{ backgroundColor: "rgba(255,255,255,0.2)" }}>
-                      <X size={14} color="white" />
+                      className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[rgba(17,19,40,0.06)]" style={{ color: INK.secondary }}>
+                      <X size={16} />
                     </button>
                   </div>
                 </div>
               </div>
-
-              <PassNotch />
 
               {/* Status pipeline */}
               <div className="px-5 py-3" style={{ backgroundColor: PASS_BG, borderBottom: `1px solid ${PASS_BORDER}` }}>
@@ -1036,7 +966,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
               <div className="flex" style={{ borderBottom: `1.5px solid ${PASS_BORDER}`, backgroundColor: PASS_BG }}>
                 {(["overview", "rooming", "folio", "contract"] as const).map(t => (
                   <button key={t} onClick={() => setDetailTab(t)}
-                    className="flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-all"
+                    className="flex-1 py-3 text-[13px] font-semibold transition-colors"
                     style={{ borderBottom: `2px solid ${detailTab === t ? TEAL : "transparent"}`, color: detailTab === t ? TEAL : PASS_MUTED }}>
                     {t === "rooming" ? `Rooming (${g.rooming.length}/${total})` : t.charAt(0).toUpperCase() + t.slice(1)}
                   </button>
@@ -1067,10 +997,10 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                         {/* Contact fields */}
                         {([["Organizer","organizer","text"],["Phone","phone","tel"],["Email","email","email"]] as [string,string,string][]).map(([label,field,type]) => (
                           <div key={field}>
-                            <label className="block text-xs font-bold mb-1" style={{ color: PASS_MUTED }}>{label}</label>
+                            <label className="mb-1 block text-[13px] font-semibold" style={{ color: INK.secondary }}>{label}</label>
                             <TextOrDate aria-label={label} type={type} value={editForm[field] ?? ""} onChange={e => setEditForm(p => ({ ...p, [field]: e.target.value }))}
-                              className="w-full px-3 py-2 rounded-lg text-sm"
-                              style={{ border: `1.5px solid ${PASS_BORDER}`, backgroundColor: "white", color: TEXT, outline: "none" }} />
+                              className={controlClass}
+                              style={controlStyle()} />
                           </div>
                         ))}
 
@@ -1078,20 +1008,20 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                         <div className="grid grid-cols-3 gap-2">
                           {([["Check-In","checkin"],["Check-Out","checkout"],["Cut-Off","cutoffDate"]] as [string,string][]).map(([label,field]) => (
                             <div key={field}>
-                              <label className="block text-xs font-bold mb-1" style={{ color: PASS_MUTED }}>{label}</label>
+                              <label className="mb-1 block text-[13px] font-semibold" style={{ color: INK.secondary }}>{label}</label>
                               <DateInput aria-label={label} type="date" value={editForm[field] ?? ""} onChange={e => setEditForm(p => ({ ...p, [field]: e.target.value }))}
-                                className="w-full px-2 py-2 rounded-lg text-xs"
-                                style={{ border: `1.5px solid ${PASS_BORDER}`, backgroundColor: "white", color: TEXT, outline: "none" }} />
+                                className={controlClass}
+                                style={controlStyle()} />
                             </div>
                           ))}
                         </div>
 
                         {/* Rate plan */}
                         <div>
-                          <label className="block text-xs font-bold mb-1" style={{ color: PASS_MUTED }}>Rate plan</label>
+                          <label className="mb-1 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Rate plan</label>
                           <select aria-label="Rate Plan" value={editForm.ratePlan ?? g.ratePlan} onChange={e => setEditForm(p => ({ ...p, ratePlan: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-lg text-sm"
-                            style={{ border: `1.5px solid ${PASS_BORDER}`, backgroundColor: "white", color: TEXT, outline: "none" }}>
+                            className={controlClass}
+                            style={controlStyle()}>
                             {RATE_PLANS.map(rp => <option key={rp} value={rp}>{rp}</option>)}
                           </select>
                         </div>
@@ -1123,7 +1053,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
 
                         {/* Notes */}
                         <div>
-                          <label className="block text-xs font-bold mb-1" style={{ color: PASS_MUTED }}>Notes</label>
+                          <label className="mb-1 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Notes</label>
                           <textarea aria-label="Notes" value={editForm.notes ?? g.notes} onChange={e => setEditForm(p => ({ ...p, notes: e.target.value }))}
                             rows={3} className="w-full px-3 py-2 rounded-lg text-sm resize-none"
                             style={{ border: `1.5px solid ${PASS_BORDER}`, backgroundColor: "white", color: TEXT, outline: "none" }} />
@@ -1131,12 +1061,12 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
 
                         {/* Cancellation policy */}
                         <div>
-                          <label className="block text-xs font-bold mb-1" style={{ color: PASS_MUTED }}>Cancellation policy</label>
+                          <label className="mb-1 block text-[13px] font-semibold" style={{ color: INK.secondary }}>Cancellation policy</label>
                           <input aria-label="Cancellation policy" type="text"
                             value={editForm.cancelPolicy ?? (g.cancelPolicy ?? "48h notice / 1 night penalty")}
                             onChange={e => setEditForm(p => ({ ...p, cancelPolicy: e.target.value }))}
-                            className="w-full px-3 py-2 rounded-lg text-sm"
-                            style={{ border: `1.5px solid ${PASS_BORDER}`, backgroundColor: "white", color: TEXT, outline: "none" }} />
+                            className={controlClass}
+                            style={controlStyle()} />
                         </div>
 
                         {/* Save / Cancel */}
@@ -1175,10 +1105,10 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                       <>
                         <div className="grid grid-cols-2 gap-3">
                           {([
-                            ["Check-In",    g.checkin,        CalendarDays ],
-                            ["Check-Out",   g.checkout,       CalendarDays ],
+                            ["Check-in",    fmtDate(g.checkin),  CalendarDays ],
+                            ["Check-out",   fmtDate(g.checkout), CalendarDays ],
                             ["Nights",      String(g.nights), Clock        ],
-                            ["Cut-Off",     g.cutoffDate,     AlertTriangle],
+                            ["Cut-off",     fmtDate(g.cutoffDate), AlertTriangle],
                             ["Rate Plan",   g.ratePlan,       DollarSign   ],
                             ["Total Rooms", String(total),    BedDouble    ],
                           ] as [string, string, React.ElementType][]).map(([label, value, Icon]) => (
@@ -1437,7 +1367,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                       </div>
                       {([
                         ["Rate Plan",        g.ratePlan],
-                        ["Cut-Off Date",     g.cutoffDate],
+                        ["Cut-off date",     fmtDate(g.cutoffDate)],
                         ["Deposit Required", `${g.depositPct}% of est. value`],
                         ["Cancellation",     g.cancelPolicy ?? "48h notice / 1 night penalty"],
                         ["Room Block",       `${total} rooms held until cut-off`],
@@ -1739,222 +1669,130 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
     setPlans(p => p.map(r => r.id === id ? { ...r, active: !r.active } : r));
     add({ type: plan?.active ? "warning" : "success", title: `${plan?.name} ${plan?.active ? "deactivated" : "activated"}` });
   };
+  const [filter, setFilter] = useState<"All" | "On" | "Off">("All");
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const shown = plans.filter(r => (filter === "All" || (filter === "On") === r.active) && (!q || r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)));
+  const naira = (n: number) => `₦${n.toLocaleString()}`;
+  const typeRate = (base: number, rt: string) => Math.round(base * ROOM_TYPE_MULTIPLIERS[rt]);
+  const closePlan = () => { setSelectedPlan(null); setShowDeleteConfirm(false); };
+
+  // The on/off switch, shared by the table and the plan drawer.
+  const OnOff = ({ plan }: { plan: (typeof RATE_PLANS)[0] }) => (
+    <button type="button" role="switch" aria-checked={!!plan.active} aria-label={`${plan.name} offered to guests`}
+      onClick={e => { e.stopPropagation(); toggleActive(plan.id); if (selectedPlan?.id === plan.id) setSelectedPlan(p => p ? { ...p, active: !p.active } : null); }}
+      className="relative h-6 w-11 flex-none rounded-full transition-colors duration-150 motion-reduce:transition-none" style={{ backgroundColor: plan.active ? BRAND_COLOR.solid : TONE.neutral.line }}>
+      <span className="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all duration-150 motion-reduce:transition-none" style={{ left: plan.active ? 22 : 2 }} />
+    </button>
+  );
+
+  // One form for a new plan and for changing one: name, cheapest-room price, dates, room types, and what each type costs.
+  const planForm = (v: { name: string; base: string; dates: string; rooms: string[] }, set: (k: "name" | "base" | "dates", val: string) => void, toggleRoom: (rt: string) => void, idp: string) => (
+    <div className="space-y-4">
+      <Field label="Plan name" htmlFor={`${idp}-name`} required>
+        <input id={`${idp}-name`} value={v.name} onChange={e => set("name", e.target.value)} placeholder="Early Bird Discount" className={controlClass} style={controlStyle()} />
+      </Field>
+      <Field label={`Price for a ${ROOM_CATEGORIES[0]} room (₦ per night)`} htmlFor={`${idp}-base`} required hint="Other room types keep the same ratio to this price as their own prices.">
+        <input id={`${idp}-base`} type="number" value={v.base} onChange={e => set("base", e.target.value)} placeholder="42000" className={controlClass} style={{ ...controlStyle(), ...NUM }} />
+      </Field>
+      <Field label="When it applies" htmlFor={`${idp}-dates`}>
+        <input id={`${idp}-dates`} value={v.dates} onChange={e => set("dates", e.target.value)} placeholder="Year-round, or Dec 20 – Jan 5" className={controlClass} style={controlStyle()} />
+      </Field>
+      <div>
+        <p className="m-0 mb-1.5 text-sm font-medium" style={{ color: INK.primary }}>Room types</p>
+        <div role="group" aria-label="Room types" className="flex flex-wrap gap-2">
+          {ROOM_CATEGORIES.map(rt => {
+            const on = v.rooms.includes(rt);
+            return <button key={rt} type="button" aria-pressed={on} onClick={() => toggleRoom(rt)}
+              className="h-9 rounded-full border px-3.5 text-[13px] font-semibold transition-colors" style={on ? CHIP.on : CHIP.off}>{rt}</button>;
+          })}
+        </div>
+      </div>
+      {Number(v.base) > 0 && v.rooms.length > 0 && (
+        <div className="rounded-xl p-4" style={{ backgroundColor: SURFACE.subtle }}>
+          <p className="m-0 mb-2 text-[13px] font-semibold" style={{ color: INK.primary }}>Price per night</p>
+          {ROOM_CATEGORIES.filter(rt => v.rooms.includes(rt)).map(rt => (
+            <div key={rt} className="flex justify-between py-0.5 text-[13px]"><span style={{ color: INK.secondary }}>{rt}</span><span style={{ color: INK.primary, ...NUM }}>{naira(typeRate(Number(v.base), rt))} · {naira(Math.round(typeRate(Number(v.base), rt) * 1.075))} with VAT</span></div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div>
-      <PageHeader title="Rate Management" sub="Rate plans, seasonal pricing, and per-room-type rates"
-        actions={<BtnP label="Create rate plan" icon={Plus} onClick={() => setShowCreate(true)} />} />
+      <PageHeader title="Rate Management" sub="The prices guests are offered, plan by plan. Changes apply to new bookings only."
+        actions={<MainButton onClick={() => setShowCreate(true)}><Plus size={16} />New rate plan</MainButton>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Active plans" value={String(plans.filter(r=>r.active).length)} sub="Published" icon={DollarSign} accent={SUCCESS} />
-        <StatCard label="Inactive" value={String(plans.filter(r=>!r.active).length)} sub="Disabled or seasonal" icon={AlertTriangle} accent={WARNING} />
-        <StatCard label="Total plans" value={String(plans.length)} sub="All categories" icon={Layers} accent={BRAND_COLOR.solid} />
-        <StatCard label="Avg base rate" value={`₦${Math.round(plans.filter(r=>r.active).reduce((s,r)=>s+r.base,0)/Math.max(1,plans.filter(r=>r.active).length)).toLocaleString()}`} sub="Active plans" icon={TrendingUp} accent={TEAL} />
+        <StatCard label="Offered now" value={String(plans.filter(r => r.active).length)} sub="Plans guests can book" icon={DollarSign} accent={SUCCESS} />
+        <StatCard label="Switched off" value={String(plans.filter(r => !r.active).length)} sub="Seasonal or paused" icon={AlertTriangle} accent={WARNING} />
+        <StatCard label="All plans" value={String(plans.length)} sub="Every rate plan" icon={Layers} accent={BRAND_COLOR.solid} />
+        <StatCard label="Average price" value={naira(Math.round(plans.filter(r => r.active).reduce((s, r) => s + r.base, 0) / Math.max(1, plans.filter(r => r.active).length)))} sub={`${ROOM_CATEGORIES[0]} room, plans offered now`} icon={TrendingUp} accent={BRAND_COLOR.violet} />
       </div>
-      <div className="flex gap-5">
-        {/* Plan list */}
-        <div className="flex-1 bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER }}>
-          <table className="w-full">
-            <thead><tr style={{ backgroundColor:SURFACE.subtle, borderBottom:`2px solid ${BORDER}` }}>
-              {["Plan ID","Rate Plan Name","Room Types","Base Rate","Dates","Active",""].map((h,i)=>(
-                <th key={i} className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider" style={{ color: MUTED }}>{h}</th>
-              ))}
-            </tr></thead>
-            <tbody>{plans.map((r,i)=>(
-              <tr key={r.id} onClick={()=>{ setSelectedPlan(r); setShowDeleteConfirm(false); }} className="border-t cursor-pointer transition-colors"
-                style={{ borderColor:SURFACE.subtle, backgroundColor: selectedPlan?.id===r.id ? TONE.info.bg : i%2===0 ? "white" : SURFACE.subtle }}>
-                <td className="px-4 py-3.5 text-xs" style={{ color: MUTED, fontFamily: mono }}>{r.id}</td>
-                <td className="px-4 py-3.5 text-sm font-semibold" style={{ color: selectedPlan?.id===r.id ? BRAND_COLOR.solid : TEXT }}>{r.name}</td>
-                <td className="px-4 py-3.5"><div className="flex gap-1 flex-wrap">{r.rooms.map(rt=>(
-                  <span key={rt} className="text-xs px-2 py-0.5 rounded-full" style={{ backgroundColor:TONE.info.bg,color:BRAND_COLOR.solid }}>{rt}</span>
-                ))}</div></td>
-                <td className="px-4 py-3.5 text-sm font-bold" style={{ color: BRAND_COLOR.solid, fontFamily: mono }}>₦{r.base.toLocaleString()}</td>
-                <td className="px-4 py-3.5 text-xs" style={{ color: MUTED }}>{r.dates}</td>
-                <td className="px-4 py-3.5" onClick={e=>{ e.stopPropagation(); toggleActive(r.id); }}>
-                  <button role="switch" aria-label="Turn on or off" aria-checked={!!(r.active)} className="w-10 h-5 rounded-full relative transition-colors" style={{ backgroundColor: r.active ? TEAL : TONE.neutral.line }}>
-                    <div className="absolute w-4 h-4 bg-white rounded-full top-0.5 shadow transition-all" style={{ left: r.active ? 22 : 2 }} />
-                  </button>
-                </td>
-                <td className="px-4 py-3.5" onClick={e=>e.stopPropagation()}>
-                  <button onClick={()=>openEdit(r)} className="text-xs px-3 py-1.5 rounded-xl border font-semibold" style={{ color: BRAND_COLOR.solid, borderColor:`${BRAND_COLOR.solid}30` }}>Edit</button>
-                </td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
-        {/* Detail panel */}
-        {selectedPlan && (
-          <div className="w-80 flex-shrink-0 bg-white rounded-xl border p-5" style={{ borderColor: BORDER }}>
-            <div className="flex items-start justify-between mb-4">
-              <div><h3 className="text-sm font-bold" style={{ color: TEXT }}>{selectedPlan.name}</h3>
-                <div className="text-xs mt-0.5" style={{ color: MUTED, fontFamily: mono }}>{selectedPlan.id}</div></div>
-              <button aria-label="Close" onClick={()=>{ setSelectedPlan(null); setShowDeleteConfirm(false); }} className="text-xs p-1 rounded" style={{ color: MUTED }}><X size={14}/></button>
-            </div>
-            <div className="mb-4">
-              <div className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: MUTED }}>Plan details</div>
-              {[["Applicable Dates",selectedPlan.dates],["Status",selectedPlan.active ? "Active" : "Inactive"]].map(([k,v])=>(
-                <div key={k} className="flex justify-between text-sm mb-1"><span style={{ color: MUTED }}>{k}</span><span className="font-medium" style={{ color: TEXT }}>{v as string}</span></div>
-              ))}
-            </div>
-            <div className="mb-4">
-              <div className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: MUTED }}>Per room-Type rate table</div>
-              <div className="space-y-2">
-                {ROOM_CATEGORIES.map(rt=>{
-                  const applies = selectedPlan.rooms.includes(rt);
-                  const rtRate = Math.round(selectedPlan.base * ROOM_TYPE_MULTIPLIERS[rt]);
-                  return (
-                    <div key={rt} className="flex items-center justify-between p-3 rounded-xl" style={{ backgroundColor: applies ? SURFACE.subtle : SURFACE.subtle, opacity: applies ? 1 : 0.4 }}>
-                      <div><div className="text-xs font-semibold" style={{ color: TEXT }}>{rt} Room</div>
-                        <div className="text-xs" style={{ color: MUTED }}>{applies ? "Rate applies" : "Not included"}</div></div>
-                      <div className="text-right">
-                        <div className="text-sm font-bold" style={{ color: applies ? BRAND_COLOR.solid : MUTED, fontFamily: mono }}>₦{rtRate.toLocaleString()}</div>
-                        <div className="text-xs" style={{ color: MUTED }}>per night</div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="mb-4">
-              <div className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: MUTED }}>With VAT (7.5%)</div>
-              {ROOM_CATEGORIES.filter(rt=>selectedPlan.rooms.includes(rt)).map(rt=>{
-                const rtRate = Math.round(selectedPlan.base * ROOM_TYPE_MULTIPLIERS[rt]);
-                return (
-                  <div key={rt} className="flex justify-between text-xs mb-1">
-                    <span style={{ color: MUTED }}>{rt}</span>
-                    <span style={{ color: TEXT, fontFamily: mono }}>₦{Math.round(rtRate*1.075).toLocaleString()}</span>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="flex gap-2 mb-3">
-              <button onClick={()=>openEdit(selectedPlan)} className="flex-1 py-2 rounded-xl text-sm font-semibold border" style={{ color: BRAND_COLOR.solid, borderColor:`${BRAND_COLOR.solid}30` }}>Edit plan</button>
-              <button onClick={()=>{ toggleActive(selectedPlan.id); setSelectedPlan(p=>p?{...p,active:!p.active}:null); }} className="flex-1 py-2 rounded-xl text-sm font-semibold" style={{ backgroundColor: selectedPlan.active ? TONE.danger.bg : TONE.success.bg, color: selectedPlan.active ? ERROR : SUCCESS }}>
-                {selectedPlan.active ? "Deactivate" : "Activate"}
-              </button>
-            </div>
+
+      <FilterBar query={query} onQuery={setQuery} placeholder="Search plans" />
+      <FilterBar chip={filter} onChip={setFilter} chips={[
+        { id: "All", label: "All", count: plans.length },
+        { id: "On", label: "Offered", count: plans.filter(r => r.active).length },
+        { id: "Off", label: "Switched off", count: plans.filter(r => !r.active).length },
+      ]} />
+
+      <DataTable rows={shown} rowKey={r => r.id} rowLabel={r => `${r.name}, ${r.active ? "offered" : "switched off"}`}
+        onRow={r => { setSelectedPlan(r); setShowDeleteConfirm(false); }}
+        empty={{ title: "No rate plans match", body: "Clear the search or pick another filter.", action: <MainButton onClick={() => setShowCreate(true)}><Plus size={16} />New rate plan</MainButton> }}
+        columns={[
+          { label: "Plan", cell: r => <div className="min-w-0"><p className="m-0 truncate text-[14px] font-semibold" style={{ color: INK.primary }}>{r.name}</p><p className="m-0 text-[12px]" style={{ color: INK.caption, ...NUM }}>{r.id} · {r.active ? "Offered" : "Switched off"}</p></div> },
+          { label: "Room types", phoneHide: true, cell: r => <div className="flex flex-wrap gap-1">{(r.rooms as string[]).map(rt => <span key={rt} className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}>{rt}</span>)}</div> },
+          { label: "When", cell: r => <span className="text-[13px]" style={{ color: INK.secondary }}>{r.dates}</span> },
+          { label: `${ROOM_CATEGORIES[0]} price`, align: "right", cell: r => <span className="font-semibold" style={{ color: INK.primary, ...NUM }}>{naira(r.base)}</span> },
+          // On a phone each row is one tappable card, so the switch lives in the plan panel there.
+          { label: "Offered", align: "right", phoneHide: true, cell: r => <OnOff plan={r} /> },
+        ]} />
+
+      {selectedPlan && (
+        <Drawer eyebrow={`${selectedPlan.id} · ${selectedPlan.active ? "Offered to guests" : "Switched off"}`} title={selectedPlan.name} onClose={closePlan}
+          footer={<>
+            <MainButton onClick={() => openEdit(selectedPlan)}>Change plan</MainButton>
+            <PlainButton onClick={() => { toggleActive(selectedPlan.id); setSelectedPlan(p => p ? { ...p, active: !p.active } : null); }}>{selectedPlan.active ? "Switch off" : "Offer again"}</PlainButton>
+          </>}>
+          <Facts rows={[["When it applies", selectedPlan.dates], ["Room types", (selectedPlan.rooms as string[]).join(", ")]]} />
+          <p className="m-0 mb-2 mt-5 text-[13px] font-semibold" style={{ color: INK.primary }}>Price per night by room type</p>
+          <div className="overflow-hidden rounded-xl border" style={{ borderColor: SURFACE.line }}>
+            {ROOM_CATEGORIES.map(rt => {
+              const applies = (selectedPlan.rooms as string[]).includes(rt), rate = typeRate(selectedPlan.base, rt);
+              return <div key={rt} className="flex items-center justify-between px-4 py-2.5 text-[13px]" style={{ borderBottom: `1px solid ${SURFACE.line}`, opacity: applies ? 1 : 0.5 }}>
+                <span style={{ color: INK.primary }}>{rt}<span className="block text-[12px]" style={{ color: INK.caption }}>{applies ? "In this plan" : "Not in this plan"}</span></span>
+                <span className="text-right" style={NUM}><span className="block font-semibold" style={{ color: INK.primary }}>{naira(rate)}</span><span className="text-[12px]" style={{ color: INK.caption }}>{naira(Math.round(rate * 1.075))} with VAT</span></span>
+              </div>;
+            })}
+          </div>
+          <div className="mt-6">
             {showDeleteConfirm ? (
-              <div className="p-3 rounded-xl space-y-3" style={{ backgroundColor: TONE.danger.bg, border: `1.5px solid ${ERROR}30` }}>
-                <p className="text-xs font-bold" style={{ color: ERROR }}>Delete "{selectedPlan.name}"?</p>
-                <p className="text-xs" style={{ color: MUTED }}>This removes the plan permanently and cannot be undone.</p>
-                <div className="flex gap-2">
-                  <button onClick={() => doDelete(selectedPlan.id)} className="flex-1 py-1.5 rounded-lg text-xs font-bold text-white" style={{ backgroundColor: ERROR }}>Yes, Delete</button>
-                  <button onClick={() => setShowDeleteConfirm(false)} className="flex-1 py-1.5 rounded-lg text-xs font-bold border" style={{ color: MUTED, borderColor: BORDER }}>Keep</button>
+              <div role="alert" className="rounded-xl p-4" style={{ backgroundColor: TONE.danger.bg, border: `1px solid ${TONE.danger.line}` }}>
+                <p className="m-0 text-[13px] font-semibold" style={{ color: TONE.danger.ink }}>Delete "{selectedPlan.name}"?</p>
+                <p className="m-0 mt-1 text-[13px]" style={{ color: INK.secondary }}>The plan is removed for good. Bookings already made keep their price.</p>
+                <div className="mt-3 flex gap-2">
+                  <PlainButton danger onClick={() => doDelete(selectedPlan.id)}>Yes, delete</PlainButton>
+                  <PlainButton onClick={() => setShowDeleteConfirm(false)}>Keep it</PlainButton>
                 </div>
               </div>
-            ) : (
-              <button onClick={() => setShowDeleteConfirm(true)}
-                className="w-full py-2 rounded-xl text-xs font-bold"
-                style={{ border: `1.5px solid ${ERROR}20`, color: ERROR, backgroundColor: TONE.danger.bg }}>
-                Delete Plan
-              </button>
-            )}
+            ) : <button type="button" onClick={() => setShowDeleteConfirm(true)} className="text-[13px] font-semibold" style={{ color: TONE.danger.ink }}>Delete this plan</button>}
           </div>
-        )}
-      </div>
-      {/* Edit Modal */}
-      {editPlan && (
-        <>
-          <div className="fixed inset-0 z-40 backdrop-blur-sm" style={{ backgroundColor:"rgba(13,27,46,0.5)" }} onClick={()=>setEditPlan(null)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-full max-w-md p-6" style={{ border:`1px solid ${BORDER}` }}>
-            <h3 className="text-base font-bold mb-1" style={{ color: TEXT }}>Edit rate plan</h3>
-            <p className="text-xs mb-5" style={{ color: MUTED }}>Changes apply to new bookings only — existing reservations unaffected.</p>
-            <div className="space-y-4">
-              <div><label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Plan name</label>
-                <input aria-label="Plan name" value={editValues.name} onChange={e=>setEditValues(p=>({...p,name:e.target.value}))} className="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }} /></div>
-              <div><label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Base Rate — Standard Room (₦/night)</label>
-                <input aria-label="Base Rate — Standard Room (₦/night)" type="number" value={editValues.base} onChange={e=>setEditValues(p=>({...p,base:e.target.value}))} className="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER, fontFamily: mono }} /></div>
-              <div><label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Applicable dates</label>
-                <input value={editValues.dates} onChange={e=>setEditValues(p=>({...p,dates:e.target.value}))} placeholder="e.g. Year-round, Dec 20 – Jan 5" aria-label="e.g. Year-round, Dec 20 – Jan 5" className="w-full px-4 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }} /></div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider block mb-2" style={{ color: MUTED }}>Room Types</label>
-                <div className="flex gap-2">
-                  {ROOM_CATEGORIES.map(rt => {
-                    const checked = editValues.rooms.includes(rt);
-                    return (
-                      <button key={rt} onClick={() => setEditValues(p => ({ ...p, rooms: checked ? p.rooms.filter(r => r !== rt) : [...p.rooms, rt] }))}
-                        className="flex-1 py-2.5 rounded-xl text-xs font-bold border-2 transition-all"
-                        style={{ borderColor: checked ? BRAND_COLOR.solid : BORDER, backgroundColor: checked ? TONE.info.bg : "white", color: checked ? BRAND_COLOR.solid : MUTED }}>
-                        {rt}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="p-3 rounded-xl text-xs" style={{ backgroundColor:TONE.warning.bg, border:`1px solid ${TONE.warning.line}`, color:TONE.warning.ink }}>
-                ⚠ Deluxe and Suite rates are calculated as multipliers of the Standard base rate.
-              </div>
-            </div>
-            <div className="flex gap-3 mt-5">
-              <button onClick={()=>setEditPlan(null)} className="flex-1 py-2.5 rounded-xl text-sm font-semibold border" style={{ color: MUTED, borderColor: BORDER }}>Cancel</button>
-              <button onClick={saveEdit} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={MAIN_FILL}>Save changes</button>
-            </div>
-          </div>
-        </>
+        </Drawer>
       )}
-      {/* Create Modal */}
+
+      {editPlan && (
+        <Drawer eyebrow="Change rate plan · new bookings only" title={editPlan.name} onClose={() => setEditPlan(null)}
+          footer={<><MainButton onClick={saveEdit}>Save changes</MainButton><PlainButton onClick={() => setEditPlan(null)}>Cancel</PlainButton></>}>
+          {planForm(editValues, (k, val) => setEditValues(p => ({ ...p, [k]: val })), rt => setEditValues(p => ({ ...p, rooms: p.rooms.includes(rt) ? p.rooms.filter(r => r !== rt) : [...p.rooms, rt] })), "rp-edit")}
+        </Drawer>
+      )}
+
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor:"rgba(15,23,42,0.55)", backdropFilter:"blur(4px)" }}>
-          <div className="w-full max-w-lg mx-4 rounded-2xl overflow-hidden shadow-2xl bg-white" style={{ border:`1.5px solid ${BORDER}` }}>
-            {/* Header band */}
-            <div className="flex items-center justify-between px-6 py-4" style={{ backgroundColor: SURFACE.sidebar }}>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-white" style={{ opacity:0.6 }}>Rate plans</p>
-                <p className="text-base font-bold text-white mt-0.5">Create rate plan</p>
-              </div>
-              <button aria-label="Close" onClick={()=>setShowCreate(false)} className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor:"rgba(255,255,255,0.18)" }}>
-                <X size={16} color="white" />
-              </button>
-            </div>
-            <div className="px-6 py-5 space-y-4">
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color: MUTED }}>Plan Name <span style={{ color: ERROR }}>*</span></label>
-                <input value={createValues.name} onChange={e=>updC("name", e.target.value)} placeholder="e.g. Early Bird Discount" aria-label="e.g. Early Bird Discount"
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }} />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color: MUTED }}>Base Rate — Standard Room (₦/night) <span style={{ color: ERROR }}>*</span></label>
-                <input type="number" value={createValues.base} onChange={e=>updC("base", e.target.value)} placeholder="e.g. 42000" aria-label="e.g. 42000"
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white", fontFamily: mono }} />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest block mb-1.5" style={{ color: MUTED }}>Applicable dates</label>
-                <input value={createValues.dates} onChange={e=>updC("dates", e.target.value)} placeholder="e.g. Dec 20 – Jan 5" aria-label="e.g. Dec 20 – Jan 5"
-                  className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border:`1.5px solid ${BORDER}`, backgroundColor:"white" }} />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-widest block mb-2" style={{ color: MUTED }}>Room Types</label>
-                <div className="flex gap-2">
-                  {ROOM_CATEGORIES.map(rt => {
-                    const checked = createValues.rooms.includes(rt);
-                    return (
-                      <button key={rt} onClick={() => setCreateValues(p => ({ ...p, rooms: checked ? p.rooms.filter(r => r !== rt) : [...p.rooms, rt] }))}
-                        className="flex-1 py-2.5 rounded-xl text-xs font-bold border-2 transition-all"
-                        style={{ borderColor: checked ? BRAND_COLOR.solid : BORDER, backgroundColor: checked ? `${BRAND_COLOR.solid}10` : "white", color: checked ? BRAND_COLOR.solid : MUTED }}>
-                        {rt}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              {createValues.base && Number(createValues.base) > 0 && (
-                <div className="p-3 rounded-xl" style={{ backgroundColor: TONE.success.bg, border: `1px solid ${SUCCESS}30` }}>
-                  <p className="text-xs font-bold mb-1" style={{ color: SUCCESS }}>Rate preview</p>
-                  {ROOM_CATEGORIES.filter(rt => createValues.rooms.includes(rt)).map(rt => (
-                    <div key={rt} className="flex justify-between text-xs">
-                      <span style={{ color: MUTED }}>{rt}</span>
-                      <span style={{ color: TEXT, fontFamily: mono }}>₦{Math.round(Number(createValues.base) * ROOM_TYPE_MULTIPLIERS[rt]).toLocaleString()}/nt</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="px-6 pb-6 flex gap-3">
-              <button onClick={doCreate} className="flex-1 py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2" style={MAIN_FILL}>
-                <Plus size={15} />Create Plan
-              </button>
-              <button onClick={()=>setShowCreate(false)} className="px-5 py-3 rounded-xl text-sm font-bold" style={{ border:`1.5px solid ${BORDER}`, color: MUTED }}>Cancel</button>
-            </div>
-          </div>
-        </div>
+        <Drawer eyebrow="Rate plans" title="New rate plan" onClose={() => setShowCreate(false)}
+          footer={<><MainButton onClick={doCreate}><Plus size={16} />Create plan</MainButton><PlainButton onClick={() => setShowCreate(false)}>Cancel</PlainButton></>}>
+          {planForm(createValues, updC, rt => setCreateValues(p => ({ ...p, rooms: p.rooms.includes(rt) ? p.rooms.filter(r => r !== rt) : [...p.rooms, rt] })), "rp-new")}
+        </Drawer>
       )}
     </div>
   );
@@ -2030,7 +1868,7 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
 
   return (
     <div>
-      <PageHeader title="Cancellation & Refund" sub="Process reservation cancellations with policy enforcement and refund tracking" />
+      <PageHeader title="Cancellation & Refund" sub="Cancel a booking under the hotel's policy, then refund what the guest is owed." />
 
       {/* KPI strip */}
       <div className="grid grid-cols-1 gap-4 mb-5 sm:grid-cols-3">
@@ -2039,24 +1877,16 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
 
       {/* Reservation lookup bar */}
       <div className="mb-4">
-        <div className="flex items-center gap-3 max-w-xl">
-          <div className="relative flex-1">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} />
-            <input value={lookupQ} onChange={e => setLookupQ(e.target.value)}
-              placeholder="Reservation ID or guest name…" aria-label="Reservation ID or guest name"
-              className="pl-9 pr-4 py-2.5 w-full border rounded-lg text-sm outline-none bg-white"
-              style={{ borderColor: BORDER }} />
-          </div>
-          <button onClick={() => {
-            if (lookupResult) { setSelectedRes(lookupResult); reset(); }
-            else add({ type:"warning", title:"No reservation found" });
-          }} className="px-4 py-2.5 rounded-lg text-sm font-semibold text-white flex-shrink-0"
-            style={MAIN_FILL}>
-            Look Up
-          </button>
-        </div>
+        <form className="flex max-w-xl items-center gap-2.5" onSubmit={e => { e.preventDefault(); if (lookupResult) { setSelectedRes(lookupResult); reset(); } else add({ type: "warning", title: "No reservation found" }); }}>
+          <label className="relative flex h-10 min-w-0 flex-1 items-center">
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3.5" style={{ color: INK.caption }} />
+            <input value={lookupQ} onChange={e => setLookupQ(e.target.value)} placeholder="Booking number or guest name" aria-label="Booking number or guest name"
+              className="h-10 w-full rounded-full border bg-white pl-10 pr-4 text-[14px] outline-none focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]" style={{ borderColor: SURFACE.line, color: INK.primary }} />
+          </label>
+          <PlainButton type="submit">Find booking</PlainButton>
+        </form>
         {lookupResult && lookupResult.id !== selectedRes.id && (
-          <div className="flex items-center gap-3 mt-2 p-3 rounded-xl border max-w-xl" style={{ backgroundColor:TONE.info.bg, borderColor:`${BRAND_COLOR.solid}25` }}>
+          <div className="mt-2 flex max-w-xl items-center gap-3 rounded-2xl border bg-white p-3" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
             <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${BRAND_COLOR.solid}18` }}>
               <User size={15} style={{ color: BRAND_COLOR.solid }} />
             </div>
@@ -2064,11 +1894,7 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
               <p className="text-sm font-semibold" style={{ color: TEXT }}>{lookupResult.guest}</p>
               <p className="text-xs" style={{ color: MUTED, fontFamily: mono }}>{lookupResult.id} · {lookupResult.type} · {lookupResult.checkin}–{lookupResult.checkout}</p>
             </div>
-            <button onClick={() => { setSelectedRes(lookupResult); reset(); }}
-              className="text-xs px-3 py-1.5 rounded-lg font-semibold text-white flex-shrink-0"
-              style={MAIN_FILL}>
-              Select
-            </button>
+            <PlainButton className="!h-9 flex-shrink-0" onClick={() => { setSelectedRes(lookupResult); reset(); }}>Use this booking</PlainButton>
           </div>
         )}
       </div>
@@ -2079,30 +1905,30 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
           style={{ backgroundColor: "rgba(15,23,42,0.55)", backdropFilter: "blur(2px)" }}>
           <div className="bg-white rounded-2xl overflow-hidden w-full max-w-md shadow-2xl">
             {/* Hero */}
-            <div className="px-8 py-8 text-center relative" style={{ backgroundColor: SURFACE.sidebar }}>
+            <div className="px-8 pb-4 pt-8 text-center relative" style={{ backgroundColor: "#FFFFFF" }}>
               <button aria-label="Close" onClick={reset}
-                className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center transition-opacity hover:opacity-80"
-                style={{ backgroundColor: "rgba(255,255,255,0.15)" }}>
-                <X size={14} color="white" />
+                className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-[rgba(17,19,40,0.06)]"
+                style={{ color: INK.secondary }}>
+                <X size={16} />
               </button>
               <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
-                style={{ backgroundColor:`${TEAL}30`, border:`2px solid ${TEAL}60` }}>
-                <CheckCircle2 size={30} style={{ color: TEAL_INK }} />
+                style={{ backgroundColor: TONE.success.bg }}>
+                <CheckCircle2 size={30} style={{ color: TONE.success.ink }} />
               </div>
-              <p className="text-xs uppercase tracking-widest mb-1.5" style={{ color:"rgba(255,255,255,0.5)" }}>Cancellation complete</p>
-              <p className="text-3xl font-bold text-white mb-1" style={{ fontFamily: mono }}>{cancRef}</p>
-              <p className="text-sm" style={{ color:"rgba(255,255,255,0.65)" }}>{selectedRes.guest} · {selectedRes.id}</p>
+              <p className="m-0 mb-1 text-[13px] font-semibold" style={{ color: TONE.success.ink }}>Cancellation complete</p>
+              <p className="m-0 mb-1 text-[28px] font-bold" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{cancRef}</p>
+              <p className="m-0 text-sm" style={{ color: INK.secondary }}>{selectedRes.guest} · {selectedRes.id}</p>
             </div>
             {/* Body */}
             <div className="px-6 py-5">
-              <div className="grid grid-cols-3 gap-2.5 mb-4">
+              <div className="grid grid-cols-1 gap-2.5 mb-4 sm:grid-cols-3">
                 {([
                   ["Cancellation Ref", cancRef,                      mono     ],
                   ["Refund Amount",    `₦${refund.toLocaleString()}`, mono     ],
                   ["Refund Via",       refundMethod,                  undefined],
                 ] as [string, string, string | undefined][]).map(([k, v, f]) => (
                   <div key={k} className="p-3 rounded-xl text-center" style={{ backgroundColor:SURFACE.subtle }}>
-                    <p className="text-xs font-semibold uppercase tracking-wider mb-1" style={{ color: MUTED }}>{k}</p>
+                    <p className="m-0 mb-1 text-[12px]" style={{ color: INK.caption }}>{k}</p>
                     <p className="text-sm font-bold truncate" style={{ color: TEXT, fontFamily: f }}>{v}</p>
                   </div>
                 ))}
@@ -2111,11 +1937,7 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
                 <CheckCircle2 size={13} style={{ color: SUCCESS }} />
                 <span className="text-xs font-medium" style={{ color: SUCCESS }}>Confirmation email sent · Refund queued for processing</span>
               </div>
-              <button onClick={reset}
-                className="w-full py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2"
-                style={MAIN_FILL}>
-                <Plus size={14} />New Cancellation
-              </button>
+              <MainButton full onClick={reset}><Plus size={16} />Cancel another booking</MainButton>
             </div>
           </div>
         </div>
@@ -2125,18 +1947,15 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
           {/* Left — Cancellation form */}
-          <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: step === "refund" ? `${SUCCESS}50` : BORDER }}>
+          <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
             {/* Step header */}
-            <div className="flex items-center gap-3 px-5 py-3 border-b" style={{
-              borderColor: BORDER,
-              backgroundColor: step === "refund" ? TONE.success.bg : SURFACE.subtle
-            }}>
+            <div className="flex items-center gap-3 px-5 py-4 border-b" style={{ borderColor: SURFACE.line }}>
               <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                style={{ backgroundColor: step === "refund" ? SUCCESS : BRAND_COLOR.solid, color:"white" }}>
+                style={step === "refund" ? { backgroundColor: TONE.success.ink, color: "#FFFFFF" } : { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF" }}>
                 {step === "refund" ? "✓" : "1"}
               </div>
-              <p className="text-sm font-semibold" style={{ color: step === "refund" ? SUCCESS : TEXT }}>
-                {step === "refund" ? "Cancellation confirmed" : "Cancel Reservation"}
+              <p className="m-0 text-[15px] font-bold" style={{ color: step === "refund" ? TONE.success.ink : INK.primary, fontFamily: display }}>
+                {step === "refund" ? "Cancellation confirmed" : "Cancel the booking"}
               </p>
               {step === "refund" && <span className="text-xs ml-auto font-semibold" style={{ color: TEXT, fontFamily: mono }}>{cancRef}</span>}
             </div>
@@ -2193,10 +2012,10 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
 
               {/* Cancellation reason */}
               <div className="mb-4">
-                <label className="text-xs font-bold uppercase tracking-wider block mb-2.5" style={{ color: MUTED }}>
-                  Cancellation Reason <span style={{ color: ERROR }}>*</span>
+                <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>
+                  Why is it cancelled? <span style={{ color: ERROR }}>*</span>
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {CANCEL_REASONS.map(r => {
                     const selected = cancelReason === r.label;
                     const RIcon = r.icon;
@@ -2244,14 +2063,14 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
               {waived && (
                 <div className="space-y-2 mb-4">
                   <div>
-                    <label className="text-xs font-bold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Waiver reason</label>
+                    <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Waiver reason</label>
                     <textarea value={waiverReason} onChange={e => setWaiverReason(e.target.value)} rows={2}
                       placeholder="e.g. Guest experienced medical emergency…" aria-label="e.g. Guest experienced medical emergency"
-                      className="w-full px-3 py-2 border rounded-lg text-sm outline-none resize-none" style={{ borderColor: BORDER }} />
+                      className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
                   </div>
                   <div>
-                    <label className="text-xs font-bold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Approving manager</label>
-                    <select aria-label="Approving Manager" value={approver} onChange={e => setApprover(e.target.value)} className="w-full px-3 py-2.5 border rounded-lg text-sm outline-none" style={{ borderColor: BORDER }}>
+                    <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Approving manager</label>
+                    <select aria-label="Approving Manager" value={approver} onChange={e => setApprover(e.target.value)} className={controlClass} style={controlStyle()}>
                       {["Grace Mensah","Bola Adewale","John Abubakar"].map(m => <option key={m}>{m}</option>)}
                     </select>
                   </div>
@@ -2272,11 +2091,11 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
           {/* Right — Refund + Audit */}
           <div className="space-y-4">
             {/* Refund panel — locked until step = "refund" */}
-            <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: step === "refund" ? BRAND_COLOR.solid : BORDER }}>
-              <div className="flex items-center gap-3 px-5 py-3 border-b" style={{ borderColor: BORDER, backgroundColor: step === "refund" ? TONE.info.bg : SURFACE.subtle }}>
+            <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+              <div className="flex items-center gap-3 px-5 py-4 border-b" style={{ borderColor: SURFACE.line }}>
                 <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                  style={{ backgroundColor: step === "refund" ? BRAND_COLOR.solid : TONE.neutral.line, color:"white" }}>2</div>
-                <p className="text-sm font-semibold" style={{ color: step === "refund" ? BRAND_COLOR.solid : MUTED }}>Process refund</p>
+                  style={step === "refund" ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF" } : { backgroundColor: TONE.neutral.line, color: "#FFFFFF" }}>2</div>
+                <p className="m-0 text-[15px] font-bold" style={{ color: step === "refund" ? INK.primary : INK.secondary, fontFamily: display }}>Refund the guest</p>
                 {step === "form" && <span className="text-xs ml-auto" style={{ color: SUBTLE }}>Complete step 1 first</span>}
               </div>
 
@@ -2291,8 +2110,8 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
                 </div>
 
                 <div className="mb-3">
-                  <label className="text-xs font-bold uppercase tracking-wider block mb-2.5" style={{ color: MUTED }}>Refund method</label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Refund method</label>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     {([
                       { label: "Original Method", icon: CreditCard,  sub: "Card / transfer" },
                       { label: "Cash",             icon: DollarSign, sub: "Physical payout" },
@@ -2319,33 +2138,33 @@ export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => voi
                 </div>
 
                 <div className="mb-3">
-                  <label className="text-xs font-bold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Refund amount (₦)</label>
+                  <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Refund amount (₦)</label>
                   <input aria-label="Refund amount (₦)" value={refund.toLocaleString()} readOnly
-                    className="w-full px-3 py-2.5 border rounded-lg text-sm outline-none font-bold"
-                    style={{ borderColor: BORDER, fontFamily: mono, color: SUCCESS, backgroundColor:TONE.success.bg }} />
+                    className={`${controlClass} font-semibold`}
+                    style={{ ...controlStyle(), ...NUM, color: TONE.success.ink, backgroundColor: TONE.success.bg }} />
                 </div>
 
                 <div className="mb-3">
-                  <label className="text-xs font-bold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Approving manager</label>
-                  <select aria-label="Approving Manager" value={approver} onChange={e => setApprover(e.target.value)} className="w-full px-3 py-2.5 border rounded-lg text-sm outline-none" style={{ borderColor: BORDER }}>
+                  <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Approving manager</label>
+                  <select aria-label="Approving Manager" value={approver} onChange={e => setApprover(e.target.value)} className={controlClass} style={controlStyle()}>
                     {["Grace Mensah","Bola Adewale","John Abubakar"].map(m => <option key={m}>{m}</option>)}
                   </select>
                 </div>
 
                 <div className="mb-4">
-                  <label className="text-xs font-bold uppercase tracking-wider block mb-1" style={{ color: MUTED }}>Note for guest (optional)</label>
+                  <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Note for guest (optional)</label>
                   <textarea value={refundNote} onChange={e => setRefundNote(e.target.value)} rows={2}
                     placeholder="Message to include in refund notification…" aria-label="Message to include in refund notification"
-                    className="w-full px-3 py-2.5 border rounded-lg text-sm outline-none resize-none" style={{ borderColor: BORDER }} />
+                    className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
                 </div>
 
-                <BtnP label="Process refund" icon={DollarSign} onClick={doRefund} />
+                <MainButton onClick={doRefund}><DollarSign size={16} />Process refund</MainButton>
               </div>
             </div>
 
             {/* Audit trail */}
-            <div className="bg-white rounded-xl border p-5" style={{ borderColor: BORDER }}>
-              <h3 className="text-sm font-semibold mb-4" style={{ color: TEXT }}>Recent cancellations</h3>
+            <div className="bg-white rounded-2xl border p-5" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+              <h3 className="m-0 mb-4 text-[15px] font-bold" style={{ color: INK.primary, fontFamily: display }}>Recent cancellations</h3>
               <div className="space-y-3">
                 {AUDIT_HISTORY.map(a => (
                   <div key={a.ts + a.by} className="flex gap-3 items-start">
