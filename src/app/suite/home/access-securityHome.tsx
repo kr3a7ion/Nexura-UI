@@ -12,7 +12,7 @@ import { DEPARTMENTS } from "../departments";
 
 const department = DEPARTMENTS.find(item => item.id === "access-security")!;
 const accent = department.accent;
-const flow = department.flow;
+const flow = department.flow ?? [];
 
 type Nav = (screen: Screen, label: string, param?: string) => void;
 type ViewState = "Ready" | "Loading" | "Empty" | "Error";
