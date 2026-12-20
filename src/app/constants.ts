@@ -18,7 +18,7 @@ export type Screen =
   | "hk-board" | "hk-tasks" | "hk-schedule" | "hk-inspection" | "lost-found" | "linen-supplies" | "dnd-log"
   | "work-orders" | "fault-reports" | "mx-roster" | "mx-handover" | "mx-permits" | "mx-safety" | "mx-stores" | "inv-stores" | "store-requests" | "my-store-requests" | "city-ledger" | "mx-setup" | "asset-register" | "preventive-schedule" | "vendor-contacts" | "work-order-detail"
   | "pos-terminal" | "kitchen-display" | "table-management" | "menu-management" | "dining-reservations" | "room-service" | "room-charges" | "cash-drawer"
-  | "internal-chat" | "inbox" | "guest-messaging" | "announcements" | "shift-handover"
+  | "internal-chat" | "inbox" | "guest-messaging" | "announcements"
   | "night-audit" | "tax-config" | "refund-processing" | "folio-void"
   | "finance-folio" | "invoices" | "credit-notes" | "daily-summary" | "accounts-payable" | "revenue-reports" | "accounting-export"
   | "stock-dashboard" | "products" | "suppliers" | "stock-transactions" | "purchase-orders"
