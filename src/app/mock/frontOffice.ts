@@ -165,6 +165,7 @@ const FUTURE: [string, string, string, string, number, GridBooking["status"], st
   ["BK-2876", "103", "Damilola Ogunleye", "2026-06-27", 4, "Confirmed", "Walk-in"],
   ["BK-2866", "104", "Prof. Emeka Eze", "2026-06-25", 4, "Pending", "Direct"],
   ["BK-2871", "118", "Bola Adewale", "2026-06-25", 2, "Confirmed", "Online"],
+  ["BK-2878", "215", "Grace Bassey", "2026-06-25", 2, "Confirmed", "Online"],
   ["BK-2849", "201", "Dr. Hassan Umar", "2026-06-26", 5, "Confirmed", "Online"],
   ["BK-2867", "202", "Fatima Garba", "2026-06-25", 3, "Confirmed", "Online"],
   ["BK-2877", "202", "Alhaji Musa Sule", "2026-07-03", 4, "Confirmed", "Phone"],
@@ -179,13 +180,16 @@ const roomType = (room: string) => ROOMS.find(r => r.id === room)?.type ?? "";
 const ADDED: GridBooking[] = [];
 const DEPARTED: Reservation[] = [];
 const NO_SHOWS: (Reservation & { reason: string })[] = [];
+// Rooms changed on the later bookings above (the list itself stays as loaded).
+const FUTURE_ROOM: Record<string, string> = {};
 export const gridBookings = (): GridBooking[] => [
   ...ADDED,
   ...STAYS.map(s => ({ id: s.id, room: s.room, guest: s.guest, ...stayDates(s), status: "Checked in" as const, rate: roomPrice(s.type), source: "Front desk", vip: s.vip })),
   ...ARRIVALS.filter(a => a.room).map(a => ({ id: a.id, room: a.room, guest: a.guest, checkin: BUSINESS_DATE, checkout: addDays(BUSINESS_DATE, a.nights), status: (a.status === "Pending" ? "Pending" : "Confirmed") as GridBooking["status"], rate: a.rate, source: "Phone", vip: a.vip })),
   ...(EMPTY ? [] : FUTURE.map(([id, room, guest, iso, n, status, source]) => {
     const checkin = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
-    return { id, room, guest, checkin, checkout: addDays(checkin, n), status, rate: roomPrice(roomType(room)), source, vip: false };
+    const placed = FUTURE_ROOM[id] ?? room;
+    return { id, room: placed, guest, checkin, checkout: addDays(checkin, n), status, rate: roomPrice(roomType(placed)), source, vip: false };
   })),
 ];
 // Arrivals still waiting for a room; the grid shows them above the rooms.
@@ -310,7 +314,10 @@ export const discountOf = (stayId: string) => DISCOUNTS[stayId] ?? 0;
 export const checkedInToday = () => STAYS.filter(s => s.checkin === TODAY);
 export const noShowsToday = () => NO_SHOWS;
 // Gives a booking its room, whether it arrives today or later.
-export const setBookingRoom = (id: string, room: string) => { const b = ARRIVALS.find(x => x.id === id) ?? ADDED.find(x => x.id === id); if (b) b.room = room; };
+export const setBookingRoom = (id: string, room: string) => {
+  const b = ARRIVALS.find(x => x.id === id) ?? ADDED.find(x => x.id === id);
+  if (b) b.room = room; else if (FUTURE.some(f => f[0] === id)) FUTURE_ROOM[id] = room;
+};
 // Later bookings made with "room at check-in", so the grid can show them and the desk can give them a room.
 export const unassignedFuture = () => ADDED.filter(b => !b.room);
 export const addArrivalNote = (arrivalId: string, note: ArrivalNote) => { const a = ARRIVALS.find(x => x.id === arrivalId); if (a) a.notes = [...(a.notes ?? []), note]; };

@@ -83,6 +83,7 @@ export const ROUTES = {
   "key.revoked":           { level: "High",   roles: ["MGT", "FD"] },
   "room.backFromMaintenance": { level: "Normal", roles: ["HK"] },
   "dnd.overridden":        { level: "High",   roles: ["FD", "MGT"] },
+  "dnd.welfare":           { level: "High",   roles: ["SEC", "FD"] },
   "foundItem.logged":      { level: "Low",    roles: ["FD"] },
 } satisfies Record<string, { level: Level; roles: Role[] }>;
 export type NoticeEvent = keyof typeof ROUTES;
@@ -99,6 +100,7 @@ export const EVENT_NAMES: Record<NoticeEvent, { name: string; dept: string; peop
   "arrival.rushRoom": { name: "An arrival needs a room fast", dept: "Front Office" },
   "arrival.noShow": { name: "An arrival doesn't come", dept: "Front Office" },
   "dnd.overridden": { name: "Do not disturb is overridden", dept: "Front Office" },
+  "dnd.welfare": { name: "Do not disturb runs 24 hours", dept: "Front Office" },
   "foundItem.logged": { name: "A found item is logged", dept: "Front Office" },
   "approval.requested": { name: "A request needs approval", dept: "Approvals", people: true },
   "approval.decided": { name: "A request is approved or declined", dept: "Approvals", people: true },

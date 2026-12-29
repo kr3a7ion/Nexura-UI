@@ -35,8 +35,10 @@ import { UI, controlClass, controlStyle, SectionTitle, Stepper, Row, Dialog, Fie
 import { roomPrice } from "./mock/property";
 import { notify } from "./mock/notify";
 import { activeKeysFor, newPasscode } from "./mock/access";
-import { checkIn, checkOut, assignRoom, roomsForBooking, markNoShow, rushRoom, roomFree } from "./mock/hotel";
-import { isOutOfOrder } from "./mock/maintenance";
+import { checkIn, checkOut, assignRoom, roomsForBooking, markNoShow, roomFree } from "./mock/hotel";
+import { requestRush, rushOf, rushDue, dndHours, dndSince, recordWelfareCheck, welfareChecks, WELFARE_OUTCOMES, type WelfareOutcome } from "./mock/roomSignals";
+import { WelfareChecks } from "./suite/roomSignals";
+import { fmtWhen, isOutOfOrder } from "./mock/maintenance";
 
 // Local gender-coded avatar (mirrors ScreensA Av)
 function Av({ gender = "M", size = 36 }: { gender?: "M" | "F"; size?: number }) {
@@ -674,7 +676,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
     if (!expecting(a)) return null;
     const rd = a.room ? readiness(a.room) : null;
     return rd
-      ? <span className="block text-[12px] font-semibold" style={{ color: rd.color }}>{rd.label}{rd.priority && !rd.ready ? ", Housekeeping doing it next" : ""}</span>
+      ? <span className="block text-[12px] font-semibold" style={{ color: rd.color }}>{rd.label}{!rd.ready && rushOf(a.room) ? ", sent as a rush" : rd.priority && !rd.ready ? ", Housekeeping doing it next" : ""}</span>
       : <span className="block text-[12px] font-semibold" style={{ color: TONE.danger.ink }}>No room yet</span>;
   };
 
@@ -715,11 +717,19 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
             ["Balance", open.balance > 0 ? `₦${open.balance.toLocaleString()} to pay` : "Settled"],
           ]} />
           {(() => {
+            // H1: a room that isn't ready can be rushed; Housekeeping then turns it first, with a countdown to this arrival.
             const rd = open.room && expecting(open) ? readiness(open.room) : null;
-            return rd && !rd.ready && !rd.priority && rd.label !== "Out of order" && (
+            if (!rd || rd.ready || rd.label === "Out of order") return null;
+            const rush = rushOf(open.room);
+            if (rush) return <p className="m-0 mt-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.dirty.pill, color: STATUS.dirty.ink }}>
+              Rush sent to Housekeeping by {rush.by} at {rush.at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}. They have it at the top of their board, timed to {rushDue(rush, PROPERTY_PROFILE.checkInTime).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.</p>;
+            return (
               <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3" style={{ backgroundColor: TONE.warning.bg }}>
-                <p className="m-0 min-w-0 flex-1 text-[13px]" style={{ color: TONE.warning.ink }}>Room {open.room} is not ready yet.</p>
-                <PlainButton onClick={() => { rushRoom(open.room, open.guest); add({ type: "success", title: `Room ${open.room} is next for Housekeeping`, body: `${open.guest} is on the way.` }); refresh(n => n + 1); }}>Clean it next</PlainButton>
+                <p className="m-0 min-w-0 flex-1 text-[13px]" style={{ color: TONE.warning.ink }}>Room {open.room} is not ready yet. A rush puts it first on the Housekeeping board.</p>
+                <PlainButton onClick={() => {
+                  const why = requestRush(open.room, open.id, staffName);
+                  if (why) { add({ type: "error", title: why }); return; }
+                  add({ type: "success", title: `Room ${open.room} sent to Housekeeping as a rush`, body: `${open.guest} arrives ${open.eta ? `at ${open.eta}` : "today"}.` }); refresh(n => n + 1); }}>Rush this room</PlainButton>
               </div>
             );
           })()}
@@ -1219,32 +1229,33 @@ export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
 export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void; staffName: string }) {
   const THRESHOLD_WARN = 8;
   const THRESHOLD_CRITICAL = 12;
-  // In-house guests from the shared Front Office data; hours are as of the time the board was last updated.
-  const DND_DETAIL: Record<string, { dndStart: string; hours: number; overridden: boolean; wellness: { time: string; by: string; outcome: string }[] }> = {
-    "302": { dndStart: "23 Jun 21:30", hours: 13.0, overridden: false, wellness: [{ time: "24 Jun 09:30", by: "Amaka Osei", outcome: "No response, knocked twice" }] },
-    "203": { dndStart: "23 Jun 22:00", hours: 12.5, overridden: true, wellness: [{ time: "24 Jun 08:00", by: "Night manager", outcome: "Guest answered; late check-out agreed" }] },
-  };
-  const INITIAL = STAYS.filter(s => s.dnd && DND_DETAIL[s.room]).map(s => ({ room: s.room, guest: s.guest, res: s.id, checkout: s.checkout, ...DND_DETAIL[s.room] }));
-  type Row = typeof INITIAL[0];
-  const [rows, setRows] = useState<Row[]>(INITIAL);
+  // Every in-house guest with Do not disturb on, read from the shared record (mock/roomSignals.ts), so this log,
+  // the Front Office matrix and Security's welfare checks always agree. Overrides are only kept on this screen.
+  const [overridden, setOverridden] = useState<Set<string>>(new Set());
+  const [, redraw] = useState(0);
+  const rows = STAYS.filter(s => s.dnd).map(s => ({ room: s.room, guest: s.guest, res: s.id, checkout: s.checkout,
+    dndStart: fmtWhen(dndSince(s)!), hours: dndHours(s), overridden: overridden.has(s.room),
+    wellness: welfareChecks(s.id).slice().reverse().map(c => ({ time: fmtWhen(c.at), by: c.by, outcome: c.outcome })) }));
+  type Row = typeof rows[0];
   const [showOverride, setShowOverride] = useState<string | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
   const [mgrUser, setMgrUser] = useState("");
   const [mgrPass, setMgrPass] = useState("");
 
   const [checkRoom, setCheckRoom] = useState<string | null>(null);
-  const OUTCOMES = ["Guest answered, all well", "Guest asked to be left alone", "No answer"];
-  const logCheck = (room: string, outcome: string) => {
-    const ts = stampNow();
-    setRows(p => p.map(r => r.room === room ? { ...r, wellness: [...r.wellness, { time: ts, by: staffName, outcome }] } : r));
-    setCheckRoom(null);
-    add({ type: "info", title: `Room ${room}: wellness check recorded`, body: `${ts}. This record cannot be edited.` });
+  const OUTCOMES = WELFARE_OUTCOMES;
+  const logCheck = (room: string, outcome: WelfareOutcome) => {
+    const stay = STAYS.find(x => x.room === room); if (!stay) return;
+    const why = recordWelfareCheck(stay.id, staffName, outcome, "Knocked and called through the door.");
+    if (why) { add({ type: "error", title: why }); return; }
+    setCheckRoom(null); redraw(n => n + 1);
+    add({ type: "info", title: `Room ${room}: wellness check recorded`, body: `${stampNow()}. This record cannot be edited.` });
   };
 
   const confirmOverride = () => {
     if (!overrideReason.trim()) { add({ type: "error", title: "Write down why the room must be entered" }); return; }
     if (!isManagerLogin(mgrUser, mgrPass)) { add({ type: "error", title: "That is not a manager's username and password" }); return; }
-    setRows(p => p.map(r => r.room === showOverride ? { ...r, overridden: true } : r));
+    setOverridden(p => new Set(p).add(showOverride!));
     add({ type: "warning", title: `Room ${showOverride}: do not disturb overridden by ${mgrUser.trim()}`, body: overrideReason });
     notify("dnd.overridden", { title: `Do not disturb overridden: room ${showOverride}`, body: `By ${mgrUser.trim()}. ${overrideReason}`, link: { screen: "dnd-log", label: "DND Log" } });
     setShowOverride(null); setOverrideReason(""); setMgrUser(""); setMgrPass("");
@@ -1263,6 +1274,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
   return (
     <div>
       <PageHeader title="Do Not Disturb Log" sub="Rooms asking not to be disturbed. Long requests need a wellness check; entering the room needs a manager." />
+      <div className="mb-5"><WelfareChecks add={add} staffName={staffName} /></div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Do not disturb now" value={String(rows.filter(r=>!r.overridden).length)} sub="Rooms" icon={AlertCircle} accent={ERROR} />
         <StatCard label="Over 12 hours" value={String(escalated.length)} sub="Wellness check needed" icon={AlertTriangle} accent={ERROR} />

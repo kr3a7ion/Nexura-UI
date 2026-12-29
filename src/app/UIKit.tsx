@@ -36,7 +36,9 @@ import { PAY_METHODS, paymentCovers } from "./mock/settle";
 import { GuestStayPanel } from "./suite/GuestStayPanel";
 import { MainButton, PlainButton } from "./suite/kit";
 import { AgendaHead, CalendarToolbar, DataTable, DetailCard, DetailLayout, Drawer, Facts, FilterBar, FormCard, FormFooter, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
-import { Initials, NUM, StatusPill, TapeChart } from "./suite/glass";
+import { Initials, NUM, OUT_OF_ORDER_HATCH, StatusPill, TapeChart } from "./suite/glass";
+import { closedOn } from "./mock/roomSignals";
+import { HeldItemsStrip, OutOfOrderConflicts } from "./suite/roomSignals";
 import { initialsOf, tapeStays } from "./mock/front-officeHome";
 import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
 
@@ -265,7 +267,7 @@ const BAR_STATUS: Record<GridBooking["status"], Status> = { "Checked in": "check
 /** What each tape-chart colour means; the same words the Front Office home uses. */
 const TAPE_LEGEND: [string, Status][] = [["Checked in", "checkedIn"], ["VIP", "vip"], ["Arriving or confirmed", "ready"], ["Pending or room not ready", "dirty"]];
 
-export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void }) {
+export function ReservationGrid({ add, nav, staffName = "Front desk" }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; staffName?: string }) {
   const phone = useIsPhone();
   // A week on narrow screens so names stay readable; two weeks when there is room.
   const [DAYS] = useState(() => (typeof window !== "undefined" && window.innerWidth < 1280 ? 7 : 14));
@@ -295,7 +297,9 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
   const leaving = bookings.filter(b => b.checkout.toDateString() === BUSINESS_DATE.toDateString()).length;
   const nightsOf = (b: GridBooking) => Math.round((b.checkout.getTime() - b.checkin.getTime()) / 86400000);
   const book = (room: string, d: Date) => nav?.("new-reservation", "New Reservation", `${room}|${isoDay(d)}`);
-  const free = (room: string, d: Date) => d >= BUSINESS_DATE && roomState(room) !== "Out of order" && !stayOn(room, d);
+  // H8: a night Maintenance has the room closed is never free; the chart hatches it instead.
+  const free = (room: string, d: Date) => d >= BUSINESS_DATE && !closedOn(room, d) && !stayOn(room, d);
+  const blockedLabel = (room: string, d: Date) => { const c = closedOn(room, d); return c ? `Room ${room} out of order: ${c.job.id}, ${c.job.title}` : undefined; };
 
   const roomCell = (r: (typeof ROOMS)[number]) => (
     <>
@@ -361,6 +365,7 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
       <PageHeader title="Reservation Grid" sub="Who is in which room, night by night. Pick a free night to book that room."
         actions={<MainButton onClick={() => nav?.("new-reservation", "New Reservation")}><Plus size={16} />New reservation</MainButton>} />
 
+      <div className="mb-4"><OutOfOrderConflicts add={add} staffName={staffName} onChange={() => refresh(n => n + 1)} /></div>
       <section className="overflow-hidden bg-white" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: 16, boxShadow: CARD_SHADOW }}>
         {phone ? (
           <>
@@ -383,7 +388,7 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
                       </button>
                     ) : free(r.id, phoneDay) ? (
                       <PlainButton className="ml-auto !h-9" onClick={() => book(r.id, phoneDay)}>Book</PlainButton>
-                    ) : <span className="ml-auto text-[12px]" style={{ color: INK.caption }}>{roomState(r.id) === "Out of order" ? "Out of order" : "—"}</span>}
+                    ) : <span className="ml-auto text-[12px]" style={{ color: INK.caption }}>{closedOn(r.id, phoneDay) ? "Out of order" : "—"}</span>}
                   </li>
                 );
               })}
@@ -407,13 +412,14 @@ export function ReservationGrid({ add, nav }: { add: (t: Omit<Toast, "id">) => v
               <TapeChart rows={rooms.map(r => ({ room: r.id, type: r.type, label: roomLabel(r) }))} labelWidth={168}
                 bars={tapeStays().filter(s => rooms.some(r => r.id === s.room)).map(s => ({ ...s, onOpen: () => setSelected(bookings.find(b => b.id === s.id) ?? null) }))}
                 from={start} days={DAYS} today={BUSINESS_DATE} now={new Date()} selectedId={selected?.id}
-                isFree={free} onFree={book} maxHeight="calc(100vh - 340px)"
+                isFree={free} onFree={book} blocked={blockedLabel} maxHeight="calc(100vh - 340px)"
                 footer={{ label: "Rooms booked", cell: d => {
                   const n = booked(d), t = freeTone(rooms.length - n, rooms.length);
                   return <span className="text-[12px] font-semibold" style={{ color: n / Math.max(rooms.length, 1) >= 0.8 ? t.ink : INK.primary, ...NUM }}>{n}/{rooms.length}</span>;
                 } }} />
             )}
-            <Legend items={TAPE_LEGEND.map(([label, st]) => ({ label, swatch: { backgroundImage: STATUS[st].bar, borderRadius: 999 } }))}
+            <Legend items={[...TAPE_LEGEND.map(([label, st]) => ({ label, swatch: { backgroundImage: STATUS[st].bar, borderRadius: 999 } as React.CSSProperties })),
+              { label: "Out of order", swatch: { backgroundColor: SURFACE.subtle, backgroundImage: OUT_OF_ORDER_HATCH, border: `1px solid ${SURFACE.line}` } }]}
               note="Pick a free night to book it · pick a bar to open the booking" />
           </>
         )}
@@ -1027,6 +1033,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
                 <p className="m-0 mt-0.5 text-[13px]" style={{ color: INK.secondary, ...NUM }}>{g.id} · Room {g.room}, {g.type} · {g.checkin} to {g.checkout} · {g.visits === 1 ? "First stay" : `${g.visits} stays with us`}</p>
               </div>
             </div>
+            <HeldItemsStrip guest={{ id: g.id, guest: g.guest }} />
             <div className="mt-4 flex flex-wrap gap-2">
               <PlainButton onClick={() => setShowLateCharge(true)}><Plus size={15} />Late charge</PlainButton>
               <PlainButton onClick={() => setShowDiscount(true)}>Discount</PlainButton>
@@ -1607,6 +1614,7 @@ export function GuestProfiles({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
                 <PlainButton disabled={selected.blacklist} title={selected.blacklist ? "Blacklisted guests can't be booked" : undefined} onClick={() => nav?.("new-reservation", "New Reservation", selected.name)}><CalendarPlus size={15} />Reserve</PlainButton>
               </div>
             </div>
+            <HeldItemsStrip guest={{ guest: selected.name }} />
             <dl className="m-0 mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {([["Stays", String(selected.stays)], ["Last stay", selected.lastStay === "—" ? "Never" : selected.lastStay], ["Spent with us", money(selected.lifetimeValue)], ["Balance to pay", money(selected.balance)]] as const).map(([k, v]) => (
                 <div key={k} className="rounded-xl px-4 py-3" style={{ backgroundColor: SURFACE.subtle }}>

@@ -1,4 +1,5 @@
 import { useState, useCallback } from "react";
+import { closedOn } from "./mock/roomSignals";
 import {
   CalendarDays, KeyRound, ChevronLeft, ChevronRight,
   Bell, LogOut, User, ChevronDown, TrendingUp, TrendingDown,
@@ -1338,7 +1339,8 @@ export function RoomAssignmentBoard({ add, nav }: { add: (t: Omit<Toast, "id">) 
                 bars={tapeStays().filter(s => shownRooms.some(r => r.id === s.room))}
                 from={from} days={DAYS} today={BUSINESS_DATE} now={new Date()} maxHeight="calc(100vh - 360px)"
                 isFree={(room, d) => fits.has(room) && stayNight(d)} onFree={room => selected && place(selected.id, room)}
-                freeLabel={room => `Give room ${room} to ${selected?.guest ?? "the arrival"}`} />
+                freeLabel={room => `Give room ${room} to ${selected?.guest ?? "the arrival"}`}
+                blocked={(room, d) => { const c = closedOn(room, d); return c ? `Room ${room} out of order: ${c.job.id}, ${c.job.title}` : undefined; }} />
             )}
           {!phone && <Legend items={[["Ready", "ready"], ["Checked in", "checkedIn"], ["Room not ready", "dirty"], ["VIP", "vip"]].map(([label, st]) => ({ label, swatch: { backgroundImage: STATUS[st as Status].bar } }))}
             note="Pick an arrival, then a free night of a room marked Fits" />}
