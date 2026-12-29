@@ -163,7 +163,8 @@ export function DataTable<T>({
     </div>
   );
   if (phone) {
-    const [first, ...rest] = columns;
+    // The card title is the first column a phone shows, so a desk-only column (phoneHide) can lead the table.
+    const [first, ...rest] = columns.filter((c) => !c.phoneHide);
     return (
       <div>
         <ul className="m-0 flex list-none flex-col gap-2.5 p-0">

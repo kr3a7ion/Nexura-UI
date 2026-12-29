@@ -1,115 +1,146 @@
-// Maintenance: the asset register and planned work (schedules and checklists), read from mock/ppm.ts.
-import React, { useState } from "react";
-import { Plus, Download, AlertTriangle, CalendarClock, CheckCircle2, Gauge, Package, Activity } from "lucide-react";
+// MX-03 Asset Register and MX-04 Planned Work (List layout, PRD F1), read from mock/ppm.ts.
+// The rules stay in mock/ppm.ts: meter readings never go backwards, a schedule raises its job when it comes due,
+// and compliance is judged on jobs done or late in the last 90 days.
+import { useState } from "react";
+import { CalendarClock, ClipboardList, Download, Gauge, Plus, Wrench } from "lucide-react";
 import type { Toast } from "./constants";
-import { BORDER, TEXT, MUTED, ERROR, TEAL_INK, WARNING_INK } from "./constants";
-import { StatCard, PageHeader, BtnP, BtnO, Badge } from "./UIKit";
-import { UI, Card, Field, Row, Dialog, controlClass, controlStyle, downloadCsv } from "./ui";
-import { Select, WO_STATUS_C } from "./WorkOrderScreens";
 import { fmtDate } from "./constants";
-import { addWorkOrder, PRIORITIES, priorityLabel, type WOPriority } from "./mock/maintenance";
+import { INK, SURFACE, type Status } from "./tokens";
+import { PageHeader } from "./UIKit";
+import { Field, Dialog, controlClass, controlStyle, downloadCsv } from "./ui";
+import { DataTable, DetailCard, Drawer, Facts, FilterBar, MainButton, PlainButton } from "./suite/layouts";
+import { Figure } from "./suite/kit";
+import { NUM, StatusPill } from "./suite/glass";
+import { Select } from "./WorkOrderScreens";
+import { addWorkOrder, PRIORITIES, priorityLabel, type WOPriority, type WorkOrder } from "./mock/maintenance";
 import {
   assets, asset, assetJobs, logMeter, schedules, checklists, addChecklist, addSchedule, raiseNow, openJobFor, scheduleState, everyLabel,
-  compliance, CALENDAR_UNITS, type Schedule, type Unit, type ChecklistItem,
+  compliance, CALENDAR_UNITS, type Asset, type Schedule, type Unit, type ChecklistItem,
 } from "./mock/ppm";
 import { parseDay } from "./mock/roster";
 import { DateInput } from "./DateInput";
 
 type Add = (t: Omit<Toast, "id">) => void;
 type Nav = (s: string, label: string, param?: string) => void;
-const STATE_C: Record<string, { bg: string; text: string }> = {
-  Overdue: { bg: "#FEE2E2", text: "#991B1B" }, "Due soon": { bg: "#FEF3C7", text: "#92400E" }, "Due now": { bg: "#FEF3C7", text: "#92400E" }, "On schedule": { bg: "#DCFCE7", text: "#166534" },
-};
-const ASSET_C: Record<string, { bg: string; text: string }> = { Operational: { bg: "#DCFCE7", text: "#166534" }, Degraded: { bg: "#FEF3C7", text: "#92400E" }, Offline: { bg: "#FEE2E2", text: "#991B1B" } };
-const day = (k?: string) => k ? fmtDate(parseDay(k)) : "Not set";
-const dueText = (s: Schedule) => s.nextMeter != null ? `At ${s.nextMeter.toLocaleString()} ${s.unit}` : day(s.nextDue);
+type PlanState = ReturnType<typeof scheduleState>;
+
+/** How each service state and asset status reads as a pill: red when late or offline, amber when due or degraded. */
+export const PLAN_TONE: Record<PlanState, Status> = { Overdue: "vip", "Due now": "dirty", "Due soon": "dirty", "On schedule": "ready" };
+export const ASSET_TONE: Record<Asset["status"], Status> = { Operational: "ready", Degraded: "dirty", Offline: "vip" };
+const URGENCY: PlanState[] = ["Overdue", "Due now", "Due soon", "On schedule"];
+const day = (k?: string) => (k ? fmtDate(parseDay(k)) : "Not set");
+const dueText = (s: Schedule) => (s.nextMeter != null ? `At ${s.nextMeter.toLocaleString()} ${s.unit}` : day(s.nextDue));
 const naira = (n: number) => `₦${n.toLocaleString()}`;
-const th = "px-3 py-3 text-left text-sm font-medium whitespace-nowrap";
-const Table = ({ heads, children }: { heads: string[]; children: React.ReactNode }) => (
-  <div className="bg-white overflow-x-auto" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
-    <table className="w-full">
-      <thead><tr style={{ backgroundColor: UI.surface, borderBottom: `1px solid ${BORDER}` }}>{heads.map(h => <th key={h} className={th} style={{ color: MUTED }}>{h}</th>)}</tr></thead>
-      <tbody>{children}</tbody>
-    </table>
-  </div>
-);
+const repeats = (w: WorkOrder) => w.timeline.filter(e => e.event === "Sent back" || e.event === "Reopened").length;
+const Sub = ({ children }: { children: React.ReactNode }) => <div className="text-[12px]" style={{ color: INK.caption }}>{children}</div>;
 
 // ── Asset register ──────────────────────────────────────────────────────────
+type AssetChip = "all" | "overdue" | "due" | "attention";
+
 export function AssetRegister({ add, nav, staffName }: { add: Add; nav?: Nav; staffName: string }) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [reading, setReading] = useState<string | null>(null);
   const [value, setValue] = useState("");
+  const [query, setQuery] = useState("");
+  const [chip, setChip] = useState<AssetChip>("all");
   const [, redraw] = useState(0);
   const list = assets();
-  const sel = asset(selected ?? undefined);
   const plansFor = (id: string) => schedules().filter(s => s.assetId === id);
-  const worst = (id: string) => plansFor(id).map(scheduleState).sort((a, b) => ["Overdue", "Due now", "Due soon", "On schedule"].indexOf(a) - ["Overdue", "Due now", "Due soon", "On schedule"].indexOf(b))[0];
+  /** The most urgent state among an asset's schedules, or undefined when it has none. */
+  const worst = (id: string) => plansFor(id).map(scheduleState).sort((a, b) => URGENCY.indexOf(a) - URGENCY.indexOf(b))[0];
+  const inChip = (a: Asset, c: AssetChip) =>
+    c === "all" ? true
+    : c === "overdue" ? worst(a.id) === "Overdue"
+    : c === "due" ? worst(a.id) === "Due now" || worst(a.id) === "Due soon"
+    : a.status !== "Operational";
+  const q = query.trim().toLowerCase();
+  const shown = list.filter(a => inChip(a, chip) && (!q || `${a.id} ${a.name} ${a.cat} ${a.location}`.toLowerCase().includes(q)));
+  const count = (c: AssetChip) => list.filter(a => inChip(a, c)).length;
+  const open = openId ? asset(openId) : undefined;
+
   const raise = (id: string) => {
     const a = asset(id)!;
     const w = addWorkOrder({ title: `Fault on ${a.name}`, location: a.location, cat: a.cat, priority: "P3", reportedBy: staffName, desc: `Raised from the asset register for ${a.id}.`, asset: a.id });
-    add({ type: "success", title: `Work order ${w.id} raised`, body: a.name }); nav?.("work-order-detail", w.id, w.id);
+    add({ type: "success", title: `Work order ${w.id} raised`, body: a.name });
+    nav?.("work-order-detail", w.id, w.id);
   };
+  const startReading = (a: Asset) => { setReading(a.id); setValue(String(a.meter!.value)); };
   const saveReading = () => {
     const refused = logMeter(reading!, Number(value));
     if (refused) { add({ type: "error", title: refused }); return; }
-    add({ type: "success", title: "Reading saved", body: "Any service it brings due is raised on the next check." }); setReading(null); setValue(""); redraw(n => n + 1);
+    add({ type: "success", title: "Reading saved", body: "Any service it brings due is raised on the next check." });
+    setReading(null); setValue(""); redraw(n => n + 1);
+  };
+  const exportCsv = () => {
+    downloadCsv("asset-register.csv", [["ID", "Name", "Category", "Location", "Criticality", "Status", "Next service"], ...list.map(a => [a.id, a.name, a.cat, a.location, a.criticality, a.status, plansFor(a.id).map(dueText).join("; ")])]);
+    add({ type: "success", title: "Asset register exported" });
   };
 
   return (
     <div>
       <PageHeader title="Asset Register" sub="Everything Maintenance looks after, its planned service and its job history."
-        actions={<BtnO label="Export" icon={Download} onClick={() => { downloadCsv("asset-register.csv", [["ID", "Name", "Category", "Location", "Criticality", "Status", "Next service"], ...list.map(a => [a.id, a.name, a.cat, a.location, a.criticality, a.status, plansFor(a.id).map(dueText).join("; ")])]); add({ type: "success", title: `${list.length} assets saved as asset-register.csv` }); }} />} />
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-7">
-        <StatCard label="Assets" value={String(list.length)} sub="On the register" icon={Package} accent={TEAL_INK} />
-        <StatCard label="Service overdue" value={String(list.filter(a => worst(a.id) === "Overdue").length)} sub="Past the planned date" icon={AlertTriangle} accent={ERROR} />
-        <StatCard label="Service due" value={String(list.filter(a => ["Due soon", "Due now"].includes(worst(a.id) ?? "")).length)} sub="Raised or about to be" icon={CalendarClock} accent={WARNING_INK} />
-        <StatCard label="Degraded or offline" value={String(list.filter(a => a.status !== "Operational").length)} sub="Needs attention" icon={Activity} accent={MUTED} />
+        actions={<PlainButton onClick={exportCsv}><Download size={15} />Export</PlainButton>} />
+      <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Figure label="Assets" value={String(list.length)} tone="checkedIn" note="On the register" />
+        <Figure label="Service overdue" value={String(count("overdue"))} tone={count("overdue") ? "vip" : "ready"} note="Past its date" />
+        <Figure label="Service due" value={String(count("due"))} tone={count("due") ? "dirty" : "ready"} note="Raised or due" />
+        <Figure label="Degraded or offline" value={String(count("attention"))} tone={count("attention") ? "dirty" : "ready"} note="Needs attention" />
       </div>
-      <div className="flex gap-5 items-start">
-        <div className="flex-1 min-w-0">
-          <Table heads={["Asset", "Location", "Criticality", "Meter", "Next service", "Status", ""]}>
-            {list.map(a => (
-              <tr key={a.id} onClick={() => setSelected(a.id === selected ? null : a.id)} className="cursor-pointer"
-                style={{ borderBottom: `1px solid ${BORDER}`, backgroundColor: a.id === selected ? UI.selectedBg : "white" }}>
-                <td className="px-3 py-3 min-w-[220px]"><div className="text-sm font-semibold" style={{ color: TEXT }}>{a.name}</div><div className="text-sm" style={{ color: MUTED }}>{a.id}, {a.cat}</div></td>
-                <td className="px-3 py-3 text-sm whitespace-nowrap" style={{ color: MUTED }}>{a.location}</td>
-                <td className="px-3 py-3 text-sm whitespace-nowrap" style={{ color: a.criticality === "Critical" ? ERROR : TEXT }}>{a.criticality}</td>
-                <td className="px-3 py-3 text-sm whitespace-nowrap" style={{ color: TEXT }}>{a.meter ? `${a.meter.value.toLocaleString()} ${a.meter.unit}` : "None"}</td>
-                <td className="px-3 py-3 whitespace-nowrap">{plansFor(a.id).length ? <>
-                  <div className="text-sm" style={{ color: TEXT }}>{plansFor(a.id).map(dueText).join(", ")}</div>
-                  <Badge label={worst(a.id)!} colors={STATE_C[worst(a.id)!]} /></> : <span className="text-sm" style={{ color: MUTED }}>No plan</span>}</td>
-                <td className="px-3 py-3 whitespace-nowrap"><Badge label={a.status} colors={ASSET_C[a.status]} /></td>
-                <td className="px-3 py-3 whitespace-nowrap text-right" onClick={e => e.stopPropagation()}>
-                  {a.meter && <span className="mr-2"><BtnO label={`Log reading for ${a.id}`} onClick={() => { setReading(a.id); setValue(String(a.meter!.value)); }} /></span>}
-                  <BtnO label={`Raise a job for ${a.id}`} onClick={() => raise(a.id)} />
-                </td>
-              </tr>
-            ))}
-          </Table>
-        </div>
-        {sel && (
-          <div className="w-80 flex-shrink-0 space-y-4">
-            <Card title={sel.name} sub={`${sel.id}, ${sel.cat}`}>
-              <Row label="Location" value={sel.location} /><Row label="Supplier" value={sel.supplier} /><Row label="Bought" value={sel.purchased} />
-              <Row label="Cost" value={naira(sel.cost)} /><Row label="Warranty to" value={sel.warranty} />
-              {sel.meter && <Row label="Meter" value={`${sel.meter.value.toLocaleString()} ${sel.meter.unit}`} />}
-            </Card>
-            <Card title="Planned service">
-              {plansFor(sel.id).length ? plansFor(sel.id).map(s => <Row key={s.id} label={s.name} value={`${everyLabel(s)}. Next: ${dueText(s)}`} />) : <p className="text-sm" style={{ color: MUTED }}>No schedule yet. Add one under Planned Work.</p>}
-            </Card>
-            <Card title="Job history" sub="Repeat faults on one asset are a maintenance problem, and show here.">
-              {assetJobs(sel.id).length ? assetJobs(sel.id).map(w => (
-                <button key={w.id} type="button" onClick={() => nav?.("work-order-detail", w.id, w.id)} className="w-full text-left py-2" style={{ borderTop: `1px solid ${BORDER}` }}>
-                  <div className="text-sm font-semibold" style={{ color: TEXT }}>{w.id}: {w.title}</div>
-                  <div className="text-sm" style={{ color: MUTED }}>{fmtDate(w.reportedAt)} · <span style={{ color: WO_STATUS_C[w.status].text }}>{w.status}</span>{w.timeline.filter(e => e.event === "Sent back" || e.event === "Reopened").length ? `, ${w.timeline.filter(e => e.event === "Sent back" || e.event === "Reopened").length} reopened` : ""}</div>
-                </button>)) : <p className="text-sm" style={{ color: MUTED }}>No jobs yet.</p>}
-            </Card>
+      <FilterBar query={query} onQuery={setQuery} placeholder="Search assets, IDs or places" chip={chip} onChip={setChip}
+        chips={[
+          { id: "all", label: "All", count: count("all") },
+          { id: "overdue", label: "Service overdue", count: count("overdue") },
+          { id: "due", label: "Service due", count: count("due") },
+          { id: "attention", label: "Degraded or offline", count: count("attention") },
+        ]} />
+      <DataTable rows={shown} rowKey={a => a.id} rowLabel={a => `Open ${a.name}`} onRow={a => setOpenId(a.id)}
+        empty={{ title: "No assets match", body: "Clear the search or pick another chip." }}
+        columns={[
+          { label: "Asset", cell: a => <><div className="font-semibold" style={{ color: INK.primary }}>{a.name}</div><Sub>{a.id}, {a.cat}</Sub></> },
+          { label: "Location", cell: a => a.location },
+          { label: "Criticality", cell: a => a.criticality === "Critical" ? <StatusPill status="vip" label="Critical" /> : a.criticality },
+          { label: "Meter", phoneHide: true, cell: a => <span style={NUM}>{a.meter ? `${a.meter.value.toLocaleString()} ${a.meter.unit}` : "None"}</span> },
+          { label: "Next service", cell: a => plansFor(a.id).length
+            ? <div className="flex flex-col items-start gap-1"><span style={NUM}>{plansFor(a.id).map(dueText).join(", ")}</span><StatusPill status={PLAN_TONE[worst(a.id)!]} label={worst(a.id)} /></div>
+            : <span style={{ color: INK.caption }}>No plan</span> },
+          { label: "Status", cell: a => <StatusPill status={ASSET_TONE[a.status]} label={a.status} /> },
+        ]} />
+
+      {open && !reading && (
+        <Drawer eyebrow={`${open.id} · ${open.cat}`} title={open.name} onClose={() => setOpenId(null)}
+          footer={<>
+            <MainButton full onClick={() => raise(open.id)}><Wrench size={15} />Raise a job</MainButton>
+            {open.meter && <PlainButton onClick={() => startReading(open)}><Gauge size={14} />Log reading</PlainButton>}
+          </>}>
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            <StatusPill status={ASSET_TONE[open.status]} label={open.status} />
+            {open.criticality === "Critical" && <StatusPill status="vip" label="Critical" />}
           </div>
-        )}
-      </div>
+          <Facts rows={[
+            ["Location", open.location], ["Supplier", open.supplier], ["Bought", open.purchased],
+            ["Cost", <span style={NUM}>{naira(open.cost)}</span>], ["Warranty to", open.warranty],
+            ...(open.meter ? [["Meter", <span style={NUM}>{`${open.meter.value.toLocaleString()} ${open.meter.unit}`}</span>] as [string, React.ReactNode]] : []),
+          ]} />
+          <h3 className="mb-2 mt-5 text-[14px] font-semibold" style={{ color: INK.primary }}>Planned service</h3>
+          {plansFor(open.id).length ? <ul className="m-0 list-none space-y-2 p-0">{plansFor(open.id).map(s => (
+            <li key={s.id} className="rounded-xl border p-3" style={{ borderColor: SURFACE.line }}>
+              <div className="flex items-start justify-between gap-2"><span className="text-[13px] font-semibold" style={{ color: INK.primary }}>{s.name}</span><StatusPill status={PLAN_TONE[scheduleState(s)]} label={scheduleState(s)} /></div>
+              <Sub>{everyLabel(s)}. Next: <span style={NUM}>{dueText(s)}</span></Sub>
+            </li>))}</ul>
+            : <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>No schedule yet. Add one under Planned Work.</p>}
+          <h3 className="mb-1 mt-5 text-[14px] font-semibold" style={{ color: INK.primary }}>Job history</h3>
+          <p className="m-0 mb-2 text-[12px]" style={{ color: INK.caption }}>Repeat faults on one asset are a maintenance problem, and show here.</p>
+          {assetJobs(open.id).length ? <ul className="m-0 list-none space-y-2 p-0">{assetJobs(open.id).map(w => (
+            <li key={w.id}><button type="button" onClick={() => nav?.("work-order-detail", w.id, w.id)} className="w-full rounded-xl border p-3 text-left" style={{ borderColor: SURFACE.line }}>
+              <div className="text-[13px] font-semibold" style={{ color: INK.primary }}>{w.id}: {w.title}</div>
+              <Sub>{fmtDate(w.reportedAt)} · {w.status}{repeats(w) ? `, sent back or reopened ${repeats(w)} time${repeats(w) === 1 ? "" : "s"}` : ""}</Sub>
+            </button></li>))}</ul>
+            : <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>No jobs yet.</p>}
+        </Drawer>
+      )}
       {reading && (
         <Dialog title={`Log reading: ${asset(reading)!.name}`} sub="A reading never goes backwards. A meter-based service comes due when the reading passes its figure." onClose={() => setReading(null)}
-          footer={<><BtnO label="Cancel" onClick={() => setReading(null)} /><BtnP label="Save reading" onClick={saveReading} /></>}>
+          footer={<><PlainButton onClick={() => setReading(null)}>Cancel</PlainButton><MainButton onClick={saveReading}>Save reading</MainButton></>}>
           <Field label={`Reading (${asset(reading)!.meter!.unit})`} htmlFor="as-meter" required>
             <input id="as-meter" inputMode="numeric" value={value} onChange={e => setValue(e.target.value.replace(/[^\d.]/g, ""))} className={controlClass} style={controlStyle()} />
           </Field>
@@ -120,57 +151,78 @@ export function AssetRegister({ add, nav, staffName }: { add: Add; nav?: Nav; st
 }
 
 // ── Planned work ────────────────────────────────────────────────────────────
+type PlanChip = "all" | "late" | "due" | "fine";
+
 export function PlannedWork({ add, nav }: { add: Add; nav?: Nav }) {
   const [dialog, setDialog] = useState<null | "schedule" | "checklist">(null);
+  const [query, setQuery] = useState("");
+  const [chip, setChip] = useState<PlanChip>("all");
   const [, redraw] = useState(0);
   const c = compliance();
   const list = schedules();
+  const inChip = (s: Schedule, k: PlanChip) => {
+    const st = scheduleState(s);
+    return k === "all" ? true : k === "late" ? st === "Overdue" : k === "due" ? st === "Due now" || st === "Due soon" : st === "On schedule";
+  };
+  const q = query.trim().toLowerCase();
+  const shown = list.filter(s => inChip(s, chip) && (!q || `${s.id} ${s.name} ${asset(s.assetId)?.name ?? ""}`.toLowerCase().includes(q)));
+  const count = (k: PlanChip) => list.filter(s => inChip(s, k)).length;
   const raise = (id: string) => {
     const r = raiseNow(id);
     if (typeof r === "string") { add({ type: "error", title: r }); return; }
     add({ type: "success", title: `${r.id} raised`, body: "Assign it from Work Orders." }); redraw(n => n + 1);
   };
+  const done = (msg: string) => { add({ type: "success", title: msg }); setDialog(null); redraw(n => n + 1); };
+  const fail = (t: string) => add({ type: "error", title: t });
+
   return (
     <div>
       <PageHeader title="Planned Work" sub="Servicing that happens because a schedule said so, not because something broke."
-        actions={<><BtnO label="New checklist" icon={Plus} onClick={() => setDialog("checklist")} /><BtnP label="New schedule" icon={Plus} onClick={() => setDialog("schedule")} /></>} />
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-7">
-        <StatCard label="Compliance, 90 days" value={c.pct == null ? "Not yet" : `${c.pct}%`} sub={c.pct == null ? "Nothing done or late yet to judge" : `${c.onTime} on time of ${c.judged} judged`} icon={Gauge} accent={TEAL_INK} />
-        <StatCard label="Raised" value={String(c.raised)} sub="Planned jobs in 90 days" icon={CalendarClock} accent={MUTED} />
-        <StatCard label="Late" value={String(c.late + c.overdue)} sub={`${c.late} done late, ${c.overdue} open past due`} icon={AlertTriangle} accent={ERROR} />
-        <StatCard label="Open" value={String(c.open)} sub="Raised, not yet done" icon={CheckCircle2} accent={WARNING_INK} />
+        actions={<><PlainButton onClick={() => setDialog("checklist")}><Plus size={15} />New checklist</PlainButton><MainButton onClick={() => setDialog("schedule")}><Plus size={15} />New schedule</MainButton></>} />
+      <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Figure label="Compliance, 90 days" value={c.pct == null ? "Not yet" : `${c.pct}%`} tone={c.pct == null || c.pct >= 90 ? "ready" : c.pct >= 75 ? "dirty" : "vip"}
+          note={c.pct == null ? "Nothing judged yet" : `${c.onTime} on time of ${c.judged}`} />
+        <Figure label="Raised" value={String(c.raised)} tone="checkedIn" note="Planned jobs in 90 days" />
+        <Figure label="Late" value={String(c.late + c.overdue)} tone={c.late + c.overdue ? "vip" : "ready"} note={`${c.late} done late, ${c.overdue} open past due`} />
+        <Figure label="Open" value={String(c.open)} tone={c.open ? "dirty" : "ready"} note="Raised, not yet done" />
       </div>
-      <div className="mb-7">
-        <Table heads={["Schedule", "Every", "Next due", "Checklist", "Job", "State", ""]}>
-          {list.map(s => {
-            const job = openJobFor(s), st = scheduleState(s);
-            return (
-              <tr key={s.id} style={{ borderBottom: `1px solid ${BORDER}` }}>
-                <td className="px-3 py-3 min-w-[220px]"><div className="text-sm font-semibold" style={{ color: TEXT }}>{s.name}</div><div className="text-sm" style={{ color: MUTED }}>{asset(s.assetId)?.name}, {priorityLabel(s.priority)}</div></td>
-                <td className="px-3 py-3 text-sm whitespace-nowrap" style={{ color: TEXT }}>{everyLabel(s)}{s.leadDays ? <div style={{ color: MUTED }}>Raised {s.leadDays} days early</div> : null}</td>
-                <td className="px-3 py-3 text-sm whitespace-nowrap" style={{ color: st === "Overdue" ? ERROR : TEXT }}>{dueText(s)}</td>
-                <td className="px-3 py-3 text-sm whitespace-nowrap" style={{ color: MUTED }}>{checklists().find(x => x.id === s.checklist)?.name ?? "None"}</td>
-                <td className="px-3 py-3 text-sm whitespace-nowrap">{job
-                  ? <button type="button" className="font-semibold underline" style={{ color: TEAL_INK }} onClick={() => nav?.("work-order-detail", job.id, job.id)}>{job.id}, {job.status.toLowerCase()}</button>
-                  : <span style={{ color: MUTED }}>None open</span>}</td>
-                <td className="px-3 py-3 whitespace-nowrap"><Badge label={st} colors={STATE_C[st]} /></td>
-                <td className="px-3 py-3 whitespace-nowrap text-right">{!job && <BtnO label={`Raise ${s.id} now`} onClick={() => raise(s.id)} />}</td>
-              </tr>
-            );
-          })}
-        </Table>
-      </div>
-      <div className="grid xl:grid-cols-2 gap-4">
+      <FilterBar query={query} onQuery={setQuery} placeholder="Search schedules or assets" chip={chip} onChip={setChip}
+        chips={[
+          { id: "all", label: "All", count: count("all") },
+          { id: "late", label: "Overdue", count: count("late") },
+          { id: "due", label: "Due", count: count("due") },
+          { id: "fine", label: "On schedule", count: count("fine") },
+        ]} />
+      <DataTable rows={shown} rowKey={s => s.id} rowLabel={s => s.name}
+        empty={{ title: "No schedules match", body: "Clear the search, or add a schedule." }}
+        columns={[
+          { label: "Schedule", cell: s => <><div className="font-semibold" style={{ color: INK.primary }}>{s.name}</div><Sub>{asset(s.assetId)?.name}, {priorityLabel(s.priority)}</Sub></> },
+          { label: "Every", cell: s => <>{everyLabel(s)}{s.leadDays ? <Sub>Raised {s.leadDays} days early</Sub> : null}</> },
+          { label: "Next due", cell: s => <span style={NUM}>{dueText(s)}</span> },
+          { label: "Checklist", phoneHide: true, cell: s => checklists().find(x => x.id === s.checklist)?.name ?? <span style={{ color: INK.caption }}>None</span> },
+          { label: "State", cell: s => <StatusPill status={PLAN_TONE[scheduleState(s)]} label={scheduleState(s)} /> },
+          { label: "Job", align: "right", cell: s => {
+            const job = openJobFor(s);
+            return job
+              ? <PlainButton className="whitespace-nowrap" onClick={() => nav?.("work-order-detail", job.id, job.id)}>{job.id}, {job.status.toLowerCase()}</PlainButton>
+              : <PlainButton className="whitespace-nowrap" aria-label={`Raise ${s.name} now`} onClick={() => raise(s.id)}><CalendarClock size={14} />Raise now</PlainButton>;
+          } },
+        ]} />
+      <h2 className="mb-3 mt-8 text-[16px] font-semibold" style={{ color: INK.primary }}>Checklists</h2>
+      <div className="grid gap-4 xl:grid-cols-2">
         {checklists().map(cl => (
-          <Card key={cl.id} title={cl.name} sub={`${cl.items.length} steps. The technician fills this in on the job; critical steps must be recorded before it can be completed.`}>
-            <ol className="space-y-1.5">{cl.items.map((i, n) => (
-              <li key={i.id} className="text-sm" style={{ color: TEXT }}>{n + 1}. {i.task}{i.expected ? <span style={{ color: MUTED }}> (expect {i.expected})</span> : null}
-                {i.critical && <span className="ml-2"><Badge label="Critical" colors={{ bg: "#FEE2E2", text: "#991B1B" }} /></span>}{i.reading && <span className="ml-2"><Badge label="Reading" colors={{ bg: "#EFF4FF", text: TEAL_INK }} /></span>}</li>))}</ol>
-          </Card>
+          <DetailCard key={cl.id} title={cl.name} icon={<ClipboardList size={16} />}>
+            <p className="m-0 mb-3 text-[12px]" style={{ color: INK.caption }}>{cl.items.length} steps. The technician fills this in on the job; critical steps must be recorded before it can be completed.</p>
+            <ol className="m-0 list-none space-y-1.5 p-0">{cl.items.map((i, n) => (
+              <li key={i.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]" style={{ color: INK.primary }}>
+                <span>{n + 1}. {i.task}{i.expected ? <span style={{ color: INK.caption }}> (expect {i.expected})</span> : null}</span>
+                {i.critical && <StatusPill status="vip" label="Critical" />}{i.reading && <StatusPill status="checkedIn" label="Reading" />}
+              </li>))}</ol>
+          </DetailCard>
         ))}
       </div>
-      {dialog === "schedule" && <ScheduleDialog onClose={() => setDialog(null)} onDone={msg => { add({ type: "success", title: msg }); setDialog(null); redraw(n => n + 1); }} onError={t => add({ type: "error", title: t })} />}
-      {dialog === "checklist" && <ChecklistDialog onClose={() => setDialog(null)} onDone={msg => { add({ type: "success", title: msg }); setDialog(null); redraw(n => n + 1); }} onError={t => add({ type: "error", title: t })} />}
+      {dialog === "schedule" && <ScheduleDialog onClose={() => setDialog(null)} onDone={done} onError={fail} />}
+      {dialog === "checklist" && <ChecklistDialog onClose={() => setDialog(null)} onDone={done} onError={fail} />}
     </div>
   );
 }
@@ -185,7 +237,7 @@ function ScheduleDialog({ onClose, onDone, onError }: { onClose: () => void; onD
     if (refused) onError(refused); else onDone(`Schedule "${f.name.trim()}" added`);
   };
   return (
-    <Dialog title="New maintenance schedule" wide onClose={onClose} footer={<><BtnO label="Cancel" onClick={onClose} /><BtnP label="Add schedule" onClick={save} /></>}>
+    <Dialog title="New maintenance schedule" wide onClose={onClose} footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={save}>Add schedule</MainButton></>}>
       <Field label="What is this job called" htmlFor="ps-name" required><input id="ps-name" value={f.name} onChange={e => set("name")(e.target.value)} className={controlClass} style={controlStyle()} /></Field>
       <Select id="ps-asset" label="Applies to" value={f.assetId} onChange={set("assetId")} options={assets().map(a => [a.id, `${a.name} (${a.id})`] as [string, string])} />
       <div className="grid grid-cols-2 gap-4">
@@ -209,13 +261,13 @@ function ChecklistDialog({ onClose, onDone, onError }: { onClose: () => void; on
   const upd = (i: number, p: Partial<Omit<ChecklistItem, "id">>) => setItems(list => list.map((x, n) => n === i ? { ...x, ...p } : x));
   const save = () => { const refused = addChecklist(name, items); if (refused) onError(refused); else onDone(`Checklist "${name.trim()}" added`); };
   return (
-    <Dialog title="New checklist" wide onClose={onClose} footer={<><BtnO label="Cancel" onClick={onClose} /><BtnO label="Add a step" onClick={() => setItems([...items, { task: "", critical: false, reading: false }])} /><BtnP label="Save checklist" onClick={save} /></>}>
+    <Dialog title="New checklist" wide onClose={onClose} footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><PlainButton onClick={() => setItems([...items, { task: "", critical: false, reading: false }])}>Add a step</PlainButton><MainButton onClick={save}>Save checklist</MainButton></>}>
       <Field label="Checklist name" htmlFor="cl-name" required><input id="cl-name" value={name} onChange={e => setName(e.target.value)} className={controlClass} style={controlStyle()} /></Field>
       {items.map((it, i) => (
-        <div key={i} className="p-3 space-y-2" style={{ border: `1px solid ${BORDER}`, borderRadius: 10 }}>
+        <div key={i} className="p-3 space-y-2" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: 10 }}>
           <Field label={`Step ${i + 1}`} htmlFor={`cl-task-${i}`}><input id={`cl-task-${i}`} value={it.task} onChange={e => upd(i, { task: e.target.value })} className={controlClass} style={controlStyle()} /></Field>
           <Field label="Expected value" htmlFor={`cl-exp-${i}`} hint="Optional, for example 12.6 V or more."><input id={`cl-exp-${i}`} value={it.expected ?? ""} onChange={e => upd(i, { expected: e.target.value || undefined })} className={controlClass} style={controlStyle()} /></Field>
-          <div className="flex gap-5 text-sm" style={{ color: TEXT }}>
+          <div className="flex gap-5 text-sm" style={{ color: INK.primary }}>
             <label className="flex items-center gap-2"><input type="checkbox" className="w-4 h-4" checked={!!it.critical} onChange={e => upd(i, { critical: e.target.checked })} />Critical: must be recorded</label>
             <label className="flex items-center gap-2"><input type="checkbox" className="w-4 h-4" checked={!!it.reading} onChange={e => upd(i, { reading: e.target.checked })} />Needs a reading</label>
           </div>

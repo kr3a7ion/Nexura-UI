@@ -1,10 +1,11 @@
 // Maintenance: the work order list and one work order, read from mock/maintenance.ts.
 import React, { useState } from "react";
-import { Plus, Download, Search, AlertCircle, Activity, AlertTriangle, CheckCircle2, Wrench, PauseCircle } from "lucide-react";
+import { Plus, Download, Wrench, ClipboardCheck, FileText, History, Cog, ShieldCheck, Repeat } from "lucide-react";
 import type { Toast } from "./constants";
-import { BORDER, TEXT, MUTED, SUBTLE, ERROR, PRIMARY, TEAL_INK, ORANGE_INK, WARNING_INK, display, fmtDate } from "./constants";
-import { StatCard, PageHeader, BtnP, BtnO, EmptyState, Badge } from "./UIKit";
-import { UI, Card, Field, Row, Dialog, controlClass, controlStyle, downloadCsv, DragArea } from "./ui";
+import { display, fmtDate } from "./constants";
+import { PageHeader } from "./UIKit";
+import { UI, Field, Dialog, controlClass, controlStyle, downloadCsv, DragArea } from "./ui";
+import { DataTable, DetailCard, Facts, FilterBar } from "./suite/layouts";
 import { ROOMS } from "./mock/property";
 import { asset as assetOf, schedule, sheetFor, recordChecklist, everyLabel, type CheckResult } from "./mock/ppm";
 import {
@@ -15,7 +16,7 @@ import {
 import { BoardCard, BoardColumn, BoardProgress, ElapsedBadge, fmtSpan, useTicker, BoardGrid } from "./suite/board";
 import { HandshakeChip } from "./suite/handshake";
 import { originOfJob } from "./mock/handshake";
-import { MainButton, PageHead, PlainButton } from "./suite/kit";
+import { Figure, MainButton, PageHead, PlainButton } from "./suite/kit";
 import { Initials, NUM, StatusPill } from "./suite/glass";
 import { BRAND_COLOR, INK, STATUS, SURFACE, type Status } from "./tokens";
 import { takenFor, claimFor, item as itemOf, type Line } from "./mock/stores";
@@ -36,24 +37,34 @@ const targetLabel = (v: string) => v.startsWith("team:") ? `the ${v.slice(5)} te
 type Add = (t: Omit<Toast, "id">) => void;
 type Nav = (s: string, label: string, param?: string) => void;
 
-export const WO_STATUS_C: Record<WOStatus | "Overdue", { bg: string; text: string }> = {
-  Raised: { bg: "#EEF2FF", text: "#4338CA" }, Assigned: { bg: "#EFF4FF", text: TEAL_INK }, Accepted: { bg: "#EFF4FF", text: TEAL_INK },
-  "In progress": { bg: "#FEF3C7", text: "#92400E" }, "On hold": { bg: "#F5F3FF", text: "#5B21B6" },
-  Completed: { bg: "#E0F2FE", text: "#075985" }, Verified: { bg: "#ECFDF5", text: "#047857" },
-  Closed: { bg: "#DCFCE7", text: "#166534" }, Cancelled: { bg: "#F1F5F9", text: "#475569" }, Overdue: { bg: "#FEE2E2", text: "#991B1B" },
+/** How each work order status and priority reads as a pill. Red is reserved for overdue and P1. */
+export const WO_STATUS_TONE: Record<WOStatus | "Overdue", Status> = {
+  Raised: "group", Assigned: "checkedIn", Accepted: "checkedIn", "In progress": "dirty", "On hold": "inspect",
+  Completed: "inspect", Verified: "ready", Closed: "ready", Cancelled: "outOfOrder", Overdue: "vip",
 };
-export const WO_PRI_C: Record<WOPriority, { bg: string; text: string }> = {
-  P1: { bg: "#FEE2E2", text: "#991B1B" }, P2: { bg: "#FFEDD5", text: "#9A3412" }, P3: { bg: "#FEF9C3", text: "#854D0E" }, P4: { bg: "#F1F5F9", text: "#475569" },
-};
+export const WO_PRI_TONE: Record<WOPriority, Status> = { P1: "vip", P2: "dirty", P3: "checkedIn", P4: "outOfOrder" };
+/** The same tones as background and text colours, for screens not yet on StatusPill (Maintenance home, Dashboard). */
+const colours = (t: Status) => ({ bg: STATUS[t].pill, text: STATUS[t].ink });
+export const WO_STATUS_C = Object.fromEntries(Object.entries(WO_STATUS_TONE).map(([k, t]) => [k, colours(t)])) as Record<WOStatus | "Overdue", { bg: string; text: string }>;
+export const WO_PRI_C = Object.fromEntries(Object.entries(WO_PRI_TONE).map(([k, t]) => [k, colours(t)])) as Record<WOPriority, { bg: string; text: string }>;
 const statusLabel = (w: WorkOrder) => w.status === "Completed" ? "Ready to verify" : w.status === "Verified" ? "Verified, ready to close"
   : w.status === "On hold" ? `On hold: ${(w.holdReason ?? "").replace("Waiting for ", "")}` : w.status;
 const StatusBadge = ({ w }: { w: WorkOrder }) => (
   <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-    <Badge label={statusLabel(w)} colors={WO_STATUS_C[w.status]} />
-    {isOverdue(w) && <Badge label={isLateToRespond(w) ? "Not accepted in time" : "Overdue"} colors={WO_STATUS_C.Overdue} />}
+    <StatusPill status={WO_STATUS_TONE[w.status]} label={statusLabel(w)} />
+    {isOverdue(w) && <StatusPill status="vip" label={isLateToRespond(w) ? "Not accepted in time" : "Overdue"} />}
   </span>
 );
-const PriBadge = ({ p }: { p: WOPriority }) => <Badge label={priorityLabel(p)} colors={WO_PRI_C[p]} />;
+const PriBadge = ({ p }: { p: WOPriority }) => <StatusPill status={WO_PRI_TONE[p]} label={priorityLabel(p)} />;
+/** A Detail-layout card with an optional line under the title and a footer, for the work order page. */
+const Section = ({ title, sub, icon, actions, footer, children }: { title: string; sub?: string; icon?: React.ReactNode; actions?: React.ReactNode; footer?: React.ReactNode; children: React.ReactNode }) => (
+  <DetailCard title={title} icon={icon} actions={actions}>
+    {sub && <p className="-mt-1 mb-3 text-[12px]" style={{ color: INK.caption }}>{sub}</p>}
+    {children}
+    {footer && <div className="mt-4 flex flex-wrap justify-end gap-2 border-t pt-4" style={{ borderColor: SURFACE.line }}>{footer}</div>}
+  </DetailCard>
+);
+const Sub = ({ children, tone }: { children: React.ReactNode; tone?: string }) => <div className="text-[12px]" style={{ color: tone ?? INK.caption }}>{children}</div>;
 // What the job is racing now: being accepted, then being done.
 const deadline = (w: WorkOrder) => w.acceptedAt ? { label: "Fix by", at: resolveDue(w) } : { label: "Accept by", at: respondDue(w) };
 export const Select = ({ label, value, onChange, options, id }: { label: string; value: string; onChange: (v: string) => void; options: (string | [string, string])[]; id: string }) => (
@@ -78,11 +89,11 @@ export function NewWorkOrderDialog({ onClose, onCreated, reportedBy, room }: { o
   };
   return (
     <Dialog title="New work order" sub="Say what is wrong and where. It goes straight onto the Maintenance list." onClose={onClose}
-      footer={<><BtnO label="Cancel" onClick={onClose} /><BtnP label="Create work order" onClick={save} /></>}>
+      footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={save}>Create work order</MainButton></>}>
       <Field label="What is wrong" htmlFor="wo-title" required error={tried && !f.title.trim() ? "Write a short title, for example \"Tap dripping\"." : undefined}>
         <input id="wo-title" value={f.title} onChange={e => set("title")(e.target.value)} className={controlClass} style={controlStyle(tried && !f.title.trim())} />
       </Field>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Select id="wo-where" label="Where" value={f.where} onChange={set("where")} options={["Room", "Somewhere else"]} />
         {f.where === "Room" ? (
           <Field label="Room" htmlFor="wo-room" required error={tried && !f.room ? "Choose the room." : undefined}>
@@ -97,25 +108,24 @@ export function NewWorkOrderDialog({ onClose, onCreated, reportedBy, room }: { o
           </Field>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Select id="wo-cat" label="Category" value={f.cat} onChange={set("cat")} options={WO_CATEGORIES} />
         <Select id="wo-pri" label="Priority" value={f.priority} onChange={set("priority")} options={(Object.keys(PRIORITIES) as WOPriority[]).map(p => [p, priorityLabel(p)] as [string, string])} />
       </div>
       <div className="space-y-2">
         {f.where === "Room" && (
-          <label className="flex items-center gap-2.5 text-sm" style={{ color: TEXT }}>
+          <label className="flex items-center gap-2.5 text-sm" style={{ color: INK.primary }}>
             <input type="checkbox" checked={f.outOfOrder} onChange={e => set("outOfOrder")(e.target.checked)} className="w-4 h-4" />
             Take the room out of order until it is fixed
           </label>
         )}
-        <label className="flex items-center gap-2.5 text-sm" style={{ color: TEXT }}>
+        <label className="flex items-center gap-2.5 text-sm" style={{ color: INK.primary }}>
           <input type="checkbox" checked={f.guestImpact} onChange={e => set("guestImpact")(e.target.checked)} className="w-4 h-4" />
           A guest is affected
         </label>
       </div>
       <Field label="Details" htmlFor="wo-desc" hint="What is broken, since when, and anything unsafe.">
-        <textarea id="wo-desc" rows={3} value={f.desc} onChange={e => set("desc")(e.target.value)} className="w-full px-3.5 py-2.5 text-sm outline-none resize-none"
-          style={{ border: "1px solid #CBD5E1", borderRadius: UI.radius.control, color: TEXT }} />
+        <textarea id="wo-desc" rows={3} value={f.desc} onChange={e => set("desc")(e.target.value)} className={`${controlClass} h-auto resize-none py-2.5`} style={controlStyle()} />
       </Field>
     </Dialog>
   );
@@ -165,89 +175,53 @@ export function WorkOrders({ add, nav, staffName }: { add: Add; nav?: Nav; staff
       <PageHead title="Work orders" sub="Everything that needs fixing, from report to sign-off. Drag a job you are given to Being fixed to accept it."
         actions={<><PlainButton onClick={exportList} className="inline-flex items-center gap-1.5"><Download size={15} strokeWidth={1.75} />Export</PlainButton><MainButton onClick={() => setShowNew(true)} className="inline-flex items-center gap-1.5"><Plus size={16} strokeWidth={2} />New work order</MainButton></>} />
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Not started" value={String(all.filter(w => w.status === "Raised" || w.status === "Assigned").length)} sub={`${all.filter(w => w.status === "Raised").length} still need someone`} icon={AlertCircle} accent={PRIMARY} />
-        <StatCard label="Being fixed" value={String(all.filter(w => w.status === "Accepted" || w.status === "In progress").length)} sub={`${count("On hold")} on hold, clock stopped`} icon={Activity} accent={ORANGE_INK} />
-        <StatCard label="Overdue" value={String(count("Overdue"))} sub={`${all.filter(isLateToRespond).length} not accepted in time`} icon={AlertTriangle} accent={ERROR} />
-        <StatCard label="To sign off" value={String(count("To sign off"))} sub="Completed, someone else verifies" icon={CheckCircle2} accent={TEAL_INK} />
+      <div className="mb-5 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Figure label="Not started" value={String(all.filter(w => w.status === "Raised" || w.status === "Assigned").length)} tone={all.some(w => w.status === "Raised") ? "dirty" : "ready"} note={`${all.filter(w => w.status === "Raised").length} still need someone`} />
+        <Figure label="Being fixed" value={String(all.filter(w => w.status === "Accepted" || w.status === "In progress").length)} tone="checkedIn" note={`${count("On hold")} on hold, clock stopped`} />
+        <Figure label="Overdue" value={String(count("Overdue"))} tone={count("Overdue") ? "vip" : "ready"} note={`${all.filter(isLateToRespond).length} not accepted in time`} />
+        <Figure label="To sign off" value={String(count("To sign off"))} tone="inspect" note="Someone else verifies" />
       </div>
 
-      <div className="flex items-center gap-3 mb-4 flex-wrap">
-        <div className="relative w-full sm:w-72">
-          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} />
-          <input aria-label="Search work orders" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search ID, place or technician"
-            className={controlClass} style={{ ...controlStyle(), paddingLeft: 34 }} />
-        </div>
+      <FilterBar query={search} onQuery={setSearch} placeholder="Search ID, place or technician"
+        chips={view === "List" ? FILTERS.map(fl => ({ id: fl, label: fl, count: count(fl) })) : undefined} chip={filter} onChip={setFilter}>
         <div className="flex rounded-full border bg-white p-0.5" role="group" aria-label="View" style={{ borderColor: SURFACE.line }}>
           {(["Board", "List"] as const).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className="h-8 rounded-full px-3.5 text-[13px] font-semibold transition-colors duration-150"
             style={view === v ? { backgroundImage: BRAND_COLOR.gradient, color: "white" } : { color: INK.secondary }}>{v}</button>)}
         </div>
-        {view === "List" && <div className="flex gap-2 flex-wrap" role="tablist" aria-label="Show">
-          {FILTERS.map(fl => (
-            <button key={fl} role="tab" aria-selected={filter === fl} onClick={() => setFilter(fl)}
-              className="px-3 text-sm font-medium whitespace-nowrap" style={{ height: 36, borderRadius: 10, border: `1px solid ${filter === fl ? UI.focus : "#CBD5E1"}`,
-                backgroundColor: filter === fl ? UI.selectedBg : "white", color: filter === fl ? TEAL_INK : TEXT }}>
-              {fl} <span style={{ color: fl === "Overdue" && count(fl) ? ERROR : SUBTLE }}>{count(fl)}</span>
-            </button>
-          ))}
-        </div>}
-        {view === "List" && selected.length > 0 && <div className="ml-auto"><BtnP label={`Assign ${selected.length} selected`} onClick={() => setBulkTech(assignable()[0])} /></div>}
-      </div>
+        {view === "List" && selected.length > 0 && <MainButton className="ml-auto" onClick={() => setBulkTech(assignable()[0])}>Assign {selected.length} selected</MainButton>}
+      </FilterBar>
 
       {view === "Board" ? <WorkBoard orders={all.filter(w => !search || `${w.id} ${w.title} ${w.location} ${assignee(w) ?? ""}`.toLowerCase().includes(search.toLowerCase()))}
-        add={add} staffName={staffName} open={id => nav?.("work-order-detail", id, id)} refresh={() => refresh(n => n + 1)} /> :
-      <div className="bg-white overflow-x-auto" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
-        <table className="w-full">
-          <thead>
-            <tr style={{ backgroundColor: UI.surface, borderBottom: `1px solid ${BORDER}` }}>
-              <th className="pl-4 pr-1 py-3 w-8"><input aria-label="Select all shown" type="checkbox" className="w-4 h-4"
-                checked={visible.length > 0 && visible.every(w => selected.includes(w.id))}
-                onChange={() => setSelected(visible.every(w => selected.includes(w.id)) ? [] : visible.map(w => w.id))} /></th>
-              {["Work order", "Priority", "Status", "Assigned to", "Reported", "Deadline"].map(h => (
-                <th key={h} className="px-3 py-3 text-left text-sm font-medium whitespace-nowrap" style={{ color: MUTED }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map(w => (
-              <tr key={w.id} className="cursor-pointer hover:bg-slate-50" style={{ borderTop: `1px solid #F1F5F9` }}
-                onClick={() => nav?.("work-order-detail", w.id, w.id)}>
-                <td className="pl-4 pr-1 py-3" onClick={e => e.stopPropagation()}>
-                  <input aria-label={`Select ${w.id}`} type="checkbox" className="w-4 h-4" checked={selected.includes(w.id)} onChange={() => toggle(w.id)} />
-                </td>
-                <td className="px-3 py-3 min-w-[240px]">
-                  <div className="text-sm font-medium" style={{ color: TEXT }}>{w.title}</div>
-                  <div className="text-sm" style={{ color: MUTED }}>
-                    {w.id} · {w.location}
-                    {w.outOfOrder && w.status !== "Closed" && w.status !== "Cancelled" ? <span style={{ color: ERROR }}> · Room out of order</span> : null}
-                    {w.guestImpact && isOpen(w) ? <span style={{ color: ORANGE_INK }}> · Guest affected</span> : null}
-                  </div>
-                </td>
-                <td className="px-3 py-3 whitespace-nowrap"><PriBadge p={w.priority} /></td>
-                <td className="px-3 py-3"><StatusBadge w={w} /></td>
-                <td className="px-3 py-3 text-sm whitespace-nowrap" style={{ color: assignee(w) ? TEXT : WARNING_INK }}>{assignee(w) ?? "Nobody yet"}</td>
-                <td className="px-3 py-3 whitespace-nowrap">
-                  <div className="text-sm" style={{ color: TEXT }}>{fmtWhen(w.reportedAt)}</div>
-                  <div className="text-sm" style={{ color: MUTED }}>{w.reportedBy}</div>
-                </td>
-                <td className="px-3 py-3 whitespace-nowrap">
-                  {isOpen(w) ? <>
-                    <div className="text-sm" style={{ color: isOverdue(w) ? ERROR : TEXT }}>{deadline(w).label} {fmtWhen(deadline(w).at)}</div>
-                    <div className="text-sm" style={{ color: MUTED }}>{w.status === "On hold" ? "Clock stopped" : `Open ${ageOf(w)}`}</div>
-                  </> : <div className="text-sm" style={{ color: MUTED }}>{statusLabel(w)}</div>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {visible.length === 0 && <EmptyState icon={filter === "On hold" ? PauseCircle : Wrench} message={filter === "Overdue" ? "Nothing is overdue." : "No work orders here."} cta="New work order" onCta={() => setShowNew(true)} />}
-      </div>}
+        add={add} staffName={staffName} open={id => nav?.("work-order-detail", id, id)} refresh={() => refresh(n => n + 1)} /> : <>
+        {visible.length > 0 && <label className="mb-2 hidden items-center gap-2 text-[13px] sm:inline-flex" style={{ color: INK.secondary }}>
+          <input type="checkbox" className="h-4 w-4" checked={visible.every(w => selected.includes(w.id))}
+            onChange={() => setSelected(visible.every(w => selected.includes(w.id)) ? [] : visible.map(w => w.id))} />Select all shown</label>}
+        <DataTable rows={visible} rowKey={w => w.id} rowLabel={w => `Open ${w.id}, ${w.title}`} onRow={w => nav?.("work-order-detail", w.id, w.id)}
+          empty={{ title: filter === "Overdue" ? "Nothing is overdue" : "No work orders here", body: "Try another chip, or clear the search.", action: <MainButton onClick={() => setShowNew(true)}><Plus size={15} />New work order</MainButton> }}
+          columns={[
+            // Bulk assigning is desk work, so the tick box is left off the phone cards (a tick box cannot sit inside a tappable card).
+            { label: "Select", width: "64px", phoneHide: true, cell: w => <span onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+              <input aria-label={`Select ${w.id}`} type="checkbox" className="h-4 w-4" checked={selected.includes(w.id)} onChange={() => toggle(w.id)} /></span> },
+            { label: "Work order", cell: w => <><span className="block font-semibold" style={{ color: INK.primary }}>{w.title}</span>
+              <Sub>{w.id} · {w.location}
+                {w.outOfOrder && w.status !== "Closed" && w.status !== "Cancelled" ? <span style={{ color: STATUS.vip.ink }}> · Room out of order</span> : null}
+                {w.guestImpact && isOpen(w) ? <span style={{ color: STATUS.dirty.ink }}> · Guest affected</span> : null}</Sub></> },
+            { label: "Priority", cell: w => <PriBadge p={w.priority} /> },
+            { label: "Status", cell: w => <StatusBadge w={w} /> },
+            { label: "Assigned to", cell: w => <span className="whitespace-nowrap" style={{ color: assignee(w) ? INK.primary : STATUS.dirty.ink }}>{assignee(w) ?? "Nobody yet"}</span> },
+            { label: "Reported", phoneHide: true, cell: w => <><span className="whitespace-nowrap" style={NUM}>{fmtWhen(w.reportedAt)}</span><Sub>{w.reportedBy}</Sub></> },
+            { label: "Deadline", cell: w => isOpen(w) ? <>
+              <span className="whitespace-nowrap" style={{ color: isOverdue(w) ? STATUS.vip.ink : INK.primary, ...NUM }}>{deadline(w).label} {fmtWhen(deadline(w).at)}</span>
+              <Sub>{w.status === "On hold" ? "Clock stopped" : `Open ${ageOf(w)}`}</Sub>
+            </> : <Sub>{statusLabel(w)}</Sub> },
+          ]} />
+      </>}
 
       {bulkTech !== null && (
         <Dialog title={`Assign ${selected.length} work order${selected.length === 1 ? "" : "s"}`} onClose={() => setBulkTech(null)}
-          footer={<><BtnO label="Cancel" onClick={() => setBulkTech(null)} /><BtnP label="Assign" onClick={assignSelected} /></>}>
+          footer={<><PlainButton onClick={() => setBulkTech(null)}>Cancel</PlainButton><MainButton onClick={assignSelected}>Assign</MainButton></>}>
           <Select id="bulk-tech" label="Person in today, or a team" value={bulkTech} onChange={setBulkTech} options={assignOptions()} />
-          <p className="text-sm" style={{ color: MUTED }}>Closed and cancelled orders in the selection are left as they are.</p>
+          <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Closed and cancelled orders in the selection are left as they are.</p>
         </Dialog>
       )}
       {showNew && <NewWorkOrderDialog reportedBy={staffName} onClose={() => setShowNew(false)}
@@ -363,13 +337,13 @@ export function WorkOrderDetail({ add, nav, id, staffName }: { add: Add; nav?: N
   // The main button for each status; the rest sit beside it.
   const primary = (() => {
     switch (w.status) {
-      case "Raised": return <BtnP label="Assign" onClick={() => setDialog("assign")} />;
-      case "Assigned": return canAccept ? <BtnP label="Accept the job" onClick={() => go("Accepted", {}, `${w.id} accepted`, "The response clock has stopped.")} /> : null;
-      case "Accepted": return <BtnP label="Start work" onClick={() => go("In progress", {}, `${w.id}: work started`)} />;
-      case "In progress": return <BtnP label="Mark as completed" onClick={() => { setLines(takenFor(w.id).map(l => ({ ...l }))); setNoneUsed(false); setDialog("complete"); }} />;
-      case "On hold": return <BtnP label="Resume work" onClick={() => go("In progress", {}, `${w.id} resumed`, "The clock is running again.")} />;
-      case "Completed": return w.completedBy === me || !canVerify(me) ? null : <BtnP label="Verify the work" onClick={() => { setLines((claimFor(w.id) ?? []).map(l => ({ ...l }))); setWhy(""); setDialog("verify"); }} />;
-      case "Verified": return <BtnP label="Close work order" onClick={() => go("Closed", {}, `${w.id} closed`, roomNote ? `Room ${w.room} is on the Housekeeping board to be cleaned.` : `${w.reportedBy} has been told.`)} />;
+      case "Raised": return <MainButton onClick={() => setDialog("assign")}>Assign</MainButton>;
+      case "Assigned": return canAccept ? <MainButton onClick={() => go("Accepted", {}, `${w.id} accepted`, "The response clock has stopped.")}>Accept the job</MainButton> : null;
+      case "Accepted": return <MainButton onClick={() => go("In progress", {}, `${w.id}: work started`)}>Start work</MainButton>;
+      case "In progress": return <MainButton onClick={() => { setLines(takenFor(w.id).map(l => ({ ...l }))); setNoneUsed(false); setDialog("complete"); }}>Mark as completed</MainButton>;
+      case "On hold": return <MainButton onClick={() => go("In progress", {}, `${w.id} resumed`, "The clock is running again.")}>Resume work</MainButton>;
+      case "Completed": return w.completedBy === me || !canVerify(me) ? null : <MainButton onClick={() => { setLines((claimFor(w.id) ?? []).map(l => ({ ...l }))); setWhy(""); setDialog("verify"); }}>Verify the work</MainButton>;
+      case "Verified": return <MainButton onClick={() => go("Closed", {}, `${w.id} closed`, roomNote ? `Room ${w.room} is on the Housekeeping board to be cleaned.` : `${w.reportedBy} has been told.`)}>Close work order</MainButton>;
       default: return null;
     }
   })();
@@ -381,127 +355,130 @@ export function WorkOrderDetail({ add, nav, id, staffName }: { add: Add; nav?: N
     <div>
       <PageHeader title={`${w.title}`} sub={`${w.id} · ${w.location} · raised ${fmtWhen(w.reportedAt)} by ${w.reportedBy}`}
         actions={<div className="flex flex-wrap items-center gap-2">
-          <BtnO label="All work orders" onClick={() => nav?.("work-orders", "Work Orders")} />
-          {canMove(w, "Cancelled") && <BtnO label="Cancel order" onClick={() => setDialog("cancel")} />}
-          {canMove(w, "Assigned") && w.status !== "Raised" && <BtnO label={w.status === "Verified" ? "Not right, reopen" : "Reassign"} onClick={() => setDialog(w.status === "Verified" ? "reopen" : "assign")} />}
-          {canMove(w, "On hold") && <BtnO label="Put on hold" onClick={() => setDialog("hold")} />}
-          {w.status === "Completed" && <BtnO label="Not done, send back" onClick={() => setDialog("sendback")} />}
+          <PlainButton onClick={() => nav?.("work-orders", "Work Orders")}>All work orders</PlainButton>
+          {canMove(w, "Cancelled") && <PlainButton onClick={() => setDialog("cancel")}>Cancel order</PlainButton>}
+          {canMove(w, "Assigned") && w.status !== "Raised" && <PlainButton onClick={() => setDialog(w.status === "Verified" ? "reopen" : "assign")}>{w.status === "Verified" ? "Not right, reopen" : "Reassign"}</PlainButton>}
+          {canMove(w, "On hold") && <PlainButton onClick={() => setDialog("hold")}>Put on hold</PlainButton>}
+          {w.status === "Completed" && <PlainButton onClick={() => setDialog("sendback")}>Not done, send back</PlainButton>}
           {primary}
         </div>} />
-      {waitingNote && <p role="status" className="-mt-3 mb-5 text-sm" style={{ color: MUTED }}>{waitingNote}</p>}
+      {waitingNote && <p role="status" className="-mt-3 mb-5 text-[13px]" style={{ color: INK.secondary }}>{waitingNote}</p>}
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-5 items-start">
         <div className="space-y-5 min-w-0">
-          <Card title="What is wrong">
-            <p className="text-sm leading-relaxed" style={{ color: TEXT }}>{w.desc}</p>
+          <Section title="What is wrong" icon={<FileText size={16} />}>
+            <p className="m-0 text-[14px] leading-relaxed" style={{ color: INK.primary }}>{w.desc}</p>
+            {originOfJob(w) && <div className="mt-3"><HandshakeChip origin={originOfJob(w)!} /></div>}
             {w.resolution && (
-              <div className="mt-4 px-4 py-3" style={{ backgroundColor: "#F0FDF4", borderRadius: UI.radius.control }}>
-                <p className="text-sm font-medium" style={{ color: "#166534" }}>What was done</p>
-                <p className="text-sm mt-0.5" style={{ color: TEXT }}>{w.resolution}</p>
+              <div className="mt-4 rounded-xl px-4 py-3" style={{ backgroundColor: STATUS.ready.pill }}>
+                <p className="m-0 text-[13px] font-semibold" style={{ color: STATUS.ready.ink }}>What was done</p>
+                <p className="m-0 mt-0.5 text-[13px]" style={{ color: INK.primary }}>{w.resolution}</p>
               </div>
             )}
-          </Card>
+          </Section>
 
           {sheetFor(w) && <ChecklistCard w={w} by={me} canRecord={!ended && ["Accepted", "In progress", "On hold"].includes(w.status)}
             onSaved={(failed, refused) => { if (refused) add({ type: "error", title: refused }); else { add({ type: failed ? "warning" : "success", title: "Checklist saved", body: failed ? `${failed} step${failed === 1 ? "" : "s"} failed. Consider raising a follow-up job.` : undefined }); refresh(n => n + 1); } }}
             onFollowUp={() => setDialog("follow")} />}
           <MaterialsCard job={w.id} by={me} add={add} canTake={["Accepted", "In progress", "On hold"].includes(w.status)} onChange={() => refresh(n => n + 1)} />
-          <Card title="Parts and labour" sub="Store items appear here once issued at verification; purchases once recorded, or approved when over the limit." actions={!ended && <BtnO label="Record a purchase" icon={Plus} onClick={() => setDialog("part")} />}>
+          <Section title="Parts and labour" icon={<Wrench size={16} />} sub="Store items appear here once issued at verification; purchases once recorded, or approved when over the limit." actions={!ended && <PlainButton onClick={() => setDialog("part")}><Plus size={15} />Record a purchase</PlainButton>}>
             {w.parts.length ? (
-              <table className="w-full mb-3">
-                <thead><tr>{["Part", "Qty", "Each", "Total"].map((h, i) => <th key={h} className={`py-2 text-sm font-medium ${i ? "text-right" : "text-left"}`} style={{ color: MUTED }}>{h}</th>)}</tr></thead>
-                <tbody>{w.parts.map((p, i) => (
-                  <tr key={i} style={{ borderTop: `1px solid #F1F5F9` }}>
-                    <td className="py-2.5 text-sm" style={{ color: TEXT }}>{p.item}<span className="block text-xs" style={{ color: SUBTLE }}>{p.ref}</span></td>
-                    <td className="py-2.5 text-sm text-right" style={{ color: TEXT }}>{p.qty}</td>
-                    <td className="py-2.5 text-sm text-right whitespace-nowrap" style={{ color: MUTED }}>₦{p.unit.toLocaleString()}</td>
-                    <td className="py-2.5 text-sm text-right whitespace-nowrap" style={{ color: TEXT }}>₦{(p.qty * p.unit).toLocaleString()}</td>
-                  </tr>))}</tbody>
-              </table>
-            ) : <p className="text-sm mb-3" style={{ color: MUTED }}>No parts used yet.</p>}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-3" style={{ borderTop: `1px solid ${BORDER}` }}>
-              <label className="flex items-center gap-2 text-sm" style={{ color: MUTED }}>Labour hours
+              <ul className="m-0 mb-3 list-none p-0">{w.parts.map((p, i) => (
+                <li key={i} className="flex items-start justify-between gap-3 border-t py-2.5 text-[13px] first:border-t-0" style={{ borderColor: SURFACE.line }}>
+                  <span className="min-w-0" style={{ color: INK.primary }}>{p.item}<Sub>{p.ref}</Sub></span>
+                  <span className="whitespace-nowrap text-right" style={NUM}><span style={{ color: INK.secondary }}>{p.qty} × ₦{p.unit.toLocaleString()}</span>
+                    <span className="block font-semibold" style={{ color: INK.primary }}>₦{(p.qty * p.unit).toLocaleString()}</span></span>
+                </li>))}</ul>
+            ) : <p className="m-0 mb-3 text-[13px]" style={{ color: INK.secondary }}>No parts used yet.</p>}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t pt-3" style={{ borderColor: SURFACE.line }}>
+              <label className="flex items-center gap-2 text-[13px]" style={{ color: INK.secondary }}>Labour hours
                 <input aria-label="Labour hours" type="number" step="0.5" min="0" disabled={ended} value={w.labourHours}
                   onChange={e => { updateWorkOrder(w.id, { labourHours: Math.max(0, Number(e.target.value) || 0) }); refresh(n => n + 1); }}
                   className="w-20 px-2 text-sm outline-none" style={{ ...controlStyle(), height: 36 }} />
               </label>
-              <span className="text-sm" style={{ color: MUTED }}>Labour at ₦{money().labourRate.toLocaleString()} an hour: <span style={{ color: TEXT }}>₦{labour.toLocaleString()}</span></span>
-              <span className="ml-auto text-sm font-semibold" style={{ color: TEXT }}>Total ₦{(partTotal + labour).toLocaleString()}</span>
+              <span className="text-[13px]" style={{ color: INK.secondary, ...NUM }}>Labour at ₦{money().labourRate.toLocaleString()} an hour: <span style={{ color: INK.primary }}>₦{labour.toLocaleString()}</span></span>
+              <span className="ml-auto text-[14px] font-semibold" style={{ color: INK.primary, ...NUM }}>Total ₦{(partTotal + labour).toLocaleString()}</span>
             </div>
-          </Card>
+          </Section>
 
-          <Card title="History">
-            <ol className="space-y-4">
+          <Section title="History" icon={<History size={16} />}>
+            <ol className="m-0 list-none space-y-4 p-0">
               {w.timeline.map((t, i) => (
                 <li key={i} className="flex gap-3">
-                  <span className="w-2 h-2 rounded-full mt-2 flex-shrink-0" style={{ backgroundColor: i === w.timeline.length - 1 ? UI.focus : "#CBD5E1" }} />
-                  <div>
-                    <p className="text-sm" style={{ color: TEXT }}><span className="font-medium">{t.event}</span> <span style={{ color: MUTED }}>· {t.by} · {fmtWhen(t.at)}</span></p>
-                    <p className="text-sm" style={{ color: MUTED }}>{t.note}</p>
+                  <span aria-hidden="true" className="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: i === w.timeline.length - 1 ? BRAND_COLOR.solid : SURFACE.line }} />
+                  <div className="min-w-0">
+                    <p className="m-0 text-[13px]" style={{ color: INK.primary }}><span className="font-semibold">{t.event}</span> <span style={{ color: INK.caption }}>· {t.by} · {fmtWhen(t.at)}</span></p>
+                    {t.note && <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>{t.note}</p>}
                   </div>
                 </li>
               ))}
             </ol>
             {!ended && (
-              <div className="mt-5 pt-4 flex gap-3 items-end" style={{ borderTop: `1px solid ${BORDER}` }}>
+              <div className="mt-5 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-end" style={{ borderColor: SURFACE.line }}>
                 <div className="flex-1"><Field label="Add an update" htmlFor="wo-note">
                   <input id="wo-note" value={note} onChange={e => setNote(e.target.value)} placeholder="For example: waiting for parts from stores" className={controlClass} style={controlStyle()} />
                 </Field></div>
-                <BtnP label="Post update" onClick={() => { if (!note.trim()) return; updateWorkOrder(w.id, {}, { event: "Update", by: me, note: note.trim() }); setNote(""); refresh(n => n + 1); }} />
+                <MainButton onClick={() => { if (!note.trim()) return; updateWorkOrder(w.id, {}, { event: "Update", by: me, note: note.trim() }); setNote(""); refresh(n => n + 1); }}>Post update</MainButton>
               </div>
             )}
-          </Card>
+          </Section>
         </div>
 
         <div className="space-y-5 xl:sticky xl:top-4">
-          <Card title="Details">
-            <Row label="Status" value={<StatusBadge w={w} />} />
-            <Row label="Priority" value={<PriBadge p={w.priority} />} />
-            <Row label="Category" value={w.cat} />
-            <Row label="Assigned to" value={assignee(w) ?? "Nobody yet"} />
-            <Row label="Accept by" value={w.acceptedAt ? `Accepted ${fmtWhen(w.acceptedAt)}` : <span style={{ color: isLateToRespond(w) ? ERROR : TEXT }}>{fmtWhen(respondDue(w))}</span>} />
-            <Row label="Fix by" value={w.completedBy ? `Completed by ${w.completedBy}` : <span style={{ color: isOverdue(w) && !isLateToRespond(w) ? ERROR : TEXT }}>{fmtWhen(resolveDue(w))}</span>} />
-            <Row label="Deadlines from" value={slaRule(w.rule) ? `Rule: ${describeRule(slaRule(w.rule)!)}${slaRule(w.rule)!.removed ? " (since removed)" : ""}` : `${w.priority} targets`} />
-            {(w.heldMs > 0 || w.heldSince) && <Row label="Time on hold" value={`${Math.round((w.heldMs + (w.heldSince ? now().getTime() - w.heldSince.getTime() : 0)) / 60000)} min, added to both deadlines`} />}
-            {w.verifiedBy && <Row label="Verified by" value={w.verifiedBy} />}
-            <Row label="Open for" value={isOpen(w) ? ageOf(w) : "No longer open"} />
-            {w.room && <Row label="Room now" value={roomState(w.room) === "Out of order" ? <span style={{ color: ERROR }}>Out of order</span> : roomState(w.room)} />}
-            <label className="flex items-center gap-2.5 text-sm pt-3" style={{ color: TEXT }}>
-              <input type="checkbox" className="w-4 h-4" disabled={ended} checked={w.guestImpact}
+          <Section title="Details" icon={<ClipboardCheck size={16} />}>
+            <Facts rows={[
+              ["Status", <StatusBadge w={w} />],
+              ["Priority", <PriBadge p={w.priority} />],
+              ["Category", w.cat],
+              ["Assigned to", assignee(w) ?? <span style={{ color: STATUS.dirty.ink }}>Nobody yet</span>],
+              ["Accept by", w.acceptedAt ? `Accepted ${fmtWhen(w.acceptedAt)}` : <span style={{ color: isLateToRespond(w) ? STATUS.vip.ink : INK.primary, ...NUM }}>{fmtWhen(respondDue(w))}</span>],
+              ["Fix by", w.completedBy ? `Completed by ${w.completedBy}` : <span style={{ color: isOverdue(w) && !isLateToRespond(w) ? STATUS.vip.ink : INK.primary, ...NUM }}>{fmtWhen(resolveDue(w))}</span>],
+              ["Deadlines from", slaRule(w.rule) ? `Rule: ${describeRule(slaRule(w.rule)!)}${slaRule(w.rule)!.removed ? " (since removed)" : ""}` : `${w.priority} targets`],
+              ...((w.heldMs > 0 || w.heldSince) ? [["Time on hold", `${Math.round((w.heldMs + (w.heldSince ? now().getTime() - w.heldSince.getTime() : 0)) / 60000)} min, added to both deadlines`] as [string, React.ReactNode]] : []),
+              ...(w.verifiedBy ? [["Verified by", w.verifiedBy] as [string, React.ReactNode]] : []),
+              ["Open for", isOpen(w) ? ageOf(w) : "No longer open"],
+              ...(w.room ? [["Room now", roomState(w.room) === "Out of order" ? <StatusPill status="outOfOrder" label="Out of order" /> : roomState(w.room)] as [string, React.ReactNode]] : []),
+            ]} />
+            <label className="flex items-center gap-2.5 pt-3 text-[13px]" style={{ color: INK.primary }}>
+              <input type="checkbox" className="h-4 w-4" disabled={ended} checked={w.guestImpact}
                 onChange={e => { updateWorkOrder(w.id, { guestImpact: e.target.checked }, { event: e.target.checked ? "Marked as affecting a guest" : "No longer affecting a guest", by: me, note: "" }); refresh(n => n + 1); }} />
               A guest is affected
             </label>
-          </Card>
+          </Section>
           {asset && (
-            <Card title="Equipment">
-              <Row label="Asset" value={`${asset.id} · ${asset.name}`} />
-              <Row label="Location" value={asset.location} />
-              {plan && <Row label="Planned work" value={`${plan.name}, ${everyLabel(plan).toLowerCase()}`} />}
-              {w.dueAt && <Row label="Due" value={fmtDate(parseDay(w.dueAt))} />}
-            </Card>
+            <Section title="Equipment" icon={<Cog size={16} />}>
+              <Facts rows={[
+                ["Asset", `${asset.id} · ${asset.name}`],
+                ["Location", asset.location],
+                ...(plan ? [["Planned work", `${plan.name}, ${everyLabel(plan).toLowerCase()}`] as [string, React.ReactNode]] : []),
+                ...(w.dueAt ? [["Due", fmtDate(parseDay(w.dueAt))] as [string, React.ReactNode]] : []),
+              ]} />
+            </Section>
           )}
-          <Card title="Permits to work" sub="Hot work, an isolation or work at height needs one, issued by someone else, before work starts.">
-            {permitsFor(w.id).map(p => <Row key={p.id} label={`${p.id}, ${PERMIT_TYPES[p.type].toLowerCase()}`} value={isExpired(p) ? "Past its end time" : p.status} />)}
-            {!ended && <div className="mt-2"><BtnO label="Request a permit" onClick={() => setDialog("permit")} /></div>}
-          </Card>
-          <Card title="Stop it happening again" sub="Raise a follow-up check for the same place.">
-            <BtnO label="Raise a follow-up" onClick={() => setDialog("follow")} />
-          </Card>
+          <Section title="Permits to work" icon={<ShieldCheck size={16} />} sub="Hot work, an isolation or work at height needs one, issued by someone else, before work starts."
+            footer={!ended ? <PlainButton onClick={() => setDialog("permit")}>Request a permit</PlainButton> : undefined}>
+            {permitsFor(w.id).length
+              ? <Facts rows={permitsFor(w.id).map(p => [`${p.id}, ${PERMIT_TYPES[p.type].toLowerCase()}`, isExpired(p) ? <StatusPill status="vip" label="Past its end time" /> : p.status] as [string, React.ReactNode])} />
+              : <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>None for this job.</p>}
+          </Section>
+          <Section title="Stop it happening again" icon={<Repeat size={16} />} sub="Raise a follow-up check for the same place.">
+            <PlainButton onClick={() => setDialog("follow")}>Raise a follow-up</PlainButton>
+          </Section>
         </div>
       </div>
 
       {(dialog === "assign" || dialog === "reopen") && (
         <Dialog title={dialog === "reopen" ? "Reopen work order" : assignee(w) ? "Reassign" : "Assign"} onClose={() => setDialog(null)}
           sub={dialog === "reopen" ? "It goes back to the technician, who must accept it again." : `${priorityLabel(w.priority)}: someone must accept it by ${fmtWhen(respondDue(w))}.`}
-          footer={<><BtnO label="Cancel" onClick={() => setDialog(null)} /><BtnP label={dialog === "reopen" ? "Reopen" : "Assign"} onClick={() => go("Assigned", { ...target(tech), note: text }, `${w.id} ${dialog === "reopen" ? "reopened" : "assigned"} to ${targetLabel(tech)}`)} /></>}>
+          footer={<><PlainButton onClick={() => setDialog(null)}>Cancel</PlainButton><MainButton onClick={() => go("Assigned", { ...target(tech), note: text }, `${w.id} ${dialog === "reopen" ? "reopened" : "assigned"} to ${targetLabel(tech)}`)}>{dialog === "reopen" ? "Reopen" : "Assign"}</MainButton></>}>
           <Select id="as-tech" label="Person in today, or a team" value={tech} onChange={setTech} options={assignOptions()} />
-          <p className="text-sm" style={{ color: MUTED }}>Someone missing? They are not marked present on today's roster.</p>
+          <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Someone missing? They are not marked present on today's roster.</p>
           {dialog === "reopen" && <Field label="What is still wrong" htmlFor="wo-why" required><input id="wo-why" value={text} onChange={e => setText(e.target.value)} className={controlClass} style={controlStyle(!text.trim())} /></Field>}
         </Dialog>
       )}
       {dialog === "hold" && (
         <Dialog title="Put on hold" sub="The clock stops while the job waits. The time held is added to both deadlines." onClose={() => setDialog(null)}
-          footer={<><BtnO label="Cancel" onClick={() => setDialog(null)} /><BtnP label="Put on hold" onClick={() => go("On hold", { holdReason, note: text }, `${w.id} on hold`, holdReason)} /></>}>
+          footer={<><PlainButton onClick={() => setDialog(null)}>Cancel</PlainButton><MainButton onClick={() => go("On hold", { holdReason, note: text }, `${w.id} on hold`, holdReason)}>Put on hold</MainButton></>}>
           <Select id="wo-hold" label="Waiting for" value={holdReason} onChange={setHoldReason} options={HOLD_REASONS} />
           <Field label="Details" htmlFor="wo-hold-note" hint="For example the part and when it is expected."><input id="wo-hold-note" value={text} onChange={e => setText(e.target.value)} className={controlClass} style={controlStyle()} /></Field>
         </Dialog>
@@ -509,7 +486,7 @@ export function WorkOrderDetail({ add, nav, id, staffName }: { add: Add; nav?: N
       {(dialog === "complete" || dialog === "sendback" || dialog === "cancel") && (
         <Dialog title={dialog === "complete" ? "Mark as completed" : dialog === "sendback" ? "Send back to the technician" : "Cancel work order"} danger={dialog === "cancel"} onClose={() => setDialog(null)}
           sub={dialog === "complete" ? "Say what was done. Someone else verifies it before the order closes." : dialog === "cancel" ? roomNote : "Say what is still wrong. It goes back to work in progress."}
-          footer={<><BtnO label="Back" onClick={() => setDialog(null)} /><BtnP label={dialog === "complete" ? "Mark as completed" : dialog === "sendback" ? "Send back" : "Cancel work order"} onClick={() => {
+          footer={<><PlainButton onClick={() => setDialog(null)}>Back</PlainButton><MainButton onClick={() => {
             if (dialog === "complete") {
               // Taken from the store but nothing listed: ask before it all goes back on the shelf.
               if (!lines.length && takenFor(w.id).length && !noneUsed) { add({ type: "warning", title: "You took items from the store for this job", body: "List what you used, or tick that none of it was used so it goes back to the store." }); return; }
@@ -517,16 +494,15 @@ export function WorkOrderDetail({ add, nav, id, staffName }: { add: Add; nav?: N
             }
             else if (dialog === "sendback") go("In progress", { note: text }, `${w.id} sent back`, `${w.tech} has been told.`);
             else go("Cancelled", { note: text }, `${w.id} cancelled`, roomNote ? `Room ${w.room} is on the Housekeeping board to be cleaned.` : undefined);
-          }} /></>}>
+          }}>{dialog === "complete" ? "Mark as completed" : dialog === "sendback" ? "Send back" : "Cancel work order"}</MainButton></>}>
           <Field label={dialog === "complete" ? "What was done" : dialog === "sendback" ? "What is still wrong" : "Why cancel it"} htmlFor="wo-text" required error={!text.trim() ? "Needed before the order moves on." : undefined}>
-            <textarea id="wo-text" rows={3} value={text} onChange={e => setText(e.target.value)} className="w-full px-3.5 py-2.5 text-sm outline-none resize-none"
-              style={{ border: `1px solid ${text.trim() ? "#CBD5E1" : ERROR}`, borderRadius: UI.radius.control, color: TEXT }} />
+            <textarea id="wo-text" rows={3} value={text} onChange={e => setText(e.target.value)} className={`${controlClass} h-auto resize-none py-2.5`} style={controlStyle(!text.trim())} />
           </Field>
           {dialog === "complete" && <div>
-            <p className="mb-2 text-sm font-medium" style={{ color: TEXT }}>What you used from the maintenance store</p>
-            <p className="mb-2 text-sm" style={{ color: MUTED }}>Anything taken and not listed goes back on the shelf. The verifier confirms this list before it leaves the store.</p>
+            <p className="m-0 mb-2 text-[13px] font-semibold" style={{ color: INK.primary }}>What you used from the maintenance store</p>
+            <p className="m-0 mb-2 text-[13px]" style={{ color: INK.secondary }}>Anything taken and not listed goes back on the shelf. The verifier confirms this list before it leaves the store.</p>
             <LinesEditor lines={lines} setLines={setLines} prefix="cu" />
-            {!lines.length && takenFor(w.id).length > 0 && <label className="mt-3 flex items-start gap-2 text-sm" style={{ color: WARNING_INK }}>
+            {!lines.length && takenFor(w.id).length > 0 && <label className="mt-3 flex items-start gap-2 text-[13px]" style={{ color: STATUS.dirty.ink }}>
               <input type="checkbox" checked={noneUsed} onChange={e => setNoneUsed(e.target.checked)} className="mt-0.5" />
               You took {takenFor(w.id).map(l => `${l.qty} × ${itemOf(l.sku)?.name}`).join(", ")} for this job. None of it was used: it all goes back to the store.</label>}
           </div>}
@@ -534,27 +510,27 @@ export function WorkOrderDetail({ add, nav, id, staffName }: { add: Add; nav?: N
       )}
       {dialog === "verify" && (
         <Dialog title="Verify the work" sub="Check the job, then confirm the materials used. They leave the maintenance store and go on this job's cost when you verify." wide onClose={() => setDialog(null)}
-          footer={<><BtnO label="Back" onClick={() => setDialog(null)} /><BtnP label={lines.length ? "Verify and issue the materials" : "Verify the work"} onClick={() => go("Verified", { confirmed: lines, materialsReason: why }, `${w.id} verified`, lines.length ? "The materials are issued from the store onto the job." : "It can be closed now.")} /></>}>
-          <p className="text-sm" style={{ color: TEXT }}>{w.completedBy} said: {w.resolution}</p>
-          <p className="text-sm font-medium" style={{ color: TEXT }}>Materials used{claimFor(w.id)?.length ? "" : ": none claimed"}</p>
+          footer={<><PlainButton onClick={() => setDialog(null)}>Back</PlainButton><MainButton onClick={() => go("Verified", { confirmed: lines, materialsReason: why }, `${w.id} verified`, lines.length ? "The materials are issued from the store onto the job." : "It can be closed now.")}>{lines.length ? "Verify and issue the materials" : "Verify the work"}</MainButton></>}>
+          <p className="m-0 text-[13px]" style={{ color: INK.primary }}>{w.completedBy} said: {w.resolution}</p>
+          <p className="m-0 text-[13px] font-semibold" style={{ color: INK.primary }}>Materials used{claimFor(w.id)?.length ? "" : ": none claimed"}</p>
           <LinesEditor lines={lines} setLines={setLines} prefix="vf" />
           <Field label="Why you changed the list" htmlFor="vf-why" hint="Needed only if your list differs from what was claimed."><input id="vf-why" value={why} onChange={e => setWhy(e.target.value)} className={controlClass} style={controlStyle()} /></Field>
         </Dialog>
       )}
       {dialog === "part" && (
         <Dialog title="Record a purchase" sub={`Bought outside the store for this job. Up to ₦${money().supervisorLimit.toLocaleString()} it goes straight onto the job's cost; above that it waits for approval.`} onClose={() => setDialog(null)}
-          footer={<><BtnO label="Cancel" onClick={() => setDialog(null)} /><BtnP label="Record purchase" onClick={() => {
+          footer={<><PlainButton onClick={() => setDialog(null)}>Cancel</PlainButton><MainButton onClick={() => {
             const r = recordPurchase(w.id, { item: part.item, qty: Number(part.qty), unit: Number(part.unit), supplier: part.supplier, receipt: part.receipt }, me);
             if (r !== "Added" && r !== "Waiting for approval") { add({ type: "error", title: r }); return; }
             add({ type: r === "Added" ? "success" : "info", title: r === "Added" ? "Purchase added to the job" : "Purchase sent for approval", body: r === "Added" ? undefined : "It lands on the job's cost once someone else approves it." });
             setPart({ item: "", qty: "1", unit: "", supplier: "", receipt: "" }); done();
-          }} /></>}>
+          }}>Record purchase</MainButton></>}>
           <Field label="What was bought" htmlFor="pt-item" required><input id="pt-item" value={part.item} onChange={e => setPart(p => ({ ...p, item: e.target.value }))} className={controlClass} style={controlStyle()} /></Field>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field label="How many" htmlFor="pt-qty"><input id="pt-qty" type="number" min="1" value={part.qty} onChange={e => setPart(p => ({ ...p, qty: e.target.value }))} className={controlClass} style={controlStyle()} /></Field>
             <Field label="Each (₦)" htmlFor="pt-unit"><input id="pt-unit" type="number" min="0" value={part.unit} onChange={e => setPart(p => ({ ...p, unit: e.target.value }))} className={controlClass} style={controlStyle()} /></Field>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Supplier" htmlFor="pt-supplier" required><input id="pt-supplier" value={part.supplier} onChange={e => setPart(p => ({ ...p, supplier: e.target.value }))} className={controlClass} style={controlStyle()} /></Field>
             <Field label="Receipt number" htmlFor="pt-receipt"><input id="pt-receipt" value={part.receipt} onChange={e => setPart(p => ({ ...p, receipt: e.target.value }))} className={controlClass} style={controlStyle()} /></Field>
           </div>
@@ -579,33 +555,33 @@ function ChecklistCard({ w, by, canRecord, onSaved, onFollowUp }: { w: WorkOrder
   const set = (item: string, p: Partial<Omit<CheckResult, "by">>) => setRows(r => ({ ...r, [item]: { ...(r[item] ?? { item, result: "Pass" as const }), ...p } }));
   const done = sheet.items.filter(i => w.checklist?.some(r => r.item === i.id)).length;
   const failedCrit = sheet.items.filter(i => i.critical && w.checklist?.some(r => r.item === i.id && r.result === "Fail"));
-  const RESULT_C = { Pass: "#166534", Fail: "#991B1B", "N/A": MUTED } as const;
+  const RESULT_C = { Pass: STATUS.ready.ink, Fail: STATUS.vip.ink, "N/A": INK.secondary } as const;
   return (
-    <Card title={`Checklist: ${sheet.name}`} sub={`${done} of ${sheet.items.length} recorded.${canRecord ? " Steps marked critical must be recorded before the job is completed." : ""}`}
-      footer={canRecord ? <BtnP label="Save checklist" onClick={() => { const r = recordChecklist(w, Object.values(rows), by); onSaved(r.failed, r.refused); }} /> : undefined}>
-      {failedCrit.length > 0 && <div className="mb-3 p-3 text-sm flex items-center justify-between gap-3" style={{ backgroundColor: "#FEF2F2", borderRadius: 10, color: "#991B1B" }}>
-        <span>A critical step failed: {failedCrit.map(i => i.task).join("; ")}.</span>{canRecord || !["Cancelled"].includes(w.status) ? <BtnO label="Raise a follow-up" onClick={onFollowUp} /> : null}</div>}
+    <Section title={`Checklist: ${sheet.name}`} icon={<ClipboardCheck size={16} />} sub={`${done} of ${sheet.items.length} recorded.${canRecord ? " Steps marked critical must be recorded before the job is completed." : ""}`}
+      footer={canRecord ? <MainButton onClick={() => { const r = recordChecklist(w, Object.values(rows), by); onSaved(r.failed, r.refused); }}>Save checklist</MainButton> : undefined}>
+      {failedCrit.length > 0 && <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl p-3 text-[13px]" style={{ backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>
+        <span>A critical step failed: {failedCrit.map(i => i.task).join("; ")}.</span>{canRecord || !["Cancelled"].includes(w.status) ? <PlainButton onClick={onFollowUp}>Raise a follow-up</PlainButton> : null}</div>}
       {sheet.items.map((i, n) => {
         const r = rows[i.id];
         return (
-          <div key={i.id} className="py-3" style={{ borderTop: `1px solid ${BORDER}` }}>
-            <div className="text-sm font-semibold" style={{ color: TEXT }}>{n + 1}. {i.task}{i.critical ? <span className="ml-2"><Badge label="Critical" colors={{ bg: "#FEE2E2", text: "#991B1B" }} /></span> : null}</div>
-            {i.expected && <div className="text-sm" style={{ color: MUTED }}>Expect {i.expected}</div>}
+          <div key={i.id} className="border-t py-3" style={{ borderColor: SURFACE.line }}>
+            <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold" style={{ color: INK.primary }}>{n + 1}. {i.task}{i.critical ? <StatusPill status="vip" label="Critical" /> : null}</div>
+            {i.expected && <Sub>Expect {i.expected}</Sub>}
             {canRecord ? (
               <div className="flex flex-wrap items-end gap-2 mt-2">
                 <div role="group" aria-label={`Result for step ${n + 1}`} className="flex gap-1.5">
                   {(["Pass", "Fail", "N/A"] as const).map(v => (
                     <button key={v} type="button" aria-pressed={r?.result === v} onClick={() => set(i.id, { result: v })} className="px-3 text-sm font-medium"
-                      style={{ height: 36, borderRadius: 10, border: `1px solid ${r?.result === v ? UI.focus : "#CBD5E1"}`, backgroundColor: r?.result === v ? UI.selectedBg : "white", color: r?.result === v ? TEAL_INK : TEXT }}>{v}</button>))}
+                      style={{ height: 36, borderRadius: 10, border: `1px solid ${r?.result === v ? BRAND_COLOR.solid : SURFACE.line}`, backgroundColor: r?.result === v ? UI.selectedBg : SURFACE.card, color: r?.result === v ? BRAND_COLOR.solid : INK.primary }}>{v}</button>))}
                 </div>
                 {i.reading && <input aria-label={`Reading for step ${n + 1}`} placeholder="Reading" value={r?.value ?? ""} onChange={e => set(i.id, { value: e.target.value })} className={controlClass} style={{ ...controlStyle(), width: 140 }} />}
                 <input aria-label={`Note for step ${n + 1}`} placeholder="Note" value={r?.note ?? ""} onChange={e => set(i.id, { note: e.target.value })} className={controlClass} style={{ ...controlStyle(), flex: 1, minWidth: 160 }} />
               </div>
             ) : (() => { const x = w.checklist?.find(c => c.item === i.id); return (
-              <div className="text-sm mt-1" style={{ color: x ? RESULT_C[x.result] : MUTED }}>{x ? `${x.result}${x.value ? `: ${x.value}` : ""}${x.note ? `. ${x.note}` : ""} (${x.by})` : "Not recorded"}</div>); })()}
+              <div className="mt-1 text-[13px]" style={{ color: x ? RESULT_C[x.result] : INK.secondary }}>{x ? `${x.result}${x.value ? `: ${x.value}` : ""}${x.note ? `. ${x.note}` : ""} (${x.by})` : "Not recorded"}</div>); })()}
           </div>
         );
       })}
-    </Card>
+    </Section>
   );
 }
