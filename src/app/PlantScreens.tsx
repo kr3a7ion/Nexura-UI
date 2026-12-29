@@ -165,7 +165,7 @@ export function UtilityMeters({ add, staffName }: { add: Add; staffName: string 
   const done = (ok: string, r: unknown) => { if (typeof r === "string") { add({ type: "error", title: r }); return; } add({ type: "success", title: ok }); setDialog(null); redraw(n => n + 1); };
   return <><DetailCard title="Utility meters" actions={<PlainButton onClick={() => setDialog("meter")}><Plus size={15} />Add a meter</PlainButton>}>
       <Sub>A reading never goes backwards. A meter that rolled over or was replaced starts the count again. More than three times the recent average is flagged.</Sub>
-      <DataTable rows={meters()} rowKey={m => m.id} rowLabel={m => `${m.kind} meter ${m.serial}, ${m.place}`}
+      <DataTable rows={meters()} rowKey={m => m.id} rowLabel={m => `Read the ${m.kind.toLowerCase()} meter ${m.serial}, ${m.place}`} onRow={m => setDialog({ read: m })}
         empty={{ title: "No meters yet", body: "Add each electricity, water and gas meter, then read it on its round.", action: <PlainButton onClick={() => setDialog("meter")}><Plus size={15} />Add a meter</PlainButton> }}
         columns={[
           { label: "Meter", cell: m => <span className="block"><b className="font-semibold">{m.kind}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{m.serial}{m.multiplier !== 1 ? `, ×${m.multiplier}` : ""}</span></span> },
@@ -174,7 +174,7 @@ export function UtilityMeters({ add, staffName }: { add: Add; staffName: string 
           { label: "Used since the one before", phoneHide: true, cell: m => { const [last] = readingsOf(m.id); if (!last) return null;
             return last.flagged ? <StatusPill status="vip" label={`${last.consumption} ${m.unit}: over 3× the usual`} /> : last.reset ? <StatusPill status="dirty" label={`${last.reset}: counting again`} />
               : <span style={NUM}>{last.consumption == null ? "First reading" : `${last.consumption} ${m.unit}`}</span>; } },
-          { label: "", width: "140px", cell: m => <span className="flex justify-end"><PlainButton className="whitespace-nowrap" onClick={() => setDialog({ read: m })}>Read {m.serial}</PlainButton></span> },
+          { label: "", width: "140px", cell: m => <span className="flex justify-end" onClick={e => e.stopPropagation()}><PlainButton className="whitespace-nowrap" onClick={() => setDialog({ read: m })}>Read {m.serial}</PlainButton></span> },
         ]} />
     </DetailCard>
     {dialog === "meter" && <MeterDialog onClose={() => setDialog(null)} onSave={m => done(`Meter ${m.serial.trim()} added`, addMeter(m))} />}
