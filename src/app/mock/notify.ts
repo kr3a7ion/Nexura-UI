@@ -75,7 +75,7 @@ export const ROUTES = {
   "lock.offline":          { level: "Urgent", roles: ["IT", "SEC"] },
   "backup.failed":         { level: "High",   roles: ["IT"] },
   "device.lost":           { level: "High",   roles: ["IT", "SEC"] },
-  "staffkey.overdue":      { level: "High",   roles: ["SEC"] },
+  "staffkey.overdue":      { level: "High",   roles: ["SEC", "MGT"] },
   "staffkey.stopped":      { level: "High",   roles: ["SEC", "MGT"] },
   "hr.left":               { level: "Normal", roles: ["MGT"] },
   "announcement.posted":   { level: "Normal", roles: [] },

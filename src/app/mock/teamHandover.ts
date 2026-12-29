@@ -14,7 +14,7 @@ import { notify } from "./notify";
 import { requisitions } from "./requisitions";
 import { closedOrders, openOrders, orderTotals, where } from "./restaurant";
 import { atWork, staffRecord } from "./staff";
-import { staffKeys } from "./staffKeys";
+import { staffKeys, type StaffKey } from "./staffKeys";
 import { isOut, vehicles, vehicleState } from "./vehicles";
 import { teamOf, type ShiftName, type TeamDept } from "./teams";
 import { onShift, teamPeople, today } from "./teamRoster";
@@ -26,6 +26,8 @@ export type OpenItem = {
   alert?: boolean;
   screen?: Screen;
   label?: string;
+  /** The staff key behind the item, when it is one held by this team's own people (H11). */
+  key?: StaffKey;
 };
 /** The count a department makes at every change: cash at a desk or till, keys or vehicles in the box. */
 export type CountRule = {
@@ -252,7 +254,20 @@ export const RULES: Record<
   },
 };
 
-export const openItems = (dept: TeamDept) => RULES[dept].items();
+/** H11: a staff key out with one of this team's people. Security already lists every key; each other team sees its own,
+ *  so the outgoing supervisor chases it before the shift goes home. A key past its shift's end must not be missed. */
+const keysWithTeam = (dept: TeamDept): OpenItem[] =>
+  dept === "access-security"
+    ? []
+    : staffKeys()
+        .filter((k) => k.status !== "In" && k.holder && staffRecord(k.holder)?.dept === teamOf(dept).hrDept)
+        .map((k) => ({
+          id: `key-${k.id}`,
+          alert: k.flagged || k.status === "Stopped",
+          text: `${k.flagged || k.status === "Stopped" ? "Unreturned" : "Out:"} ${k.kind.toLowerCase()} key ${k.id} with ${k.holder}${k.dueBack ? `, due back ${time(k.dueBack)}` : ""}. Return it to Security.`,
+          key: k,
+        }));
+export const openItems = (dept: TeamDept) => [...keysWithTeam(dept), ...RULES[dept].items()];
 export const countRule = (dept: TeamDept) => RULES[dept].count;
 
 const LIST: TeamHandover[] = [];

@@ -2,7 +2,7 @@
 // Only Security and managers hand them out, only to someone at work today. A key runs to the end of the holder's
 // shift (from their HR record); one not back by then is flagged to Security once. Someone HR marks as left has their
 // key stopped on the lock at once, and Security is told to recover it.
-import type { Role } from "../constants";
+import { BUSINESS_DATE, EMPTY_HOTEL, type Role } from "../constants";
 import { ROOMS } from "./property";
 import { notify } from "./notify";
 import { now } from "./maintenance";
@@ -19,7 +19,14 @@ const KEYS: StaffKey[] = [
   { id: "AK-02", kind: "Area", opens: "Store house", status: "In" },
 ];
 const LOG: StaffKeyLine[] = [];
-let seq = 0;
+// Demo: the night auditor took a master key for the 03:00 room check and her shift ended at 07:00 without it coming back.
+if (!EMPTY_HOTEL) {
+  const at = (h: number, m: number, daysBack = 0) => { const d = new Date(BUSINESS_DATE); d.setDate(d.getDate() - daysBack); d.setHours(h, m, 0, 0); return d; };
+  KEYS.splice(2, 0, { id: "MK-03", kind: "Master", opens: "Every room", status: "Out", holder: "Zainab Lawal", outAt: at(23, 5, 1), dueBack: at(7, 0), flagged: true });
+  LOG.push({ id: "SK-0002", at: at(7, 1), keyId: "MK-03", event: "Not back", holder: "Zainab Lawal", by: "System", note: "Due back at 07:00" },
+    { id: "SK-0001", at: at(23, 5, 1), keyId: "MK-03", event: "Signed out", holder: "Zainab Lawal", by: "Samuel Okafor", note: "Back by 07:00" });
+}
+let seq = EMPTY_HOTEL ? 0 : 2;
 const log = (k: StaffKey, event: StaffKeyLine["event"], by: string, note?: string) =>
   LOG.unshift({ id: `SK-${String(++seq).padStart(4, "0")}`, at: now(), keyId: k.id, event, holder: k.holder, by, note });
 
@@ -32,6 +39,8 @@ const syncFloorKeys = () => {
   return KEYS;
 };
 export const staffKeys = () => syncFloorKeys();
+/** H11: keys out with this person (still out, flagged, or stopped and not yet recovered). */
+export const keysHeldBy = (name: string) => KEYS.filter(k => k.status !== "In" && k.holder === name);
 export const staffKeyLog = () => LOG;
 export const canHandOut = (role: Role | string) => role === "MGT" || role === "SEC";
 

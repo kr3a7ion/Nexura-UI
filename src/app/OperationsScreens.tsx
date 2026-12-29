@@ -40,7 +40,7 @@ import { DateInput } from "./DateInput";
 import { hkRooms, updateRoom, hkAttendants, boardMove, vipRooms, TURNOVER, type HKStatus } from "./mock/housekeeping";
 import { BoardCard, BoardColumn, BoardProgress, BoardGrid, ElapsedBadge, fmtSpan, useTicker } from "./suite/board";
 import { rushDue, rushOf } from "./mock/roomSignals";
-import { originOfRush } from "./mock/handshake";
+import { checkOutFromRoom, originOfCheckOut, originOfRush } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
 import { now } from "./mock/maintenance";
 import { PROPERTY_PROFILE } from "./constants";
@@ -151,6 +151,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
                     </BoardCard>
                   );
                   const rush = rushOf(r.id), left = rush ? rushDue(rush, PROPERTY_PROFILE.checkInTime).getTime() - now().getTime() : 0;
+                  const outStay = r.hkSt === "Dirty" ? checkOutFromRoom(r.id) : undefined, checkedOut = outStay ? originOfCheckOut(outStay) : undefined; // H2: why the room is dirty
                   return (
                     <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, ${col.label}, ${r.attendant ?? "unassigned"}${rush ? ", rush" : ""}`} ring={sel ? BRAND_COLOR.solid : undefined} urgency={rush ? STATUS.vip.ink : r.priority ? STATUS.dirty.ink : undefined}>
                       <div className="flex items-start justify-between gap-2">
@@ -170,6 +171,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
                           <ElapsedBadge strong color={STATUS.vip.ink} text={left >= 0 ? `${fmtSpan(left)} to arrival` : `-${fmtSpan(left)} past arrival`} />
                           <HandshakeChip origin={originOfRush(rush)} />
                         </div>}
+                        {checkedOut && <div className="flex flex-wrap items-center gap-1.5"><HandshakeChip origin={checkedOut} /></div>}
                         {((r.priority && !rush) || r.dnd || r.note) && (
                           <div className="flex flex-wrap items-center gap-1.5">
                             {r.priority && !rush && <StatusPill status="dirty" label="Priority" />}

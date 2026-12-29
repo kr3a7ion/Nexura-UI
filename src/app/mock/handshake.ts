@@ -7,7 +7,9 @@ import type { Trip } from "./fleet";
 import type { OutOfStock } from "./restaurant";
 import type { Closure, Rush } from "./roomSignals";
 import { menuItem, orderById, where } from "./restaurant";
-import type { ChargeRow } from "./frontOffice";
+import { reservations, type ChargeRow } from "./frontOffice";
+import { checkOutRecord, keysFor } from "./access";
+import type { StaffKey } from "./staffKeys";
 
 export type Origin = {
   dept: string;            // the department that made it, e.g. "Housekeeping"
@@ -89,4 +91,33 @@ export const originOfOutOfStock = (o: OutOfStock): Origin => ({
   dept: "Store House", detail: o.sku, title: `${o.ingredient}: none left`,
   rows: [["Store", o.store], ["Item", `${o.ingredient} (${o.sku})`], ["Left", String(o.left)], ["Dish held back", o.item.name]],
   open: { screen: "inv-stores", label: "Stores" },
+});
+
+/** H2: the check-out behind a dirty room or a stopped key. Read from the key record, so it can't disagree with it. */
+export const originOfCheckOut = (stayId: string): Origin | undefined => {
+  const out = checkOutRecord(stayId);
+  const b = reservations().find(x => x.id === stayId);
+  if (!out || !b) return undefined;
+  const stopped = keysFor(stayId).filter(k => k.status === "Cancelled" && k.reason === "Checked out").length;
+  return {
+    dept: "Front Office", detail: `Check-out ${hhmm(out.at)}`, title: `Check-out, room ${b.room}`,
+    rows: [["Guest", b.guest], ["Booking", b.id], ["Checked out by", `${out.by}, ${fmtWhen(out.at)}`],
+      ["Room keys", stopped ? `${stopped} stopped at check-out` : "None were still working"],
+      ["Bill", "Closed. A charge that comes later is a late charge, and Finance is told"]],
+    open: { screen: "check-out", label: "Check-Out" },
+  };
+};
+/** The latest check-out from a room today, for its Housekeeping card. */
+export const checkOutFromRoom = (room: string) =>
+  reservations().filter(b => b.room === room && b.status === "Checked Out" && checkOutRecord(b.id))
+    .sort((a, b) => checkOutRecord(b.id)!.at.getTime() - checkOutRecord(a.id)!.at.getTime())[0]?.id;
+
+/** H11: a staff key still out with someone, as their department and HR see it. */
+export const originOfStaffKey = (k: StaffKey): Origin => ({
+  dept: "Access & Security", detail: k.id, title: `${k.kind} key ${k.id}`,
+  rows: [["Opens", k.opens], ["Holder", k.holder ?? "Nobody"], ...(k.outAt ? [["Signed out", fmtWhen(k.outAt)] as [string, string]] : []),
+    ...(k.dueBack ? [["Due back", fmtWhen(k.dueBack)] as [string, string]] : []),
+    ["Status", k.status === "Stopped" ? "Stopped on the locks; the card must still be recovered" : k.flagged ? "Not signed back after the shift ended" : "Out for this shift"],
+    ["What to do", "Bring the card to Security to sign it back in"]],
+  open: { screen: "staff-keys", label: "Staff Keys" },
 });

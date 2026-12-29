@@ -12,6 +12,8 @@ import { CARD_SHADOW, INK, STATUS, SURFACE, TONE } from "../../tokens";
 import { NUM, Initials } from "../glass";
 import { Drawer, Facts, MainButton, PlainButton } from "../layouts";
 import { useNav } from "../opens";
+import { HandshakeChip } from "../handshake";
+import { originOfStaffKey } from "../../mock/handshake";
 import { teamOf, type TeamDept } from "../../mock/teams";
 import { teamPeople } from "../../mock/teamRoster";
 import {
@@ -107,6 +109,11 @@ function Items({
             }}
           >
             {i.text}
+            {i.key && (
+              <span className="mt-1 block">
+                <HandshakeChip origin={originOfStaffKey(i.key)} />
+              </span>
+            )}
           </span>
           {onOpen && i.screen && (
             <button

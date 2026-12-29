@@ -6,11 +6,13 @@ import { BORDER, TEXT, MUTED, ERROR, WARNING_INK } from "./constants";
 import { PageHeader, BtnO, BtnP, Badge } from "./UIKit";
 import { Card, Field, Dialog, controlClass, controlStyle } from "./ui";
 import { fmtWhen } from "./mock/maintenance";
+import { originOfCheckOut } from "./mock/handshake";
+import { HandshakeChip } from "./suite/handshake";
 import { STAYS } from "./mock/frontOffice";
 import { staffKeys, staffKeyLog, signOutKey, signBackKey, canHandOut, type StaffKey } from "./mock/staffKeys";
 import { staffAll, atWork } from "./mock/staff";
 import { locks, doorEvents, openAlarms, recordDoorEvent, clearAlarm, remoteUnlock, askRemoteUnlock, canUnlockDirectly, lowBattery, ALARMS, type DoorEvent, type DoorEventKind } from "./mock/doors";
-import { keysFor, keyState, validUntil, keyLog, addCard, reportLost, replacePasscode, cancelKey, lockSettings, setLockSettings, canSetLockSettings, type GuestKey, type LockSettings } from "./mock/access";
+import { keyById, keysFor, keyState, validUntil, keyLog, addCard, reportLost, replacePasscode, cancelKey, lockSettings, setLockSettings, canSetLockSettings, type GuestKey, type LockSettings } from "./mock/access";
 
 type Add = (t: Omit<Toast, "id">) => void;
 const td = "px-3 py-2.5 text-sm align-top";
@@ -90,7 +92,8 @@ export function KeyLog() {
           <td className={td} style={{ color: TEXT }}>{l.room}</td>
           <td className={td} style={{ color: TEXT }}>{l.guest}</td>
           <td className={td} style={{ color: MUTED }}>{l.kind}</td>
-          <td className={td} style={{ color: l.event === "Reported lost" ? ERROR : TEXT }}>{l.event}{l.note ? `. ${l.note}` : ""}</td>
+          <td className={td} style={{ color: l.event === "Reported lost" ? ERROR : TEXT }}>{l.event}{l.note ? `. ${l.note}` : ""}
+            {l.event === "Cancelled" && l.note === "Checked out" && (() => { const o = originOfCheckOut(keyById(l.keyId)?.stayId ?? ""); return o && <span className="mt-1 block"><HandshakeChip origin={o} /></span>; })()}</td>
           <td className={td} style={{ color: MUTED }}>{l.by}</td>
         </tr>)}</tbody>
       </table></div>
