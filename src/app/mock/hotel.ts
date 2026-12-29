@@ -68,7 +68,7 @@ export const checkOut = (stayId: string, by = "Front desk") => {
   const s = endStay(stayId);
   if (s) {
     cancelStayKeys(s.id, by); // no key outlives the stay
-    updateRoom(s.room, { hkSt: "Dirty", awaitingInspection: false, note: "" });
+    updateRoom(s.room, { hkSt: "Dirty", awaitingInspection: false, note: "", dirtiedBy: s.id });
     notify("guest.checkedOut", { title: `Room ${s.room} is free to clean`, body: `${s.guest} checked out.`, people: [attendantOf(s.room)], link: { screen: "hk-board", label: "Housekeeping Board" } });
   }
   return s;

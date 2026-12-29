@@ -15,6 +15,8 @@ export type HKStatus = "Dirty" | "In Progress" | "Clean" | "Inspected";
 export type HKRoom = {
   id: string; type: string; floor: number; hkSt: HKStatus; attendant: string | null;
   priority: boolean; since: string; dnd: boolean; awaitingInspection: boolean; note: string;
+  /** The stay whose check-out made the room dirty (H2). Any later status change clears it. */
+  dirtiedBy?: string;
   guestState: "Departure" | "Arrival" | "Stayover" | "Vacant";
 };
 
@@ -59,8 +61,10 @@ export const hkStatus = (id: string) => PROPERTY_ROOMS.some(r => r.id === id) ? 
 export const roomsFor = (attendant: string) => hkRooms().filter(r => r.attendant === attendant);
 
 // Status changes made on the board, My Tasks or an inspection.
-export const updateRoom = (id: string, patch: Partial<Pick<HKRoom, "hkSt" | "attendant" | "awaitingInspection" | "note" | "priority">>) => {
-  if (PROPERTY_ROOMS.some(r => r.id === id)) Object.assign(factsOf(id), patch);
+export const updateRoom = (id: string, patch: Partial<Pick<HKRoom, "hkSt" | "attendant" | "awaitingInspection" | "note" | "priority" | "dirtiedBy">>) => {
+  if (!PROPERTY_ROOMS.some(r => r.id === id)) return;
+  // A status change for any other reason (a re-clean, back from Maintenance) is no longer the check-out's doing.
+  Object.assign(factsOf(id), patch.hkSt && !("dirtiedBy" in patch) ? { ...patch, dirtiedBy: undefined } : patch);
 };
 
 /** Gives a room to an attendant who is in today, or takes it off them (null). */

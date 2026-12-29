@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { notices } from "./notify";
 import { staffKeys, signOutKey, signBackKey, checkStaffKeys, shiftEnd, staffKeyLog } from "./staffKeys";
 import { staffRecord } from "./staff";
 import { setLockSettings, lockSettings, issueStayKeys } from "./access";
@@ -23,6 +24,8 @@ describe("staff keys per shift", () => {
     const k = staffKeys().find(x => x.id === "FK-1")!;
     checkStaffKeys(new Date(k.dueBack!.getTime() + 60000)); checkStaffKeys(new Date(k.dueBack!.getTime() + 120000));
     expect(staffKeyLog().filter(l => l.keyId === "FK-1" && l.event === "Not back")).toHaveLength(1);
+    // From the system, so whoever is signed in (a manager included) still gets it.
+    expect(notices().find(n => n.event === "staffkey.overdue" && n.title.startsWith("FK-1"))).toMatchObject({ by: "System" });
     expect(signBackKey("FK-1", "Ibrahim Danladi", "SEC")).toBeNull();
     expect(k.status).toBe("In");
     signOutKey("MK-01", "Samuel Okafor", "Ibrahim Danladi", "SEC");

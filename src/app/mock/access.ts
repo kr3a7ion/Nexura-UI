@@ -37,6 +37,7 @@ const KEYS: GuestKey[] = [];
 const LOG: KeyLogLine[] = [];
 let keySeq = 0, logSeq = 0;
 const DEPARTED: Record<string, Date> = {}; // stays that have checked out: their keys stopped then
+const DEPARTED_BY: Record<string, string> = {}; // who checked them out
 
 /** The stay's departure: its check-out day ("24 Jun") at its check-out time ("11:00"). */
 const departureOf = (stayId: string) => {
@@ -73,6 +74,9 @@ for (const s of STAYS) { const at = stayDates(s).checkin; at.setHours(14); issue
 
 export const keys = () => KEYS;
 export const keysFor = (stayId: string) => KEYS.filter(k => k.stayId === stayId);
+export const keyById = (id: string) => KEYS.find(k => k.id === id);
+/** When and by whom a stay was checked out (its keys stopped then); undefined while the guest is in house. */
+export const checkOutRecord = (stayId: string) => DEPARTED[stayId] ? { at: DEPARTED[stayId], by: DEPARTED_BY[stayId] ?? "Front desk" } : undefined;
 export const activeKeysFor = (stayId: string) => keysFor(stayId).filter(k => keyState(k) === "Active");
 export const keyLog = () => LOG;
 
@@ -121,6 +125,7 @@ export const rekeyStay = (stayId: string, by: string, reason: string) => {
 };
 export const cancelStayKeys = (stayId: string, by: string) => {
   DEPARTED[stayId] = now();
+  DEPARTED_BY[stayId] = by;
   keysFor(stayId).filter(k => k.status === "Active").forEach(k => end(k, "Cancelled", by, "Checked out"));
 };
 /** Stop every key a guest still in house holds, at once (a dispute, a safety matter). Says why; managers and the desk are told. */

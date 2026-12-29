@@ -1,6 +1,10 @@
 // HR screens on the data (PRD E3, B): Attendance as today's shift timeline (concept B) and Staff as a list with the
 // record beside it, where HR edits a person, changes their sign-in role or marks them as left.
-import { BRAND_COLOR } from "./tokens";
+import { BRAND_COLOR, TONE } from "./tokens";
+import { keysHeldBy } from "./mock/staffKeys";
+import { originOfStaffKey } from "./mock/handshake";
+import { HandshakeChip } from "./suite/handshake";
+import { fmtWhen } from "./mock/maintenance";
 import { useMemo, useRef, useState } from "react";
 import type { Role, Toast } from "./constants";
 import { TEXT, display } from "./constants";
@@ -127,7 +131,7 @@ export function StaffScreen({ add, staffName, role }: Props) {
           <label className="ml-auto flex items-center gap-2 text-sm" style={{ color: NEXURA_INK }}><input type="checkbox" checked={showLeft} onChange={e => { setShowLeft(e.target.checked); setPicked(undefined); }} />Show people who left</label>
         </>}
         columns={[
-          { label: "Name", cell: s => <span className="font-semibold">{s.name}</span> },
+          { label: "Name", cell: s => <span className="font-semibold">{s.name}{keysHeldBy(s.name).some(k => k.flagged || k.status === "Stopped") && <span className="ml-2 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>Key not back</span>}</span> },
           { label: "Job", cell: s => s.role },
           { label: "Department", cell: s => s.dept },
           { label: "Today", cell: s => s.status === "Left" ? <span style={{ color: NEXURA_INK }}>Left {s.leftOn}</span> : <StatePill state={stateOf(s.name)} /> },
@@ -155,6 +159,13 @@ function StaffRecordPanel({ s, by, onEdit, onLeft, done }: { s: StaffRecord; by:
         <div><h2 className="m-0 text-lg font-bold" style={{ fontFamily: display, color: TEXT }}>{s.name}</h2><p className="text-sm" style={{ color: NEXURA_INK }}>{s.role}, {s.dept}</p></div>
         {left ? <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ backgroundColor: "#F1F4F4", color: NEXURA_INK }}>Left</span> : <StatePill state={stateOf(s.name)} />}
       </div>
+      {keysHeldBy(s.name).map(k => (
+        <div key={k.id} role="status" className="mt-3 rounded-xl px-3 py-2.5 text-[13px]" style={{ backgroundColor: k.flagged || k.status === "Stopped" ? TONE.danger.bg : TONE.warning.bg, border: `1px solid ${k.flagged || k.status === "Stopped" ? TONE.danger.line : TONE.warning.line}`, color: k.flagged || k.status === "Stopped" ? TONE.danger.ink : TONE.warning.ink }}>
+          <p className="m-0 font-semibold">{k.flagged || k.status === "Stopped" ? "Holds a staff key that is not back" : "Holds a staff key this shift"}: {k.kind.toLowerCase()} key {k.id}, {k.opens.toLowerCase()}</p>
+          <p className="m-0 mt-0.5">{k.dueBack ? `Due back ${fmtWhen(k.dueBack)}. ` : ""}{left ? "They have left; Security must recover the card." : "Settle it before their next shift or before marking them as left."}</p>
+          <span className="mt-1.5 block"><HandshakeChip origin={originOfStaffKey(k)} /></span>
+        </div>
+      ))}
       <div className="mt-3">
         <Pair k="Staff ID" v={s.id} /><Pair k="Phone" v={s.phone} /><Pair k="Email" v={s.email} /><Pair k="Employment" v={s.empType} />
         <Pair k="Started" v={s.hireDate} /><Pair k="Shift" v={s.shift} /><Pair k="Level" v={s.level} />
