@@ -72,7 +72,8 @@ export function SuiteHome({
   const today = businessDay().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   const { stats, alerts } = homeToday()[role];
   // Pinned departments come first, so a separate "Pinned" list is not needed.
-  const ordered = [...departments].sort((a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id)));
+  // Communications is a shared tool, not a department: it has its own place in the sidebar, not a card here.
+  const ordered = departments.filter(d => !d.shared).sort((a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id)));
 
   const togglePin = (department: Department) => {
     if (!pinned.includes(department.id) && pinned.length >= 6) {

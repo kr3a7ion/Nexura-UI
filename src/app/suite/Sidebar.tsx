@@ -55,10 +55,12 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
           <LayoutGrid size={18} className="flex-none" />{!collapsed && "Suite home"}
         </button>
         <div className="mt-1 space-y-px">
-          {departments.map(department => {
+          {[...departments.filter(d => !d.shared), ...departments.filter(d => d.shared)].map((department, i, list) => {
             const open = current?.id === department.id;
             return (
               <div key={department.id}>
+                {/* Shared tools (Communications) sit below the departments, after a rule: every department uses them. */}
+                {department.shared && !list[i - 1]?.shared && <div aria-hidden="true" className="mx-3 my-2 h-px" style={{ backgroundColor: LINE }} />}
                 <button onClick={() => onOpenDepartment(department)} title={collapsed ? department.name : undefined} aria-current={open && screen === department.home ? "page" : undefined}
                   className="flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm hover:bg-[#1E2142]" style={row(open && screen === department.home)}>
                   <department.icon size={18} className="flex-none" style={{ color: open ? "#FFFFFF" : SOFT }} />

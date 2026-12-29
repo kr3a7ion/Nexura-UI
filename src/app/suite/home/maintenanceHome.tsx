@@ -15,7 +15,7 @@ import { DEPARTMENTS } from "../departments";
 
 const department = DEPARTMENTS.find(item => item.id === "maintenance")!;
 const accent = department.accent;
-const flow = department.flow;
+const flow = department.flow ?? [];
 
 type Nav = (screen: Screen, label: string, param?: string) => void;
 

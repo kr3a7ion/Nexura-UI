@@ -87,7 +87,7 @@ describe("setup review fixes", () => {
     expect(PROPERTY_PROFILE.city).toBe("Abuja");
     expect(locks().map(l => l.room)).toEqual(["101", "1001", "G01"]);
     expect(staffKeys().filter(k => k.kind === "Floor").map(k => k.id)).toEqual(["FK-1", "FK-10", "FK-0"]);
-    expect(departmentsForRole("MGT").map(d => d.id)).toEqual(["front-office", "hr", "reports", "it-system", "properties-settings"]);
+    expect(departmentsForRole("MGT").map(d => d.id)).toEqual(["front-office", "hr", "communications", "reports", "it-system", "properties-settings"]);
     expect(atWork("Kemi Adebayo")).toBe(true);
   });
 });
