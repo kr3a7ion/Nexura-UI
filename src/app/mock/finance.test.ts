@@ -73,6 +73,8 @@ describe("finance", () => {
     const leaving = STAYS.filter(leavesToday).length;
     expect(texts).toContain(`${leaving} guests due out not checked out or extended`);
     expect(texts).toContain(`${openOrders().length} restaurant bills still open`);
+    // Each blocker names its checklist row, so the audit screen ticks the right one.
+    expect(auditBlockers().map(b => b.kind)).toEqual(expect.arrayContaining(["arrivals", "departures", "bills"]));
     expect(runNightAudit(...NGOZI)).toMatch(/^The day is not finished: /);
   });
 
