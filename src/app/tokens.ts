@@ -9,6 +9,8 @@ export const SURFACE = {
   card: "#FFFFFF",
   subtle: "#F8FAFC",
   line: "#E6EAF5",
+  /** Dashed drop zones and empty slots: one step darker than `line`. */
+  lineStrong: "#D5DBEC",
 } as const;
 
 /** Text. `muted` is for placeholders and chart hour labels only; anything a person must read uses `caption` (4.5:1 on white). */

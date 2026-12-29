@@ -4,8 +4,9 @@ import { accessVersion } from "./mock/roleAccess";
 import { Approvers, Deadlines, HotelConfiguration, RoleAccess, SettingsHome, WhoIsTold } from "./SettingsScreens";
 import { CityLedger, FinanceFolios, NightAuditScreen, PaymentsToday, RefundsAndWriteOffs } from "./FinanceScreens";
 import { businessDay } from "./mock/day";
-import { KitchenBoard, MenuSetup, PosTerminal, RoomChargesToday, RoomServiceOrders, TakingsToday } from "./RestaurantScreens";
+import { DiningReservations, KitchenBoard, MenuSetup, PosTerminal, RoomChargesToday, RoomServiceOrders, TakingsToday } from "./RestaurantScreens";
 import { seedDemoBills } from "./mock/restaurant";
+import { seedDemoDining } from "./mock/dining";
 import { EMPTY_HOTEL } from "./constants";
 import type { StoreName } from "./mock/stores";
 import { Products, Suppliers, PurchaseOrdersScreen } from "./PurchasingScreens";
@@ -101,7 +102,6 @@ import {
   LostFound, DNDLog,
   WorkOrders, WorkOrderDetail, MaintenanceRoster, MaintenanceHandover, Permits, MaintenanceSetup, AssetRegister, PlannedWork, VendorContacts,
   TableManagement,
-  DiningReservations,
   GuestMessaging,
   InvoiceReceipts, AccountsPayable, RevenueReports, TaxConfiguration, AccountingExport, CreditNotes,
   ComplaintManagement, ComplaintDashboard,
@@ -219,7 +219,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "kitchen-display") return <KitchenBoard add={add} staffName={staffName} />;
   if (screen === "table-management") return <TableManagement add={add} nav={nav} />;
   if (screen === "menu-management") return <MenuSetup add={add} staffName={staffName} role={role} />;
-  if (screen === "dining-reservations") return <DiningReservations add={add} />;
+  if (screen === "dining-reservations") return <DiningReservations add={add} staffName={staffName} nav={nav} />;
   if (screen === "room-service") return <RoomServiceOrders nav={nav} />;
   if (screen === "room-charges") return <RoomChargesToday />;
   if (screen === "cash-drawer") return <TakingsToday />;
@@ -322,7 +322,7 @@ class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () =>
 
 // ─── App Root — manages auth layer routing ────────────────────────────────────
 // Demo: a couple of tables with bills going (not on a new hotel).
-if (!EMPTY_HOTEL) seedDemoBills();
+if (!EMPTY_HOTEL) { seedDemoBills(); seedDemoDining(); }
 
 // A new hotel server shows first-run setup. #fresh clears the demo hotel so setup can be tried.
 if (window.location.hash === "#fresh") { startFresh(); window.history.replaceState(null, "", window.location.pathname); }

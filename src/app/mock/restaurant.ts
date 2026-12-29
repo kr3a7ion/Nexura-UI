@@ -63,6 +63,8 @@ setBillHolds((store, sku) => openOrders().reduce((n, o) => n + o.lines.reduce((m
 registerItemUse(sku => { const m = MENU.find(x => x.stock?.sku === sku || x.needs?.sku === sku); return m ? `${m.stock?.sku === sku ? "sold" : "needed"} on the menu for ${m.name}` : null; });
 
 const isLead = (by: string, role: string) => role === "MGT" || leadsOf("Restaurant").includes(by);
+/** Who may change prices and switch dishes on or off: the restaurant's supervisors and managers. */
+export const canChangeMenu = isLead;
 
 export function setMenuItem(by: string, role: string, id: string, patch: Partial<Pick<MenuItem, "price" | "available">>): string | null {
   if (!isLead(by, role)) return "Only the restaurant's supervisors and managers change the menu";

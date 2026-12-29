@@ -1,13 +1,13 @@
 // Restaurant & POS screens on mock/restaurant.ts (PRD E1, B): the till (floor, menu, bill) and the kitchen board.
 import { useMemo, useRef, useState } from "react";
-import { Bed, Clock, Minus, Plus, UtensilsCrossed } from "lucide-react";
+import { Bed, Minus, Plus, UtensilsCrossed } from "lucide-react";
 import type { Screen, Toast } from "./constants";
-import { BORDER, TEXT, MUTED, TEAL, TEAL_INK, WARNING_INK, display } from "./constants";
+import { display } from "./constants";
 import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, TONE, type BoardTone, type Status } from "./tokens";
-import { BtnO, BtnP } from "./UIKit";
-import { Dialog, DragArea, DragCard, DropZone, Field, Segmented, SplitView, controlClass, controlStyle, useShortcuts } from "./ui";
+import { Dialog, DragArea, DragCard, DropZone, Field, Segmented, controlClass, controlStyle, useShortcuts } from "./ui";
+import { DataTable, Drawer, Facts, FilterBar, isoDay, shortDate } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
-import { MainButton, PageHead, PlainButton } from "./suite/kit";
+import { Figure, MainButton, PageHead, PlainButton } from "./suite/kit";
 import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
 import { BoardCard, BoardColumn, ElapsedBadge, fmtSpan, useTicker, BoardGrid } from "./suite/board";
 import { STAYS } from "./mock/frontOffice";
@@ -18,9 +18,10 @@ import { planInRoom } from "./mock/guestServices";
 import { originOfOutOfStock } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
 import {
-  addLine, chargeToRoom, eightySixed, outOfStock, closedOrders, compBill, compLine, kitchenTickets, menu, menuItem, moveTicket, openOrder, openOrders, order, orderOnTable, orderTotals,
-  payOrder, sendToKitchen, setLineQty, setMenuItem, voidLine, waitingApproval, where, type Order, type OrderLine, type PayMethod, type Ticket,
+  addLine, canChangeMenu, chargeToRoom, eightySixed, outOfStock, closedOrders, compBill, compLine, kitchenTickets, menu, menuItem, moveTicket, openOrder, openOrders, order, orderOnTable, orderTotals,
+  payOrder, sendToKitchen, setLineQty, setMenuItem, voidLine, waitingApproval, where, tables, type MenuItem, type Order, type OrderLine, type PayMethod, type Ticket,
 } from "./mock/restaurant";
+import { addBooking, booking, bookings, cancelBooking, clashOn, completeBooking, coversBySlot, dayOffset, freeTablesFor, markNoShow, seatBooking, seatWalkIn, stayOf, timeOf, type Booking, type BookingStatus, type NewBooking } from "./mock/dining";
 
 type Add = (t: Omit<Toast, "id">) => void;
 const naira = (n: number) => `₦${n.toLocaleString()}`;
@@ -46,7 +47,7 @@ export function Floor({ selected, onPick }: { selected?: string; onPick: (id: st
         return <button key={t.id} type="button" onClick={() => onPick(t.id)} aria-pressed={on}
           aria-label={`Table ${t.id}, ${t.seats} seats, ${free ? "free" : `${MOOD_WORD[t.mood]}, ${naira(t.total)}`}`}
           className={`relative flex h-[72px] min-w-0 flex-col justify-between overflow-hidden rounded-xl p-2.5 text-left transition-transform duration-150 hover:-translate-y-px motion-reduce:transition-none ${free ? "border-2 border-dashed" : "border"}`}
-          style={{ gridColumn: (t.col + 1) / 2, gridRow: (t.row + 1) / 2, borderColor: on ? BRAND_COLOR.solid : free ? "#D5DBEC" : SURFACE.line, backgroundColor: free ? SURFACE.subtle : SURFACE.card, boxShadow: on ? `0 0 0 2px ${BRAND_COLOR.solid}` : undefined }}>
+          style={{ gridColumn: (t.col + 1) / 2, gridRow: (t.row + 1) / 2, borderColor: on ? BRAND_COLOR.solid : free ? SURFACE.lineStrong : SURFACE.line, backgroundColor: free ? SURFACE.subtle : SURFACE.card, boxShadow: on ? `0 0 0 2px ${BRAND_COLOR.solid}` : undefined }}>
           {tone && <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{ backgroundImage: tone.bar }} />}
           <b className="text-[13px]" style={{ color: INK.primary, fontFamily: display }}>{t.id}</b>
           <span className="truncate text-[11px] font-semibold" style={{ color: tone ? tone.ink : INK.caption, ...NUM }}>{free ? `${t.seats} seats` : shortNaira(t.total)}</span>
@@ -160,7 +161,7 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
           {live.room && <PlanTags room={live.room} />}
         </header>
         <ul className="m-0 flex-1 list-none overflow-auto px-5 py-1">
-          {!live.lines.length && <li className="my-3 rounded-xl border-2 border-dashed px-3 py-6 text-center text-sm" style={{ borderColor: "#D5DBEC", color: INK.caption }}>Drop dishes here, or press them on the menu.</li>}
+          {!live.lines.length && <li className="my-3 rounded-xl border-2 border-dashed px-3 py-6 text-center text-sm" style={{ borderColor: SURFACE.lineStrong, color: INK.caption }}>Drop dishes here, or press them on the menu.</li>}
           {live.lines.map(l => { const struck = l.state === "Voided" || l.state === "Comped";
             return <li key={l.n} className="py-2.5" style={{ borderTop: `1px solid ${SURFACE.line}` }}>
               <div className="flex items-baseline justify-between gap-2 text-sm"><span style={{ color: struck ? INK.caption : INK.primary, textDecoration: struck ? "line-through" : undefined }}>{lineLabel(l)}</span>
@@ -217,14 +218,14 @@ const IconBtn = ({ label, onClick, children }: { label: string; onClick: () => v
 
 function ReasonDialog({ title, sub, action, onClose, onSave }: { title: string; sub: string; action: string; onClose: () => void; onSave: (reason: string) => void }) {
   const [reason, setReason] = useState("");
-  return <Dialog title={title} sub={sub} onClose={onClose} footer={<><BtnO label="Cancel" onClick={onClose} /><BtnP label={action} onClick={() => onSave(reason)} /></>}>
+  return <Dialog title={title} sub={sub} onClose={onClose} footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={() => onSave(reason)}>{action}</MainButton></>}>
     <Field label="Reason" htmlFor="pos-reason"><input id="pos-reason" autoFocus value={reason} onChange={e => setReason(e.target.value)} className={controlClass} style={controlStyle()} /></Field>
   </Dialog>;
 }
 
 function PayDialog({ total, onClose, onPay }: { total: number; onClose: () => void; onPay: (m: PayMethod) => void }) {
   const [method, setMethod] = useState<PayMethod>("Card");
-  return <Dialog title="Take payment" sub={`${naira(total)} including VAT.`} onClose={onClose} footer={<><BtnO label="Cancel" onClick={onClose} /><BtnP label={`Take ${naira(total)}`} onClick={() => onPay(method)} /></>}>
+  return <Dialog title="Take payment" sub={`${naira(total)} including VAT.`} onClose={onClose} footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={() => onPay(method)}>{`Take ${naira(total)}`}</MainButton></>}>
     <Segmented label="Paid by" options={["Card", "Cash", "Transfer"] as const} value={method} onChange={setMethod} />
   </Dialog>;
 }
@@ -233,7 +234,7 @@ function RoomChargeDialog({ total, onClose, onCharge }: { total: number; onClose
   const [room, setRoom] = useState("");
   const [guest, setGuest] = useState("");
   return <Dialog title="Charge to room" sub={`${naira(total)} goes on the guest's bill. Ask the guest for their name and type it as they say it.`} onClose={onClose}
-    footer={<><BtnO label="Cancel" onClick={onClose} /><BtnP label="Charge to room" onClick={() => onCharge(room, guest)} /></>}>
+    footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={() => onCharge(room, guest)}>Charge to room</MainButton></>}>
     <div className="space-y-4">
       <Field label="Room" htmlFor="rc-room"><select id="rc-room" value={room} onChange={e => setRoom(e.target.value)} className={controlClass} style={controlStyle()}>
         <option value="">Choose a room</option>{[...new Set(STAYS.map(s => s.room))].sort().map(r => { const p = planInRoom(r); return <option key={r} value={r}>{r}{p && p.plan !== "Room only" ? ` · ${p.plan}` : ""}{p?.diet ? ` · ${p.diet}` : ""}</option>; })}</select></Field>
@@ -303,87 +304,289 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
   </div>;
 }
 
-// ── The rest of the department (R3): menu setup, room service, room charges and takings, all list-and-detail.
-const Head = ({ title, sub, actions }: { title: string; sub: string; actions?: React.ReactNode }) => <div className="mb-4 flex items-start justify-between gap-4"><div>
-  <h1 className="text-2xl font-semibold" style={{ color: TEXT, fontFamily: display }}>{title}</h1><p className="mt-0.5 text-sm" style={{ color: MUTED }}>{sub}</p></div>{actions}</div>;
-const Pair = ({ k, v, color }: { k: string; v: React.ReactNode; color?: string }) =>
-  <div className="flex justify-between gap-3 py-1.5 text-sm" style={{ borderTop: `1px solid ${BORDER}` }}><span style={{ color: MUTED }}>{k}</span><span style={{ color: color ?? TEXT }}>{v}</span></div>;
-const Panel = ({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) =>
-  <div className="p-5"><h2 className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>{title}</h2>{sub && <p className="mt-0.5 text-sm" style={{ color: MUTED }}>{sub}</p>}<div className="mt-4">{children}</div></div>;
-const linesOf = (o: Order) => o.lines.map(l => <Pair key={l.n} k={lineLabel(l)} v={l.state === "Voided" || l.state === "Comped" ? l.state : naira(l.qty * l.price)} color={l.state === "Voided" || l.state === "Comped" ? MUTED : undefined} />);
+// ── The rest of the department (WP4): menu, dining bookings, room service, room charges and takings, all on the shared
+// List layout (suite/layouts.tsx). A row opens its record in a side drawer.
 
+/** A bill's lines for a drawer: voided and comped lines stay listed, in grey, so the bill reads as the guest saw it. */
+const billFacts = (o: Order, totalLabel: string, total: number): [string, React.ReactNode][] => [
+  ...o.lines.map((l): [string, React.ReactNode] => [lineLabel(l), l.state === "Voided" || l.state === "Comped"
+    ? <span style={{ color: INK.caption }}>{l.state}</span> : naira(l.qty * l.price)]),
+  [totalLabel, <b key="t" style={NUM}>{naira(total)}</b>],
+];
+const billTotal = (o: Order) => o.status === "Open" ? orderTotals(o.id).total : o.amount ?? 0;
+const amount = (n: number) => <span style={NUM}>{naira(n)}</span>;
+
+type MenuChip = "All" | string;
 export function MenuSetup({ add, staffName, role }: { add: Add; staffName: string; role: string }) {
   const [, redraw] = useState(0);
-  const [cat, setCat] = useState("All");
-  const [selected, setSelected] = useState<string>();
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState<MenuChip>("All");
+  const [openId, setOpenId] = useState<string>();
   const [price, setPrice] = useState("");
-  useShortcuts({ Escape: () => setSelected(undefined) });
-  const cats = ["All", ...new Set(menu().map(m => m.cat))];
-  const rows = menu().filter(m => cat === "All" || m.cat === cat), open = rows.find(m => m.id === selected);
-  const save = (patch: { price?: number; available?: boolean }, ok: string) => { const r = setMenuItem(staffName, role, open!.id, patch); add(r ? { type: "error", title: r } : { type: "success", title: ok }); redraw(n => n + 1); };
+  const canEdit = canChangeMenu(staffName, role);
+  const all = menu();
+  const chips = ["All", ...new Set(all.map(m => m.cat))].map(c => ({ id: c, label: c, count: c === "All" ? all.length : all.filter(m => m.cat === c).length }));
+  const rows = all.filter(m => (cat === "All" || m.cat === cat) && m.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const open = openId ? menuItem(openId) : undefined;
+  const save = (patch: { price?: number; available?: boolean }, ok: string) => {
+    const r = setMenuItem(staffName, role, open!.id, patch);
+    add(r ? { type: "error", title: r } : { type: "success", title: ok });
+    redraw(n => n + 1);
+  };
+  const onTill = (m: MenuItem) => { const out = m.available && outOfStock(m);
+    return !m.available ? <StatusPill status="outOfOrder" label="Switched off" /> : out ? <StatusPill status="dirty" label="Out of stock" /> : <StatusPill status="ready" label="On the till" />; };
   return <div>
-    <Head title="Menu" sub="What the till sells. The restaurant's supervisors and managers change prices and switch items off. Drinks sold as they are come off their store." />
-    <SplitView rows={rows} rowKey={m => m.id} rowLabel={m => m.name} selected={selected} onSelect={k => { setSelected(k); setPrice(String(menuItem(k ?? "")?.price ?? "")); }} empty="Nothing in this category."
-      toolbar={<><Segmented label="Category" options={cats} value={cat} onChange={setCat} /><span className="ml-auto text-[13px]" style={{ color: MUTED }}>{rows.length} items</span></>}
-      columns={[{ label: "Item", cell: m => <b>{m.name}</b> }, { label: "Category", cell: m => m.cat }, { label: "Price", cell: m => naira(m.price) },
-        { label: "On the till", cell: m => <span style={{ color: m.available ? TEAL_INK : MUTED }}>{m.available ? "Available" : "Switched off"}</span> },
-        { label: "Comes off", cell: m => m.stock ? `${m.stock.store} store` : "Nothing" }]}
-      detail={open && <Panel title={open.name} sub={open.cat}>
-        <Pair k="Price" v={naira(open.price)} />
-        <Pair k="Comes off" v={open.stock ? `${open.stock.qty} from the ${open.stock.store}, ${available(open.stock.store, open.stock.sku)} free` : "Nothing (made in the kitchen)"} />
-        <div className="mt-4 flex items-end gap-2"><div className="w-36"><Field label="New price (₦)" htmlFor="mn-price"><input id="mn-price" inputMode="numeric" value={price} onChange={e => setPrice(e.target.value.replace(/\D/g, ""))} className={controlClass} style={controlStyle()} /></Field></div>
-          <BtnO label="Save price" onClick={() => save({ price: Number(price) }, `${open.name} now ${naira(Number(price))}`)} /></div>
-        <div className="mt-3"><BtnO label={open.available ? "Switch off on the till" : "Switch on on the till"} onClick={() => save({ available: !open.available }, `${open.name} ${open.available ? "switched off" : "back on the till"}`)} /></div>
-      </Panel>} />
+    <PageHead title="Menu" sub={canEdit ? "What the till sells. Tap a dish to change its price or switch it off. Drinks sold as they are come off their store." : "What the till sells. Only the restaurant's supervisors and managers change prices or switch dishes off."} />
+    <FilterBar query={q} onQuery={setQ} placeholder="Search dishes" chips={chips} chip={cat} onChip={setCat} />
+    <DataTable rows={rows} rowKey={m => m.id} rowLabel={m => m.name} onRow={m => { setOpenId(m.id); setPrice(String(m.price)); }}
+      empty={{ title: "No dishes match", body: "Try another word or category." }}
+      columns={[
+        { label: "Dish", cell: m => <b style={{ color: INK.primary }}>{m.name}</b> },
+        { label: "Category", cell: m => m.cat, phoneHide: true },
+        { label: "Price", cell: m => amount(m.price), align: "right" },
+        { label: "On the till", cell: onTill },
+        { label: "Comes off", cell: m => m.stock ? `${m.stock.store} store` : m.needs ? `Needs ${m.needs.store} stock` : "Nothing", phoneHide: true },
+      ]} />
+    {open && <Drawer eyebrow={open.cat} title={open.name} onClose={() => setOpenId(undefined)}
+      footer={canEdit ? <PlainButton full danger={open.available} onClick={() => save({ available: !open.available }, `${open.name} ${open.available ? "switched off" : "back on the till"}`)}>
+        {open.available ? "Switch off on the till" : "Switch on on the till"}</PlainButton> : undefined}>
+      <Facts rows={[
+        ["Price", amount(open.price)],
+        ["On the till", onTill(open)],
+        ["Comes off", open.stock ? `${open.stock.qty} from the ${open.stock.store} store, ${available(open.stock.store, open.stock.sku)} free` : "Nothing (made in the kitchen)"],
+        ...(open.needs ? [["Needs", `${outOfStock(open)?.ingredient ?? open.needs.sku} from the ${open.needs.store} store`] as [string, React.ReactNode]] : []),
+      ]} />
+      {canEdit ? <div className="mt-5 flex items-end gap-2">
+        <div className="min-w-0 flex-1"><Field label="New price (₦)" htmlFor="mn-price"><input id="mn-price" inputMode="numeric" value={price} onChange={e => setPrice(e.target.value.replace(/\D/g, ""))} className={controlClass} style={controlStyle()} /></Field></div>
+        <MainButton disabled={Number(price) === open.price} onClick={() => save({ price: Number(price) }, `${open.name} now ${naira(Number(price))}`)}>Save price</MainButton>
+      </div> : <p className="m-0 mt-5 text-[13px]" style={{ color: INK.caption }}>Only the restaurant's supervisors and managers change prices or switch dishes off.</p>}
+    </Drawer>}
   </div>;
 }
 
-export function RoomServiceOrders({ nav }: { nav: (s: Screen, label: string, param?: string) => void }) {
-  const [selected, setSelected] = useState<string>();
-  useShortcuts({ Escape: () => setSelected(undefined) });
-  const rows = [...openOrders(), ...closedOrders()].filter(o => o.room), open = rows.find(o => o.id === selected);
+const BOOKING_TONE: Record<BookingStatus, Status> = { Booked: "checkedIn", Seated: "ready", Completed: "outOfOrder", "No-show": "vip", Cancelled: "outOfOrder" };
+type DayChip = "today" | "tomorrow" | "later" | "all";
+const DAY_WORD: Record<DayChip, string> = { today: "Today", tomorrow: "Tomorrow", later: "Later", all: "All" };
+const dayChip = (b: Booking): DayChip => { const d = dayOffset(b.at); return d <= 0 ? "today" : d === 1 ? "tomorrow" : "later"; };
+
+/** Dining reservations: tables booked ahead. Seating a party opens their bill on the till (mock/dining.ts). */
+export function DiningReservations({ add, staffName, nav }: { add: Add; staffName: string; nav: (s: Screen, label: string, param?: string) => void }) {
+  const [, redraw] = useState(0);
+  const [q, setQ] = useState("");
+  const [day, setDay] = useState<DayChip>("today");
+  const [openId, setOpenId] = useState<string>();
+  const [dialog, setDialog] = useState<null | "new" | "walkin" | "cancel">(null);
+  const all = bookings();
+  const chips = (["today", "tomorrow", "later", "all"] as DayChip[]).map(id => ({ id, label: DAY_WORD[id], count: id === "all" ? all.length : all.filter(b => dayChip(b) === id).length }));
+  const rows = all.filter(b => (day === "all" || dayChip(b) === day) && `${b.guest} ${b.table} ${b.id}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const today = all.filter(b => dayChip(b) === "today");
+  const liveToday = today.filter(b => b.status === "Booked" || b.status === "Seated");
+  const slots = coversBySlot(now());
+  const open = openId ? booking(openId) : undefined;
+  const act = (r: string | null, ok: string) => { add(r ? { type: "error", title: r } : { type: "success", title: ok }); redraw(n => n + 1); return !r; };
   return <div>
-    <Head title="Room service" sub="Bills for guests in their rooms. Open one on the till to add items, send them to the kitchen and charge the room." actions={<BtnP label="New room service bill" onClick={() => nav("pos-terminal", "POS Terminal", "room")} />} />
-    <SplitView rows={rows} rowKey={o => o.id} rowLabel={o => `${o.id}, room ${o.room}`} selected={selected} onSelect={setSelected} empty="No room service bills yet."
-      columns={[{ label: "Bill", cell: o => <b>{o.id}</b> }, { label: "Room", cell: o => o.room }, { label: "Items", cell: o => o.lines.length },
-        { label: "Total", cell: o => naira(o.status === "Open" ? orderTotals(o.id).total : o.amount ?? 0) }, { label: "Status", cell: o => <span style={{ color: o.status === "Open" ? WARNING_INK : TEAL_INK }}>{o.status}</span> }]}
-      detail={open && <Panel title={`${open.id}, room ${open.room}`} sub={`Opened by ${open.openedBy}`}>{linesOf(open)}
-        <Pair k="Total" v={<b>{naira(open.status === "Open" ? orderTotals(open.id).total : open.amount ?? 0)}</b>} />
-        {open.status === "Open" && <div className="mt-4"><BtnP label="Open on the till" onClick={() => nav("pos-terminal", "POS Terminal", open.id)} /></div>}
-      </Panel>} />
+    <PageHead title="Dining reservations" sub="Tables booked ahead. A booking holds its table for two hours. Seating the party opens their bill on the till."
+      actions={<span className="flex flex-wrap gap-2"><PlainButton onClick={() => setDialog("walkin")}>Seat a walk-in</PlainButton><MainButton onClick={() => setDialog("new")}><Plus size={16} />New booking</MainButton></span>} />
+    <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Figure label="Booked today" value={String(liveToday.length)} note={`${today.filter(b => b.status === "Seated").length} seated now`} tone="checkedIn" />
+      <Figure label="Covers today" value={String(liveToday.reduce((s, b) => s + b.party, 0))} note="Guests expected" tone="ready" />
+      <Figure label="VIP today" value={String(liveToday.filter(b => b.vip).length)} note="Special attention" tone="vip" />
+      <Figure label="No-shows" value={String(today.filter(b => b.status === "No-show").length)} note="Today" tone="dirty" />
+    </div>
+    {slots.length > 0 && <CoverStrip slots={slots} />}
+    <FilterBar query={q} onQuery={setQ} placeholder="Search guest or table" chips={chips} chip={day} onChip={setDay} />
+    <DataTable rows={rows} rowKey={b => b.id} rowLabel={b => `${b.guest}, ${timeOf(b.at)}, table ${b.table}`} onRow={b => setOpenId(b.id)}
+      empty={{ title: "No bookings", body: day === "today" ? "Nothing booked for today yet." : "Nothing booked for these days.", action: <MainButton onClick={() => setDialog("new")}>New booking</MainButton> }}
+      columns={[
+        { label: "Guest", cell: b => <span className="flex min-w-0 items-center gap-1.5"><b className="truncate" style={{ color: INK.primary }}>{b.guest}</b>{b.vip && <StatusPill status="vip" label="VIP" />}{b.stayId && <StatusPill status="group" label={`Room ${stayOf(b)?.room ?? ""}`} />}</span> },
+        { label: "Time", cell: b => <span style={NUM}>{day === "today" ? timeOf(b.at) : `${shortDate(b.at)}, ${timeOf(b.at)}`}</span> },
+        { label: "Party", cell: b => <span style={NUM}>{b.party}</span>, align: "right" },
+        { label: "Table", cell: b => b.table },
+        { label: "Requests", cell: b => <span className="line-clamp-1" style={{ color: INK.secondary }}>{b.requests ?? "None"}</span>, phoneHide: true },
+        { label: "Status", cell: b => <StatusPill status={BOOKING_TONE[b.status]} label={b.status} /> },
+      ]} />
+    {open && <Drawer eyebrow={`${open.id} · ${open.status}`} title={open.guest} onClose={() => setOpenId(undefined)}
+      footer={open.status === "Booked" ? <div className="flex w-full flex-wrap gap-2">
+          <MainButton onClick={() => act(seatBooking(staffName, open.id), `${open.guest} seated at ${open.table}. Their bill is open on the till`)}>Seat party</MainButton>
+          {open.at.getTime() <= now().getTime() && <PlainButton onClick={() => act(markNoShow(open.id), `${open.guest} marked as a no-show`)}>No-show</PlainButton>}
+          <PlainButton danger onClick={() => setDialog("cancel")}>Cancel booking</PlainButton>
+        </div>
+        : open.status === "Seated" ? <div className="flex w-full flex-wrap gap-2">
+          {open.orderId && order(open.orderId)?.status === "Open" && <MainButton onClick={() => nav("pos-terminal", "POS Terminal", open.orderId)}>Open the bill on the till</MainButton>}
+          <PlainButton onClick={() => act(completeBooking(open.id), `${open.guest}'s table is free again`)}>Party has left</PlainButton>
+        </div> : undefined}>
+      <Facts rows={[
+        ["Time", <span key="t" style={NUM}>{`${shortDate(open.at)}, ${timeOf(open.at)}`}</span>],
+        ["Party", `${open.party} ${open.party === 1 ? "guest" : "guests"}`],
+        ["Table", `${open.table}, holds ${tables().find(t => t.id === open.table)?.seats ?? "?"}`],
+        ["Status", <StatusPill key="s" status={BOOKING_TONE[open.status]} label={open.status} />],
+        ...(open.phone ? [["Phone", open.phone] as [string, React.ReactNode]] : []),
+        ...(stayOf(open) ? [["Staying in", `Room ${stayOf(open)!.room}`] as [string, React.ReactNode]] : []),
+        ...(open.orderId ? [["Bill", open.orderId] as [string, React.ReactNode]] : []),
+        ...(open.reason ? [["Why cancelled", open.reason] as [string, React.ReactNode]] : []),
+        ["Taken by", open.by],
+      ]} />
+      {open.requests && <div className="mt-4 rounded-xl px-3 py-2.5 text-[13px]" style={{ backgroundColor: STATUS.dirty.pill, color: STATUS.dirty.ink }}>{open.requests}</div>}
+      {stayOf(open) && <PlanTags room={stayOf(open)!.room} />}
+    </Drawer>}
+    {dialog === "new" && <BookingDialog onClose={() => setDialog(null)} onSave={b => { const r = addBooking(staffName, b); if (typeof r === "string") { add({ type: "error", title: r }); return; } add({ type: "success", title: `Table ${r.table} booked for ${r.guest} at ${timeOf(r.at)}` }); setDialog(null); setDay(dayChip(r)); redraw(n => n + 1); }} />}
+    {dialog === "walkin" && <WalkInDialog onClose={() => setDialog(null)} onSeat={(party, table) => { if (act(seatWalkIn(staffName, party, table), `Walk-in seated at ${table}. Their bill is open on the till`)) setDialog(null); }} />}
+    {dialog === "cancel" && open && <ReasonDialog title={`Cancel ${open.guest}'s booking`} sub={`Table ${open.table} at ${timeOf(open.at)} becomes free.`} action="Cancel booking" onClose={() => setDialog(null)}
+      onSave={reason => { if (act(cancelBooking(open.id, reason), "Booking cancelled")) setDialog(null); }} />}
+  </div>;
+}
+
+/** Today's expected covers by half hour: a quiet bar chart so the floor can see the busy times coming. */
+function CoverStrip({ slots }: { slots: { slot: string; covers: number }[] }) {
+  const max = Math.max(...slots.map(s => s.covers), 1);
+  return <div className="mb-4 rounded-2xl border p-4" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.card, boxShadow: CARD_SHADOW }}>
+    <p className="m-0 text-[13px] font-semibold" style={{ color: INK.secondary }}>Covers expected today</p>
+    <div className="mt-3 flex items-end gap-3 overflow-x-auto" role="list" aria-label="Covers expected by time">
+      {slots.map(s => <div key={s.slot} role="listitem" aria-label={`${s.slot}: ${s.covers} guests`} className="flex w-14 shrink-0 flex-col items-center gap-1">
+        <span className="text-[12px] font-semibold" style={{ color: INK.primary, ...NUM }}>{s.covers}</span>
+        <span className="w-full rounded-md transition-[height] duration-300 motion-reduce:transition-none" style={{ height: 8 + (s.covers / max) * 56, backgroundImage: STATUS.checkedIn.bar }} />
+        <span className="text-[11px]" style={{ color: INK.caption, ...NUM }}>{s.slot}</span>
+      </div>)}
+    </div>
+  </div>;
+}
+
+function BookingDialog({ onClose, onSave }: { onClose: () => void; onSave: (b: NewBooking) => void }) {
+  const d = new Date(now()); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 2);
+  const [date, setDate] = useState(isoDay(d));
+  const [time, setTime] = useState(timeOf(d));
+  const [party, setParty] = useState("2");
+  const [guest, setGuest] = useState("");
+  const [phone, setPhone] = useState("");
+  const [table, setTable] = useState(tables()[0]?.id ?? "");
+  const [requests, setRequests] = useState("");
+  const [vip, setVip] = useState(false);
+  const at = new Date(`${date}T${time}`);
+  return <Dialog title="New booking" sub="The table is held for two hours from the time you choose." onClose={onClose}
+    footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={() => onSave({ at, party: Number(party), guest, phone, table, requests, vip })}>Book table</MainButton></>}>
+    <div className="grid grid-cols-2 gap-4">
+      <div className="col-span-2"><Field label="Guest's name" htmlFor="db-guest"><input id="db-guest" autoFocus value={guest} onChange={e => setGuest(e.target.value)} className={controlClass} style={controlStyle()} /></Field></div>
+      <Field label="Date" htmlFor="db-date"><input id="db-date" type="date" value={date} onChange={e => setDate(e.target.value)} className={controlClass} style={controlStyle()} /></Field>
+      <Field label="Time" htmlFor="db-time"><input id="db-time" type="time" step={900} value={time} onChange={e => setTime(e.target.value)} className={controlClass} style={controlStyle()} /></Field>
+      <Field label="Party" htmlFor="db-party"><input id="db-party" inputMode="numeric" value={party} onChange={e => setParty(e.target.value.replace(/\D/g, ""))} className={controlClass} style={controlStyle()} /></Field>
+      <Field label="Table" htmlFor="db-table"><select id="db-table" value={table} onChange={e => setTable(e.target.value)} className={controlClass} style={controlStyle()}>
+        {tables().map(t => { const c = clashOn(t.id, at); return <option key={t.id} value={t.id}>{t.id}, seats {t.seats}{c ? ` (held ${timeOf(c.at)})` : ""}</option>; })}</select></Field>
+      <div className="col-span-2"><Field label="Phone" htmlFor="db-phone" hint="Optional."><input id="db-phone" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} className={controlClass} style={controlStyle()} /></Field></div>
+      <div className="col-span-2"><Field label="Requests" htmlFor="db-req" hint="Optional. For example a birthday cake or a high chair."><input id="db-req" maxLength={200} value={requests} onChange={e => setRequests(e.target.value)} className={controlClass} style={controlStyle()} /></Field></div>
+      <label className="col-span-2 flex items-center gap-2 text-sm" style={{ color: INK.primary }}><input type="checkbox" checked={vip} onChange={e => setVip(e.target.checked)} />VIP guest</label>
+    </div>
+  </Dialog>;
+}
+
+function WalkInDialog({ onClose, onSeat }: { onClose: () => void; onSeat: (party: number, table: string) => void }) {
+  const [party, setParty] = useState("2");
+  const free = freeTablesFor(Math.max(1, Number(party) || 1));
+  const [table, setTable] = useState("");
+  const pick = free.some(t => t.id === table) ? table : free[0]?.id ?? "";
+  return <Dialog title="Seat a walk-in" sub="Only tables that are free now, big enough, and not booked in the next two hours are listed." onClose={onClose}
+    footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton disabled={!pick} onClick={() => onSeat(Number(party), pick)}>Seat and open bill</MainButton></>}>
+    <div className="space-y-4">
+      <Field label="Party" htmlFor="wi-party"><input id="wi-party" autoFocus inputMode="numeric" value={party} onChange={e => setParty(e.target.value.replace(/\D/g, ""))} className={controlClass} style={controlStyle()} /></Field>
+      {free.length ? <Field label="Table" htmlFor="wi-table"><select id="wi-table" value={pick} onChange={e => setTable(e.target.value)} className={controlClass} style={controlStyle()}>
+        {free.map(t => <option key={t.id} value={t.id}>{t.id}, seats {t.seats}</option>)}</select></Field>
+        : <p className="m-0 rounded-xl px-3 py-2.5 text-[13px]" style={{ backgroundColor: STATUS.dirty.pill, color: STATUS.dirty.ink }}>No table is free for {party || 1} right now.</p>}
+    </div>
+  </Dialog>;
+}
+
+type RsChip = "open" | "closed" | "all";
+export function RoomServiceOrders({ nav }: { nav: (s: Screen, label: string, param?: string) => void }) {
+  const [q, setQ] = useState("");
+  const [chip, setChip] = useState<RsChip>("open");
+  const [openId, setOpenId] = useState<string>();
+  const all = [...openOrders(), ...closedOrders()].filter(o => o.room);
+  const chips: { id: RsChip; label: string; count: number }[] = [
+    { id: "open", label: "Open", count: all.filter(o => o.status === "Open").length },
+    { id: "closed", label: "Closed", count: all.filter(o => o.status !== "Open").length },
+    { id: "all", label: "All", count: all.length },
+  ];
+  const rows = all.filter(o => (chip === "all" || (chip === "open") === (o.status === "Open")) && `${o.id} ${o.room}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const open = rows.find(o => o.id === openId) ?? all.find(o => o.id === openId);
+  return <div>
+    <PageHead title="Room service" sub="Bills for guests in their rooms. Open one on the till to add items, send them to the kitchen and charge the room."
+      actions={<MainButton onClick={() => nav("pos-terminal", "POS Terminal", "room")}><Plus size={16} />New room service bill</MainButton>} />
+    <FilterBar query={q} onQuery={setQ} placeholder="Search bill or room" chips={chips} chip={chip} onChip={setChip} />
+    <DataTable rows={rows} rowKey={o => o.id} rowLabel={o => `${o.id}, room ${o.room}`} onRow={o => setOpenId(o.id)}
+      empty={{ title: chip === "open" ? "No room service bills open" : "No room service bills", body: "A bill started for a room on the till shows here." }}
+      columns={[
+        { label: "Room", cell: o => <b style={{ color: INK.primary }}>Room {o.room}</b> },
+        { label: "Bill", cell: o => o.id },
+        { label: "Items", cell: o => <span style={NUM}>{o.lines.length}</span>, align: "right", phoneHide: true },
+        { label: "Total", cell: o => amount(billTotal(o)), align: "right" },
+        { label: "Status", cell: o => <StatusPill status={o.status === "Open" ? "dirty" : "ready"} label={o.status} /> },
+      ]} />
+    {open && <Drawer eyebrow={`${open.id} · opened by ${open.openedBy}`} title={`Room ${open.room}`} onClose={() => setOpenId(undefined)}
+      footer={open.status === "Open" ? <MainButton full onClick={() => nav("pos-terminal", "POS Terminal", open.id)}>Open on the till</MainButton> : undefined}>
+      <Facts rows={billFacts(open, open.status === "Open" ? "Total so far" : "Total with VAT", billTotal(open))} />
+    </Drawer>}
   </div>;
 }
 
 export function RoomChargesToday() {
-  const [selected, setSelected] = useState<string>();
-  useShortcuts({ Escape: () => setSelected(undefined) });
-  const rows = closedOrders().filter(o => o.status === "Charged to room"), open = rows.find(o => o.id === selected);
+  const [q, setQ] = useState("");
+  const [openId, setOpenId] = useState<string>();
+  const all = closedOrders().filter(o => o.status === "Charged to room");
+  const roomOf = (o: Order) => STAYS.find(s => s.id === o.stayId)?.room;
+  const rows = all.filter(o => `${o.id} ${o.guest} ${roomOf(o) ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const open = all.find(o => o.id === openId);
   return <div>
-    <Head title="Room charges" sub="Bills charged to a guest's room. Each is one line on the guest's bill at the front desk." />
-    <SplitView rows={rows} rowKey={o => o.id} rowLabel={o => `${o.id}, ${o.guest}`} selected={selected} onSelect={setSelected} empty="Nothing charged to a room yet."
-      columns={[{ label: "Bill", cell: o => <b>{o.id}</b> }, { label: "Room", cell: o => STAYS.find(s => s.id === o.stayId)?.room ?? "Checked out" }, { label: "Guest", cell: o => o.guest },
-        { label: "Total", cell: o => naira(o.amount ?? 0) }, { label: "Charged by", cell: o => o.closedBy }]}
-      detail={open && <Panel title={open.id} sub={`${open.guest}, ${where(open)}`}>{linesOf(open)}<Pair k="Total with VAT" v={<b>{naira(open.amount ?? 0)}</b>} /></Panel>} />
+    <PageHead title="Room charges" sub="Bills charged to a guest's room. Each is one line on the guest's bill at the front desk." />
+    <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <Figure label="Charged to rooms" value={naira(all.reduce((s, o) => s + (o.amount ?? 0), 0))} note={`${all.length} ${all.length === 1 ? "bill" : "bills"}`} tone="group" />
+      <Figure label="Rooms charged" value={String(new Set(all.map(o => o.stayId)).size)} note="Guests who signed" tone="checkedIn" />
+    </div>
+    <FilterBar query={q} onQuery={setQ} placeholder="Search guest, room or bill" />
+    <DataTable rows={rows} rowKey={o => o.id} rowLabel={o => `${o.id}, ${o.guest}`} onRow={o => setOpenId(o.id)}
+      empty={{ title: "Nothing charged to a room yet", body: "A bill closed with Charge to room on the till shows here." }}
+      columns={[
+        { label: "Guest", cell: o => <b style={{ color: INK.primary }}>{o.guest}</b> },
+        { label: "Room", cell: o => roomOf(o) ?? "Checked out" },
+        { label: "Bill", cell: o => o.id, phoneHide: true },
+        { label: "Total", cell: o => amount(o.amount ?? 0), align: "right" },
+        { label: "Charged by", cell: o => o.closedBy, phoneHide: true },
+      ]} />
+    {open && <Drawer eyebrow={`${open.id} · ${where(open)}`} title={open.guest ?? open.id} onClose={() => setOpenId(undefined)}>
+      <Facts rows={[...billFacts(open, "Total with VAT", open.amount ?? 0), ["Charged by", open.closedBy]]} />
+    </Drawer>}
   </div>;
 }
 
+type TakeChip = "All" | PayMethod | "Room";
 export function TakingsToday() {
-  const [method, setMethod] = useState<"All" | PayMethod | "Room">("All");
-  const [selected, setSelected] = useState<string>();
-  useShortcuts({ Escape: () => setSelected(undefined) });
+  const [method, setMethod] = useState<TakeChip>("All");
+  const [openId, setOpenId] = useState<string>();
   const t = restaurantToday().takings, sum = t.Cash + t.Card + t.Transfer + t.Room;
-  const rows = closedOrders().filter(o => method === "All" || (method === "Room" ? o.status === "Charged to room" : o.method === method)), open = rows.find(o => o.id === selected);
+  const all = closedOrders();
+  const byMethod = (m: TakeChip) => all.filter(o => m === "All" || (m === "Room" ? o.status === "Charged to room" : o.method === m && o.status === "Paid"));
+  const rows = byMethod(method);
+  const open = all.find(o => o.id === openId);
+  const chipWord: Record<TakeChip, string> = { All: "Everything", Cash: "Cash", Card: "Card", Transfer: "Transfer", Room: "Charged to rooms" };
   return <div>
-    <Head title="Takings" sub="What the restaurant took, by how it was paid. Count the cash drawer against the cash figure." />
-    <div className="mb-4 grid grid-cols-5 gap-3">
-      {([["All", sum], ["Cash", t.Cash], ["Card", t.Card], ["Transfer", t.Transfer], ["Room", t.Room]] as const).map(([k, v]) =>
-        <button key={k} onClick={() => setMethod(k)} aria-pressed={method === k} className="rounded-xl border bg-white px-4 py-3 text-left" style={{ borderColor: method === k ? TEAL : BORDER, boxShadow: method === k ? `0 0 0 1px ${TEAL}` : undefined }}>
-          <span className="block text-[13px]" style={{ color: MUTED }}>{k === "All" ? "Everything" : k === "Room" ? "Charged to rooms" : k}</span><span className="text-lg font-semibold" style={{ color: TEXT }}>{naira(v)}</span></button>)}
+    <PageHead title="Takings" sub="What the restaurant took today, by how it was paid. Count the cash drawer against the cash figure." />
+    <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Figure label="Taken today" value={naira(sum)} note={`${all.length} bills closed`} tone="ready" />
+      <Figure label="Cash" value={naira(t.Cash)} note="Count the drawer" tone="dirty" />
+      <Figure label="Card and transfer" value={naira(t.Card + t.Transfer)} note={`${naira(t.Card)} card`} tone="checkedIn" />
+      <Figure label="Charged to rooms" value={naira(t.Room)} note="On guests' bills" tone="group" />
     </div>
-    <SplitView rows={rows} rowKey={o => o.id} rowLabel={o => o.id} selected={selected} onSelect={setSelected} empty="No bills closed this way yet."
-      columns={[{ label: "Bill", cell: o => <b>{o.id}</b> }, { label: "Where", cell: o => where(o) }, { label: "Paid by", cell: o => o.status === "Charged to room" ? `Room, ${o.guest}` : o.method },
-        { label: "Total", cell: o => naira(o.amount ?? 0) }, { label: "Closed by", cell: o => o.closedBy }]}
-      detail={open && <Panel title={open.id} sub={where(open)}>{linesOf(open)}<Pair k="Total with VAT" v={<b>{naira(open.amount ?? 0)}</b>} /></Panel>} />
+    <FilterBar chips={(["All", "Cash", "Card", "Transfer", "Room"] as TakeChip[]).map(id => ({ id, label: chipWord[id], count: byMethod(id).length }))} chip={method} onChip={setMethod} />
+    <DataTable rows={rows} rowKey={o => o.id} rowLabel={o => `${o.id}, ${where(o)}`} onRow={o => setOpenId(o.id)}
+      empty={{ title: "No bills closed this way yet", body: "Closed bills show here as the day goes on." }}
+      columns={[
+        { label: "Where", cell: o => <b style={{ color: INK.primary }}>{where(o).replace(/^./, c => c.toUpperCase())}</b> },
+        { label: "Bill", cell: o => o.id, phoneHide: true },
+        { label: "Paid by", cell: o => o.status === "Charged to room" ? `Room, ${o.guest}` : o.method },
+        { label: "Total", cell: o => amount(o.amount ?? 0), align: "right" },
+        { label: "Closed by", cell: o => o.closedBy, phoneHide: true },
+      ]} />
+    {open && <Drawer eyebrow={open.id} title={where(open).replace(/^./, c => c.toUpperCase())} onClose={() => setOpenId(undefined)}>
+      <Facts rows={[...billFacts(open, "Total with VAT", open.amount ?? 0), ["Paid by", open.status === "Charged to room" ? `Room, ${open.guest}` : open.method], ["Closed by", open.closedBy]]} />
+    </Drawer>}
   </div>;
 }
 
