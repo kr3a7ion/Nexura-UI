@@ -60,7 +60,7 @@ export const orderOnTable = (id: string) => openOrders().find(o => o.table === i
 setBillHolds((store, sku) => openOrders().reduce((n, o) => n + o.lines.reduce((m, l) => {
   const s = menuItem(l.itemId)?.stock; return s && s.store === store && s.sku === sku ? m + l.qty * s.qty : m; }, 0), 0));
 
-registerItemUse(sku => { const m = MENU.find(x => x.stock?.sku === sku); return m ? `sold on the menu as ${m.name}` : null; });
+registerItemUse(sku => { const m = MENU.find(x => x.stock?.sku === sku || x.needs?.sku === sku); return m ? `${m.stock?.sku === sku ? "sold" : "needed"} on the menu for ${m.name}` : null; });
 
 const isLead = (by: string, role: string) => role === "MGT" || leadsOf("Restaurant").includes(by);
 

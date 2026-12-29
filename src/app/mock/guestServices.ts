@@ -6,7 +6,8 @@
 // Each is read from the record that owns it: the booking or the trip. Kept by booking id, which a stay keeps.
 // shortcut: kept in memory like the rest of the demo; the hotel server stores them with the booking.
 import { EMPTY_HOTEL, type Role } from "../constants";
-import { ARRIVALS, CHARGES, STAYS, gridBookings, postCharge } from "./frontOffice";
+import { ARRIVALS, CHARGES, STAYS, gridBookings, postCharge, postLateCharge } from "./frontOffice";
+import { notify } from "./notify";
 import { requestTrip, trip, trips, type Trip } from "./fleet";
 
 // ── H3 Meal plan and dietary note ─────────────────────────────────────────────────────────────────
@@ -58,8 +59,8 @@ export const setGuestPlan = (
     !gridBookings().some((b) => b.id === booking)
   )
     return "There is no such booking.";
-  if (diet.trim().length > 120)
-    return "Keep the dietary note under 120 characters.";
+  if (diet.trim().length > DIET_MAX)
+    return `Keep the dietary note under ${DIET_MAX} characters.`;
   PLANS[booking] = { plan, diet: diet.trim() };
   return null;
 };
@@ -98,6 +99,8 @@ export const mealPlanBoard = () => {
 };
 
 // ── H4 Airport pickup ─────────────────────────────────────────────────────────────────────────────
+/** Longest dietary note the kitchen ticket shows in full. */
+export const DIET_MAX = 120;
 export const AIRPORT = "Nnamdi Azikiwe Int'l Airport";
 export const HOTEL = "Grand Palms Abuja";
 /** A trip's status in the desk's words. */
@@ -186,8 +189,20 @@ export const postTripToFolio = (id: string, by = "Fleet"): boolean => {
     !t.reservationRef
   )
     return false;
-  if (!STAYS.some((s) => s.id === t.reservationRef)) return false; // not in house yet: check-in posts it
   const fare = t.finalFare ?? t.quotedFare; // a waiting surcharge is already in the final fare
+  const what = `${t.id}, airport ${t.dropoff === AIRPORT ? "drop-off" : "pickup"}${t.flight ? ` (${t.flight})` : ""}`;
+  if (!STAYS.some((s) => s.id === t.reservationRef)) {
+    // Gone already (a drop-off that ends after check-out): a late charge on the closed bill, and Finance is told.
+    if (!postLateCharge(t.reservationRef, "Transport", what, fare, by)) return false; // not in house yet: check-in posts it
+    notify("folio.lateCharge", {
+      title: `Late charge for ${t.guest}: ${t.id}`,
+      body: `₦${fare.toLocaleString()} for the airport trip went on ${t.reservationRef} after check-out. Collect it from the guest or their company.`,
+      link: { screen: "finance-folio", label: "Folios" },
+    });
+    t.postedToFolio = true;
+    t.folioRef = t.reservationRef;
+    return true;
+  }
   if (
     !postCharge(
       t.reservationRef,

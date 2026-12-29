@@ -244,6 +244,13 @@ export const postCharge = (stayId: string, cat: string, desc: string, unit: numb
   (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc, qty, unit, amount, by, tax: Math.round(amount * 0.075), reversed: false, day: dayNo() });
   return true;
 };
+/** A charge that arrives after the guest has left (an airport drop-off finished after check-out). It goes on the closed
+ *  bill as a late charge for Finance to collect. Only for a booking that checked out. */
+export const postLateCharge = (stayId: string, cat: string, desc: string, unit: number, by: string) => {
+  if (!DEPARTED.some(d => d.id === stayId)) return false;
+  (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc: `${desc}, after check-out`, qty: 1, unit, amount: unit, by, tax: Math.round(unit * 0.075), reversed: false, day: dayNo() });
+  return true;
+};
 /** More nights on the same room, charged at the stay's own nightly rate. Availability is checked in hotel.ts. */
 /** The stay's nightly rate: its room charge's rate, else the room type's price. */
 export const nightlyRate = (s: Stay) => CHARGES[s.id]?.find(c => c.cat === "Room" && !c.reversed)?.unit ?? roomPrice(s.type);

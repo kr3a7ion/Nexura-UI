@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { CHARGES } from "./frontOffice";
 import { fleetDecide } from "./fleet";
-import { completeTrip, dispatchTrip } from "./dispatch";
-import { checkIn } from "./hotel";
+import { assignTrip, completeTrip, dispatchTrip } from "./dispatch";
+import { checkIn, checkOut } from "./hotel";
 import {
   bookPickup,
   livePickup,
   mealPlanBoard,
   planInRoom,
   planOf,
+  postTripToFolio,
   setGuestPlan,
   whyNotPickup,
 } from "./guestServices";
@@ -20,7 +21,7 @@ import {
   openOrder,
   outOfStock,
 } from "./restaurant";
-import { receive } from "./stores";
+import { receive, removeItem } from "./stores";
 import { vehicle } from "./vehicles";
 
 const KUNLE = { name: "Kunle Bello", role: "FLT" };
@@ -129,5 +130,20 @@ describe("H9 out of stock: the till holds back a dish whose store has run out", 
     );
     expect(outOfStock(rolls)).toBeUndefined();
     expect(addLine(o.id, rolls.id, 1, "Biodun Adeyemi")).toBeNull();
+  });
+});
+
+describe("review fixes", () => {
+  it("a drop-off that finishes after check-out goes on the closed bill as a late charge, once", () => {
+    const id = "TRP-0041"; // seeded and approved: Adaeze Okonkwo, BK-2846, to the airport at 11:30
+    checkOut("BK-2846", "Chioma Nwosu");
+    const odo = vehicle("ABJ-001E")!.odometer;
+    expect(assignTrip(id, "ABJ-001E", "Uche Obi", KUNLE)).toBeNull();
+    expect(dispatchTrip(id, odo + 1, KUNLE)).toBeNull();
+    expect(completeTrip(id, odo + 30, KUNLE)).toBeNull();
+    const late = CHARGES["BK-2846"].filter(c => c.cat === "Transport");
+    expect(late).toHaveLength(1);
+    expect(late[0].desc).toMatch(/after check-out/);
+    expect(postTripToFolio(id)).toBe(false); // not twice
   });
 });
