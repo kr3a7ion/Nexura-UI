@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { LOCK_PROVIDERS, lockProvider, lockSystem, setLockSystem } from "./access";
+import { LOCK_PROVIDERS, credentialsFor, lockProvider, lockSystem, setLockSystem } from "./access";
 
 describe("Door Lock Settings: the lock system", () => {
   test("TTLock is the lock system a new property starts on", () => {
@@ -25,5 +25,11 @@ describe("Door Lock Settings: the lock system", () => {
     const copy = lockSystem();
     copy.credentials.siteId = "changed";
     expect(lockSystem().credentials.siteId).not.toBe("changed");
+  });
+
+  test("switching make never carries one make's username or password into another's", () => {
+    expect(setLockSystem("Adaeze Okonkwo", "MGT", { ...lockSystem(), provider: "ttlock", credentials: { clientId: "c1", clientSecret: "s1", username: "front@hotel", password: "pw" } })).toBeNull();
+    expect(credentialsFor("dormakaba")).toEqual({ host: "", port: "", username: "", password: "", hotelCode: "" });
+    expect(credentialsFor("ttlock")).toEqual({ clientId: "c1", clientSecret: "s1", username: "front@hotel", password: "pw" });
   });
 });

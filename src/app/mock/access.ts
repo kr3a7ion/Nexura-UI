@@ -49,6 +49,9 @@ export type LockSystem = { provider: LockProviderId; credentials: Record<string,
 const SYSTEM: LockSystem = { provider: "ttlock", credentials: { clientId: "", clientSecret: "", username: "", password: "" }, queueWhenOffline: true, tellManagersOnOfflineStop: true, queueBufferMinutes: 15 };
 export const lockSystem = (): LockSystem => ({ ...SYSTEM, credentials: { ...SYSTEM.credentials } });
 export const lockProvider = (id: LockProviderId = SYSTEM.provider) => LOCK_PROVIDERS.find(p => p.id === id)!;
+/** The connection fields to show for a make: what was saved when it is the saved make, otherwise all empty. */
+export const credentialsFor = (id: LockProviderId): Record<string, string> =>
+  Object.fromEntries(lockProvider(id).fields.map(f => [f.key, id === SYSTEM.provider ? SYSTEM.credentials[f.key] ?? "" : ""]));
 /** Saves the lock system. Same people as the key and lock rules; credentials keep only the fields that provider has. */
 export const setLockSystem = (by: string, role: string, next: LockSystem): string | null => {
   if (!canSetLockSettings(by, role)) return "Only Security's supervisors and managers, or a hotel manager, change these.";

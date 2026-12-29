@@ -78,6 +78,7 @@ import {
   setLockSettings,
   canSetLockSettings,
   LOCK_PROVIDERS,
+  credentialsFor,
   lockProvider,
   lockSystem,
   setLockSystem,
@@ -1397,13 +1398,13 @@ export function DoorLockSettings({
   const [sys, setSys] = useState(lockSystem);
   const [buffer, setBuffer] = useState(String(lockSystem().queueBufferMinutes));
   const provider = lockProvider(sys.provider);
+  // Another make's fields can share a name (username, password) but never its meaning, so switching starts the
+  // connection fields empty; going back to the saved make brings back what was saved for it.
   const pick = (id: LockProviderId) =>
     setSys((s) => ({
       ...s,
       provider: id,
-      credentials: Object.fromEntries(
-        lockProvider(id).fields.map((f) => [f.key, s.credentials[f.key] ?? ""]),
-      ),
+      credentials: credentialsFor(id),
     }));
   const saveRules = () => {
     const r = setLockSettings(staffName, role, rules);
