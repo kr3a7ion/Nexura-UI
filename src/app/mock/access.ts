@@ -27,6 +27,37 @@ export const setLockSettings = (by: string, role: string, next: LockSettings): s
   }
   Object.assign(SETTINGS, next); return null;
 };
+/** The lock system the property connects to, and how keys behave while it is unreachable. TTLock (cloud API, with a
+ *  gateway for remote unlock and instant revoke) is the one Nexura is built for; the others are listed for properties
+ *  that already own those locks. Nothing is sent to a lock system yet: that comes with the local server. */
+export type LockProviderId = "ttlock" | "dormakaba" | "salto" | "onity" | "assa";
+export type LockProvider = { id: LockProviderId; name: string; cards: boolean; pin: boolean; mobileKey: boolean; offline: boolean;
+  remoteUnlock: boolean; auditRead: boolean; immediateRevoke: boolean; gateway: boolean; fields: { key: string; label: string; secret?: boolean }[] };
+export const LOCK_PROVIDERS: LockProvider[] = [
+  { id: "ttlock", name: "TTLock", cards: true, pin: true, mobileKey: true, offline: true, remoteUnlock: true, auditRead: true, immediateRevoke: true, gateway: true,
+    fields: [{ key: "clientId", label: "Client ID" }, { key: "clientSecret", label: "Client secret", secret: true }, { key: "username", label: "TTLock account" }, { key: "password", label: "Account password", secret: true }] },
+  { id: "dormakaba", name: "Dormakaba DCOM", cards: true, pin: true, mobileKey: true, offline: true, remoteUnlock: true, auditRead: true, immediateRevoke: true, gateway: true,
+    fields: [{ key: "host", label: "Gateway host or IP" }, { key: "port", label: "Gateway port" }, { key: "username", label: "API username" }, { key: "password", label: "API password", secret: true }, { key: "hotelCode", label: "Hotel code" }] },
+  { id: "salto", name: "Salto KS", cards: true, pin: true, mobileKey: true, offline: true, remoteUnlock: true, auditRead: true, immediateRevoke: false, gateway: false,
+    fields: [{ key: "siteId", label: "Site ID" }, { key: "apiKey", label: "API key", secret: true }, { key: "siteSecret", label: "Site secret", secret: true }] },
+  { id: "onity", name: "Onity HT24", cards: true, pin: false, mobileKey: false, offline: true, remoteUnlock: false, auditRead: false, immediateRevoke: false, gateway: false,
+    fields: [{ key: "port", label: "Encoder port" }, { key: "interface", label: "Interface type" }] },
+  { id: "assa", name: "ASSA ABLOY VingCard", cards: true, pin: true, mobileKey: true, offline: true, remoteUnlock: true, auditRead: true, immediateRevoke: true, gateway: true,
+    fields: [{ key: "host", label: "Online server" }, { key: "port", label: "PMS interface port" }, { key: "propertyCode", label: "Property code" }, { key: "password", label: "System password", secret: true }] },
+];
+export type LockSystem = { provider: LockProviderId; credentials: Record<string, string>; queueWhenOffline: boolean; tellManagersOnOfflineStop: boolean; queueBufferMinutes: number };
+const SYSTEM: LockSystem = { provider: "ttlock", credentials: { clientId: "", clientSecret: "", username: "", password: "" }, queueWhenOffline: true, tellManagersOnOfflineStop: true, queueBufferMinutes: 15 };
+export const lockSystem = (): LockSystem => ({ ...SYSTEM, credentials: { ...SYSTEM.credentials } });
+export const lockProvider = (id: LockProviderId = SYSTEM.provider) => LOCK_PROVIDERS.find(p => p.id === id)!;
+/** Saves the lock system. Same people as the key and lock rules; credentials keep only the fields that provider has. */
+export const setLockSystem = (by: string, role: string, next: LockSystem): string | null => {
+  if (!canSetLockSettings(by, role)) return "Only Security's supervisors and managers, or a hotel manager, change these.";
+  const p = LOCK_PROVIDERS.find(x => x.id === next.provider);
+  if (!p) return "Choose a lock system.";
+  if (!Number.isInteger(next.queueBufferMinutes) || next.queueBufferMinutes < 0 || next.queueBufferMinutes > 120) return "The wait after check-out must be a whole number from 0 to 120 minutes.";
+  Object.assign(SYSTEM, { ...next, credentials: Object.fromEntries(p.fields.map(f => [f.key, (next.credentials[f.key] ?? "").trim()])) });
+  return null;
+};
 export type KeyKind = "Card" | "Passcode";
 export type GuestKey = { id: string; kind: KeyKind; stayId: string; room: string; guest: string; serial?: string; code?: string;
   issuedAt: Date; issuedBy: string; status: "Active" | "Cancelled" | "Lost"; endedAt?: Date; endedBy?: string; reason?: string };
