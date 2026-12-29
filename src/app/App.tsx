@@ -137,8 +137,8 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   // A department's manager or HR can close screens for a person (Department Team).
   if (!canOpen(staffName, role, screen)) return <NoAccess what="This screen" who="people your department's manager has given it to" />;
   if (!roleReaches(role, screen)) return <NoAccess what="This screen" who="the departments that use it" />;
-  if ((screen as string) === "dept-front-office") return <FrontOfficeHome nav={nav} role={role} staffName={staffName} />;
-  if ((screen as string) === "dept-access-security") return <AccessSecurityHome nav={nav} />;
+  if ((screen as string) === "dept-front-office") return <FrontOfficeHome nav={nav} role={role} staffName={staffName} add={add} />;
+  if ((screen as string) === "dept-access-security") return <AccessSecurityHome nav={nav} add={add} staffName={staffName} />;
   if ((screen as string) === "dept-housekeeping") return <HousekeepingHome nav={nav} />;
   if ((screen as string) === "dept-maintenance") return <MaintenanceHome nav={nav} role={role} staffName={staffName} />;
   if ((screen as string) === "dept-restaurant-pos") return <RestaurantPosHome nav={nav} />;
@@ -156,7 +156,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
     return <DashboardRole role={role} nav={nav} />;
   }
   // Reservations
-  if (screen === "reservation-grid") return <ReservationGrid add={add} nav={nav} />;
+  if (screen === "reservation-grid") return <ReservationGrid add={add} nav={nav} staffName={staffName} />;
   if (screen === "new-reservation") return <NewReservation add={add} nav={nav} initialGuestName={navParam} />;
   if (screen === "reservation-search") return <ReservationSearch add={add} nav={nav} />;
   if (screen === "reservation-detail") return <ReservationDetail add={add} nav={nav} resId={navParam} />;

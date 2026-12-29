@@ -38,7 +38,12 @@ import {
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, Av } from "./UIKit";
 import { DateInput } from "./DateInput";
 import { hkRooms, updateRoom, hkAttendants, boardMove, vipRooms, TURNOVER, type HKStatus } from "./mock/housekeeping";
-import { BoardCard, BoardColumn, BoardProgress, BoardGrid } from "./suite/board";
+import { BoardCard, BoardColumn, BoardProgress, BoardGrid, ElapsedBadge, fmtSpan, useTicker } from "./suite/board";
+import { rushDue, rushOf } from "./mock/roomSignals";
+import { originOfRush } from "./mock/handshake";
+import { HandshakeChip } from "./suite/handshake";
+import { now } from "./mock/maintenance";
+import { PROPERTY_PROFILE } from "./constants";
 import { Initials, NUM, StatusPill } from "./suite/glass";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
 import { BOARD, BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
@@ -67,6 +72,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
     { id: "Inspected", label: "Ready", tone: "done", next: "", empty: "No rooms ready yet" },
   ] as const;
   const vip = vipRooms();
+  useTicker(); // the rush countdowns keep moving
   const FLOORS = ["All", ...Array.from(new Set(rooms.map(r => String(r.floor))))];
   const filtered = rooms.filter(r =>
     (!search || r.id.includes(search) || (r.attendant || "").toLowerCase().includes(search.toLowerCase())) &&
@@ -123,7 +129,9 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
       <DragArea onDrop={(id, col) => move(id, col as HKStatus)}>
         <BoardGrid tabs={COLS.map(col => ({ id: col.id, title: col.label, count: filtered.filter(r => r.hkSt === col.id).length }))} className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {COLS.map((col, ci) => {
-            const colRooms = filtered.filter(r => r.hkSt === col.id).sort((a, b) => Number(b.priority) - Number(a.priority) || Number(vip.has(b.id)) - Number(vip.has(a.id)));
+            // H1: a rush goes to the top of its column, soonest arrival first; then priority, then VIP.
+            const due = (id: string) => { const r = rushOf(id); return r ? rushDue(r, PROPERTY_PROFILE.checkInTime).getTime() : Infinity; };
+            const colRooms = filtered.filter(r => r.hkSt === col.id).sort((a, b) => due(a.id) - due(b.id) || Number(b.priority) - Number(a.priority) || Number(vip.has(b.id)) - Number(vip.has(a.id)));
             return (
               <BoardColumn key={col.id} id={col.id} title={col.label} tone={col.tone} count={colRooms.length} hint={col.empty}>
                 {(col.id === "Inspected" && !allReady ? colRooms.slice(0, READY_SHOWN) : colRooms).map(r => {
@@ -142,8 +150,9 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
                       <BoardProgress done={4} total={4} tone="done" label={r.type} />
                     </BoardCard>
                   );
+                  const rush = rushOf(r.id), left = rush ? rushDue(rush, PROPERTY_PROFILE.checkInTime).getTime() - now().getTime() : 0;
                   return (
-                    <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, ${col.label}, ${r.attendant ?? "unassigned"}`} ring={sel ? BRAND_COLOR.solid : undefined} urgency={r.priority ? STATUS.dirty.ink : undefined}>
+                    <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, ${col.label}, ${r.attendant ?? "unassigned"}${rush ? ", rush" : ""}`} ring={sel ? BRAND_COLOR.solid : undefined} urgency={rush ? STATUS.vip.ink : r.priority ? STATUS.dirty.ink : undefined}>
                       <div className="flex items-start justify-between gap-2">
                         <label className="flex items-baseline gap-2" onPointerDown={e => e.stopPropagation()}>
                           <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 self-center accent-[#2D5BFF]" />
@@ -156,9 +165,14 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
                         <div className="flex items-center gap-2 text-[14px]">
                           {r.attendant ? <><Initials text={r.attendant.split(" ").map(w => w[0]).join("").slice(0, 2)} size={30} /><span className="font-semibold" style={{ color: INK.primary }}>{r.attendant}</span></> : <span className="font-semibold" style={{ color: STATUS.dirty.ink }}>Nobody assigned</span>}
                         </div>
-                        {(r.priority || r.dnd || r.note) && (
+                        {rush && <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusPill status="vip" label="Rush" solid />
+                          <ElapsedBadge strong color={STATUS.vip.ink} text={left >= 0 ? `${fmtSpan(left)} to arrival` : `-${fmtSpan(left)} past arrival`} />
+                          <HandshakeChip origin={originOfRush(rush)} />
+                        </div>}
+                        {((r.priority && !rush) || r.dnd || r.note) && (
                           <div className="flex flex-wrap items-center gap-1.5">
-                            {r.priority && <StatusPill status="dirty" label="Priority" />}
+                            {r.priority && !rush && <StatusPill status="dirty" label="Priority" />}
                             {r.dnd && <StatusPill status="outOfOrder" label="Do not disturb" />}
                             {r.note && <span className="line-clamp-2 text-[12px]" style={{ color: INK.secondary }} title={r.note}>{r.note}</span>}
                           </div>

@@ -1,5 +1,6 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
+import { setDnd } from "./mock/roomSignals";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   LayoutDashboard, CalendarDays, KeyRound, BedDouble, Wrench,
@@ -454,7 +455,7 @@ export function HKMyTasks({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
               {/* Secondary actions */}
               <div className="flex gap-2 flex-wrap">
                 <button onClick={() => setShowIssue(r.id)} className="flex-1 py-2.5 rounded-xl text-sm font-medium border" style={{ color: TEXT, borderColor: BORDER, minHeight: 44 }}>Report a fault</button>
-                <button onClick={() => { setDndRooms(p => { const n = new Set(p); isDND ? n.delete(r.id) : n.add(r.id); return n; }); add({ type: "info", title: isDND ? `Room ${r.id}: do not disturb cleared` : `Room ${r.id}: do not disturb noted` }); }} className="flex-1 py-2.5 rounded-xl text-sm font-medium border" style={{ color: TEXT, borderColor: BORDER, minHeight: 44 }}>{isDND ? "Clear do not disturb" : "Do not disturb"}</button>
+                <button onClick={() => { setDnd(r.id, !isDND); setDndRooms(p => { const n = new Set(p); isDND ? n.delete(r.id) : n.add(r.id); return n; }); add({ type: "info", title: isDND ? `Room ${r.id}: do not disturb cleared` : `Room ${r.id}: do not disturb noted` }); }} className="flex-1 py-2.5 rounded-xl text-sm font-medium border" style={{ color: TEXT, borderColor: BORDER, minHeight: 44 }}>{isDND ? "Clear do not disturb" : "Do not disturb"}</button>
                 <button onClick={() => { setShowFound(r.id); setFoundDesc(""); }} className="flex-1 py-2.5 rounded-xl text-sm font-medium border" style={{ color: TEXT, borderColor: BORDER, minHeight: 44 }}>Log found item</button>
               </div>
             </div>

@@ -3,12 +3,15 @@
 // Every figure is read from the record (mock/front-officeHome.ts).
 import { Ban, BarChart3, Brush, CalendarRange, CheckCircle2, Clock, ConciergeBell, LayoutGrid, Search, Star, TrendingUp, UserPlus } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Role, Screen } from "../../constants";
+import type { AddToast, Role, Screen } from "../../constants";
+import { OutOfOrderConflicts } from "../roomSignals";
+import { closedOn, closureOf, roomsClosedIn, welfareDue } from "../../mock/roomSignals";
+import { STAYS } from "../../mock/frontOffice";
 import { display } from "../../constants";
 import { ApprovalsCard } from "../ApprovalsCard";
 import { useOpens } from "../opens";
 import { PlainButton } from "../kit";
-import { Bento, Initials, NUM, RoomTile, Ring, StatusPill, TapeChart } from "../glass";
+import { Bento, FLAG_AMBER, Initials, NUM, RoomTile, Ring, StatusPill, TapeChart } from "../glass";
 import { deskQueue, housekeepingLive, matrixStatus, occupancyCard, tapeRooms, tapeStays, vipAlerts } from "../../mock/front-officeHome";
 import { ROOMS } from "../../mock/property";
 import { businessDay } from "../../mock/day";
@@ -20,10 +23,11 @@ const ICON = { size: 18, strokeWidth: 1.75 } as const;
 const LABELS: Record<string, string> = { "reservation-detail": "Reservation Detail", "check-in": "Check-In", "check-out": "Check-Out", "room-assignment": "Room Assignment", "in-house-guests": "In-House Guests", "folio": "Folio" };
 const TAPE_DAYS = 14;
 
-export default function FrontOfficeHome({ nav, role, staffName }: { nav: Nav; role: Role; staffName: string }) {
+export default function FrontOfficeHome({ nav, role, staffName, add }: { nav: Nav; role: Role; staffName: string; add: AddToast }) {
   const opens = useOpens();
   // Redraw every 30 seconds so the "Now" time and the dashed line keep up with the clock.
   const [, tick] = useState(0);
+  const redraw = () => tick(n => n + 1);
   useEffect(() => { const id = window.setInterval(() => tick(n => n + 1), 30_000); return () => window.clearInterval(id); }, []);
   const go = (screen: Screen, param = "") => opens(screen) && nav(screen, LABELS[screen] ?? screen, param);
   const today = businessDay(), occ = occupancyCard(), queue = deskQueue(), hk = housekeepingLive();
@@ -31,6 +35,12 @@ export default function FrontOfficeHome({ nav, role, staffName }: { nav: Nav; ro
   const bars = tapeStays().map(s => ({ ...s, onOpen: () => s.kind === "in-house" ? go("folio", s.id) : s.kind === "arriving" ? go("check-in", s.id) : go("reservation-detail", s.id) }));
   const clock = now(), time = `${String(clock.getHours()).padStart(2, "0")}:${String(clock.getMinutes()).padStart(2, "0")}`;
   const alerts = vipAlerts();
+  // H8: rooms Maintenance has closed are on the chart even with no booking, hatched on the nights they are closed.
+  const withBookings = tapeRooms(from, TAPE_DAYS), closedRooms = roomsClosedIn(from, TAPE_DAYS);
+  const tapeRows = ROOMS.filter(r => withBookings.some(x => x.room === r.id) || closedRooms.includes(r.id)).map(r => ({ room: r.id, type: r.type }));
+  const blockedLabel = (room: string, d: Date) => { const c = closedOn(room, d); return c ? `Room ${room} out of order: ${c.job.id}, ${c.job.title}` : undefined; };
+  // H6: a stay whose Do not disturb has run 24 hours with nobody seeing the guest gets an amber mark on its tile.
+  const longDndRooms = new Set(STAYS.filter(welfareDue).map(s => s.room));
   const floors = [...new Set(ROOMS.map(r => r.floor))];
   const legend: Status[] = ["checkedIn", "group", "ready", "inspect", "dirty", "outOfOrder"];
   const legendWord: Partial<Record<Status, string>> = { checkedIn: "Occupied", group: "Arriving", ready: "Ready", inspect: "Awaiting inspection", dirty: "Being cleaned", outOfOrder: "Out of order" };
@@ -85,9 +95,11 @@ export default function FrontOfficeHome({ nav, role, staffName }: { nav: Nav; ro
         </Bento>
       </div>
 
+      <OutOfOrderConflicts add={add} staffName={staffName} onChange={redraw} />
+
       <Bento title="Reservations tape chart" icon={<CalendarRange {...ICON} />} className="!p-0 [&>div:first-child]:px-5 [&>div:first-child]:pt-5"
         actions={<span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-semibold" style={{ borderColor: SURFACE.line, color: INK.secondary, ...NUM }}><Clock size={13} strokeWidth={2} />Now {time}</span>}>
-        <TapeChart rows={tapeRooms(from, TAPE_DAYS)} bars={bars} from={from} days={TAPE_DAYS} today={today} now={clock} />
+        <TapeChart rows={tapeRows} bars={bars} from={from} days={TAPE_DAYS} today={today} now={clock} blocked={blockedLabel} />
       </Bento>
 
       <div className="grid gap-5 xl:grid-cols-[1.25fr_1fr]">
@@ -115,13 +127,16 @@ export default function FrontOfficeHome({ nav, role, staffName }: { nav: Nav; ro
               <div key={f} className="flex gap-2.5">
                 <span className="w-12 flex-none pt-2.5 text-[11px] font-semibold" style={{ color: INK.caption }}>Floor {f}</span>
                 <div className="grid flex-1 gap-1.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(40px, 1fr))" }}>
-                  {ROOMS.filter(r => r.floor === f).map(r => { const m = matrixStatus(r.id); return <RoomTile key={r.id} room={r.id} status={m.status} title={`Room ${r.id}, ${r.type}: ${m.word}`} />; })}
+                  {ROOMS.filter(r => r.floor === f).map(r => { const m = matrixStatus(r.id), dnd = longDndRooms.has(r.id), job = closureOf(r.id)?.job;
+                    return <RoomTile key={r.id} room={r.id} status={m.status} flag={dnd ? "Do not disturb over 24 hours, welfare check due" : undefined}
+                      title={`Room ${r.id}, ${r.type}: ${m.word}${job ? ` (${job.id}, ${job.title})` : ""}${dnd ? ". Do not disturb over 24 hours, welfare check due" : ""}`} />; })}
                 </div>
               </div>
             ))}
           </div>
           <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1.5 border-t pt-3" style={{ borderColor: SURFACE.line }}>
             {legend.map(st => <span key={st} className="inline-flex items-center gap-1.5 text-[11px] font-medium" style={{ color: INK.secondary }}><span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundImage: STATUS[st].bar }} />{legendWord[st]}</span>)}
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium" style={{ color: INK.secondary }}><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: FLAG_AMBER, boxShadow: "0 0 0 2px #FFFFFF" }} />DND over 24 hours</span>
           </div>
         </Bento>
       </div>

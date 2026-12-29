@@ -97,6 +97,7 @@ export const addInspection = (i: Omit<Inspection, "id">) => {
 // Lost and found: attendants log items from My Tasks; the front desk works the list.
 export type FoundItem = { id: string; desc: string; cat: string; storage: string; room: string; guestRes: string; guest: string; date: string; loggedBy: string; claimedBy: string; status: string };
 export const FOUND_ITEMS: FoundItem[] = [
+  { id: "LF-0042", desc: "Black leather wallet", cat: "Personal", storage: "Front desk safe B-3", room: "202", guestRes: "BK-2848", guest: "Emmanuel Adeyemi", date: "24 Jun 2026", loggedBy: "Fatima Musa", claimedBy: "", status: "Held" },
   { id: "LF-0041", desc: "iPhone 14 Pro (black)", cat: "Electronics", storage: "Front desk safe B-2", room: "202", guestRes: "BK-2790", guest: "Mrs. Adeola Bello", date: "22 Jun 2026", loggedBy: "Fatima Musa", claimedBy: "", status: "Held" },
   { id: "LF-0040", desc: "Gold bracelet", cat: "Jewellery", storage: "Safe box 1", room: "302", guestRes: "BK-2784", guest: "Dr. Emeka Chukwu", date: "20 Jun 2026", loggedBy: "Ngozi Ike", claimedBy: "Dr. Emeka Chukwu", status: "Claimed" },
   { id: "LF-0039", desc: "Blue Patagonia jacket", cat: "Clothing", storage: "Housekeeping store A", room: "104", guestRes: "BK-2779", guest: "Ms. Sarah Okafor", date: "18 Jun 2026", loggedBy: "Amaka Osei", claimedBy: "", status: "Held" },

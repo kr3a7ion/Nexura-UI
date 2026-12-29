@@ -153,9 +153,4 @@ export const markNoShow = (arrivalId: string, reason: string) => {
   if (a) notify("arrival.noShow", { title: `No-show: ${a.guest}`, body: `${a.id}${a.room ? `, room ${a.room} released` : ""}. ${reason}` });
   return a;
 };
-// Asks Housekeeping to do this room next because its guest is on the way.
-export const rushRoom = (room: string, guest: string) => {
-  updateRoom(room, { priority: true });
-  notify("arrival.rushRoom", { title: `Clean room ${room} next`, body: `${guest} is on the way.`, people: [attendantOf(room)], link: { screen: "hk-board", label: "Housekeeping Board" } });
-};
 const attendantOf = (room: string) => hkRooms().find(r => r.id === room)?.attendant ?? "";
