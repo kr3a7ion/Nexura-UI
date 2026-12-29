@@ -1,5 +1,7 @@
 // Older Fleet screens still routed: NewTripRequest (writes through mock/fleet requestTrip), and the parked
 // DriverRoster, DriverAccessLog and FleetCosting, which keep their own sample lists until they are rebuilt.
+import { originOfGuestTrip } from "./mock/handshake";
+import { HandshakeChip } from "./suite/handshake";
 import { useState, useEffect, useRef, Fragment } from "react";
 import {
   Car, Users, MapPin, Flag, CheckCircle2,
@@ -1766,6 +1768,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                         <div>
                           <div className="text-xs font-bold" style={{ color: PRIMARY, fontFamily: mono }}>{t.id}</div>
                           <div className="text-sm font-semibold" style={{ color: TEXT }}>{t.guest}</div>
+                          {originOfGuestTrip(t) && <div className="mt-1"><HandshakeChip origin={originOfGuestTrip(t)!} /></div>}
                         </div>
                         <div className="text-right shrink-0">
                           <div className="text-xs font-bold" style={{ color: TEXT }}>{t.scheduledTime}</div>

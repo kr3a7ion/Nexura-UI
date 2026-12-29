@@ -15,6 +15,8 @@ import {
   type Status,
 } from "../../tokens";
 import { NUM, StatusPill } from "../glass";
+import { mealPlanBoard } from "../../mock/guestServices";
+import { eightySixed } from "../../mock/restaurant";
 import { Figure, MainButton, PageHead, Panel, PlainButton } from "../kit";
 import {
   LATE_MINUTES,
@@ -236,7 +238,16 @@ export default function RestaurantPosHome({ nav }: { nav: Nav }) {
         label: "POS Terminal",
         param: x.id,
       })),
+    // H9: a dish whose store has run out is 86'd on the till until Store House restocks it.
+    ...eightySixed().map((o) => ({
+      key: `86${o.item.id}`,
+      text: `${o.item.name} is 86'd: no ${o.ingredient.toLowerCase()} in the ${o.store} store`,
+      tone: "dirty" as Status,
+      screen: "my-store-requests" as Screen,
+      label: "Store requests",
+    })),
   ].filter((x) => opens(x.screen));
+  const meals = mealPlanBoard();
 
   return (
     <div>
@@ -560,6 +571,29 @@ export default function RestaurantPosHome({ nav }: { nav: Nav }) {
           </Panel>
         </div>
       </div>
+
+      {/* H3: what Front Office booked for guests, so the kitchen can plan covers and dietary needs. */}
+      <Panel title="Meal plans and dietary notes" className="mt-5">
+        <div className="mb-3 flex flex-wrap gap-2">
+          <StatusPill status="group" label={`Dinner tonight: ${plural(meals.dinner, "guest", "guests")} on a plan`} />
+          <StatusPill status="checkedIn" label={`Breakfast tomorrow: ${plural(meals.breakfast, "guest", "guests")}`} />
+          {meals.lunch > 0 && <StatusPill status="ready" label={`Lunch: ${plural(meals.lunch, "guest", "guests")} on full board`} />}
+        </div>
+        {meals.diets.length ? (
+          <ul className="m-0 list-none space-y-2 p-0">
+            {meals.diets.map((g) => (
+              <li key={g.booking} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" style={{ color: INK.primary }}>
+                <b className="font-semibold" style={NUM}>{g.room ? `Room ${g.room}` : "No room yet"}</b>
+                <span>{g.guest}{g.inHouse ? "" : ", arriving today"}</span>
+                <StatusPill status="vip" label={g.diet} />
+                {g.plan !== "Room only" && <span className="text-[12px]" style={{ color: INK.caption }}>{g.plan}</span>}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="m-0 text-sm" style={{ color: INK.caption }}>No dietary notes on today's bookings.</p>
+        )}
+      </Panel>
     </div>
   );
 }

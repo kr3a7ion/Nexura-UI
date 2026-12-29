@@ -50,6 +50,7 @@ const ITEMS: Item[] = [
   { sku: "BAR-001", name: "Lager beer 60 cl", cat: "Beer", shelf: "Bar store, rack 1", unit: "bottle", avgCost: 900, min: { "Bar": 48 } },
   { sku: "KIT-001", name: "Rice, 50 kg bag", cat: "Dry goods", shelf: "Dry store, rack 1", unit: "bag", avgCost: 78000, min: { "Kitchen": 2 } },
   { sku: "KIT-002", name: "Vegetable oil 25 L", cat: "Dry goods", shelf: "Dry store, rack 2", unit: "jerrycan", avgCost: 52000, min: { "Kitchen": 1 } },
+  { sku: "KIT-003", name: "Spring roll wrappers, pack of 6", cat: "Frozen", shelf: "Freezer 2", unit: "pack", avgCost: 1500, min: { "Kitchen": 10 } },
   { sku: "LAU-001", name: "Laundry detergent 20 kg", cat: "Chemicals", shelf: "Chemical cage", unit: "bag", avgCost: 41000, min: { "Laundry": 2 } },
   { sku: "FOS-001", name: "Registration card pad", cat: "Stationery", shelf: "Back office drawer", unit: "pad", avgCost: 2500, min: { "Front Office supplies": 4 } },
   { sku: "FOS-002", name: "Blank key card", cat: "Key cards", shelf: "Back office safe", unit: "pcs", avgCost: 900, min: { "Store house": 100, "Front Office supplies": 40 } },

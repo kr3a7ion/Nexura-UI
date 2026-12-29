@@ -1,5 +1,7 @@
 // Vehicle requests (mock/fleet.ts): any department asks Fleet for a vehicle. Its supervisor or manager signs it off,
 // then Fleet approves it. One screen for everyone: what you asked for, what waits for you to sign off, what waits for Fleet.
+import { originOfGuestTrip } from "./mock/handshake";
+import { HandshakeChip } from "./suite/handshake";
 import { useState } from "react";
 import type { Toast, Role } from "./constants";
 import { BORDER, TEXT, MUTED } from "./constants";
@@ -30,7 +32,7 @@ export function VehicleRequests({ add, nav, role, staffName }: { add: (t: Omit<T
     <thead><tr className="text-left text-xs" style={{ color: MUTED }}><th className={td}>Request</th><th className={td}>For</th><th className={td}>Trip</th><th className={td}>When</th><th className={td}>State</th>{step && <th className={td}><span className="sr-only">Actions</span></th>}</tr></thead>
     <tbody>{list.map(t => <tr key={t.id} style={{ borderTop: `1px solid ${BORDER}` }}>
       <td className={td} style={{ color: TEXT }}>{t.id}{t.priority !== "Normal" && <div className="text-xs font-semibold" style={{ color: "#B45309" }}>{t.priority}</div>}</td>
-      <td className={td} style={{ color: TEXT }}>{t.guest ? `Guest: ${t.guest}` : `${t.dept}, ${t.requestedBy}`}{t.notes && <div className="text-xs" style={{ color: MUTED }}>{t.notes}</div>}</td>
+      <td className={td} style={{ color: TEXT }}>{t.guest ? `Guest: ${t.guest}` : `${t.dept}, ${t.requestedBy}`}{t.notes && <div className="text-xs" style={{ color: MUTED }}>{t.notes}</div>}{originOfGuestTrip(t) && <div className="mt-1"><HandshakeChip origin={originOfGuestTrip(t)!} /></div>}</td>
       <td className={td} style={{ color: TEXT }}>{t.pickup} to {t.dropoff}<div className="text-xs" style={{ color: MUTED }}>{t.pax} passenger{t.pax === 1 ? "" : "s"}</div></td>
       <td className={td} style={{ color: TEXT }}>{t.scheduledTime}</td>
       <td className={td} style={{ color: TEXT }}>{STATE[t.status]}{t.turnDownReason && <div className="text-xs" style={{ color: MUTED }}>{t.turnedDownBy}: {t.turnDownReason}</div>}{t.signedOffBy && t.status !== "turned-down" && <div className="text-xs" style={{ color: MUTED }}>Signed off by {t.signedOffBy}</div>}</td>

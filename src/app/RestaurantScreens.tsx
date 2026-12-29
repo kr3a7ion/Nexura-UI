@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { Bed, Clock, Minus, Plus, UtensilsCrossed } from "lucide-react";
 import type { Screen, Toast } from "./constants";
 import { BORDER, TEXT, MUTED, TEAL, TEAL_INK, WARNING_INK, display } from "./constants";
-import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, type BoardTone, type Status } from "./tokens";
+import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, TONE, type BoardTone, type Status } from "./tokens";
 import { BtnO, BtnP } from "./UIKit";
 import { Dialog, DragArea, DragCard, DropZone, Field, Segmented, SplitView, controlClass, controlStyle, useShortcuts } from "./ui";
 import { NUM, StatusPill } from "./suite/glass";
@@ -14,8 +14,11 @@ import { STAYS } from "./mock/frontOffice";
 import { now } from "./mock/maintenance";
 import { LATE_MINUTES, MOOD_WORD, billMood, floorCards, kitchenLine, restaurantToday, type BillMood } from "./mock/restaurant-posHome";
 import { available } from "./mock/stores";
+import { planInRoom } from "./mock/guestServices";
+import { originOfOutOfStock } from "./mock/handshake";
+import { HandshakeChip } from "./suite/handshake";
 import {
-  addLine, chargeToRoom, closedOrders, compBill, compLine, kitchenTickets, menu, menuItem, moveTicket, openOrder, openOrders, order, orderOnTable, orderTotals,
+  addLine, chargeToRoom, eightySixed, outOfStock, closedOrders, compBill, compLine, kitchenTickets, menu, menuItem, moveTicket, openOrder, openOrders, order, orderOnTable, orderTotals,
   payOrder, sendToKitchen, setLineQty, setMenuItem, voidLine, waitingApproval, where, type Order, type OrderLine, type PayMethod, type Ticket,
 } from "./mock/restaurant";
 
@@ -110,19 +113,23 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
         <input ref={search} aria-label="Search the menu" placeholder="Search the menu  ( / )" value={q} onChange={e => setQ(e.target.value)} className={`${controlClass} h-10 max-w-[220px]`} style={controlStyle()} />
         <Segmented label="Category" options={cats} value={cat} onChange={setCat} />
       </div>
+      {eightySixed().length > 0 && <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5 text-[13px]" style={{ borderColor: SURFACE.line, backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>
+        <b className="font-semibold">86'd now:</b>
+        {eightySixed().map(o => <span key={o.item.id} className="inline-flex flex-wrap items-center gap-1.5">{o.item.name}, no {o.ingredient.toLowerCase()} <HandshakeChip origin={originOfOutOfStock(o)} /></span>)}
+      </div>}
       <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-auto p-4 xl:grid-cols-3">
-        {items.map(m => { const out = m.stock ? available(m.stock.store, m.stock.sku) < m.stock.qty : false, off = !m.available || out;
+        {items.map(m => { const out = outOfStock(m), off = !m.available || !!out;
           const card = <>
             <span className="text-[11px] font-bold uppercase tracking-[0.05em]" style={{ color: INK.caption }}>{m.cat}</span>
             <span className="text-sm font-semibold leading-snug" style={{ color: INK.primary }}>{m.name}</span>
             <span className="mt-auto flex items-center justify-between gap-2 pt-1">
-              <span className="whitespace-nowrap text-sm font-bold" style={{ color: off ? INK.caption : INK.primary, ...NUM }}>{off ? (!m.available ? "Not available" : "Out of stock") : naira(m.price)}</span>
+              <span className="whitespace-nowrap text-sm font-bold" style={{ color: off ? INK.caption : INK.primary, ...NUM }}>{off ? (!m.available ? "Not available" : "86'd, out of stock") : naira(m.price)}</span>
               {!off && live && <span aria-hidden="true" className="flex h-7 w-7 items-center justify-center rounded-full text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}><Plus size={14} /></span>}
             </span>
           </>;
           const cls = "flex h-full min-h-[112px] w-full flex-col gap-1 rounded-2xl border p-4 text-left";
           return off || !live
-            ? <div key={m.id} aria-disabled="true" className={cls} style={{ borderColor: SURFACE.line, backgroundColor: off ? SURFACE.subtle : SURFACE.card, opacity: off ? 0.6 : 1 }}>{card}</div>
+            ? <div key={m.id} aria-disabled="true" title={out ? `No ${out.ingredient.toLowerCase()} left in the ${out.store} store` : undefined} className={cls} style={{ borderColor: SURFACE.line, backgroundColor: off ? SURFACE.subtle : SURFACE.card, opacity: off ? 0.6 : 1 }}>{card}</div>
             : <DragCard key={m.id} id={`menu:${m.id}`} label={`${m.name}, ${naira(m.price)}. Drag onto the bill or press to add`} className="rounded-2xl">
                 <button type="button" onClick={() => addItem(m.id)} className={`${cls} transition-transform duration-150 hover:-translate-y-px motion-reduce:transition-none`} style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.card }}>{card}</button>
               </DragCard>; })}
@@ -139,7 +146,7 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
         <p className="m-0 mt-1 text-sm" style={{ color: INK.caption }}>{place === "room" ? "For a guest staying in the hotel." : "No bill open on this table."}</p>
         <div className="mt-4 space-y-3">
           {place === "room" ? <Field label="Room" htmlFor="pos-room"><select id="pos-room" value={room} onChange={e => setRoom(e.target.value)} className={controlClass} style={controlStyle()}>
-              <option value="">Choose a room</option>{[...new Set(STAYS.map(s => s.room))].sort().map(r => <option key={r}>{r}</option>)}</select></Field>
+              <option value="">Choose a room</option>{[...new Set(STAYS.map(s => s.room))].sort().map(r => { const p = planInRoom(r); return <option key={r} value={r}>{r}{p && p.plan !== "Room only" ? ` · ${p.plan}` : ""}{p?.diet ? ` · ${p.diet}` : ""}</option>; })}</select></Field>
             : <Field label="Guests" htmlFor="pos-covers"><input id="pos-covers" inputMode="numeric" value={covers} onChange={e => setCovers(e.target.value.replace(/\D/g, ""))} className={controlClass} style={controlStyle()} /></Field>}
           <MainButton onClick={open}>Open bill</MainButton>
         </div>
@@ -150,6 +157,7 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
             <StatusPill status={MOOD_TONE[billMood(live)]} label={MOOD_WORD[billMood(live)]} />
           </div>
           <p className="m-0 mt-0.5 text-[13px]" style={{ color: INK.caption }}>{live.id} · {live.table ? `${live.covers} guests · ` : ""}opened {age(live.at)} ago by {live.openedBy}</p>
+          {live.room && <PlanTags room={live.room} />}
         </header>
         <ul className="m-0 flex-1 list-none overflow-auto px-5 py-1">
           {!live.lines.length && <li className="my-3 rounded-xl border-2 border-dashed px-3 py-6 text-center text-sm" style={{ borderColor: "#D5DBEC", color: INK.caption }}>Drop dishes here, or press them on the menu.</li>}
@@ -228,7 +236,7 @@ function RoomChargeDialog({ total, onClose, onCharge }: { total: number; onClose
     footer={<><BtnO label="Cancel" onClick={onClose} /><BtnP label="Charge to room" onClick={() => onCharge(room, guest)} /></>}>
     <div className="space-y-4">
       <Field label="Room" htmlFor="rc-room"><select id="rc-room" value={room} onChange={e => setRoom(e.target.value)} className={controlClass} style={controlStyle()}>
-        <option value="">Choose a room</option>{[...new Set(STAYS.map(s => s.room))].sort().map(r => <option key={r}>{r}</option>)}</select></Field>
+        <option value="">Choose a room</option>{[...new Set(STAYS.map(s => s.room))].sort().map(r => { const p = planInRoom(r); return <option key={r} value={r}>{r}{p && p.plan !== "Room only" ? ` · ${p.plan}` : ""}{p?.diet ? ` · ${p.diet}` : ""}</option>; })}</select></Field>
       <Field label="Guest's name" htmlFor="rc-guest" hint="Must match the name on the booking."><input id="rc-guest" value={guest} onChange={e => setGuest(e.target.value)} className={controlClass} style={controlStyle()} /></Field>
     </div>
   </Dialog>;
@@ -376,5 +384,14 @@ export function TakingsToday() {
       columns={[{ label: "Bill", cell: o => <b>{o.id}</b> }, { label: "Where", cell: o => where(o) }, { label: "Paid by", cell: o => o.status === "Charged to room" ? `Room, ${o.guest}` : o.method },
         { label: "Total", cell: o => naira(o.amount ?? 0) }, { label: "Closed by", cell: o => o.closedBy }]}
       detail={open && <Panel title={open.id} sub={where(open)}>{linesOf(open)}<Pair k="Total with VAT" v={<b>{naira(open.amount ?? 0)}</b>} /></Panel>} />
+  </div>;
+}
+
+/** H3: the room's meal plan and dietary note, from the booking (mock/guestServices.ts). */
+export function PlanTags({ room }: { room: string }) {
+  const p = planInRoom(room); if (!p || (p.plan === "Room only" && !p.diet)) return null;
+  return <div className="mt-2 flex flex-wrap gap-1.5">
+    {p.plan !== "Room only" && <StatusPill status="group" label={p.plan} />}
+    {p.diet && <StatusPill status="vip" label={p.diet} />}
   </div>;
 }

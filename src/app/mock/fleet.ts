@@ -67,17 +67,17 @@ export const nowStr = () => new Date().toLocaleTimeString("en-GB", { hour:"2-dig
 const TRIPS: Trip[] = [
   {
     id:"TRP-0041", serviceL:"Airport Transfer", status:"requested", priority:"Normal",
-    guest:"Dr. Chukwuemeka Bello", reservationRef:"BK-2849",
+    guest:"Adaeze Okonkwo", reservationRef:"BK-2846",
     pickup:"Grand Palms Abuja", dropoff:"Nnamdi Azikiwe Int'l Airport",
-    scheduledTime:"14:30", pax:2, flight:"AA421", terminal:"International",
+    scheduledTime:"11:30", pax:2, flight:"AA421", terminal:"International",
     tripMode:"one-way", chargeType:"folio", quotedFare:18000, folioRef:"FOL-2019",
     createdAt:"Today 09:42", createdAtMs:_minsAgo(48),
     approvedBy:"Kunle Bello",
-    events:[{ time:"09:42", event:"Trip created", actor:"Front Desk", note:"From reservation BK-2849" }, { time:"09:50", event:"Approved by Fleet", actor:"Kunle Bello" }],
+    events:[{ time:"09:42", event:"Trip created", actor:"Front Desk", note:"From reservation BK-2846" }, { time:"09:50", event:"Approved by Fleet", actor:"Kunle Bello" }],
   },
   {
     id:"TRP-0040", serviceL:"Airport Transfer", status:"assigned", priority:"Normal",
-    guest:"Mrs. Ngozi Okonkwo", reservationRef:"BK-2850",
+    guest:"Chief Emeka Okafor", reservationRef:"BK-2855",
     pickup:"Nnamdi Azikiwe Int'l Airport", dropoff:"Grand Palms Abuja",
     scheduledTime:"12:15", pax:1, flight:"QR842", terminal:"International",
     tripMode:"one-way", chargeType:"folio", quotedFare:18000, folioRef:"FOL-2014",

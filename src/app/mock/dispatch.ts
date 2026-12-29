@@ -4,6 +4,7 @@ import { toCsv } from "./csv";
 import { businessDay } from "./day";
 import { nowStr, trip, trips, type Trip } from "./fleet";
 import { notify } from "./notify";
+import { postTripToFolio } from "./guestServices";
 import { dayKey } from "./roster";
 import { isOut, setOdometer, vehicle, vehicleState, whyNotDriver, whyNotReading, workshopJob } from "./vehicles";
 
@@ -49,7 +50,9 @@ export const completeTrip = (id: string, odomEnd: number, by: By): string | null
   const bad = whyNotReading(v, odomEnd, "end reading", Math.max(t.odomStart ?? 0, v.odometer)); if (bad) return bad;
   Object.assign(t, { status: "completed", odomEnd, day: today() }); setOdometer(v.id, odomEnd);
   stamp(t, "Back", by.name, `${odomEnd.toLocaleString()} km, ${(odomEnd - (t.odomStart ?? odomEnd)).toLocaleString()} km driven`);
-  tell(t, "trip.back", `${t.id} is back`, `${distanceKm(t)} km.`, by.name);
+  // H4: a guest trip charged to the folio goes on the bill now, or at check-in if the guest isn't in yet.
+  const posted = postTripToFolio(t.id, by.name);
+  tell(t, "trip.back", `${t.id} is back`, `${distanceKm(t)} km.${posted ? ` ₦${(t.finalFare ?? t.quotedFare).toLocaleString()} is on ${t.guest}'s bill.` : ""}`, by.name);
   return null;
 };
 
