@@ -1,165 +1,585 @@
-// All screen components and shared UI primitives.
-// Imported by App.tsx — no circular dependencies.
-import React, { useState, useEffect, useCallback, useRef } from "react";
+// MX-07 Vendor Contacts: the outside contractors Maintenance calls on (List layout, PRD F1).
+// The rules live in mock/vendors.ts: contract end dates, calls logged, and jobs handed to a vendor as work orders.
+import { useState } from "react";
+import { Download, Phone, Star, Wrench } from "lucide-react";
+import type { Toast } from "./constants";
+import { INK, SURFACE, type Status } from "./tokens";
+import { PageHeader } from "./UIKit";
+import { Field, controlClass, controlStyle, downloadCsv } from "./ui";
 import {
-  LayoutDashboard, CalendarDays, KeyRound, BedDouble, Wrench,
-  UtensilsCrossed, MessageSquare, DollarSign, Package, Users,
-  Building2, BarChart3, Settings, ChevronLeft, ChevronRight,
-  Bell, LogOut, User, ChevronDown, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle2, WifiOff, Plus, Search, Filter,
-  MoreHorizontal, ArrowRight, Home, Layers, X, Lock, Globe,
-  ClipboardList, CalendarCheck, Star, AlertCircle, Clock,
-  RefreshCw, Hash, FileText, CreditCard, Truck, Phone,
-  Edit3, Eye, Trash2, Download, Send, Menu as MenuIcon,
-  HelpCircle, Shield, Server, Cpu, Activity, Wifi,
-  MinusCircle, PlusCircle, ShoppingCart, MapPin, Mail,
-  UserCheck, BookOpen, Inbox, Zap,
-  ArrowDownToLine, ArrowUpFromLine, XCircle, Camera,
-} from "lucide-react";
+  DataTable,
+  Drawer,
+  Facts,
+  FilterBar,
+  MainButton,
+  PlainButton,
+} from "./suite/layouts";
+import { NUM, StatusPill } from "./suite/glass";
 import {
-  AreaChart, Area, BarChart, Bar,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell,
-} from "recharts";
+  PRIORITIES,
+  fmtWhen,
+  priorityLabel,
+  type WOPriority,
+} from "./mock/maintenance";
 import {
-  type Role, type Toast, type ToastType, type AddToast, fmtN, uid, actC, actBg,
-  mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
-  hkC, woC, priC, tblC, stC, roomStC, resStC,
-  occData, revCat, deptKPIs, recentAct, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
-  ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
-  INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
-  USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
-  INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
-  DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK } from "./constants";
-import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
-import { DateInput } from "./DateInput";
-import { addWorkOrder, updateWorkOrder } from "./mock/maintenance";
-import { downloadCsv } from "./ui";
-// MX-07 Vendor Contacts
-export function VendorContacts({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const [showCall, setShowCall] = useState<string | null>(null);
-  const [callNotes, setCallNotes] = useState("");
+  CALL_OUTCOMES,
+  RENEW_WITHIN,
+  callsWith,
+  contractEndLabel,
+  contractState,
+  daysLeft,
+  handToVendor,
+  jobsWith,
+  logCall,
+  pastJobs,
+  vendor,
+  vendors,
+  type CallOutcome,
+  type Vendor,
+} from "./mock/vendors";
 
-  const VENDORS = [
-    { id: "VND-001", company: "Airecon Nigeria Ltd", cat: "HVAC / Refrigeration", contact: "Engr. Seun Adeyemi", phone: "+234 804 400 5000", email: "service@airecon.ng", address: "12 Industrial Road, Lagos", services: "AC installation, servicing, refrigerant supply", rateCard: "₦35,000/visit + parts", sla: "4h response, 24h resolution", contractExpiry: "Dec 2026", rating: 4.5, jobsDone: 12, avgResponse: "3h 20m" },
-    { id: "VND-002", company: "Mikano International", cat: "Generator / Power", contact: "Mr. Femi Ola", phone: "+234 802 200 3000", email: "service@mikano.ng", address: "5 Aba Johnson Cres, Abuja", services: "Generator sales, servicing, fuel supply, AMC", rateCard: "AMC ₦180,000/year", sla: "2h response (critical), 8h resolution", contractExpiry: "Jun 2027", rating: 4.8, jobsDone: 8, avgResponse: "1h 45m" },
-    { id: "VND-003", company: "TechFix Services", cat: "General Maintenance", contact: "Engr. Bayo Ike", phone: "+234 803 300 4000", email: "info@techfix.ng", address: "7 Murtala Way, Abuja", services: "Electrical, plumbing, civil, welding, general repairs", rateCard: "₦15,000/hour labour", sla: "8h response, 48h resolution", contractExpiry: "Mar 2027", rating: 3.9, jobsDone: 34, avgResponse: "6h 10m" },
-    { id: "VND-004", company: "Otis Nigeria", cat: "Elevator / Escalator", contact: "Mrs. Amara Eze", phone: "+234 801 100 2000", email: "nigeria@otis.com", address: "10 Marina Street, Lagos", services: "Elevator installation, AMC, emergency callout", rateCard: "AMC ₦620,000/year", sla: "1h emergency response", contractExpiry: "Sep 2027", rating: 4.7, jobsDone: 5, avgResponse: "55m" },
-    { id: "VND-005", company: "AquaTech Pool Services", cat: "Pool / Water", contact: "Mr. Chidi Aneke", phone: "+234 805 500 6000", email: "aquatech@pool.ng", address: "3 Recreation Drive, Abuja", services: "Pool maintenance, chemical balance, pump repair", rateCard: "₦45,000/month retainer", sla: "Same-day", contractExpiry: "Dec 2026", rating: 4.2, jobsDone: 18, avgResponse: "2h 30m" },
-    { id: "VND-006", company: "Toyota Nigeria Limited", cat: "Vehicles", contact: "Mrs. Kemi James", phone: "+234 806 600 7000", email: "fleet@toyotanigeria.ng", address: "Toyota House, Victoria Island", services: "Fleet servicing, warranty repairs, spare parts", rateCard: "Service rates per model", sla: "Scheduled appointments", contractExpiry: "Oct 2026", rating: 4.6, jobsDone: 7, avgResponse: "N/A" },
-  ];
+type Add = (t: Omit<Toast, "id">) => void;
+type Nav = (s: string, label: string, param?: string) => void;
+const naira = (n: number) => `₦${n.toLocaleString("en-NG")}`;
+const CONTRACT_TONE: Record<ReturnType<typeof contractState>, Status> = {
+  Ended: "vip",
+  "Renew soon": "dirty",
+  "In force": "ready",
+};
+const CHIPS = ["All", "Renew soon", "Ended"] as const;
+type Chip = (typeof CHIPS)[number];
 
-  const sel = selected ? VENDORS.find(v=>v.id===selected) : null;
+function Contract({ v }: { v: Vendor }) {
+  const st = contractState(v),
+    d = daysLeft(v);
+  return (
+    <span className="block">
+      <StatusPill status={CONTRACT_TONE[st]} label={st} />
+      <span
+        className="mt-0.5 block text-[12px]"
+        style={{ color: INK.caption, ...NUM }}
+      >
+        {st === "Ended"
+          ? `Ended ${contractEndLabel(v)}`
+          : `To ${contractEndLabel(v)}${st === "Renew soon" ? `, ${d} days` : ""}`}
+      </span>
+    </span>
+  );
+}
 
-  const JOB_HISTORY: Record<string, Array<{ date: string; desc: string; amount: number; rating: number }>> = {
-    "VND-001": [{ date: "24 Jun 2026", desc: "AC service — Room 207 compressor", amount: 85000, rating: 5 },{ date: "10 May 2026", desc: "Refrigerant recharge — Main AC", amount: 45000, rating: 4 }],
-    "VND-002": [{ date: "15 May 2026", desc: "Generator oil change + filter", amount: 35000, rating: 5 }],
-    "VND-003": [{ date: "22 Jun 2026", desc: "Lobby electrical fault", amount: 28000, rating: 4 }],
+export function VendorContacts({
+  add,
+  nav,
+  staffName = "Maintenance",
+}: {
+  add: Add;
+  nav?: Nav;
+  staffName?: string;
+}) {
+  const [, refresh] = useState(0);
+  const [query, setQuery] = useState("");
+  const [chip, setChip] = useState<Chip>("All");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [mode, setMode] = useState<"view" | "call" | "job">("view");
+  const [call, setCall] = useState<{ outcome: CallOutcome; note: string }>({
+    outcome: "Visit booked",
+    note: "",
+  });
+  const [job, setJob] = useState<{
+    title: string;
+    location: string;
+    priority: WOPriority;
+  }>({ title: "", location: "", priority: "P3" });
+  const [err, setErr] = useState("");
+  const all = vendors();
+  const q = query.trim().toLowerCase();
+  const rows = all.filter(
+    (v) =>
+      (chip === "All" || contractState(v) === chip) &&
+      (!q ||
+        [v.company, v.cat, v.contact, v.services, v.id].some((s) =>
+          s.toLowerCase().includes(q),
+        )),
+  );
+  const open = openId ? vendor(openId) : undefined;
+  const close = () => {
+    setOpenId(null);
+    setMode("view");
+    setErr("");
+    refresh((n) => n + 1);
   };
+  const start = (v: Vendor, m: "call" | "job") => {
+    setOpenId(v.id);
+    setMode(m);
+    setErr("");
+    setCall({ outcome: "Visit booked", note: "" });
+    setJob({ title: "", location: "", priority: "P3" });
+  };
+  const exportCsv = () =>
+    downloadCsv("vendors.csv", [
+      [
+        "ID",
+        "Company",
+        "Category",
+        "Contact",
+        "Phone",
+        "Email",
+        "Contract ends",
+        "Contract",
+      ],
+      ...all.map((v) => [
+        v.id,
+        v.company,
+        v.cat,
+        v.contact,
+        v.phone,
+        v.email,
+        v.contractEnds,
+        contractState(v),
+      ]),
+    ]);
 
   return (
-    <div className="flex gap-5">
-      <div className="flex-1 min-w-0">
-        <PageHeader title="Vendor Contacts" sub="Suppliers and service contractors linked to maintenance" actions={<><BtnO label="Export" icon={Download} onClick={() => { downloadCsv("vendors.csv", [["ID", "Company", "Category", "Contact", "Phone", "Email"], ...VENDORS.map(v => [v.id, v.company, v.cat, v.contact, v.phone, v.email])]); add({ type: "success", title: `${VENDORS.length} vendors saved as vendors.csv` }); }} /><BtnP label="Add vendor" icon={Plus} onClick={() => add({ type: "info", title: "Add new vendor" })} /></>} />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-          <StatCard label="Total vendors" value={String(VENDORS.length)} sub="Registered" icon={Truck} accent={PRIMARY} />
-          <StatCard label="Active contracts" value={String(VENDORS.filter(v=>v.contractExpiry>"Jun 2026").length)} sub="In force" icon={CheckCircle2} accent={SUCCESS} />
-          <StatCard label="Avg rating" value={`${(VENDORS.reduce((s,v)=>s+v.rating,0)/VENDORS.length).toFixed(1)}★`} sub="Across all vendors" icon={Star} accent={ORANGE} />
-          <StatCard label="Total jobs" value={String(VENDORS.reduce((s,v)=>s+v.jobsDone,0))} sub="This year" icon={Wrench} accent={TEAL} />
-        </div>
-        <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
-          <table className="w-full">
-            <thead><tr style={{ backgroundColor: "#F9FAFB" }}>{["ID","Company / category","Contact","Services","Rate card","SLA","Contract expiry","Rating","Jobs","Avg response",""].map(h=><th key={h} className="px-3 py-3 text-left text-sm font-medium whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
-            <tbody>
-              {VENDORS.map(v => (
-                <tr key={v.id} onClick={() => setSelected(selected===v.id?null:v.id)} className="border-t cursor-pointer transition-colors hover:bg-[#F8FAFC]" style={{ borderColor: BORDER, backgroundColor: selected===v.id ? "#EFF6FF" : "white" }}>
-                  <td className="px-3 py-3 text-xs" style={{ color: MUTED, whiteSpace: "nowrap" }}>{v.id}</td>
-                  <td className="px-3 py-3">
-                    <div className="text-sm font-semibold" style={{ color: TEXT }}>{v.company}</div>
-                    <div className="text-xs mt-0.5" style={{ color: SUBTLE }}>{v.cat}</div>
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="text-xs font-medium" style={{ color: TEXT }}>{v.contact}</div>
-                    <div className="text-xs" style={{ color: MUTED }}>{v.phone}</div>
-                  </td>
-                  <td className="px-3 py-3 text-xs max-w-36" style={{ color: MUTED }}>{v.services.split(",")[0]}…</td>
-                  <td className="px-3 py-3 text-xs" style={{ color: MUTED }}>{v.rateCard}</td>
-                  <td className="px-3 py-3 text-xs" style={{ color: MUTED }}>{v.sla}</td>
-                  <td className="px-3 py-3 text-xs font-semibold" style={{ color: v.contractExpiry < "Jul 2026" ? ERROR : v.contractExpiry < "Dec 2026" ? ORANGE : TEXT }}>{v.contractExpiry}</td>
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-1"><Star size={11} style={{ color: ORANGE_INK }} /><span className="text-xs font-semibold" style={{ color: TEXT }}>{v.rating.toFixed(1)}</span></div>
-                  </td>
-                  <td className="px-3 py-3 text-xs font-semibold" style={{ color: TEXT, fontFamily: mono }}>{v.jobsDone}</td>
-                  <td className="px-3 py-3 text-xs" style={{ color: MUTED, fontFamily: mono }}>{v.avgResponse}</td>
-                  <td className="px-3 py-3">
-                    <div className="flex gap-1" onClick={e=>e.stopPropagation()}>
-                      <button onClick={() => { setShowCall(v.id); setCallNotes(""); }} className="text-xs px-2 py-1.5 rounded border whitespace-nowrap" style={{ color: MUTED, borderColor: BORDER }}>Log call</button>
-                      <button onClick={() => { const w = addWorkOrder({ title: `Job for ${v.company}`, location: "To be confirmed", cat: "General", priority: "P3", reportedBy: "Adaeze Okonkwo", desc: `Work handed to ${v.company}.` }); updateWorkOrder(w.id, { status: "Assigned", tech: "External vendor" }, { event: "Assigned", by: "Adaeze Okonkwo", note: `Given to ${v.company}.` }); add({ type: "success", title: `Work order ${w.id} raised for ${v.company}` }); }} className="text-sm px-2.5 rounded-lg border whitespace-nowrap bg-white" style={{ height: 32, color: TEXT, borderColor: "#CBD5E1" }}>Raise work order</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title="Vendor Contacts"
+        sub={`Outside contractors Maintenance calls on. Contracts ending within ${RENEW_WITHIN} days are marked to renew.`}
+        actions={
+          <PlainButton onClick={exportCsv}>
+            <Download size={15} />
+            Export
+          </PlainButton>
+        }
+      />
+      <FilterBar
+        query={query}
+        onQuery={setQuery}
+        placeholder="Search company, trade or contact"
+        chips={CHIPS.map((c) => ({
+          id: c,
+          label: c,
+          count:
+            c === "All"
+              ? all.length
+              : all.filter((v) => contractState(v) === c).length,
+        }))}
+        chip={chip}
+        onChip={setChip}
+      />
+      <DataTable
+        rows={rows}
+        rowKey={(v) => v.id}
+        rowLabel={(v) => `${v.company}, ${v.cat}, contract ${contractState(v)}`}
+        onRow={(v) => {
+          setOpenId(v.id);
+          setMode("view");
+        }}
+        empty={{
+          title: all.length ? "Nothing matches" : "No vendors yet",
+          body: all.length
+            ? "Clear the search or choose All."
+            : "Vendors you work with appear here with their contracts and contacts.",
+        }}
+        columns={[
+          {
+            label: "Vendor",
+            cell: (v) => (
+              <span className="block min-w-0">
+                <b className="font-semibold">{v.company}</b>
+                <span
+                  className="block text-[12px]"
+                  style={{ color: INK.caption }}
+                >
+                  {v.cat}
+                </span>
+              </span>
+            ),
+          },
+          {
+            label: "Contact",
+            cell: (v) => (
+              <span>
+                {v.contact}
+                <span
+                  className="block text-[12px]"
+                  style={{ color: INK.caption, ...NUM }}
+                >
+                  {v.phone}
+                </span>
+              </span>
+            ),
+          },
+          {
+            label: "Response",
+            phoneHide: true,
+            cell: (v) => <span className="text-[13px]">{v.sla}</span>,
+          },
+          { label: "Contract", cell: (v) => <Contract v={v} /> },
+          {
+            label: "Rating",
+            align: "right",
+            phoneHide: true,
+            cell: (v) => (
+              <span className="inline-flex items-center gap-1" style={NUM}>
+                <Star
+                  size={13}
+                  aria-hidden="true"
+                  style={{ color: INK.caption }}
+                />
+                {v.rating.toFixed(1)}
+              </span>
+            ),
+          },
+          {
+            label: "",
+            width: "130px",
+            cell: (v) => (
+              <span
+                className="flex justify-end"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <PlainButton
+                  className="whitespace-nowrap"
+                  onClick={() => start(v, "call")}
+                >
+                  <Phone size={14} />
+                  Log call
+                </PlainButton>
+              </span>
+            ),
+          },
+        ]}
+      />
 
-      {/* Detail panel */}
-      {sel && (
-        <div className="w-80 flex-shrink-0">
-          <div className="bg-white rounded-xl border p-5 sticky top-4" style={{ borderColor: BORDER }}>
-            <div className="flex items-center justify-between mb-1"><h3 className="text-sm font-bold" style={{ color: TEXT }}>{sel.id}</h3><button aria-label="Close" onClick={()=>setSelected(null)} style={{ color: SUBTLE }}><X size={16} /></button></div>
-            <div className="text-base font-bold mb-0.5" style={{ color: TEXT }}>{sel.company}</div>
-            <div className="text-xs mb-3" style={{ color: MUTED }}>{sel.cat}</div>
-            <div className="space-y-1.5 text-xs mb-4">
-              {[["Contact",sel.contact],["Phone",sel.phone],["Email",sel.email],["Address",sel.address],["Rate Card",sel.rateCard],["SLA",sel.sla],["Contract Expiry",sel.contractExpiry]].map(([k,v])=>(
-                <div key={k} className="flex gap-2"><span className="w-24 flex-shrink-0" style={{ color: MUTED }}>{k}</span><span className="font-medium break-words" style={{ color: TEXT }}>{v}</span></div>
-              ))}
-            </div>
-            <div className="mb-4">
-              <div className="text-sm font-medium mb-2" style={{ color: MUTED }}>Services</div>
-              <div className="text-xs" style={{ color: TEXT }}>{sel.services}</div>
-            </div>
-            {JOB_HISTORY[sel.id] && (
-              <div className="mb-4">
-                <div className="text-sm font-medium mb-2" style={{ color: MUTED }}>Recent jobs</div>
-                <div className="space-y-2">
-                  {JOB_HISTORY[sel.id].map((j,i) => (
-                    <div key={i} className="rounded-lg p-2.5 border" style={{ borderColor: BORDER }}>
-                      <div className="flex items-start justify-between"><span className="text-xs font-medium" style={{ color: TEXT }}>{j.desc}</span><span className="text-xs font-bold flex-shrink-0" style={{ color: PRIMARY, fontFamily: mono }}>₦{j.amount.toLocaleString()}</span></div>
-                      <div className="flex items-center gap-2 mt-1"><span className="text-xs" style={{ color: MUTED }}>{j.date}</span><span style={{ color: ORANGE_INK }}>{"★".repeat(j.rating)}</span></div>
-                    </div>
-                  ))}
-                </div>
+      {open &&
+        mode === "view" &&
+        (() => {
+          const calls = callsWith(open.id),
+            jobs = jobsWith(open.id),
+            past = pastJobs(open.id);
+          return (
+            <Drawer
+              eyebrow={`${open.id} · ${open.cat}`}
+              title={open.company}
+              onClose={close}
+              footer={
+                <>
+                  <MainButton
+                    full
+                    disabled={contractState(open) === "Ended"}
+                    onClick={() => start(open, "job")}
+                  >
+                    <Wrench size={15} />
+                    Give them a job
+                  </MainButton>
+                  <PlainButton onClick={() => start(open, "call")}>
+                    <Phone size={14} />
+                    Log call
+                  </PlainButton>
+                </>
+              }
+            >
+              <div className="mb-3">
+                <Contract v={open} />
               </div>
-            )}
-            <div className="space-y-2">
-              <button onClick={() => add({ type: "info", title: `Work order → ${sel.company}` })} className="w-full py-2.5 rounded-xl text-sm font-semibold border" style={{ color: PRIMARY, borderColor: `${PRIMARY}30` }}>Create work order</button>
-              <button onClick={() => { setShowCall(sel.id); setCallNotes(""); }} className="w-full py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Log call</button>
-            </div>
+              <Facts
+                rows={[
+                  ["Contact", open.contact],
+                  ["Phone", <span style={NUM}>{open.phone}</span>],
+                  ["Email", open.email],
+                  ["Address", open.address],
+                  ["Rates", open.rateCard],
+                  ["Response promised", open.sla],
+                  ["Usual response", open.avgResponse],
+                  [
+                    "Jobs this year",
+                    <span style={NUM}>{open.jobsThisYear}</span>,
+                  ],
+                  ["Rating", `${open.rating.toFixed(1)} of 5`],
+                ]}
+              />
+              <p
+                className="m-0 mt-4 rounded-xl px-4 py-3 text-[13px]"
+                style={{ backgroundColor: SURFACE.subtle, color: INK.primary }}
+              >
+                {open.services}
+              </p>
+              {contractState(open) === "Ended" && (
+                <p
+                  className="m-0 mt-3 text-[13px]"
+                  style={{ color: INK.secondary }}
+                >
+                  Their contract has ended, so they can't be given work until it
+                  is renewed.
+                </p>
+              )}
+              {(jobs.length > 0 || past.length > 0) && (
+                <h3
+                  className="mb-2 mt-5 text-[13px] font-semibold"
+                  style={{ color: INK.primary }}
+                >
+                  Jobs
+                </h3>
+              )}
+              <ul className="m-0 list-none space-y-2 p-0">
+                {jobs.map(
+                  (w) =>
+                    w && (
+                      <li key={w.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            nav?.("work-order-detail", "Work Order", w.id)
+                          }
+                          className="w-full rounded-xl border px-3 py-2.5 text-left text-[13px]"
+                          style={{
+                            borderColor: SURFACE.line,
+                            color: INK.primary,
+                          }}
+                        >
+                          <b className="font-semibold">{w.id}</b> · {w.title}
+                          <span
+                            className="block text-[12px]"
+                            style={{ color: INK.caption }}
+                          >
+                            {w.location} · {w.status}
+                          </span>
+                        </button>
+                      </li>
+                    ),
+                )}
+                {past.map((j, i) => (
+                  <li
+                    key={i}
+                    className="flex justify-between gap-3 rounded-xl border px-3 py-2.5 text-[13px]"
+                    style={{ borderColor: SURFACE.line, color: INK.primary }}
+                  >
+                    <span className="min-w-0">
+                      {j.desc}
+                      <span
+                        className="block text-[12px]"
+                        style={{ color: INK.caption }}
+                      >
+                        {j.date} · rated {j.rating} of 5
+                      </span>
+                    </span>
+                    <span className="flex-none font-semibold" style={NUM}>
+                      {naira(j.amount)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {calls.length > 0 && (
+                <>
+                  <h3
+                    className="mb-2 mt-5 text-[13px] font-semibold"
+                    style={{ color: INK.primary }}
+                  >
+                    Calls
+                  </h3>
+                  <ul className="m-0 list-none space-y-2 p-0">
+                    {calls.map((c) => (
+                      <li
+                        key={c.id}
+                        className="rounded-xl px-3 py-2.5 text-[13px]"
+                        style={{
+                          backgroundColor: SURFACE.subtle,
+                          color: INK.primary,
+                        }}
+                      >
+                        <b className="font-semibold">{c.outcome}</b>
+                        {c.note ? `. ${c.note}` : ""}
+                        <span
+                          className="block text-[12px]"
+                          style={{ color: INK.caption }}
+                        >
+                          {c.by}, {fmtWhen(c.at)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </Drawer>
+          );
+        })()}
+
+      {open && mode === "call" && (
+        <Drawer
+          eyebrow={`${open.contact} · ${open.phone}`}
+          title={`Log a call with ${open.company}`}
+          onClose={close}
+          footer={
+            <>
+              <MainButton
+                full
+                onClick={() => {
+                  const r = logCall(
+                    open.id,
+                    call.outcome,
+                    call.note,
+                    staffName,
+                  );
+                  if (typeof r === "string") {
+                    setErr(r);
+                    return;
+                  }
+                  add({
+                    type: "success",
+                    title: `Call with ${open.company} logged`,
+                    body: r.outcome,
+                  });
+                  setMode("view");
+                  setErr("");
+                  refresh((n) => n + 1);
+                }}
+              >
+                Save the call
+              </MainButton>
+              <PlainButton onClick={() => setMode("view")}>Back</PlainButton>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <Field label="What came of it" htmlFor="vc-out">
+              <select
+                id="vc-out"
+                value={call.outcome}
+                onChange={(e) =>
+                  setCall((c) => ({
+                    ...c,
+                    outcome: e.target.value as CallOutcome,
+                  }))
+                }
+                className={controlClass}
+                style={controlStyle()}
+              >
+                {CALL_OUTCOMES.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label="What was agreed"
+              htmlFor="vc-note"
+              required={call.outcome !== "No answer"}
+              error={err || undefined}
+            >
+              <textarea
+                id="vc-note"
+                rows={3}
+                value={call.note}
+                onChange={(e) =>
+                  setCall((c) => ({ ...c, note: e.target.value }))
+                }
+                placeholder="Visit on Thursday at 10:00, quote to follow"
+                className={`${controlClass} resize-none py-2.5`}
+                style={{ ...controlStyle(!!err), height: "auto" }}
+              />
+            </Field>
           </div>
-        </div>
+        </Drawer>
       )}
 
-      {/* Log Call modal */}
-      {showCall && (() => { const v = VENDORS.find(x=>x.id===showCall)!; return (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowCall(null)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-md" style={{ border: `1px solid ${BORDER}` }}>
-            <h3 className="text-base font-bold mb-1" style={{ color: TEXT }}>Log Call — {v.company}</h3>
-            <p className="text-xs mb-4" style={{ color: MUTED }}>{v.contact} · {v.phone}</p>
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Call date</label><DateInput aria-label="Call date" type="date" className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }} /></div>
-                <div><label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Outcome</label><select aria-label="Outcome" className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }}><option>Resolved</option><option>Follow-up required</option><option>WO scheduled</option><option>Quote requested</option></select></div>
-              </div>
-              <div><label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Call notes</label><textarea value={callNotes} onChange={e=>setCallNotes(e.target.value)} rows={3} placeholder="Summary of what was discussed…" aria-label="Summary of what was discussed" className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none resize-none" style={{ borderColor: BORDER }} /></div>
-            </div>
-            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowCall(null)} /><button onClick={() => { add({ type: "success", title: `Call logged — ${v.company}` }); setShowCall(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Save log</button></div>
+      {open && mode === "job" && (
+        <Drawer
+          eyebrow={`${open.company} · ${open.sla}`}
+          title="Give them a job"
+          onClose={close}
+          footer={
+            <>
+              <MainButton
+                full
+                onClick={() => {
+                  const r = handToVendor(open.id, job, staffName);
+                  if (typeof r === "string") {
+                    setErr(r);
+                    return;
+                  }
+                  add({
+                    type: "success",
+                    title: `${r.id} given to ${open.company}`,
+                    body: "It runs on the usual deadlines; verify it when they finish.",
+                  });
+                  close();
+                }}
+              >
+                Raise the job
+              </MainButton>
+              <PlainButton onClick={() => setMode("view")}>Back</PlainButton>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>
+              This raises a work order in your name with {open.company} as the
+              technician.
+            </p>
+            <Field
+              label="What is the job"
+              htmlFor="vj-title"
+              required
+              error={err && /job/.test(err) ? err : undefined}
+            >
+              <input
+                id="vj-title"
+                value={job.title}
+                onChange={(e) =>
+                  setJob((j) => ({ ...j, title: e.target.value }))
+                }
+                className={controlClass}
+                style={controlStyle()}
+              />
+            </Field>
+            <Field
+              label="Where"
+              htmlFor="vj-where"
+              required
+              error={err && /where/i.test(err) ? err : undefined}
+            >
+              <input
+                id="vj-where"
+                value={job.location}
+                onChange={(e) =>
+                  setJob((j) => ({ ...j, location: e.target.value }))
+                }
+                placeholder="Plant room, Room 207"
+                className={controlClass}
+                style={controlStyle()}
+              />
+            </Field>
+            <Field label="Priority" htmlFor="vj-pri">
+              <select
+                id="vj-pri"
+                value={job.priority}
+                onChange={(e) =>
+                  setJob((j) => ({
+                    ...j,
+                    priority: e.target.value as WOPriority,
+                  }))
+                }
+                className={controlClass}
+                style={controlStyle()}
+              >
+                {(Object.keys(PRIORITIES) as WOPriority[]).map((p) => (
+                  <option key={p} value={p}>
+                    {priorityLabel(p)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {err && !/job|where/i.test(err) && (
+              <p
+                className="m-0 text-[13px]"
+                role="alert"
+                style={{ color: INK.primary }}
+              >
+                {err}
+              </p>
+            )}
           </div>
-        </>
-      ); })()}
+        </Drawer>
+      )}
     </div>
   );
 }

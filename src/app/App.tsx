@@ -213,7 +213,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "work-order-detail") return <WorkOrderDetail key={navParam} add={add} nav={nav} id={navParam} staffName={staffName} />;
   if (screen === "asset-register") return <AssetRegister add={add} nav={nav} staffName={staffName} />;
   if (screen === "preventive-schedule") return <PlannedWork add={add} nav={nav} />;
-  if (screen === "vendor-contacts") return <VendorContacts add={add} />;
+  if (screen === "vendor-contacts") return <VendorContacts add={add} nav={nav} staffName={staffName} />;
   // Restaurant
   if (screen === "pos-terminal") return <PosTerminal key={navParam} add={add} staffName={staffName} role={role} initialTable={navParam || undefined} />;
   if (screen === "kitchen-display") return <KitchenBoard add={add} staffName={staffName} />;
