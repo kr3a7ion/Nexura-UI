@@ -46,6 +46,15 @@ describe("H1 rush: Front Office asks Housekeeping to turn a room first", () => {
   });
 });
 
+describe("H1 rush follows the booking", () => {
+  it("reads the arrival's own time, and ends when the booking moves to another room", () => {
+    expect(rushOf("303")?.eta).toBe("15:30");
+    const other = roomsForBooking("BK-2856").find(r => r !== "303")!;
+    expect(assignRoom("BK-2856", other)).toBe(true);
+    expect(rushOf("303")).toBeUndefined();
+  });
+});
+
 describe("H5 Lost & Found: what Housekeeping holds shows where the desk meets the guest", () => {
   it("finds held items by booking or by name, and leaves claimed ones out", () => {
     expect(
@@ -107,6 +116,15 @@ describe("H8 out of order: a room Maintenance closed can't be sold, and a bookin
     expect(closedOn("215", new Date(2026, 5, 25))).toBeTruthy();
     expect(closedOn("215", new Date(2026, 6, 10))).toBeUndefined();
     expect(closedOn("101", new Date(2026, 5, 24))).toBeUndefined();
+  });
+
+  it("an overdue job keeps the room closed on later nights until Maintenance clears it", () => {
+    const c = closureOf("215")!;
+    const due = c.job.resolveBy;
+    c.job.resolveBy = new Date(2026, 5, 23, 9, 0); // past due, still open
+    expect(closureOf("215")!.overdue).toBe(true);
+    expect(closedOn("215", new Date(2026, 6, 10))).toBeTruthy();
+    c.job.resolveBy = due;
   });
 
   it("flags the booking and moves it to a free room of the same type that isn't closed", () => {

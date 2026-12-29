@@ -79,7 +79,7 @@ export function OutOfOrderConflicts({
                   ? `: ${c.booking.guest} is staying in it`
                   : `: ${c.booking.guest} is booked from ${short(c.booking.checkin)}`}
                 <span style={{ color: INK.secondary }}>
-                  . Closed until {short(c.closure.until)} for{" "}
+                  . {c.closure.overdue ? "Closed until Maintenance clears it (the job is overdue)" : `Closed until ${short(c.closure.until)}`} for{" "}
                   {c.closure.job.title.toLowerCase()}.
                 </span>
               </span>

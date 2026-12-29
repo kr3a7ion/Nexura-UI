@@ -55,17 +55,20 @@ const RUSHES: Rush[] = EMPTY_HOTEL
         room: "303",
         booking: "BK-2856",
         guest: "Aisha Mohammed",
-        eta: "12:30",
+        eta: "15:30",
         by: "Chioma Nwosu",
         at: at(0, 9, 50),
       },
     ];
 
-/** The open rush on a room. A rush ends when the room passes inspection, so a ready room never shows one. */
-export const rushOf = (room: string) =>
-  hkStatus(room) === "Inspected"
-    ? undefined
-    : RUSHES.find((r) => r.room === room);
+/** The open rush on a room. A rush ends when the room passes inspection, and when its guest no longer arrives
+ *  in this room (moved, checked in or a no-show). The guest's name and time are read from the booking as it is now. */
+export const rushOf = (room: string): Rush | undefined => {
+  if (hkStatus(room) === "Inspected") return undefined;
+  const r = RUSHES.find((x) => x.room === room && ARRIVALS.some((a) => a.id === x.booking && a.room === room));
+  const a = r && ARRIVALS.find((x) => x.id === r.booking);
+  return r && a ? { ...r, guest: a.guest, eta: a.eta } : undefined;
+};
 /** When the guest is due, on today's business date; a booking with no time given counts from check-in time. */
 export const rushDue = (r: Pick<Rush, "eta">, checkInTime = "14:00") => {
   const [h, m] = (/^\d{1,2}:\d{2}$/.test(r.eta) ? r.eta : checkInTime)
@@ -239,7 +242,9 @@ export const setDnd = (room: string, on: boolean) => {
 
 // ── H8 Out of order ────────────────────────────────────────────────────────────────────────────────
 /** A room Maintenance has closed: from the day the job was raised to the day it is due fixed, and never ending before today. */
-export type Closure = { room: string; job: WorkOrder; from: Date; until: Date };
+/** `overdue`: the job is past its due time and still open, so the room stays closed until Maintenance clears it. */
+export type Closure = { room: string; job: WorkOrder; from: Date; until: Date; overdue: boolean };
+const OPEN_ENDED = 366; // days an overdue closure is drawn ahead: "until it is fixed"
 export const closures = (): Closure[] =>
   workOrders()
     .filter(
@@ -253,12 +258,9 @@ export const closures = (): Closure[] =>
       room: w.room!,
       job: w,
       from: dayOf(w.reportedAt),
-      until: new Date(
-        Math.max(
-          dayOf(resolveDue(w)).getTime(),
-          dayOf(BUSINESS_DATE).getTime(),
-        ),
-      ),
+      ...(resolveDue(w).getTime() < now().getTime()
+        ? { overdue: true, until: new Date(dayOf(BUSINESS_DATE).getTime() + OPEN_ENDED * DAY) }
+        : { overdue: false, until: new Date(Math.max(dayOf(resolveDue(w)).getTime(), dayOf(BUSINESS_DATE).getTime())) }),
     }));
 export const closureOf = (room: string) =>
   closures().find((c) => c.room === room);
@@ -307,7 +309,8 @@ export const roomToMoveTo = (c: Conflict): string | undefined => {
   if (c.booking.status !== "Checked in") return roomsForBooking(c.booking.id).find(r => !closureOf(r));
   const type = ROOMS.find(r => r.id === c.booking.room)?.type;
   const free = roomsToMoveTo(c.booking.id).filter(r => !closureOf(r.id));
-  return (free.find(r => r.type === type) ?? free[0])?.id;
+// Same type only: moveStay keeps the nightly rate, so a different type would be a rate change that needs approval.
+  return free.find((r) => r.type === type)?.id;
 };
 /** Moves the booking, or the guest already in the room, out of the closed room. */
 export const moveOutOfClosedRoom = (c: Conflict, room: string, by: string): string | null => {
