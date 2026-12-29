@@ -365,9 +365,9 @@ export function MenuSetup({ add, staffName, role }: { add: Add; staffName: strin
 }
 
 const BOOKING_TONE: Record<BookingStatus, Status> = { Booked: "checkedIn", Seated: "ready", Completed: "outOfOrder", "No-show": "vip", Cancelled: "outOfOrder" };
-type DayChip = "today" | "tomorrow" | "later" | "all";
-const DAY_WORD: Record<DayChip, string> = { today: "Today", tomorrow: "Tomorrow", later: "Later", all: "All" };
-const dayChip = (b: Booking): DayChip => { const d = dayOffset(b.at); return d <= 0 ? "today" : d === 1 ? "tomorrow" : "later"; };
+type DayChip = "earlier" | "today" | "tomorrow" | "later" | "all";
+const DAY_WORD: Record<DayChip, string> = { earlier: "Earlier", today: "Today", tomorrow: "Tomorrow", later: "Later", all: "All" };
+const dayChip = (b: Booking): DayChip => { const d = dayOffset(b.at); return d < 0 ? "earlier" : d === 0 ? "today" : d === 1 ? "tomorrow" : "later"; };
 
 /** Dining reservations: tables booked ahead. Seating a party opens their bill on the till (mock/dining.ts). */
 export function DiningReservations({ add, staffName, nav }: { add: Add; staffName: string; nav: (s: Screen, label: string, param?: string) => void }) {
@@ -377,7 +377,7 @@ export function DiningReservations({ add, staffName, nav }: { add: Add; staffNam
   const [openId, setOpenId] = useState<string>();
   const [dialog, setDialog] = useState<null | "new" | "walkin" | "cancel">(null);
   const all = bookings();
-  const chips = (["today", "tomorrow", "later", "all"] as DayChip[]).map(id => ({ id, label: DAY_WORD[id], count: id === "all" ? all.length : all.filter(b => dayChip(b) === id).length }));
+  const chips = (["earlier", "today", "tomorrow", "later", "all"] as DayChip[]).map(id => ({ id, label: DAY_WORD[id], count: id === "all" ? all.length : all.filter(b => dayChip(b) === id).length })).filter(c => c.id !== "earlier" || c.count > 0);
   const rows = all.filter(b => (day === "all" || dayChip(b) === day) && `${b.guest} ${b.table} ${b.id}`.toLowerCase().includes(q.trim().toLowerCase()));
   const today = all.filter(b => dayChip(b) === "today");
   const liveToday = today.filter(b => b.status === "Booked" || b.status === "Seated");
