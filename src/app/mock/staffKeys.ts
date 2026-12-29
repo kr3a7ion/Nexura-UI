@@ -75,10 +75,10 @@ export const checkStaffKeys = (t = now()) => {
   for (const k of KEYS.filter(x => x.status === "Out" && x.holder)) {
     if (!isEmployed(k.holder!)) {
       k.status = "Stopped"; log(k, "Stopped", "System", `${k.holder} has left; the card no longer opens doors`);
-      notify("staffkey.stopped", { title: `${k.id} stopped: ${k.holder} has left`, body: `It opened ${k.opens.toLowerCase()}. Recover the card.`, link: { screen: "staff-keys", label: "Staff Keys" } });
+      notify("staffkey.stopped", { title: `${k.id} stopped: ${k.holder} has left`, body: `It opened ${k.opens.toLowerCase()}. Recover the card.`, link: { screen: "staff-keys", label: "Staff Keys" }, by: "System" });
     } else if (k.dueBack && t > k.dueBack && !k.flagged) {
       k.flagged = true; log(k, "Not back", "System", `Due back at ${k.dueBack.toTimeString().slice(0, 5)}`);
-      notify("staffkey.overdue", { title: `${k.id} not signed back`, body: `${k.holder} has it. It opens ${k.opens.toLowerCase()}.`, link: { screen: "staff-keys", label: "Staff Keys" } });
+      notify("staffkey.overdue", { title: `${k.id} not signed back`, body: `${k.holder} has it. It opens ${k.opens.toLowerCase()}.`, link: { screen: "staff-keys", label: "Staff Keys" }, by: "System" });
     }
   }
 };

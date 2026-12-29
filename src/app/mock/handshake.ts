@@ -1,7 +1,7 @@
 // Where a record came from, when another department made it (guide v2.1, 3 and 4: the "From: Restaurant • 14:22 ↗" chip).
 // Nothing is copied: each origin is read from the record that started it, so the chip can't disagree with that record.
 import { faultReports, fmtWhen, priorityLabel, resolveDue, type WorkOrder } from "./maintenance";
-import type { FoundItem } from "./housekeeping";
+import { hkRooms, type FoundItem } from "./housekeeping";
 import { tripOfCharge } from "./guestServices";
 import type { Trip } from "./fleet";
 import type { OutOfStock } from "./restaurant";
@@ -107,10 +107,11 @@ export const originOfCheckOut = (stayId: string): Origin | undefined => {
     open: { screen: "check-out", label: "Check-Out" },
   };
 };
-/** The latest check-out from a room today, for its Housekeeping card. */
-export const checkOutFromRoom = (room: string) =>
-  reservations().filter(b => b.room === room && b.status === "Checked Out" && checkOutRecord(b.id))
-    .sort((a, b) => checkOutRecord(b.id)!.at.getTime() - checkOutRecord(a.id)!.at.getTime())[0]?.id;
+/** The check-out that made a room dirty, while it still is (a later re-clean or status change clears it). */
+export const checkOutFromRoom = (room: string) => {
+  const r = hkRooms().find(x => x.id === room);
+  return r?.hkSt === "Dirty" ? r.dirtiedBy : undefined;
+};
 
 /** H11: a staff key still out with someone, as their department and HR see it. */
 export const originOfStaffKey = (k: StaffKey): Origin => ({
