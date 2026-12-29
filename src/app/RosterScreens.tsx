@@ -1,11 +1,14 @@
 // Maintenance roster (FacilityFlow's model): plan the week, publish it, then mark present or absent on the day.
 // The assignment screen only offers people marked present today.
-import React, { useState } from "react";
-import { CheckCircle2, UserX, Clock, FileEdit } from "lucide-react";
+import { useState } from "react";
+import { ChevronLeft, ChevronRight, Clock4, Paintbrush, Users } from "lucide-react";
 import type { Toast } from "./constants";
-import { BORDER, TEXT, MUTED, SUBTLE, TEAL_INK } from "./constants";
-import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
-import { UI, Card, Field, Dialog, controlClass, controlStyle } from "./ui";
+import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE } from "./tokens";
+import { PageHeader } from "./UIKit";
+import { UI, Field, Dialog, controlClass, controlStyle } from "./ui";
+import { DetailCard, MainButton, PlainButton } from "./suite/layouts";
+import { Figure } from "./suite/kit";
+
 import { Select } from "./WorkOrderScreens";
 import { LeaveDialog } from "./LeaveScreens";
 import { requestLeave } from "./mock/leave";
@@ -17,13 +20,15 @@ import {
 type Add = (t: Omit<Toast, "id">) => void;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const dayLabel = (k: string) => parseDay(k).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+/** One roster cell's colours: green present, red absent, blue planned, grey off. */
 const CELL: Record<string, { bg: string; text: string }> = {
-  Present: { bg: "#DCFCE7", text: "#166534" }, Absent: { bg: "#FEE2E2", text: "#991B1B" },
-  Scheduled: { bg: "#EFF4FF", text: TEAL_INK }, Off: { bg: "#F8FAFC", text: SUBTLE },
+  Present: { bg: STATUS.ready.pill, text: STATUS.ready.ink }, Absent: { bg: STATUS.vip.pill, text: STATUS.vip.ink },
+  Scheduled: { bg: STATUS.checkedIn.pill, text: STATUS.checkedIn.ink }, Off: { bg: SURFACE.subtle, text: INK.caption },
 };
+const Note = ({ children }: { children: React.ReactNode }) => <p className="-mt-1 mb-3 text-[12px]" style={{ color: INK.caption }}>{children}</p>;
 const Toggle = ({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) => (
-  <button type="button" aria-pressed={on} onClick={onClick} className="px-3 text-sm font-medium"
-    style={{ height: 36, borderRadius: 10, border: `1px solid ${on ? UI.focus : "#CBD5E1"}`, backgroundColor: on ? UI.selectedBg : "white", color: on ? TEAL_INK : TEXT }}>{label}</button>
+  <button type="button" aria-pressed={on} onClick={onClick} className="px-3 text-[13px] font-medium"
+    style={{ height: 36, borderRadius: 10, border: `1px solid ${on ? BRAND_COLOR.solid : SURFACE.line}`, backgroundColor: on ? UI.selectedBg : SURFACE.card, color: on ? BRAND_COLOR.solid : INK.primary }}>{label}</button>
 );
 
 export function MaintenanceRoster({ add, staffName }: { add: Add; staffName: string }) {
@@ -58,46 +63,51 @@ export function MaintenanceRoster({ add, staffName }: { add: Add; staffName: str
     <div>
       <PageHeader title="Roster" sub="Who is on the floor. Plan the week, publish it, then mark present or absent each morning."
         actions={<div className="flex items-center gap-2 flex-wrap justify-end">
-          <BtnO label="Previous week" onClick={() => setFrom(addDays(from, -7))} />
-          <span className="text-sm font-semibold px-1 whitespace-nowrap" style={{ color: TEXT }}>{label}</span>
-          <BtnO label="Next week" onClick={() => setFrom(addDays(from, 7))} />
-          <BtnO label="Request time off" onClick={() => setAsking(true)} />
-          <BtnO label="Fill a pattern" onClick={() => setFilling(true)} />
-          <BtnO label={editing ? "Done editing" : "Edit week"} onClick={() => setEditing(!editing)} />
-          {drafts > 0 && <BtnP label={`Publish ${drafts} day${drafts === 1 ? "" : "s"}`} onClick={release} />}
+          <PlainButton onClick={() => setAsking(true)}>Request time off</PlainButton>
+          <PlainButton onClick={() => setFilling(true)}>Fill a pattern</PlainButton>
+          <PlainButton onClick={() => setEditing(!editing)}><Paintbrush size={14} />{editing ? "Done editing" : "Edit week"}</PlainButton>
+          {drafts > 0 && <MainButton onClick={release}>Publish {drafts} day{drafts === 1 ? "" : "s"}</MainButton>}
         </div>} />
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-7">
-        <StatCard label="Present today" value={String(present.length)} sub={present.length ? "Can be given work" : "Nobody can be assigned yet"} icon={CheckCircle2} accent={TEAL_INK} />
-        <StatCard label="Absent today" value={String(absent.length)} sub={absent.map(d => `${d.staff.split(" ")[0]}: ${d.reason?.toLowerCase()}`).join(", ") || "Nobody"} icon={UserX} accent="#B91C1C" />
-        <StatCard label="Not yet marked" value={String(unmarked.length)} sub={unmarked.length ? unmarked.map(d => d.staff.split(" ")[0]).join(", ") : "Everyone on today is marked"} icon={Clock} accent="#B45309" />
-        <StatCard label="Unpublished" value={String(drafts)} sub={drafts ? "Days the team cannot see yet" : daysBetween(from, to).length ? "This week is published" : "Nothing rostered this week"} icon={FileEdit} accent={MUTED} />
+      <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Figure label="Present today" value={String(present.length)} tone={present.length ? "ready" : "vip"} note={present.length ? "Can be given work" : "Nobody can be assigned yet"} />
+        <Figure label="Absent today" value={String(absent.length)} tone={absent.length ? "vip" : "ready"} note={absent.map(d => `${d.staff.split(" ")[0]}: ${d.reason?.toLowerCase()}`).join(", ") || "Nobody"} />
+        <Figure label="Not yet marked" value={String(unmarked.length)} tone={unmarked.length ? "dirty" : "ready"} note={unmarked.length ? unmarked.map(d => d.staff.split(" ")[0]).join(", ") : "Everyone is marked"} />
+        <Figure label="Unpublished" value={String(drafts)} tone={drafts ? "dirty" : "ready"} note={drafts ? "The team cannot see these yet" : daysBetween(from, to).length ? "This week is published" : "Nothing rostered this week"} />
       </div>
 
       {editing && (
-        <div className="mb-7"><Card title="Painting shifts" sub="Choose a shift, then click days. Changes stay unpublished until you press Publish, so a half-built week is never visible to the team.">
+        <div className="mb-6"><DetailCard title="Painting shifts" icon={<Paintbrush size={16} />}>
+          <Note>Choose a shift, then click days. Changes stay unpublished until you press Publish, so a half-built week is never visible to the team.</Note>
           <div role="group" aria-label="Shift to paint" className="flex flex-wrap gap-2">
             {patterns().map(p => <Toggle key={p.id} on={brush === p.id} label={`${p.name} ${p.start}–${p.end}`} onClick={() => setBrush(p.id)} />)}
             <Toggle on={brush === null} label="Off" onClick={() => setBrush(null)} />
           </div>
-        </Card></div>
+        </DetailCard></div>
       )}
 
-      <div className="bg-white overflow-x-auto mb-7" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
-        <table className="w-full">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <PlainButton aria-label="Previous week" onClick={() => setFrom(addDays(from, -7))}><ChevronLeft size={16} /></PlainButton>
+        <span className="min-w-[120px] px-1 text-center text-[14px] font-semibold" style={{ color: INK.primary }}>{label}</span>
+        <PlainButton aria-label="Next week" onClick={() => setFrom(addDays(from, 7))}><ChevronRight size={16} /></PlainButton>
+        {from !== thisWeek && <PlainButton onClick={() => setFrom(thisWeek)}>This week</PlainButton>}
+      </div>
+      {/* The week is a calendar: on a narrow screen it scrolls inside its own card, never the page. */}
+      <div className="mb-6 overflow-x-auto rounded-2xl border bg-white" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+        <table className="w-full border-collapse">
           <thead>
-            <tr style={{ backgroundColor: UI.surface, borderBottom: `1px solid ${BORDER}` }}>
-              <th className="px-4 py-3 text-left text-sm font-medium" style={{ color: MUTED }}>Person</th>
-              {days.map(d => <th key={d} className="px-2 py-3 text-left text-sm font-medium whitespace-nowrap" style={{ color: d === TODAY ? TEAL_INK : MUTED }}>{dayLabel(d)}{d === TODAY ? " (today)" : ""}</th>)}
+            <tr style={{ backgroundColor: SURFACE.subtle }}>
+              <th scope="col" className="sticky left-0 z-[1] h-10 px-4 text-left text-[12px] font-semibold" style={{ color: INK.secondary, backgroundColor: SURFACE.subtle }}>Person</th>
+              {days.map(d => <th key={d} scope="col" className="h-10 whitespace-nowrap px-2 text-left text-[12px] font-semibold" style={{ color: d === TODAY ? BRAND_COLOR.solid : INK.secondary }}>{dayLabel(d)}{d === TODAY ? " (today)" : ""}</th>)}
             </tr>
           </thead>
           <tbody>
             {people.map(p => (
-              <tr key={p.name} style={{ borderBottom: `1px solid ${BORDER}` }}>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="text-sm font-semibold" style={{ color: TEXT }}>{p.name}</div>
-                  <div className="text-sm" style={{ color: MUTED }}>{p.role}{p.team ? `, ${p.team}` : ""}</div>
-                </td>
+              <tr key={p.name} style={{ borderTop: `1px solid ${SURFACE.line}` }}>
+                <th scope="row" className="sticky left-0 z-[1] whitespace-nowrap bg-white px-4 py-3 text-left font-normal">
+                  <div className="text-[13px] font-semibold" style={{ color: INK.primary }}>{p.name}</div>
+                  <div className="text-[12px]" style={{ color: INK.caption }}>{p.role}{p.team ? `, ${p.team}` : ""}</div>
+                </th>
                 {days.map(date => {
                   const e = rosterDay(p.name, date);
                   const state = e?.status ?? "Off";
@@ -107,7 +117,7 @@ export function MaintenanceRoster({ add, staffName }: { add: Add; staffName: str
                     <td key={date} className="px-2 py-2">
                       <button type="button" disabled={!editing && !canMark} onClick={() => editing ? paint(p.name, date) : e && setMarking(e)}
                         aria-label={`${p.name}, ${dayLabel(date)}: ${text}${e?.status === "Present" ? ", present" : ""}${e && !e.published ? ", draft" : ""}`}
-                        className="w-full text-left px-2.5 py-1.5 text-sm whitespace-nowrap"
+                        className="w-full whitespace-nowrap px-2.5 py-1.5 text-left text-[13px]"
                         style={{ minWidth: 104, minHeight: 40, borderRadius: 8, backgroundColor: CELL[state].bg, color: CELL[state].text,
                           border: `1px ${e && !e.published ? "dashed" : "solid"} ${canMark || editing ? CELL[state].text : "transparent"}`, cursor: editing || canMark ? "pointer" : "default" }}>
                         {text}{e?.status === "Present" ? " ✓" : ""}{e && !e.published && e.status !== "Off" ? " · draft" : ""}
@@ -121,24 +131,26 @@ export function MaintenanceRoster({ add, staffName }: { add: Add; staffName: str
         </table>
       </div>
 
-      <div className="grid xl:grid-cols-2 gap-4 mb-7">
-        <Card title="Teams" sub="A job can go to a team; whoever on it accepts first takes it. Late jobs go to the team's lead, then its supervisor.">
+      <div className="mb-6 grid gap-5 xl:grid-cols-2">
+        <DetailCard title="Teams" icon={<Users size={16} />}>
+          <Note>A job can go to a team; whoever on it accepts first takes it. Late jobs go to the team's lead, then its supervisor.</Note>
           {teams().map(t => (
-            <div key={t.name} className="py-2.5" style={{ borderTop: `1px solid ${BORDER}` }}>
-              <div className="text-sm font-semibold" style={{ color: TEXT }}>{t.name}</div>
-              <div className="text-sm" style={{ color: MUTED }}>Lead {t.lead}, supervisor {t.supervisor}. Members: {teamMembers(t.name).join(", ") || "none"}.</div>
+            <div key={t.name} className="border-t py-2.5" style={{ borderColor: SURFACE.line }}>
+              <div className="text-[13px] font-semibold" style={{ color: INK.primary }}>{t.name}</div>
+              <div className="text-[13px]" style={{ color: INK.secondary }}>Lead {t.lead}, supervisor {t.supervisor}. Members: {teamMembers(t.name).join(", ") || "none"}.</div>
             </div>
           ))}
-        </Card>
-        <Card title="Shift patterns" sub="Set by the property. Nothing about shift names or times is fixed in the system.">
+        </DetailCard>
+        <DetailCard title="Shift patterns" icon={<Clock4 size={16} />}>
+          <Note>Set in Setup. Nothing about shift names or times is fixed in the system.</Note>
           {patterns().map(p => (
-            <div key={p.id} className="flex justify-between py-2.5 text-sm" style={{ borderTop: `1px solid ${BORDER}`, color: TEXT }}>
-              <span className="font-semibold">{p.name}</span><span style={{ color: MUTED }}>{p.start} to {p.end}</span>
+            <div key={p.id} className="flex justify-between gap-3 border-t py-2.5 text-[13px]" style={{ borderColor: SURFACE.line, color: INK.primary }}>
+              <span className="font-semibold">{p.name}</span><span style={{ color: INK.secondary }}>{p.start} to {p.end}</span>
             </div>
           ))}
-        </Card>
+        </DetailCard>
       </div>
-      <p className="text-sm" style={{ color: MUTED }}>A published roster is a plan. On the day, mark each person present or absent: only people marked present can be given work. This is availability only, not clock-in, overtime or leave.</p>
+      <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>A published roster is a plan. On the day, mark each person present or absent: only people marked present can be given work. This is availability only, not clock-in, overtime or leave.</p>
 
       {marking && <MarkDialog day={marking} by={staffName} onClose={() => setMarking(null)}
         onDone={(title, ok) => { add({ type: ok ? "success" : "error", title }); if (ok) { setMarking(null); redraw(n => n + 1); } }} />}
@@ -160,7 +172,7 @@ function MarkDialog({ day, by, onClose, onDone }: { day: RosterDay; by: string; 
   };
   return (
     <Dialog title={`${day.staff}, today`} sub={`${patternName(day.shift)} shift. Marking absent asks why; that is the availability record.`} onClose={onClose}
-      footer={<><BtnO label="Cancel" onClick={onClose} /><BtnO label="Mark absent" onClick={() => mark("Absent")} /><BtnP label="Mark present" onClick={() => mark("Present")} /></>}>
+      footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><PlainButton onClick={() => mark("Absent")}>Mark absent</PlainButton><MainButton onClick={() => mark("Present")}>Mark present</MainButton></>}>
       <Select id="ro-reason" label="If absent, why" value={reason} onChange={v => setReason(v as AbsenceReason)} options={[...ABSENCE_REASONS]} />
       <Field label="Note" htmlFor="ro-note" hint="Optional, for example when they expect to be back.">
         <input id="ro-note" value={note} onChange={e => setNote(e.target.value)} className={controlClass} style={controlStyle()} />
@@ -183,7 +195,7 @@ function FillDialog({ from, onClose, onDone, onError }: { from: string; onClose:
   };
   return (
     <Dialog title="Fill a pattern" sub={`From ${dayLabel(from)}. Days already marked present or absent are left as they are.`} wide onClose={onClose}
-      footer={<><BtnO label="Cancel" onClick={onClose} /><BtnP label="Draft the days" onClick={save} /></>}>
+      footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={save}>Draft the days</MainButton></>}>
       <Select id="fp-weeks" label="How long" value={weeks} onChange={setWeeks} options={[["1", "One week"], ["2", "Two weeks"]]} />
       <Field label="Who"><div role="group" aria-label="Who" className="flex flex-wrap gap-2">
         {staffList().map(s => <Toggle key={s.name} on={who.includes(s.name)} label={s.name} onClick={() => setWho(flip(who, s.name))} />)}

@@ -1,17 +1,21 @@
-// Maintenance: shift handover. The system fills the facts; people write the judgement and the next shift signs for it.
-import React, { useState } from "react";
-import { Printer } from "lucide-react";
+// MX Shift Handover (Detail cards, PRD F2). The system fills the facts; people write the judgement and the next shift signs for it.
+import { useState } from "react";
+import { BookOpen, Cog, Lock, NotebookPen, Printer, Wrench } from "lucide-react";
 import type { Toast } from "./constants";
-import { BORDER, TEXT, MUTED, TEAL_INK } from "./constants";
-import { PageHeader, BtnP, BtnO, Badge } from "./UIKit";
-import { Card, Field, controlClass, controlStyle } from "./ui";
-import { WO_PRI_C, Select } from "./WorkOrderScreens";
+import { INK, STATUS, SURFACE } from "./tokens";
+import { PageHeader } from "./UIKit";
+import { Field, controlClass, controlStyle } from "./ui";
+import { DetailCard, MainButton, PlainButton } from "./suite/layouts";
+import { StatusPill } from "./suite/glass";
+import { WO_PRI_TONE, Select } from "./WorkOrderScreens";
 import { staffList } from "./mock/roster";
 import { fmtWhen } from "./mock/maintenance";
 import { draft, handovers, submitHandover, acknowledgeHandover } from "./mock/handover";
 
 type Add = (t: Omit<Toast, "id">) => void;
 type Nav = (s: string, label: string, param?: string) => void;
+const Note = ({ children }: { children: React.ReactNode }) => <p className="-mt-1 mb-2 text-[12px]" style={{ color: INK.caption }}>{children}</p>;
+const Empty = ({ children }: { children: React.ReactNode }) => <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>{children}</p>;
 
 export function MaintenanceHandover({ add, nav, staffName }: { add: Add; nav?: Nav; staffName: string }) {
   const [notes, setNotes] = useState("");
@@ -35,61 +39,66 @@ export function MaintenanceHandover({ add, nav, staffName }: { add: Add; nav?: N
   return (
     <div>
       <PageHeader title="Shift Handover" sub="The system fills in the facts it already holds, so you only write what it cannot know."
-        actions={<><BtnO label="Print the book" icon={Printer} onClick={() => window.print()} /><BtnP label="Submit handover" onClick={submit} /></>} />
-      <div className="grid xl:grid-cols-3 gap-4 items-start">
-        <div className="xl:col-span-2 space-y-4">
-          <Card title="Plant state at handover" sub="Filled by the system.">
+        actions={<><PlainButton onClick={() => window.print()}><Printer size={15} />Print the book</PlainButton><MainButton onClick={submit}>Submit handover</MainButton></>} />
+      <div className="grid items-start gap-5 xl:grid-cols-3">
+        <div className="min-w-0 space-y-5 xl:col-span-2">
+          <DetailCard title="Plant state at handover" icon={<Cog size={16} />}>
+            <Note>Filled by the system.</Note>
             {d.plant.length ? d.plant.map(p => (
-              <div key={p.id} className="flex justify-between py-2 text-sm" style={{ borderTop: `1px solid ${BORDER}`, color: TEXT }}>
-                <span className="font-semibold">{p.name}</span><span style={{ color: MUTED }}>{p.status}{p.meter ? `, ${p.meter}` : ""}</span>
-              </div>)) : <p className="text-sm" style={{ color: MUTED }}>No plant on the register.</p>}
-          </Card>
-          <Card title="Live permits" sub="Issued permits are locks on plant. They carry over until closed.">
-            {d.permits.length ? d.permits.map(p => <div key={p} className="py-2 text-sm" style={{ borderTop: `1px solid ${BORDER}`, color: TEXT }}>{p}</div>)
-              : <p className="text-sm" style={{ color: MUTED }}>No permits open.</p>}
-          </Card>
-          <Card title="Jobs carried into the next shift" sub={`${d.carried.length} open, most urgent first.`}>
+              <div key={p.id} className="flex justify-between gap-3 border-t py-2 text-[13px]" style={{ borderColor: SURFACE.line, color: INK.primary }}>
+                <span className="font-semibold">{p.name}</span><span className="text-right" style={{ color: INK.secondary }}>{p.status}{p.meter ? `, ${p.meter}` : ""}</span>
+              </div>)) : <Empty>No plant on the register.</Empty>}
+          </DetailCard>
+          <DetailCard title="Live permits" icon={<Lock size={16} />}>
+            <Note>Issued permits are locks on plant. They carry over until closed.</Note>
+            {d.permits.length ? d.permits.map(p => <div key={p} className="border-t py-2 text-[13px]" style={{ borderColor: SURFACE.line, color: INK.primary }}>{p}</div>)
+              : <Empty>No permits open.</Empty>}
+          </DetailCard>
+          <DetailCard title="Jobs carried into the next shift" icon={<Wrench size={16} />}>
+            <Note>{d.carried.length} open, most urgent first.</Note>
             {d.carried.length ? d.carried.map(j => (
-              <button key={j.id} type="button" onClick={() => nav?.("work-order-detail", j.id, j.id)} className="w-full text-left flex items-center gap-3 py-2" style={{ borderTop: `1px solid ${BORDER}` }}>
-                <Badge label={j.priority} colors={WO_PRI_C[j.priority]} />
-                <span className="text-sm flex-1" style={{ color: TEXT }}><b>{j.id}</b> {j.title}</span>
-                <span className="text-sm whitespace-nowrap" style={{ color: MUTED }}>{j.status}{j.holdReason ? ` (${j.holdReason.toLowerCase()})` : ""}{j.with ? `, ${j.with}` : ", nobody yet"}</span>
-              </button>)) : <p className="text-sm" style={{ color: MUTED }}>Nothing carried over.</p>}
-          </Card>
-          <Card title="What the next shift must know">
+              <button key={j.id} type="button" onClick={() => nav?.("work-order-detail", j.id, j.id)} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 border-t py-2.5 text-left" style={{ borderColor: SURFACE.line }}>
+                <StatusPill status={WO_PRI_TONE[j.priority]} label={j.priority} />
+                <span className="min-w-0 flex-1 text-[13px]" style={{ color: INK.primary }}><b>{j.id}</b> {j.title}</span>
+                <span className="text-[12px]" style={{ color: INK.secondary }}>{j.status}{j.holdReason ? ` (${j.holdReason.toLowerCase()})` : ""}{j.with ? `, ${j.with}` : ", nobody yet"}</span>
+              </button>)) : <Empty>Nothing carried over.</Empty>}
+          </DetailCard>
+          <DetailCard title="What the next shift must know" icon={<NotebookPen size={16} />}>
+            <div className="space-y-4">
             <Select id="ho-to" label="Handing over to" value={to} onChange={setTo} options={[["", "Choose who is taking over"], ...staffList().filter(s => s.name !== staffName).map(s => [s.name, `${s.name}, ${s.role.toLowerCase()}`] as [string, string])]} />
             <Field label="Notes" htmlFor="ho-notes" required error={tried && notes.trim().length < 5 ? "Write what the next shift must know." : undefined}
               hint="Access restrictions, what you tried, what to watch overnight, anything the system cannot see.">
-              <textarea id="ho-notes" rows={5} value={notes} onChange={e => setNotes(e.target.value)} className="w-full px-3.5 py-2.5 text-sm outline-none resize-none" style={controlStyle(tried && notes.trim().length < 5)} />
+              <textarea id="ho-notes" rows={5} value={notes} onChange={e => setNotes(e.target.value)} className={`${controlClass} h-auto resize-none py-2.5`} style={controlStyle(tried && notes.trim().length < 5)} />
             </Field>
             <Field label="Keys and permits held" htmlFor="ho-keys">
               <input id="ho-keys" value={keys} onChange={e => setKeys(e.target.value)} className={controlClass} style={controlStyle()} />
             </Field>
-            <p className="text-sm mt-3" style={{ color: MUTED }}>A handover book fails in two ways: the outgoing shift writes too little, and the incoming shift never signs. The person taking over cannot be given work until they acknowledge it here.</p>
-            <div className="hidden print:grid grid-cols-2 gap-8 mt-10 text-sm" style={{ color: TEXT }}>
-              <div style={{ borderTop: `1px solid ${TEXT}` }} className="pt-2">Handed over by: signature, name and time</div>
-              <div style={{ borderTop: `1px solid ${TEXT}` }} className="pt-2">Taken over by: signature, name and time</div>
+            <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>A handover book fails in two ways: the outgoing shift writes too little, and the incoming shift never signs. The person taking over cannot be given work until they acknowledge it here.</p>
+            <div className="mt-10 hidden grid-cols-2 gap-8 text-[13px] print:grid" style={{ color: INK.primary }}>
+              <div style={{ borderTop: `1px solid ${INK.primary}` }} className="pt-2">Handed over by: signature, name and time</div>
+              <div style={{ borderTop: `1px solid ${INK.primary}` }} className="pt-2">Taken over by: signature, name and time</div>
             </div>
-          </Card>
+            </div>
+          </DetailCard>
         </div>
-        <Card title="Recent handovers">
+        <DetailCard title="Recent handovers" icon={<BookOpen size={16} />}>
           {handovers().map(h => (
-            <div key={h.id} className="py-3" style={{ borderTop: `1px solid ${BORDER}` }}>
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="text-sm font-semibold" style={{ color: TEXT }}>{fmtWhen(h.at)}, {h.shift} shift</div>
-                  <div className="text-sm" style={{ color: MUTED }}>{h.from} → {h.to}. {h.carried.length} job{h.carried.length === 1 ? "" : "s"} carried.</div>
+            <div key={h.id} className="border-t py-3 first:border-t-0" style={{ borderColor: SURFACE.line }}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[13px] font-semibold" style={{ color: INK.primary }}>{fmtWhen(h.at)}, {h.shift} shift</div>
+                  <div className="text-[12px]" style={{ color: INK.secondary }}>{h.from} → {h.to}. {h.carried.length} job{h.carried.length === 1 ? "" : "s"} carried.</div>
                 </div>
-                {h.status === "Acknowledged" ? <Badge label="Acknowledged" colors={{ bg: "#DCFCE7", text: "#166534" }} />
-                  : h.to !== staffName ? <Badge label={`Waiting for ${h.to.split(" ")[0]}`} colors={{ bg: "#FEF3C7", text: "#92400E" }} />
-                  : <BtnP label={`Acknowledge ${h.id}`} onClick={() => acknowledge(h.id)} />}
+                {h.status === "Acknowledged" ? <StatusPill status="ready" label="Acknowledged" />
+                  : h.to !== staffName ? <StatusPill status="dirty" label={`Waiting for ${h.to.split(" ")[0]}`} />
+                  : <MainButton onClick={() => acknowledge(h.id)}>Acknowledge {h.id}</MainButton>}
               </div>
-              <p className="text-sm mt-1.5" style={{ color: TEXT }}>{h.notes}</p>
-              {h.keys && <p className="text-sm mt-1" style={{ color: MUTED }}>Keys and permits: {h.keys}</p>}
-              {h.acknowledgedAt && <p className="text-sm mt-1" style={{ color: TEAL_INK }}>Acknowledged by {h.acknowledgedBy}, {fmtWhen(h.acknowledgedAt)}</p>}
+              <p className="m-0 mt-1.5 text-[13px]" style={{ color: INK.primary }}>{h.notes}</p>
+              {h.keys && <p className="m-0 mt-1 text-[12px]" style={{ color: INK.secondary }}>Keys and permits: {h.keys}</p>}
+              {h.acknowledgedAt && <p className="m-0 mt-1 text-[12px]" style={{ color: STATUS.ready.ink }}>Acknowledged by {h.acknowledgedBy}, {fmtWhen(h.acknowledgedAt)}</p>}
             </div>
           ))}
-        </Card>
+        </DetailCard>
       </div>
     </div>
   );
