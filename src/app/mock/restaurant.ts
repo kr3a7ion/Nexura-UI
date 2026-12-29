@@ -11,7 +11,7 @@ import { notify } from "./notify";
 import { now } from "./maintenance";
 import { dayNo } from "./day";
 
-export type MenuItem = { id: string; name: string; cat: string; price: number; available: boolean; stock?: { store: StoreName; sku: string; qty: number } };
+export type MenuItem = { id: string; name: string; cat: string; price: number; available: boolean; stock?: { store: StoreName; sku: string; qty: number }; needs?: { store: StoreName; sku: string; qty: number } };
 export type Table = { id: string; seats: number; x: number; y: number };
 export type LineState = "New" | "Sent" | "Ready" | "Served" | "Voided" | "Comped";
 export type OrderLine = { n: number; itemId: string; qty: number; price: number; note?: string; state: LineState; sentAt?: Date; startedAt?: Date; reason?: string; pending?: Approval };
@@ -23,8 +23,13 @@ export type Order = {
 };
 
 const LINKS: Record<string, MenuItem["stock"]> = { "Bottled Water": { store: "Bar", sku: "MNB-001", qty: 1 } };
+// H9 (guide v2.1, 4): each cooked dish's key ingredient in the Kitchen store. Only checked, not taken off per plate:
+// the kitchen draws ingredients from the store in bulk. When the store has none left, the dish is "86'd" on the till.
+const NEEDS: Record<string, MenuItem["stock"]> = {
+  "Spring Rolls (6pc)": { store: "Kitchen", sku: "KIT-003", qty: 1 },
+};
 const MENU: MenuItem[] = [
-  ...MENU_ITEMS.map(m => ({ id: `M${String(m.id).padStart(2, "0")}`, name: m.name, cat: m.cat, price: m.price, available: m.avail, stock: LINKS[m.name] })),
+  ...MENU_ITEMS.map(m => ({ id: `M${String(m.id).padStart(2, "0")}`, name: m.name, cat: m.cat, price: m.price, available: m.avail, stock: LINKS[m.name], needs: NEEDS[m.name] })),
   { id: "M13", name: "Lager beer", cat: "Drinks", price: 1800, available: true, stock: { store: "Bar", sku: "BAR-001", qty: 1 } },
 ];
 const TABLES: Table[] = TABLE_LAYOUT.map(t => ({ id: t.id, seats: t.seats, x: t.col, y: t.row }));
@@ -33,6 +38,15 @@ export const orderById = (id: string) => ORDERS.find(o => o.id === id);
 let seq = 0;
 
 export const menu = () => MENU;
+/** Why a dish can't be sold right now because its store has run out ("86'd"), or undefined when it can. */
+export type OutOfStock = { item: MenuItem; store: StoreName; sku: string; ingredient: string; left: number };
+export const outOfStock = (m: MenuItem): OutOfStock | undefined => {
+  const need = m.stock ?? m.needs; if (!need) return undefined;
+  const left = available(need.store, need.sku);
+  return left < need.qty ? { item: m, store: need.store, sku: need.sku, ingredient: item(need.sku)?.name ?? need.sku, left } : undefined;
+};
+/** Dishes switched on but out of stock right now. */
+export const eightySixed = () => MENU.filter(m => m.available).map(outOfStock).filter((x): x is OutOfStock => !!x);
 export const menuItem = (id: string) => MENU.find(m => m.id === id);
 export const tables = () => TABLES;
 export const order = (id: string) => ORDERS.find(o => o.id === id);
@@ -77,6 +91,7 @@ export function addLine(orderId: string, itemId: string, qty: number, by: string
   if (!(Number.isInteger(qty) && qty > 0)) return "Enter how many";
   if (o.compBill && o.compBill.approval.status !== "Declined") return GIVEN_FREE;
   if (m.stock) { const free = available(m.stock.store, m.stock.sku); if (qty * m.stock.qty > free) return `Only ${Math.floor(free / m.stock.qty)} left in the ${m.stock.store}`; }
+  else { const out = outOfStock(m); if (out) return `${m.name} is 86'd: the ${out.store} store has no ${out.ingredient.toLowerCase()} left`; }
   // Tapping an item again adds to its line while it is still new, so a void is judged on the whole amount.
   const same = !note?.trim() && o.lines.find(l => l.itemId === itemId && l.state === "New" && !l.note);
   if (same) { same.qty += qty; return null; }

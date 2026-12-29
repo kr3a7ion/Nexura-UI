@@ -1,7 +1,7 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Activity, AlertCircle, AlertTriangle, Archive, ArrowDownToLine, ArrowRight, ArrowUpFromLine, BarChart3, BedDouble, Bell, BookOpen, Building2, CalendarCheck, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, Cpu, CreditCard, DollarSign, Download, Edit3, Eye, FileText, Filter, Globe, Hash, HelpCircle, Home, Inbox, Info, Key, KeyRound, Layers, LayoutDashboard, Lock, LogOut, Mail, MapPin, Menu as MenuIcon, MessageSquare, MinusCircle, MoreHorizontal, NotebookPen, Package, PencilLine, Phone, Plus, PlusCircle, RefreshCw, Search, Send, Server, Settings, Shield, ShieldCheck, ShoppingCart, SquareCheck, Star, Trash2, TrendingDown, TrendingUp, TriangleAlert, Truck, User, UserCheck, Users, UtensilsCrossed, Wifi, WifiOff, Wrench, X, XCircle, Zap } from "lucide-react";
+import { Activity, AlertCircle, AlertTriangle, Archive, ArrowDownToLine, ArrowRight, ArrowUpFromLine, BarChart3, BedDouble, Bell, BookOpen, Building2, Car, CalendarCheck, CalendarDays, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, Cpu, CreditCard, DollarSign, Download, Edit3, Eye, FileText, Filter, Globe, Hash, HelpCircle, Home, Inbox, Info, Key, KeyRound, Layers, LayoutDashboard, Lock, LogOut, Mail, MapPin, Menu as MenuIcon, MessageSquare, MinusCircle, MoreHorizontal, NotebookPen, Package, PencilLine, Phone, Plus, PlusCircle, RefreshCw, Search, Send, Server, Settings, Shield, ShieldCheck, ShoppingCart, SquareCheck, Star, Trash2, TrendingDown, TrendingUp, TriangleAlert, Truck, User, UserCheck, Users, UtensilsCrossed, Wifi, WifiOff, Wrench, X, XCircle, Zap } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -38,6 +38,9 @@ import { activeKeysFor, newPasscode } from "./mock/access";
 import { checkIn, checkOut, assignRoom, roomsForBooking, markNoShow, roomFree } from "./mock/hotel";
 import { requestRush, rushOf, rushDue, dndHours, dndSince, recordWelfareCheck, welfareChecks, WELFARE_OUTCOMES, type WelfareOutcome } from "./mock/roomSignals";
 import { WelfareChecks } from "./suite/roomSignals";
+import { AIRPORT, MEAL_PLANS, PICKUP_FARE, TRIP_WORD, bookPickup, livePickup, planOf, setGuestPlan, type MealPlan } from "./mock/guestServices";
+import { originOfPickup } from "./mock/handshake";
+import { HandshakeChip } from "./suite/handshake";
 import { fmtWhen, isOutOfOrder } from "./mock/maintenance";
 
 // Local gender-coded avatar (mirrors ScreensA Av)
@@ -634,7 +637,11 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
   type Arrival = typeof arrivals[number];
   // The open record, and which panel it shows: its details, or one of the three short forms.
   const [openId, setOpenId] = useState<string | null>(null);
-  const [mode, setMode] = useState<"view" | "assign" | "note" | "noshow">("view");
+  const [mode, setMode] = useState<"view" | "assign" | "note" | "noshow" | "plan" | "pickup">("view");
+  // H3 and H4: the meal plan and the airport pickup the desk books for the guest.
+  const [plan, setPlan] = useState<MealPlan>("Room only");
+  const [diet, setDiet] = useState("");
+  const [pickup, setPickup] = useState({ time: "", flight: "", pax: "1" });
   const [selectedRoom, setSelectedRoom] = useState("");
   const [noteType, setNoteType] = useState("Internal note");
   const [noteText, setNoteText] = useState("");
@@ -667,6 +674,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
   const openAs = (a: Arrival, m: typeof mode) => {
     setOpenId(a.id); setMode(m);
     setSelectedRoom(a.room); setNoteType("Internal note"); setNoteText(""); setNoShowReason("");
+    setPlan(planOf(a.id).plan); setDiet(planOf(a.id).diet); setPickup({ time: a.eta && /^\d{2}:\d{2}$/.test(a.eta) ? a.eta : "", flight: "", pax: "1" });
   };
   const close = () => { setOpenId(null); setMode("view"); };
   const done = () => { setMode("view"); refresh(n => n + 1); };
@@ -708,6 +716,8 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
           footer={expecting(open) ? <>{checkInBtn(open, true)}
             <PlainButton onClick={() => openAs(open, "assign")}>{open.room ? "Change room" : "Assign room"}</PlainButton>
             <PlainButton onClick={() => openAs(open, "note")}><NotebookPen size={14} />Note</PlainButton>
+            <PlainButton onClick={() => openAs(open, "plan")}>Meal plan</PlainButton>
+            {!livePickup(open.id) && <PlainButton onClick={() => openAs(open, "pickup")}><Car size={14} />Airport pickup</PlainButton>}
             <PlainButton danger onClick={() => openAs(open, "noshow")}>No-show</PlainButton></> : undefined}>
           <Facts rows={[
             ["Arrives", open.eta || "No time given"],
@@ -715,6 +725,10 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
             ["Nights", String(open.nights)],
             ["Rate a night", `₦${open.rate.toLocaleString()}`],
             ["Balance", open.balance > 0 ? `₦${open.balance.toLocaleString()} to pay` : "Settled"],
+            ["Meal plan", `${planOf(open.id).plan}${planOf(open.id).diet ? ` · ${planOf(open.id).diet}` : ""}`],
+            ["Airport pickup", (() => { const t = livePickup(open.id); return t
+              ? <span key="p" className="inline-flex flex-wrap items-center gap-1.5">{t.flight} at {t.scheduledTime} · {TRIP_WORD[t.status] ?? t.status}{t.driver ? `, ${t.driver}` : ""} <HandshakeChip origin={originOfPickup(t)} /></span>
+              : "None booked"; })()],
           ]} />
           {(() => {
             // H1: a room that isn't ready can be rushed; Housekeeping then turns it first, with a countdown to this arrival.
@@ -743,7 +757,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
       )}
 
       {open && mode !== "view" && (
-        <Drawer eyebrow={`${open.guest} · ${open.id}`} title={mode === "assign" ? (open.room ? "Change room" : "Assign a room") : mode === "note" ? "Add an arrival note" : "Mark as no-show"} onClose={() => setMode("view")}
+        <Drawer eyebrow={`${open.guest} · ${open.id}`} title={mode === "assign" ? (open.room ? "Change room" : "Assign a room") : mode === "note" ? "Add an arrival note" : mode === "plan" ? "Meal plan and dietary note" : mode === "pickup" ? "Book an airport pickup" : "Mark as no-show"} onClose={() => setMode("view")}
           footer={<>
             {mode === "assign" && <MainButton full disabled={!selectedRoom} onClick={() => {
               if (!selectedRoom || !assignRoom(open.id, selectedRoom)) { add({ type: "error", title: "Choose a free room" }); return; }
@@ -751,6 +765,13 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
             {mode === "note" && <MainButton full disabled={!noteText.trim()} onClick={() => {
               addArrivalNote(open.id, { kind: noteType, text: noteText.trim(), by: staffName, at: stampNow() });
               add({ type: "success", title: `${noteType} saved`, body: "It shows here and at check-in." }); done(); }}>Save note</MainButton>}
+            {mode === "plan" && <MainButton full onClick={() => {
+              const why = setGuestPlan(open.id, plan, diet); if (why) { add({ type: "error", title: why }); return; }
+              add({ type: "success", title: `${plan} saved for ${open.guest}`, body: "Restaurant sees it on the till and on its home." }); done(); }}>Save meal plan</MainButton>}
+            {mode === "pickup" && <MainButton full onClick={() => {
+              const t = bookPickup({ booking: open.id, direction: "To the hotel", time: pickup.time, flight: pickup.flight, pax: Number(pickup.pax) }, staffName, "FD");
+              if (typeof t === "string") { add({ type: "error", title: t }); return; }
+              add({ type: "success", title: `Pickup ${t.id} sent to Fleet`, body: `₦${PICKUP_FARE.toLocaleString()} goes on ${open.guest}'s bill when the trip is back.` }); done(); }}>Book the pickup</MainButton>}
             {mode === "noshow" && <PlainButton danger full disabled={!noShowReason.trim()} onClick={() => {
               markNoShow(open.id, noShowReason.trim());
               add({ type: "info", title: `${open.guest} marked as no-show`, body: open.room ? `Room ${open.room} can be sold again.` : undefined }); close(); refresh(n => n + 1); }}>Mark as no-show</PlainButton>}
@@ -771,6 +792,22 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
             <Field label="Note" htmlFor="ar-note" required hint="Shown on this list and at check-in.">
               <textarea id="ar-note" value={noteText} onChange={e => setNoteText(e.target.value)} rows={3} className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
             </Field>
+          </div>}
+          {mode === "plan" && <div className="space-y-4">
+            <Field label="Meal plan" htmlFor="ar-plan" hint="Restaurant counts covers from this.">
+              <select id="ar-plan" value={plan} onChange={e => setPlan(e.target.value as MealPlan)} className={controlClass} style={controlStyle()}>{MEAL_PLANS.map(p => <option key={p}>{p}</option>)}</select>
+            </Field>
+            <Field label="Dietary note" htmlFor="ar-diet" hint="Allergies and needs, for example Nut allergy or Halal. Shown to the kitchen.">
+              <input id="ar-diet" value={diet} onChange={e => setDiet(e.target.value)} className={controlClass} style={controlStyle()} />
+            </Field>
+          </div>}
+          {mode === "pickup" && <div className="space-y-4">
+            <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>From {AIRPORT} to the hotel. Fleet gives it a car and driver; the fare of ₦{PICKUP_FARE.toLocaleString()} goes on the guest's bill when the trip is back.</p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Flight" htmlFor="ar-flight" required><input id="ar-flight" value={pickup.flight} onChange={e => setPickup(p => ({ ...p, flight: e.target.value }))} placeholder="ET902" className={controlClass} style={controlStyle()} /></Field>
+              <Field label="Pickup time" htmlFor="ar-ptime" required><input id="ar-ptime" type="time" value={pickup.time} onChange={e => setPickup(p => ({ ...p, time: e.target.value }))} className={controlClass} style={controlStyle()} /></Field>
+              <Field label="Travelling" htmlFor="ar-pax" required><input id="ar-pax" inputMode="numeric" value={pickup.pax} onChange={e => setPickup(p => ({ ...p, pax: e.target.value.replace(/\D/g, "") }))} className={controlClass} style={controlStyle()} /></Field>
+            </div>
           </div>}
           {mode === "noshow" && <div className="space-y-4">
             <p className="m-0 text-[13px]" style={{ color: INK.primary }}>The booking shows No-show in Reservation Lookup{open.room ? ` and room ${open.room} can be sold again` : ""}.</p>

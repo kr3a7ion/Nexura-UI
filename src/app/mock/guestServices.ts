@@ -1,0 +1,215 @@
+// What the front desk books for a guest that another department delivers (guide v2.1, section 4, handshakes H3, H4 and H9).
+//   H3 Meal plan and dietary note   set on the booking; Restaurant sees them on the till, the room service bill and its home.
+//   H4 Airport pickup               booked from the arrival; Fleet gets the trip, and its fare goes on the guest's folio
+//                                   when the trip is back (or at check-in, if the guest isn't in yet).
+// H9 (out of stock, "86'd") lives with the menu in mock/restaurant.ts, because the till's own add-to-bill check needs it.
+// Each is read from the record that owns it: the booking or the trip. Kept by booking id, which a stay keeps.
+// shortcut: kept in memory like the rest of the demo; the hotel server stores them with the booking.
+import { EMPTY_HOTEL, type Role } from "../constants";
+import { ARRIVALS, CHARGES, STAYS, gridBookings, postCharge } from "./frontOffice";
+import { requestTrip, trip, trips, type Trip } from "./fleet";
+
+// ── H3 Meal plan and dietary note ─────────────────────────────────────────────────────────────────
+export const MEAL_PLANS = [
+  "Room only",
+  "Bed & breakfast",
+  "Half board",
+  "Full board",
+] as const;
+export type MealPlan = (typeof MEAL_PLANS)[number];
+/** Which meals each plan includes, so Restaurant can count covers. */
+export const PLAN_MEALS: Record<
+  MealPlan,
+  ("Breakfast" | "Lunch" | "Dinner")[]
+> = {
+  "Room only": [],
+  "Bed & breakfast": ["Breakfast"],
+  "Half board": ["Breakfast", "Dinner"],
+  "Full board": ["Breakfast", "Lunch", "Dinner"],
+};
+export type GuestPlan = { plan: MealPlan; diet: string };
+
+const PLANS: Record<string, GuestPlan> = EMPTY_HOTEL
+  ? {}
+  : {
+      "BK-2843": { plan: "Bed & breakfast", diet: "Halal, no pork" }, // Halima Yusuf, 203
+      "BK-2851": { plan: "Half board", diet: "Diabetic, low sugar" }, // Dr. Chukwuemeka Bello, 501
+      "BK-2845": { plan: "Bed & breakfast", diet: "" }, // Ibrahim Lawal, 302
+      "BK-2850": { plan: "Full board", diet: "Vegetarian" }, // Chukwuemeka Obi, 304
+      "BK-2855": {
+        plan: "Half board",
+        diet: "Nut allergy: no groundnuts or cashews",
+      }, // Chief Emeka Okafor, arriving to 502
+      "BK-2858": { plan: "Bed & breakfast", diet: "" }, // Ngozi Adeyemi, arriving
+    };
+
+/** The booking's plan. A booking with none set is room only. */
+export const planOf = (booking: string): GuestPlan =>
+  PLANS[booking] ?? { plan: "Room only", diet: "" };
+export const setGuestPlan = (
+  booking: string,
+  plan: MealPlan,
+  diet: string,
+): string | null => {
+  if (!MEAL_PLANS.includes(plan)) return "Choose a meal plan.";
+  if (
+    !STAYS.some((s) => s.id === booking) &&
+    !ARRIVALS.some((a) => a.id === booking) &&
+    !gridBookings().some((b) => b.id === booking)
+  )
+    return "There is no such booking.";
+  if (diet.trim().length > 120)
+    return "Keep the dietary note under 120 characters.";
+  PLANS[booking] = { plan, diet: diet.trim() };
+  return null;
+};
+/** Plan tags for the stay in a room tonight, for the till and room service. */
+export const planInRoom = (room: string) => {
+  const s = STAYS.find((x) => x.room === room);
+  return s ? { stay: s, ...planOf(s.id) } : undefined;
+};
+
+/** Tonight's dinner and tomorrow's breakfast for guests in house and arriving, with every dietary note. */
+export const mealPlanBoard = () => {
+  const guests = [
+    ...STAYS.map((s) => ({
+      booking: s.id,
+      guest: s.guest,
+      room: s.room,
+      inHouse: true,
+    })),
+    ...ARRIVALS.map((a) => ({
+      booking: a.id,
+      guest: a.guest,
+      room: a.room,
+      inHouse: false,
+    })),
+  ].map((g) => ({ ...g, ...planOf(g.booking) }));
+  const count = (meal: "Breakfast" | "Lunch" | "Dinner") =>
+    guests.filter((g) => PLAN_MEALS[g.plan].includes(meal)).length;
+  return {
+    dinner: count("Dinner"),
+    breakfast: count("Breakfast"),
+    lunch: count("Lunch"),
+    diets: guests
+      .filter((g) => g.diet)
+      .sort((a, b) => (a.room || "999").localeCompare(b.room || "999")),
+  };
+};
+
+// ── H4 Airport pickup ─────────────────────────────────────────────────────────────────────────────
+export const AIRPORT = "Nnamdi Azikiwe Int'l Airport";
+export const HOTEL = "Grand Palms Abuja";
+/** A trip's status in the desk's words. */
+export const TRIP_WORD: Partial<Record<Trip["status"], string>> = {
+  "waiting-fleet": "Waiting for Fleet", requested: "Approved, no car yet", assigned: "Car and driver given", dispatched: "On the way",
+  "en-route": "On the way", "in-transit": "Guest on board", completed: "Done", cancelled: "Cancelled", "turned-down": "Turned down",
+};
+/** The fare a pickup goes out at. Fleet can change the final fare when the trip comes back. */
+export const PICKUP_FARE = 18000;
+
+/** The airport trips booked for a guest, newest first. Cancelled and turned-down trips stay on the list so the desk can see why. */
+export const pickupsFor = (booking: string): Trip[] =>
+  trips().filter(
+    (t) => t.reservationRef === booking && t.serviceL === "Airport Transfer",
+  );
+export const livePickup = (booking: string) =>
+  pickupsFor(booking).find(
+    (t) => !["cancelled", "turned-down"].includes(t.status),
+  );
+
+export type PickupInput = {
+  booking: string;
+  direction: "To the hotel" | "To the airport";
+  time: string;
+  flight: string;
+  pax: number;
+};
+export const whyNotPickup = (p: PickupInput): string | null => {
+  const g =
+    ARRIVALS.find((a) => a.id === p.booking) ??
+    STAYS.find((s) => s.id === p.booking);
+  if (!g)
+    return "Only a guest arriving today or staying with us can have a pickup booked.";
+  if (livePickup(p.booking))
+    return `${g.guest} already has an airport trip booked.`;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time))
+    return "Enter the pickup time as HH:MM.";
+  if (!/^[A-Z0-9]{2}\s?\d{1,4}$/i.test(p.flight.trim()))
+    return "Enter the flight number, for example ET902.";
+  if (!(Number.isInteger(p.pax) && p.pax >= 1 && p.pax <= 14))
+    return "Enter how many are travelling (1 to 14).";
+  return null;
+};
+/** The desk books the trip. It goes straight to Fleet (a guest trip needs no department sign-off), charged to the folio. */
+export const bookPickup = (
+  p: PickupInput,
+  by: string,
+  role: Role | string,
+): Trip | string => {
+  const why = whyNotPickup(p);
+  if (why) return why;
+  const g = (ARRIVALS.find((a) => a.id === p.booking) ??
+    STAYS.find((s) => s.id === p.booking))!;
+  const toHotel = p.direction === "To the hotel";
+  return requestTrip(
+    {
+      serviceL: "Airport Transfer",
+      priority: "Normal",
+      guest: g.guest,
+      reservationRef: p.booking,
+      pickup: toHotel ? AIRPORT : HOTEL,
+      dropoff: toHotel ? HOTEL : AIRPORT,
+      scheduledTime: p.time,
+      pax: p.pax,
+      flight: p.flight.trim().toUpperCase(),
+      terminal: "International",
+      tripMode: "one-way",
+      chargeType: "folio",
+      quotedFare: PICKUP_FARE,
+      notes: `Booked by the front desk for ${p.booking}.`,
+    },
+    by,
+    role,
+  );
+};
+
+/** Puts a finished folio trip's fare on the guest's bill, once. A guest not yet checked in is charged when they check in.
+ *  Returns true when it posted. */
+export const postTripToFolio = (id: string, by = "Fleet"): boolean => {
+  const t = trip(id);
+  if (
+    !t ||
+    t.status !== "completed" ||
+    t.chargeType !== "folio" ||
+    t.postedToFolio ||
+    !t.reservationRef
+  )
+    return false;
+  if (!STAYS.some((s) => s.id === t.reservationRef)) return false; // not in house yet: check-in posts it
+  const fare = t.finalFare ?? t.quotedFare; // a waiting surcharge is already in the final fare
+  if (
+    !postCharge(
+      t.reservationRef,
+      "Transport",
+      `${t.id}, airport ${t.dropoff === AIRPORT ? "drop-off" : "pickup"}${t.flight ? ` (${t.flight})` : ""}`,
+      fare,
+      1,
+      by,
+    )
+  )
+    return false;
+  t.postedToFolio = true;
+  t.folioRef = t.reservationRef;
+  return true;
+};
+/** Called at check-in: trips that came back before the guest was in go on the new bill. */
+export const postWaitingTrips = (booking: string) =>
+  trips()
+    .filter((t) => t.reservationRef === booking)
+    .map((t) => postTripToFolio(t.id, "System"))
+    .filter(Boolean).length;
+/** The trip behind a Transport line on the folio (its number starts the line). */
+export const tripOfCharge = (desc: string) => trip(desc.split(",")[0].trim());
+export const transportOnFolio = (booking: string) =>
+  (CHARGES[booking] ?? []).filter((c) => c.cat === "Transport" && !c.reversed);

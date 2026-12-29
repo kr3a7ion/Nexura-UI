@@ -11,6 +11,7 @@ import { ROOMS } from "./property";
 import { workOrder, moveWorkOrder, isOutOfOrder } from "./maintenance";
 import { issueStayKeys, cancelStayKeys, rekeyStay, type KeyChoice } from "./access";
 import { roomState } from "./rooms";
+import { postWaitingTrips } from "./guestServices";
 
 const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -50,6 +51,7 @@ export const checkIn = (arrivalId: string, room: string, rate: number, paid: num
   const stay = arrivalToStay(arrivalId, room, rate, paid);
   if (stay) {
     issueStayKeys(stay.id, by, keys); // the cards and passcode chosen at the desk, valid to the departure check-out time
+    postWaitingTrips(stay.id); // an airport pickup that came back before the guest was in goes on the new bill
     notify("guest.checkedIn", { title: `${stay.guest} checked in to room ${room}`, body: "Now a stayover on the Housekeeping board." });
   }
   return stay;

@@ -38,6 +38,7 @@ import { MainButton, PlainButton } from "./suite/kit";
 import { AgendaHead, CalendarToolbar, DataTable, DetailCard, DetailLayout, Drawer, Facts, FilterBar, FormCard, FormFooter, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
 import { Initials, NUM, OUT_OF_ORDER_HATCH, StatusPill, TapeChart } from "./suite/glass";
 import { closedOn } from "./mock/roomSignals";
+import { MEAL_PLANS, setGuestPlan, type MealPlan } from "./mock/guestServices";
 import { HeldItemsStrip, OutOfOrderConflicts } from "./suite/roomSignals";
 import { initialsOf, tapeStays } from "./mock/front-officeHome";
 import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
@@ -477,7 +478,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
     guestName: fromGrid ? "" : initialGuestName, phone: "", email: "",
     nationality: "Nigerian", company: "", vip: false,
     idType: "Passport", idNum: "",
-    specialNotes: "",
+    specialNotes: "", mealPlan: "Room only", diet: "",
     extras: [] as string[], transfer: false, flightNum: "",
     depositPct: "50", depositAmount: "", payMethod: "POS / Card",
     payRef: "",
@@ -566,6 +567,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
       const id = addBooking({ guest: form.guestName.trim(), room: form.roomNumber, type: form.roomType, checkin: new Date(`${form.checkin}T00:00:00`), nights,
         rate: baseRate, source: form.source, vip: form.vip, balance: total - depositAmt });
       if (!id) { add({ type: "error", title: `Room ${form.roomNumber} is already booked on one of those nights`, body: "Choose another room or other dates." }); setStep(1); return; }
+      setGuestPlan(id, form.mealPlan as MealPlan, form.diet); // H3: Restaurant sees the plan and dietary note
       setConfirmedId(id);
       setConfirmed(true);
       add({ type: "success", title: "Reservation confirmed", body: `${id} · ${form.guestName || "Guest"} · ${form.roomType}` });
@@ -753,6 +755,10 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                 <Field label="ID type" htmlFor="nr-idt"><Select id="nr-idt" value={form.idType} onChange={v => upd("idType", v)} options={["NIN", "Passport", "National ID", "Driver's Licence"]} /></Field>
                 <Field label="ID number" htmlFor="nr-idn" required error={errors.idNum}><Input id="nr-idn" value={form.idNum} onChange={v => upd("idNum", v)} placeholder="Document number" err={!!errors.idNum} /></Field>
                 <Field label="Company" htmlFor="nr-co" hint="Only for corporate bookings"><Input id="nr-co" value={form.company} onChange={v => upd("company", v)} /></Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Meal plan" htmlFor="nr-plan" hint="Restaurant counts covers from this"><Select id="nr-plan" value={form.mealPlan} onChange={v => upd("mealPlan", v)} options={[...MEAL_PLANS]} /></Field>
+                <Field label="Dietary note" htmlFor="nr-diet" hint="Allergies or needs the kitchen must know"><Input id="nr-diet" value={form.diet} onChange={v => upd("diet", v)} placeholder="Nut allergy, Halal, vegetarian…" /></Field>
               </div>
               <Field label="Special requests" htmlFor="nr-notes">
                 <textarea id="nr-notes" value={form.specialNotes} onChange={e => upd("specialNotes", e.target.value)} placeholder="High floor, anniversary, allergies…" rows={3}
