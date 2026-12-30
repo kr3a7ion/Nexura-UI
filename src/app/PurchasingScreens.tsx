@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { Toast } from "./constants";
 import { INK, STATUS, SURFACE } from "./tokens";
-import { Dialog, Field, controlClass, controlStyle } from "./ui";
+import { Dialog, Field, controlClass, controlStyle, useShortcuts } from "./ui";
 import { NUM, StatusPill } from "./suite/glass";
 import { Figure, MainButton, PageHead, PlainButton } from "./suite/kit";
 import {
@@ -290,6 +290,7 @@ export function Suppliers({
   const blank = { name: "", contact: "", phone: "", cat: "", terms: "" };
   const [f, setF] = useState(blank);
   const can = storeHouseStaff(staffName, role);
+  useShortcuts({ n: () => can && setAdding(true) });
   const rows = suppliers().filter((s) =>
     has(`${s.name} ${s.contact} ${s.cat}`, q),
   );
@@ -491,6 +492,7 @@ export function PurchaseOrdersScreen({
   const [openId, setOpenId] = useState<string>();
   const [raising, setRaising] = useState(false);
   const can = storeHouseStaff(staffName, role);
+  useShortcuts({ n: () => can && setRaising(true) });
   const all = purchaseOrders();
   const rows = all.filter(
     (p) =>

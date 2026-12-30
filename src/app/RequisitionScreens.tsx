@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import type { Toast } from "./constants";
 import { INK, STATUS, SURFACE } from "./tokens";
-import { Dialog, Field, controlClass, controlStyle } from "./ui";
+import { Dialog, Field, controlClass, controlStyle, useShortcuts } from "./ui";
 import { NUM, StatusPill } from "./suite/glass";
 import { Figure, MainButton, PageHead, PlainButton } from "./suite/kit";
 import { DataTable, DetailCard, Drawer, Facts, FilterBar, type Column } from "./suite/layouts";
@@ -92,6 +92,7 @@ export function DepartmentStoreRequests({ add, staffName, role }: { add: Add; st
   const [chip, setChip] = useState<Chip>("All");
   const [openId, setOpenId] = useState<string>();
   const stores = storesICanAskFor(staffName, role);
+  useShortcuts({ n: () => stores.length > 0 && setAsking(true) });
   const all = requisitions({ stores });
   const rows = all.filter(r => (chip === "All" || r.status === chip) && matches(r, q));
   const open = all.find(r => r.id === openId);
