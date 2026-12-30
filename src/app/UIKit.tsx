@@ -25,14 +25,18 @@ import { HandshakeChip } from "./suite/handshake";
 import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
 import { approvalFor, approvalsForStay } from "./mock/approvals";
 import { accounts, askRefund, billCompany } from "./mock/finance";
-import { CHARGES, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, leavesToday, gridBookings, unassignedArrivals, type GridBooking, reservations, stayDates, unassignedFuture } from "./mock/frontOffice";
-import { UI, Dialog, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row, useIsPhone } from "./ui";
+import { CHARGES, endedStays, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, leavesToday, gridBookings, unassignedArrivals, type GridBooking, reservations, stayDates, unassignedFuture } from "./mock/frontOffice";
+import { UI, Dialog, downloadCsv, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row, useIsPhone } from "./ui";
 import { ROOM_TYPES, roomPrice, roomTypeNames } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
 import { activeKeysFor, keysFor, stopAllKeys } from "./mock/access";
 import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, LATE_CHECKOUT_EXTRA } from "./mock/hotel";
 import { requestApproval } from "./mock/approvals";
 import { addDiscount, discountParts, nightlyRate as rateOfStay, postCharge, moveCharges, takePayment, paymentsFor, DESK_LIMIT } from "./mock/frontOffice";
+import { findGuest, guestOfBooking, guests } from "./mock/guests";
+import { lastReceipt } from "./mock/papers";
+import { openPaper } from "./suite/Paper";
+import { BillToDrawer } from "./suite/BillToDrawer";
 import { ReportFaultDialog } from "./FaultScreens";
 import { PAY_METHODS, paymentCovers } from "./mock/settle";
 import { GuestStayPanel } from "./suite/GuestStayPanel";
@@ -435,8 +439,8 @@ export function ReservationGrid({ add, nav, staffName = "Front desk" }: { add: (
           <Drawer eyebrow={`${selected.id} · Room ${selected.room}`} title={selected.guest} onClose={() => setSelected(null)}
             footer={<>
               {selected.status === "Checked in" && <MainButton onClick={() => nav?.("check-out", "Check-Out", selected.id)}>Open check-out</MainButton>}
-              {arrivesToday && <MainButton onClick={() => nav?.("check-in", "Check-In")}>Check in</MainButton>}
-              <PlainButton onClick={() => nav?.("reservation-detail", `${selected.guest} — Rm ${selected.room}`)}>Open reservation</PlainButton>
+              {arrivesToday && <MainButton onClick={() => nav?.("check-in", "Check-In", selected.id)}>Check in</MainButton>}
+              <PlainButton onClick={() => nav?.("reservation-detail", selected.guest, selected.id)}>Open reservation</PlainButton>
             </>}>
             <div className="mb-3 flex gap-2">
               <StatusPill status={BAR_STATUS[selected.status]} label={selected.status} />
@@ -479,13 +483,12 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
     ratePlan: "Standard Rate", nightlyRate: String(roomPrice(gridRoom?.type ?? "Deluxe")),
     manualRateVal: "",
     guestName: fromGrid ? "" : initialGuestName, phone: "", email: "",
-    nationality: "Nigerian", company: "", vip: false,
+    nationality: "Nigerian", company: "", companyAddress: "", companyTin: "", address: "", eta: "", vip: false,
     idType: "International Passport", idNum: "",
     specialNotes: "", mealPlan: "Room only", diet: "",
     extras: [] as string[], transfer: false, flightNum: "",
     depositPct: "50", depositAmount: "", payMethod: "POS / Card",
     payRef: "",
-    sendEmail: true, sendSMS: true, printRegCard: true,
   });
 
   const upd = (k: string, v: string | boolean | string[]) => {
@@ -511,11 +514,9 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
     { name: "Laundry package",       price: 6000,  icon: Package   },
   ];
 
-  const GUEST_SUGGESTIONS = reservations().filter(r =>
-    guestSearchQ.length >= 2 &&
-    (r.guest.toLowerCase().includes(guestSearchQ.toLowerCase()) ||
-     r.id.toLowerCase().includes(guestSearchQ.toLowerCase()))
-  ).slice(0, 4);
+  const query = guestSearchQ.trim().toLowerCase();
+  const GUEST_SUGGESTIONS = query.length < 2 ? [] : guests().filter(g => [g.name, g.phone, g.email, ...g.bookings].some(v => v.toLowerCase().includes(query))).slice(0, 4);
+  const known = findGuest(form.guestName, { phone: form.phone, idNumber: form.idNum });
 
   const nights = Math.max(1, Math.round(
     (new Date(form.checkout).getTime() - new Date(form.checkin).getTime()) / 86400000
@@ -572,7 +573,8 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
       const id = addBooking({ guest: form.guestName.trim(), room: form.roomNumber, type: form.roomType, checkin: new Date(`${form.checkin}T00:00:00`), nights,
         rate: baseRate, source: form.source, vip: form.vip, by: staffName,
         extras: form.extras.map(name => ({ name, price: extraPrice(name) })),
-        details: { phone: form.phone.trim(), email: form.email.trim(), nationality: form.nationality, idType: form.idType, idNumber: form.idNum.trim(), company: form.company.trim(),
+        details: { phone: form.phone.trim(), email: form.email.trim(), nationality: form.nationality, idType: form.idType, idNumber: form.idNum.trim(), address: form.address.trim(), eta: form.eta,
+          company: form.company.trim(), companyAddress: form.companyAddress.trim(), companyTin: form.companyTin.trim(),
           adults: Number(form.adults), children: Number(form.children), requests: form.specialNotes.trim() },
         payment: depositAmt > 0 ? { amount: depositAmt, method: form.payMethod, ref: form.payRef } : undefined });
       if (!id) { add({ type: "error", title: form.roomNumber ? `Room ${form.roomNumber} is already booked on one of those nights` : `No ${form.roomType} room is left on one of those nights`, body: "Choose another room or other dates." }); setStep(1); return; }
@@ -638,16 +640,17 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
           <h1 className="text-2xl font-semibold mt-1" style={{ color: INK.primary, fontFamily: display }}>{confirmedId}</h1>
           <p className="text-sm mt-1" style={{ color: INK.primary }}>{form.guestName} · {form.roomType}{form.roomNumber ? `, room ${form.roomNumber}` : ""}</p>
           <p className="text-sm" style={{ color: INK.secondary }}>{fmtDate(form.checkin)} to {fmtDate(form.checkout)} · {nights} night{nights === 1 ? "" : "s"} · {naira(total)} with VAT</p>
-          {(form.sendEmail || form.sendSMS || form.printRegCard) && (
-            <p className="text-sm mt-4" style={{ color: INK.secondary }}>
-              {[form.sendEmail && "Email confirmation queued", form.sendSMS && "SMS queued", form.printRegCard && "Registration card sent to the printer"].filter(Boolean).join(" · ")}
-            </p>
-          )}
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <PlainButton onClick={() => openPaper("confirmation", confirmedId)}><Mail size={15} />Confirmation</PlainButton>
+            {lastReceipt(confirmedId) && <PlainButton onClick={() => openPaper("receipt", lastReceipt(confirmedId)!)}><Receipt size={15} />Receipt</PlainButton>}
+            <PlainButton onClick={() => openPaper("registration", confirmedId)}><FileText size={15} />Registration card</PlainButton>
+          </div>
+          <p className="m-0 mt-2 text-[12px]" style={{ color: INK.caption }}>Open one to print it or write an email to the guest. Nothing has been sent yet.</p>
           <div className="grid grid-cols-2 gap-3 mt-6">
-            {form.checkin === todayIso ? <MainButton full onClick={() => nav?.("check-in", "Check-In", confirmedId)}>Check in now</MainButton> : <MainButton full onClick={() => nav?.("reservation-detail", confirmedId)}>Open reservation</MainButton>}
+            {form.checkin === todayIso ? <MainButton full onClick={() => nav?.("check-in", "Check-In", confirmedId)}>Check in now</MainButton> : <MainButton full onClick={() => nav?.("reservation-detail", confirmedId, confirmedId)}>Open reservation</MainButton>}
             <PlainButton full onClick={() => nav?.("reservation-grid", "Reservation Grid")}>Back to the grid</PlainButton>
           </div>
-          <button type="button" onClick={() => { setConfirmed(false); setStep(1); setForm(f => ({ ...f, guestName: "", phone: "", email: "", idNum: "", extras: [], roomNumber: "", depositAmount: "", payRef: "", specialNotes: "" })); }}
+          <button type="button" onClick={() => { setConfirmed(false); setStep(1); setForm(f => ({ ...f, guestName: "", phone: "", email: "", idNum: "", address: "", eta: "", company: "", companyAddress: "", companyTin: "", vip: false, diet: "", extras: [], roomNumber: "", depositAmount: "", payRef: "", specialNotes: "" })); }}
             className="mt-3 h-10 text-sm font-medium" style={{ color: BRAND_COLOR.solid }}>Book another room</button>
         </div>
       </Card>
@@ -673,7 +676,6 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
           footer={<>
             {step > 1 ? <BtnO label="Back" icon={ChevronLeft} onClick={() => setStep(s => s - 1)} /> : <span />}
             <div className="flex items-center gap-3">
-              {step === 6 && <button type="button" onClick={() => add({ type: "info", title: "Saved as a draft", body: "Find it in Reservation Lookup." })} className="h-10 px-3 text-sm font-medium" style={{ color: INK.secondary }}>Save as draft</button>}
               <BtnP label={step === 6 ? "Confirm reservation" : `Continue to ${STEPS[step].toLowerCase()}`} onClick={proceed} />
             </div>
           </>}>
@@ -745,18 +747,19 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
                     {GUEST_SUGGESTIONS.map(g => (
                       <button key={g.id} type="button" className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 text-left"
                         onClick={() => {
-                          const first = g.guest.split(" ")[0].toLowerCase(), last = g.guest.split(" ").pop()?.toLowerCase() ?? "";
-                          upd("guestName", g.guest); upd("phone", `+234 80${g.id.slice(-1)} 000 ${g.id.slice(-4)}`); upd("email", `${first}.${last}@example.com`);
-                          upd("idNum", `NG${g.id.replace(/\D/g, "").slice(-8).padStart(8, "0")}`);
-                          setGuestSearchQ(g.guest); setShowGuestResults(false); add({ type: "info", title: `${g.guest}'s details filled in` });
+                          // Only what the hotel has on record; anything missing stays empty for the desk to ask.
+                          setForm(p => ({ ...p, guestName: g.name, phone: g.phone, email: g.email, nationality: g.nationality || p.nationality, address: g.address, company: g.company, companyAddress: g.companyAddress, companyTin: g.companyTin,
+                            idType: g.idType || p.idType, idNum: g.idNumber, vip: g.vip, diet: p.diet || (g.allergy ? `${g.allergy} allergy` : "") }));
+                          setErrors({}); setGuestSearchQ(g.name); setShowGuestResults(false);
                         }}>
-                        <span><span className="block text-sm font-medium" style={{ color: INK.primary }}>{g.guest}</span><span className="text-sm" style={{ color: INK.secondary }}>{g.id} · stayed {g.checkin} to {g.checkout}</span></span>
+                        <span><span className="block text-sm font-medium" style={{ color: INK.primary }}>{g.name}</span><span className="text-sm" style={{ color: INK.secondary }}>{[g.phone, g.stays ? `${g.stays} stay${g.stays === 1 ? "" : "s"}` : "No stays yet", g.blacklist && "Blacklisted"].filter(Boolean).join(" · ")}</span></span>
                         <span className="text-sm font-medium" style={{ color: BRAND_COLOR.solid }}>Use</span>
                       </button>
                     ))}
                   </div>
                 )}
               </Field>
+              {known?.blacklist && <p role="alert" className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>{known.name} is blacklisted. Speak to a manager before you book.</p>}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Field label="Full name" htmlFor="nr-name" required error={errors.guestName}><Input id="nr-name" value={form.guestName} onChange={v => upd("guestName", v)} placeholder="As on their ID" err={!!errors.guestName} /></Field>
                 <Field label="Phone" htmlFor="nr-phone" required error={errors.phone}><Input id="nr-phone" value={form.phone} onChange={v => upd("phone", v)} placeholder="+234 80x xxx xxxx" err={!!errors.phone} /></Field>
@@ -764,7 +767,13 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
                 <Field label="Nationality" htmlFor="nr-nat"><Select id="nr-nat" value={form.nationality} onChange={v => upd("nationality", v)} options={["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "American", "Other"]} /></Field>
                 <Field label="ID type" htmlFor="nr-idt"><Select id="nr-idt" value={form.idType} onChange={v => upd("idType", v)} options={["International Passport", "NIN", "National ID", "Driver's Licence", "Voter's Card"]} /></Field>
                 <Field label="ID number" htmlFor="nr-idn" required error={errors.idNum}><Input id="nr-idn" value={form.idNum} onChange={v => upd("idNum", v)} placeholder="Document number" err={!!errors.idNum} /></Field>
-                <Field label="Company" htmlFor="nr-co" hint="Only for corporate bookings"><Input id="nr-co" value={form.company} onChange={v => upd("company", v)} /></Field>
+                <Field label="Expected arrival time" htmlFor="nr-eta"><Input id="nr-eta" type="time" value={form.eta} onChange={v => upd("eta", v)} /></Field>
+                <Field label="Home address" htmlFor="nr-addr"><Input id="nr-addr" value={form.address} onChange={v => upd("address", v)} /></Field>
+                <Field label="Company" htmlFor="nr-co" hint="Only when a company pays. The bill is made out to it."><Input id="nr-co" value={form.company} onChange={v => upd("company", v)} /></Field>
+                {form.company.trim() && <>
+                  <Field label="Company address" htmlFor="nr-coa"><Input id="nr-coa" value={form.companyAddress} onChange={v => upd("companyAddress", v)} /></Field>
+                  <Field label="Company tax number (TIN)" htmlFor="nr-cot"><Input id="nr-cot" value={form.companyTin} onChange={v => upd("companyTin", v)} /></Field>
+                </>}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Meal plan" htmlFor="nr-plan" hint="Restaurant counts covers from this"><Select id="nr-plan" value={form.mealPlan} onChange={v => upd("mealPlan", v)} options={[...MEAL_PLANS]} /></Field>
@@ -833,12 +842,6 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
                   {rows.map(([k, v]) => <Row key={k} label={k} value={v} />)}
                 </div>
               ))}
-              <div>
-                <SectionTitle>After confirming</SectionTitle>
-                <ToggleRow title="Email the confirmation" on={form.sendEmail as boolean} toggle={() => upd("sendEmail", !form.sendEmail)} />
-                <ToggleRow title="Text the confirmation" on={form.sendSMS as boolean} toggle={() => upd("sendSMS", !form.sendSMS)} />
-                <ToggleRow title="Print the registration card" on={form.printRegCard as boolean} toggle={() => upd("printRegCard", !form.printRegCard)} />
-              </div>
             </>)}
           </div>
         </Card>
@@ -899,7 +902,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const [lateChargeDesc, setLateChargeDesc] = useState("");
   const [lateChargeAmt, setLateChargeAmt]   = useState("");
   const [keyReturned, setKeyReturned]       = useState<Record<string, boolean>>({});
-  const [feedbackStatus, setFeedbackStatus] = useState<Record<string, "sent" | "skipped">>({});
+  const [billTo, setBillTo] = useState(false);
   const [guestSearch, setGuestSearch]       = useState("");
   const [listFilter, setListFilter]         = useState("Leaving today");
   const [showReleaseConfirm, setShowReleaseConfirm] = useState(false);
@@ -950,7 +953,6 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   // Keys stop by themselves at check-out (mock/access.ts); stopped early only if every key was stopped from In-House.
   const liveKeys     = activeKeysFor(selectedId), keysEnded = !keysFor(selectedId).some(k => k.status === "Active"); // past check-out time is not stopped
   const gKey         = keyReturned[selectedId]   ?? false;
-  const gFeedback    = feedbackStatus[selectedId];
 
   const activeCharges = charges.filter(c => !c.reversed && !c.movedTo && c.cat !== "Discount");
   const subtotal     = activeCharges.reduce((s, c) => s + c.amount, 0);
@@ -1032,8 +1034,9 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
             <div className="mt-5"><Facts rows={[["Booking", g.id], ["Room", `${g.room}, ${g.type}`], ["Nights", String(g.nights)]]} /></div>
             <div className="mt-6 flex flex-wrap gap-2">
               {ALL_GUESTS.some(d => !checkedOutIds.includes(d.id)) && <MainButton onClick={() => { const next = ALL_GUESTS.find(d => !checkedOutIds.includes(d.id)); if (next) pick(next.id); }}>Next guest</MainButton>}
-              {([["Print invoice", FileText], ["Email invoice", Mail], ["Print registration card", ClipboardList]] as [string, typeof FileText][]).map(([l, Ic]) =>
-                <PlainButton key={l} onClick={() => add({ type: "success", title: l })}><Ic size={15} />{l}</PlainButton>)}
+              <PlainButton onClick={() => openPaper("bill", selectedId)}><FileText size={15} />Invoice</PlainButton>
+              {lastReceipt(selectedId) && <PlainButton onClick={() => openPaper("receipt", lastReceipt(selectedId)!)}><Receipt size={15} />Receipt</PlainButton>}
+              <PlainButton onClick={() => setBillTo(true)}>Bill to a company</PlainButton>
             </div>
           </DetailCard>
         ) : <>
@@ -1052,8 +1055,8 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
               <PlainButton onClick={() => { setSplitLines([]); setSplitTarget("Guest Folio B"); setSplitReference(""); setShowSplitFolio(true); }}>Split the bill</PlainButton>
               <PlainButton onClick={() => { setTransferLine(null); setTransferTarget("Guest Folio"); setTransferReference(""); setTransferReason(""); setShowTransferCharge(true); }}>Move a charge</PlainButton>
               <PlainButton disabled={keysEnded} title={keysEnded ? "Every key was stopped, so the stay can't be extended" : undefined} onClick={() => { setExtensionNights("1"); setExtensionReason(""); setShowExtendStay(true); }}>Extend the stay</PlainButton>
-              <PlainButton onClick={() => add({ type: "info", title: "Bill sent to printer" })}><FileText size={15} />Print</PlainButton>
-              <PlainButton onClick={() => add({ type: "info", title: "Bill emailed", body: g.guest })}><Mail size={15} />Email</PlainButton>
+              <PlainButton onClick={() => setBillTo(true)}>Bill to a company</PlainButton>
+              <PlainButton onClick={() => openPaper("bill", selectedId)}><FileText size={15} />Print or email the bill</PlainButton>
             </div>
           </DetailCard>
           <BillApprovals stayId={selectedId} />
@@ -1123,14 +1126,6 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
               <span><span className="block text-[14px] font-semibold" style={{ color: INK.primary }}>Key cards are back</span>
                 <span className="block text-[13px]" style={{ color: INK.secondary }}>{keysEnded ? "Every key is already stopped." : `${liveKeys.map(k => k.kind === "Card" ? `Card ${k.serial}` : "Door passcode").join(", ")} for room ${g.room}. They stop at check-out.`}</span></span>
             </label>
-            <div className="border-t pt-4" style={{ borderColor: SURFACE.line }}>
-              <p className="m-0 text-[14px] font-semibold" style={{ color: INK.primary }}>Ask for feedback</p>
-              {!gFeedback ? <div className="mt-2 flex flex-wrap gap-2">
-                <PlainButton onClick={() => { setFeedbackStatus(p => ({ ...p, [selectedId]: "sent" })); add({ type: "success", title: "Feedback sent via WhatsApp", body: g.guest }); }}>WhatsApp</PlainButton>
-                <PlainButton onClick={() => { setFeedbackStatus(p => ({ ...p, [selectedId]: "sent" })); add({ type: "success", title: "Feedback sent via Email", body: g.guest }); }}>Email</PlainButton>
-                <PlainButton onClick={() => setFeedbackStatus(p => ({ ...p, [selectedId]: "skipped" }))}>Skip</PlainButton>
-              </div> : <p className="m-0 mt-1 flex items-center gap-1.5 text-[13px]" style={{ color: gFeedback === "sent" ? STATUS.ready.ink : INK.secondary }}>{gFeedback === "sent" ? <CircleCheck size={14} /> : <CircleMinus size={14} />}{gFeedback === "sent" ? "Feedback request sent" : "Feedback request skipped"}</p>}
-            </div>
             {!g.dueToday && <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}><b>Leaving early.</b> Check the unused nights against the policy; you give the reason when you release the room.</p>}
           </FormCard>
 
@@ -1294,6 +1289,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
           </div>
         </Drawer>
       )}
+      {billTo && <BillToDrawer booking={selectedId} guest={g.guest} details={(stay ?? endedStays().find(x => x.id === selectedId))?.details} onClose={() => setBillTo(false)} onSaved={to => { redrawBill(n => n + 1); add({ type: "success", title: `The bill is made out to ${to}` }); }} />}
     </div>
   );
 }
@@ -1304,10 +1300,8 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
   const [ihFilter, setIhFilter] = useState("All");
   const [guests, setGuests] = useState(inHouseGuests);
   type InHouseGuest = typeof guests[number];
-  type GuestAction = "message" | "charge" | "extend" | "move" | "revoke";
+  type GuestAction = "charge" | "extend" | "move" | "revoke";
   const [guestAction, setGuestAction] = useState<{ type: GuestAction; guestId: string } | null>(null);
-  const [messageChannel, setMessageChannel] = useState("WhatsApp");
-  const [messageText, setMessageText] = useState("");
   const [chargeForm, setChargeForm] = useState({ category: "Restaurant", description: "", amount: "" });
   const [extendNights, setExtendNights] = useState("1");
   const [extendReason, setExtendReason] = useState("");
@@ -1334,7 +1328,6 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
   };
   const openAction = (type: GuestAction, guest: InHouseGuest) => {
     setGuestAction({ type, guestId: guest.id });
-    setMessageChannel("WhatsApp"); setMessageText("");
     setChargeForm({ category: "Restaurant", description: "", amount: "" });
     setExtendNights("1"); setExtendReason("");
     setMoveRoom(""); setMoveReason(""); setRevokeReason("");
@@ -1346,7 +1339,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
           <h1 className="m-0 text-[20px] font-bold leading-7" style={{ fontFamily: display, color: INK.primary, letterSpacing: "-0.01em" }}>In-house guests</h1>
           <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>{guests.length} checked in · {guests.filter(g => g.nightsLeft === 0).length} leaving today · ₦{guests.reduce((n, g) => n + Math.max(0, g.balance), 0).toLocaleString("en-NG")} still to pay</p>
         </div>
-        <PlainButton onClick={() => add({ type: "success", title: "In-house guest list exported" })} className="inline-flex items-center gap-1.5"><Download size={15} />Export</PlainButton>
+        <PlainButton onClick={() => downloadCsv("in-house-guests.csv", [["Booking", "Guest", "Room", "Type", "Arrived", "Leaves", "Nights", "Balance"], ...guests.map(g => [g.id, g.guest, g.room, g.type, g.checkin, g.checkout, g.nights, g.balance])])} className="inline-flex items-center gap-1.5"><Download size={15} />Export</PlainButton>
       </div>
       {guests.length === 0 ? <EmptyState icon={Users} message="Nobody is checked in. Guests appear here once they check in." cta="Go to Check-In" onCta={() => nav?.("check-in", "Check-In")} /> : (
         <div className="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
@@ -1374,8 +1367,8 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
           {selected ? <GuestStayPanel stayId={selected.id} actions={{
             folio: nav && (() => nav("folio", "Folio", selected.id)),
             checkOut: nav && (() => nav("check-out", "Check-Out", selected.id)),
-            profile: nav && (() => nav("guest-profile-detail", selected.guest, selected.id)),
-            message: () => openAction("message", selected), charge: () => openAction("charge", selected), extend: () => openAction("extend", selected),
+            profile: nav && (() => nav("guest-profiles", "Guest Profiles", guestOfBooking(selected.id)?.id)),
+            charge: () => openAction("charge", selected), extend: () => openAction("extend", selected),
             move: () => openAction("move", selected), fault: () => setFaultRoom(selected.room), revoke: () => openAction("revoke", selected),
           }} /> : <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Pick a guest on the left.</p>}
         </div>
@@ -1386,26 +1379,11 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-lg overflow-hidden" style={{ border: `1.5px solid ${BORDER}` }}>
             <div className="px-6 pt-5 pb-4" style={{ borderBottom: "1px solid #E2E8F0" }}>
               <p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>
-                {guestAction.type === "message" ? "Message the guest" : guestAction.type === "charge" ? "Post a charge" : guestAction.type === "extend" ? "Extend the stay" : guestAction.type === "move" ? "Move to another room" : "End room access"}
+                {guestAction.type === "charge" ? "Post a charge" : guestAction.type === "extend" ? "Extend the stay" : guestAction.type === "move" ? "Move to another room" : "End room access"}
               </p>
               <p className="text-sm mt-0.5" style={{ color: MUTED }}>{actionGuest.guest} · Room {actionGuest.room} · {actionGuest.id}</p>
             </div>
             <div className="p-6 space-y-4">
-              {guestAction.type === "message" && (
-                <>
-                  <div>
-                    <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Channel</label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {["WhatsApp", "SMS", "Guest Portal"].map(channel => <button key={channel} onClick={() => setMessageChannel(channel)} className="py-2.5 rounded-xl text-xs font-bold border" style={{ borderColor: messageChannel === channel ? PRIMARY : BORDER, backgroundColor: messageChannel === channel ? PRIMARY : "white", color: messageChannel === channel ? "white" : MUTED }}>{channel}</button>)}
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Message *</label>
-                    <textarea value={messageText} onChange={e => setMessageText(e.target.value)} rows={4} placeholder="Type a message for the guest…" aria-label="Type a message for the guest" className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none" style={{ border: `1.5px solid ${BORDER}` }} />
-                  </div>
-                </>
-              )}
-
               {guestAction.type === "charge" && (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1502,7 +1480,6 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
 
               <div className="flex gap-3 pt-1">
                 <button onClick={() => setGuestAction(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ borderColor: BORDER, color: MUTED }}>Cancel</button>
-                {guestAction.type === "message" && <button disabled={!messageText.trim()} onClick={() => { add({ type: "success", title: `Message sent via ${messageChannel}`, body: `${actionGuest.guest} · Room ${actionGuest.room}` }); setGuestAction(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: PRIMARY }}>Send message</button>}
                 {guestAction.type === "charge" && <button disabled={!chargeForm.description.trim() || (parseInt(chargeForm.amount) || 0) <= 0} onClick={() => {
                   const amount = parseInt(chargeForm.amount) || 0, total = withVat(amount);
                   if (!postCharge(actionGuest.id, chargeForm.category, chargeForm.description.trim(), amount, 1, staffName)) { add({ type: "error", title: "That guest is no longer in house." }); return; }
@@ -1533,170 +1510,6 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
       )}
       {faultRoom && <ReportFaultDialog room={faultRoom} reportedBy={staffName} dept="Front Office" onClose={() => setFaultRoom(null)}
         onReported={rep => { add({ type: "success", title: `${rep.id} sent to Maintenance`, body: "You will be told when they decide." }); setFaultRoom(null); }} />}
-    </div>
-  );
-}
-
-export function GuestProfiles({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void }) {
-  const [search, setSearch] = useState("");
-  const [filterTab, setFilterTab] = useState<string>("All");
-  const [showNew, setShowNew] = useState(false);
-  const [showMerge, setShowMerge] = useState(false);
-  const [newGuest, setNewGuest] = useState({ name: "", phone: "", email: "", nationality: "Nigerian" });
-  const [mergeForm, setMergeForm] = useState({ primaryId: "", duplicateId: "", reason: "" });
-  const [guests, setGuests] = useState([
-    { name: "Adaeze Okonkwo", av: "AO", id: "G-001", phone: "+234 801 111 2222", email: "a.okonkwo@corp.ng", nationality: "Nigerian", stays: 8, lastStay: "24 Jun", lifetimeValue: 520000, vip: true, vipTier: "Gold", tag: "Regular", activeStay: true, balance: 0, blacklist: false, allergy: "Seafood" },
-    { name: "Dr. Chukwuemeka Bello", av: "CB", id: "G-002", phone: "+234 803 555 6666", email: "c.bello@example.com", nationality: "Nigerian", stays: 15, lastStay: "24 Jun", lifetimeValue: 2400000, vip: true, vipTier: "Platinum", tag: "VIP", activeStay: true, balance: 0, blacklist: false, allergy: "" },
-    { name: "Emmanuel Adeyemi", av: "EA", id: "G-003", phone: "+234 802 333 4444", email: "e.adeyemi@email.com", nationality: "Nigerian", stays: 3, lastStay: "23 Jun", lifetimeValue: 185000, vip: false, vipTier: "", tag: "", activeStay: true, balance: 45000, blacklist: false, allergy: "" },
-    { name: "Ibrahim Lawal", av: "IL", id: "G-004", phone: "+234 805 999 0000", email: "i.lawal@corp.ng", nationality: "Nigerian", stays: 5, lastStay: "23 Jun", lifetimeValue: 340000, vip: false, vipTier: "", tag: "Corporate", activeStay: true, balance: 0, blacklist: false, allergy: "Gluten" },
-    { name: "Fatima Al-Hassan", av: "FA", id: "G-005", phone: "+234 804 777 8888", email: "f.alhassan@mail.com", nationality: "Nigerian", stays: 1, lastStay: "22 Jun", lifetimeValue: 55000, vip: false, vipTier: "", tag: "", activeStay: false, balance: 0, blacklist: false, allergy: "" },
-    { name: "Tunde Bakare", av: "TB", id: "G-006", phone: "+234 809 123 4567", email: "t.bakare@corp.ng", nationality: "Nigerian", stays: 2, lastStay: "20 Jun", lifetimeValue: 92000, vip: false, vipTier: "", tag: "Corporate", activeStay: false, balance: 18500, blacklist: false, allergy: "" },
-    { name: "Ngozi Adeyemi", av: "NA", id: "G-007", phone: "+234 807 654 3210", email: "n.adeyemi@email.com", nationality: "Nigerian", stays: 4, lastStay: "18 Jun", lifetimeValue: 210000, vip: false, vipTier: "", tag: "", activeStay: false, balance: 0, blacklist: false, allergy: "" },
-    { name: "Chidi Eze", av: "CE", id: "G-008", phone: "+234 806 222 3333", email: "c.eze@example.com", nationality: "Nigerian", stays: 6, lastStay: "15 Jun", lifetimeValue: 480000, vip: true, vipTier: "Gold", tag: "VIP", activeStay: false, balance: 0, blacklist: false, allergy: "" },
-    { name: "Amara Nwachukwu", av: "AN", id: "G-009", phone: "+234 811 444 5555", email: "a.nwachukwu@corp.ng", nationality: "Nigerian", stays: 0, lastStay: "—", lifetimeValue: 0, vip: false, vipTier: "", tag: "", activeStay: false, balance: 0, blacklist: true, allergy: "" },
-  ].map(g => {
-    // In-house status and balance come from the same stays the other Front Office screens use.
-    const stay = STAYS.find(x => x.guest === g.name);
-    return stay ? { ...g, activeStay: true, balance: balanceOf(stay) } : { ...g, activeStay: false };
-  }));
-  type G = (typeof guests)[number];
-  const filtered = guests.filter(g => {
-    const query = search.trim().toLowerCase();
-    if (query && ![g.name, g.id, g.phone, g.email, g.nationality].some(value => value.toLowerCase().includes(query))) return false;
-    if (filterTab === "VIP") return g.vip;
-    if (filterTab === "In house") return g.activeStay;
-    if (filterTab === "Balance") return g.balance > 0;
-    if (filterTab === "Blacklisted") return g.blacklist;
-    return true;
-  });
-  const createGuest = () => {
-    if (!newGuest.name.trim() || (!newGuest.phone.trim() && !newGuest.email.trim())) {
-      add({ type: "error", title: "Guest details incomplete", body: "Enter a name and at least a phone number or email address." });
-      return;
-    }
-    const nextNumber = Math.max(0, ...guests.map(g => Number(g.id.replace(/\D/g, "")) || 0)) + 1;
-    const guest = {
-      name: newGuest.name.trim(), av: "", id: `G-${String(nextNumber).padStart(3, "0")}`,
-      phone: newGuest.phone.trim() || "Not provided", email: newGuest.email.trim() || "Not provided",
-      nationality: newGuest.nationality.trim() || "Not provided", stays: 0, lastStay: "—",
-      lifetimeValue: 0, vip: false, vipTier: "", tag: "", activeStay: false, balance: 0,
-      blacklist: false, allergy: "",
-    };
-    setGuests(list => [guest, ...list]);
-    setSearch("");
-    setFilterTab("All");
-    setNewGuest({ name: "", phone: "", email: "", nationality: "Nigerian" });
-    setShowNew(false);
-    add({ type: "success", title: "Guest profile created", body: `${guest.name} · ${guest.id}` });
-  };
-  const mergeGuests = () => {
-    const primary = guests.find(g => g.id === mergeForm.primaryId);
-    const duplicate = guests.find(g => g.id === mergeForm.duplicateId);
-    if (!primary || !duplicate || primary.id === duplicate.id || !mergeForm.reason.trim()) {
-      add({ type: "error", title: "Merge details incomplete", body: "Choose two different profiles and record a merge reason." });
-      return;
-    }
-    setGuests(list => list.filter(g => g.id !== duplicate.id).map(g => g.id === primary.id ? {
-      ...g,
-      stays: g.stays + duplicate.stays,
-      lifetimeValue: g.lifetimeValue + duplicate.lifetimeValue,
-      balance: g.balance + duplicate.balance,
-      activeStay: g.activeStay || duplicate.activeStay,
-      vip: g.vip || duplicate.vip,
-      blacklist: g.blacklist || duplicate.blacklist,
-      allergy: g.allergy || duplicate.allergy,
-      tag: g.tag || duplicate.tag,
-    } : g));
-    setMergeForm({ primaryId: "", duplicateId: "", reason: "" });
-    setShowMerge(false);
-    add({ type: "success", title: "Duplicate profiles merged", body: `${duplicate.name} was consolidated into ${primary.name}.` });
-  };
-  const [selId, setSelId] = useState<string | undefined>();
-  const selected = filtered.find(g => g.id === selId) ?? filtered[0];
-  const TABS = [["All", () => true], ["In house", (g: G) => g.activeStay], ["VIP", (g: G) => g.vip], ["Balance", (g: G) => g.balance > 0], ["Blacklisted", (g: G) => g.blacklist]] as const;
-  const money = (n: number) => `₦${n.toLocaleString()}`;
-  const merging = { primary: guests.find(g => g.id === mergeForm.primaryId), duplicate: guests.find(g => g.id === mergeForm.duplicateId) };
-  return (
-    <div>
-      <PageHeader title="Guest Profiles" sub="Everyone who has stayed or booked: contacts, stays, spending and anything the desk must know."
-        actions={<><PlainButton onClick={() => setShowMerge(true)}><Layers size={15} />Merge duplicates</PlainButton><MainButton onClick={() => setShowNew(true)}><Plus size={15} />New profile</MainButton></>} />
-      <DetailLayout label="Guest profiles" items={filtered.map(g => ({ key: g.id, title: g.name, initials: initialsOf(g.name), vip: g.vip,
-          sub: `${g.id} · ${g.stays} stay${g.stays === 1 ? "" : "s"}${g.activeStay ? " · In house" : ""}${g.blacklist ? " · Blacklisted" : ""}`,
-          right: g.balance > 0 ? <span style={{ color: g.id === selected?.id ? undefined : STATUS.vip.ink }}>{money(g.balance)}</span> : undefined }))}
-        selected={selected?.id} onSelect={setSelId} total={guests.length}
-        query={search} onQuery={setSearch} placeholder="Name, phone, email or ID"
-        chips={TABS.map(([t, f]) => ({ id: t, label: t, count: guests.filter(f).length }))} chip={filterTab} onChip={setFilterTab}
-        empty={search ? `No profile matches "${search}".` : "No profiles in this group."} backLabel="All profiles">
-        {selected && <>
-          <DetailCard label="Guest">
-            <div className="flex flex-wrap items-center gap-4">
-              <Initials text={initialsOf(selected.name)} size={52} />
-              <div className="min-w-0 flex-1">
-                <p className="m-0 flex flex-wrap items-center gap-2 text-[20px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{selected.name}
-                  {selected.vipTier && <StatusPill status={selected.vipTier === "Platinum" ? "inspect" : "vip"} label={selected.vipTier} />}
-                  {selected.activeStay && <StatusPill status="checkedIn" label="In house" />}
-                  {selected.blacklist && <StatusPill status="outOfOrder" label="Blacklisted" />}</p>
-                <p className="m-0 mt-0.5 text-[13px]" style={{ color: INK.secondary }}>{selected.id}{selected.tag ? ` · ${selected.tag}` : ""} · {selected.nationality}</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <PlainButton onClick={() => nav?.("guest-profile-detail", selected.name, selected.id)}><User size={15} />Full profile</PlainButton>
-                <PlainButton disabled={selected.blacklist} title={selected.blacklist ? "Blacklisted guests can't be booked" : undefined} onClick={() => nav?.("new-reservation", "New Reservation", selected.name)}><CalendarPlus size={15} />Reserve</PlainButton>
-              </div>
-            </div>
-            <HeldItemsStrip guest={{ guest: selected.name }} />
-            <dl className="m-0 mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {([["Stays", String(selected.stays)], ["Last stay", selected.lastStay === "—" ? "Never" : selected.lastStay], ["Spent with us", money(selected.lifetimeValue)], ["Balance to pay", money(selected.balance)]] as const).map(([k, v]) => (
-                <div key={k} className="rounded-xl px-4 py-3" style={{ backgroundColor: SURFACE.subtle }}>
-                  <dt className="text-[12px] font-semibold" style={{ color: INK.secondary }}>{k}</dt>
-                  <dd className="m-0 mt-0.5 text-[18px] font-bold" style={{ color: k === "Balance to pay" && selected.balance > 0 ? TONE.danger.ink : INK.primary, fontFamily: display, ...NUM }}>{v}</dd>
-                </div>))}
-            </dl>
-          </DetailCard>
-          <div className="grid gap-5 xl:grid-cols-2">
-            <DetailCard title="Contact" icon={<Phone size={16} />}>
-              <Facts rows={[["Phone", selected.phone], ["Email", <span key="e" className="break-all">{selected.email}</span>], ["Nationality", selected.nationality]]} />
-            </DetailCard>
-            <DetailCard title="The desk should know" icon={<TriangleAlert size={16} />}>
-              {!selected.allergy && !selected.blacklist && selected.balance <= 0 && !selected.vip
-                ? <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Nothing to flag for this guest.</p>
-                : <ul className="m-0 list-none space-y-2 p-0 text-[13px]">
-                  {selected.blacklist && <li className="rounded-xl px-4 py-3" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>Blacklisted. Do not book without a manager.</li>}
-                  {selected.allergy && <li className="rounded-xl px-4 py-3" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>Allergic to {selected.allergy.toLowerCase()}. Tell the kitchen and room service.</li>}
-                  {selected.balance > 0 && <li className="rounded-xl px-4 py-3" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>{money(selected.balance)} still to pay.</li>}
-                  {selected.vip && <li className="rounded-xl px-4 py-3" style={{ backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>{selected.vipTier || "VIP"} guest. Greet by name and offer an upgrade when one is free.</li>}
-                </ul>}
-            </DetailCard>
-          </div>
-        </>}
-      </DetailLayout>
-
-      {showNew && (
-        <Drawer eyebrow="Guest profiles" title="New profile" onClose={() => setShowNew(false)}
-          footer={<><MainButton full onClick={createGuest} disabled={!newGuest.name.trim() || (!newGuest.phone.trim() && !newGuest.email.trim())}>Create profile</MainButton><PlainButton onClick={() => setShowNew(false)}>Cancel</PlainButton></>}>
-          <div className="space-y-4">
-            <Field label="Full name" htmlFor="gp-name" required><input id="gp-name" value={newGuest.name} onChange={e => setNewGuest(p => ({ ...p, name: e.target.value }))} placeholder="Amina Yusuf" className={controlClass} style={controlStyle()} /></Field>
-            <Field label="Phone" htmlFor="gp-phone" hint="A phone number or an email is needed, so the same guest isn't added twice."><input id="gp-phone" value={newGuest.phone} onChange={e => setNewGuest(p => ({ ...p, phone: e.target.value }))} placeholder="+234" className={controlClass} style={controlStyle()} /></Field>
-            <Field label="Email" htmlFor="gp-email"><input id="gp-email" type="email" value={newGuest.email} onChange={e => setNewGuest(p => ({ ...p, email: e.target.value }))} placeholder="guest@example.com" className={controlClass} style={controlStyle()} /></Field>
-            <Field label="Nationality" htmlFor="gp-nat"><input id="gp-nat" value={newGuest.nationality} onChange={e => setNewGuest(p => ({ ...p, nationality: e.target.value }))} className={controlClass} style={controlStyle()} /></Field>
-          </div>
-        </Drawer>
-      )}
-      {showMerge && (
-        <Drawer eyebrow="Guest profiles" title="Merge duplicate profiles" onClose={() => setShowMerge(false)}
-          footer={<><PlainButton danger full disabled={!merging.primary || !merging.duplicate || !mergeForm.reason.trim()} onClick={mergeGuests}>Merge into {merging.primary?.name ?? "the kept profile"}</PlainButton><PlainButton onClick={() => setShowMerge(false)}>Cancel</PlainButton></>}>
-          <div className="space-y-4">
-            <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>The duplicate's stays, balance, flags and spending move to the kept profile, and the duplicate is removed. This can't be undone.</p>
-            {([["Keep this profile", "primaryId"], ["Remove this duplicate", "duplicateId"]] as const).map(([label, key]) => (
-              <Field key={key} label={label} htmlFor={`gp-${key}`} required>
-                <select id={`gp-${key}`} value={mergeForm[key]} onChange={e => setMergeForm(p => ({ ...p, [key]: e.target.value }))} className={controlClass} style={controlStyle()}>
-                  <option value="">Choose a profile</option>
-                  {guests.filter(g => key === "primaryId" ? g.id !== mergeForm.duplicateId : g.id !== mergeForm.primaryId).map(g => <option key={g.id} value={g.id}>{g.name} · {g.id} · {g.phone}</option>)}
-                </select>
-              </Field>))}
-            <Field label="How you checked they are the same person" htmlFor="gp-reason" required><textarea id="gp-reason" rows={3} value={mergeForm.reason} onChange={e => setMergeForm(p => ({ ...p, reason: e.target.value }))} className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} /></Field>
-          </div>
-        </Drawer>
-      )}
     </div>
   );
 }

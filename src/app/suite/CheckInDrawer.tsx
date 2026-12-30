@@ -1,6 +1,8 @@
 // The slide-in check-in (design guide Screen 4): a 440 px panel from the right over a dimmed page, in three steps:
 // Guest, Room and key, Payment. Any "Check in" button opens it, so the desk never loses the page it was on.
 // It saves through the same checkIn() as the full Check-In screen (mock/hotel), so rooms, prices and keys agree.
+import { lastReceipt } from "../mock/papers";
+import { openPaper } from "./Paper";
 import { vatLabel } from "../mock/tax";
 import { useEffect, useRef, useState } from "react";
 import { Check, CreditCard, KeyRound, Nfc, X } from "lucide-react";
@@ -13,6 +15,7 @@ import {
 import { BRAND_COLOR, INK, STATUS, SURFACE } from "../tokens";
 import { Initials, NUM, StatusPill } from "./glass";
 import { LINE, MainButton, PlainButton } from "./kit";
+import { setBookingDetails } from "../mock/frontOffice";
 import { checkIn } from "../mock/hotel";
 import { activeKeysFor, newPasscode } from "../mock/access";
 import {
@@ -59,6 +62,7 @@ const blank = (): QuickState => ({
 });
 
 type Done = {
+  id: string;
   guest: string;
   room: string;
   type: string;
@@ -132,6 +136,7 @@ export function CheckInDrawer({
       room: id,
       ready: !!id,
     });
+    setIdType(ID_TYPES.find((t) => t === a.details?.idType) ?? ID_TYPES[0]);
     setStep(1);
     setTried(false);
   }, [picked]);
@@ -147,6 +152,7 @@ export function CheckInDrawer({
       return;
     }
     if (!a || !s.room) return;
+    setBookingDetails(a.id, { idType, idNumber: s.idNumber.trim() });
     const stay = checkIn(
       a.id,
       s.room,
@@ -171,6 +177,7 @@ export function CheckInDrawer({
     }
     const ks = activeKeysFor(stay.id);
     setDone({
+      id: stay.id,
       guest: stay.guest,
       room: stay.room,
       type: chosen?.type ?? a.type,
@@ -848,6 +855,18 @@ export function CheckInDrawer({
               {error || problem}
             </p>
           )}
+          {done && (
+            <div className="mb-2 flex gap-2">
+              <PlainButton onClick={() => { onClose(); openPaper("registration", done.id); }} className="h-10 flex-1">
+                Registration card
+              </PlainButton>
+              {lastReceipt(done.id) && (
+                <PlainButton onClick={() => { onClose(); openPaper("receipt", lastReceipt(done.id)!); }} className="h-10 flex-1">
+                  Receipt
+                </PlainButton>
+              )}
+            </div>
+          )}
           {done ? (
             <div className="flex gap-2">
               <PlainButton
@@ -891,7 +910,7 @@ export function CheckInDrawer({
               className="block w-full text-center text-[13px] font-semibold"
               style={{ color: BRAND_COLOR.solid }}
             >
-              Open the full check-in (ID scan, vehicle, receipt)
+              Open the full check-in (ID dates, vehicle)
             </button>
           )}
         </div>

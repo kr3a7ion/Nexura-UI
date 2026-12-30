@@ -6,9 +6,11 @@ import {
 } from "./constants";
 import { Badge, BtnP, EmptyState, PageHeader } from "./UIKit";
 import {
-  FOLIO_INVOICE, HOTEL_PRINT_DETAILS, KITCHEN_TICKET, NIGHT_AUDIT_REPORT, PAYMENT_RECEIPT,
-  PRINT_TEMPLATE_OPTIONS, REGISTRATION_CARD, TRIP_SHEET, type PrintTemplateId,
+  HOTEL_PRINT_DETAILS, KITCHEN_TICKET, NIGHT_AUDIT_REPORT, PRINT_TEMPLATE_OPTIONS, TRIP_SHEET, type PrintTemplateId,
 } from "./mock/printTemplates";
+import { reservations } from "./mock/frontOffice";
+import { lastReceipt, paper } from "./mock/papers";
+import { PaperSheet } from "./suite/Paper";
 
 const TEMPLATE_ICONS = {
   folio: FileText,
@@ -32,56 +34,6 @@ function DocumentHeader({ title, reference }: { title: string; reference?: strin
   );
 }
 
-function FolioInvoice() {
-  return (
-    <article>
-      <DocumentHeader title="Guest Folio / Invoice" reference={FOLIO_INVOICE.invoiceNo} />
-      <div className="grid grid-cols-2 gap-8 text-xs mb-5">
-        <div><div className="font-bold uppercase mb-1">Bill to</div><div>{FOLIO_INVOICE.guest}</div><div>{FOLIO_INVOICE.company}</div><div>{FOLIO_INVOICE.address}</div></div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-1"><span>Invoice date</span><strong>{FOLIO_INVOICE.date}</strong><span>Reservation</span><strong style={{ fontFamily: mono }}>{FOLIO_INVOICE.reservation}</strong><span>Room</span><strong>{FOLIO_INVOICE.room}</strong><span>Stay</span><strong>{FOLIO_INVOICE.stay}</strong></div>
-      </div>
-      <table className="w-full border-collapse text-xs">
-        <thead><tr className="border-y border-black">{["Date", "Description", "Qty", "Unit price", "Amount"].map(label => <th key={label} className="py-2 text-left last:text-right">{label}</th>)}</tr></thead>
-        <tbody>{FOLIO_INVOICE.lines.length ? FOLIO_INVOICE.lines.map(line => <tr key={`${line.date}-${line.description}`} className="border-b border-black"><td className="py-2">{line.date}</td><td>{line.description}</td><td style={{ fontFamily: mono }}>{line.quantity}</td><td style={{ fontFamily: mono }}>{money(line.unit)}</td><td className="text-right" style={{ fontFamily: mono }}>{money(line.amount)}</td></tr>) : <tr><td colSpan={5} className="py-8 text-center">No charges posted.</td></tr>}</tbody>
-      </table>
-      <div className="ml-auto w-72 mt-5 text-xs space-y-2">
-        {[["Subtotal", FOLIO_INVOICE.subtotal], ["VAT 7.5%", FOLIO_INVOICE.vat], ["Tourism levy 2%", FOLIO_INVOICE.tourismLevy], ["Total", FOLIO_INVOICE.total], ["Payments received", -FOLIO_INVOICE.payments]].map(([label, value]) => <div key={String(label)} className="flex justify-between"><span>{label}</span><span style={{ fontFamily: mono }}>{Number(value) < 0 ? `(${money(Math.abs(Number(value)))})` : money(Number(value))}</span></div>)}
-        <div className="flex justify-between border-y-2 border-black py-2 text-base font-black"><span>Balance due</span><span style={{ fontFamily: mono }}>{money(FOLIO_INVOICE.balance)}</span></div>
-      </div>
-      <footer className="mt-10 border-t border-black pt-4 text-xs"><div><strong>Payment terms:</strong> {FOLIO_INVOICE.terms}</div><div className="mt-2"><strong>Bank details:</strong> {HOTEL_PRINT_DETAILS.bank}</div><div className="mt-2">{HOTEL_PRINT_DETAILS.phone} · {HOTEL_PRINT_DETAILS.email}</div></footer>
-    </article>
-  );
-}
-
-function PaymentReceipt({ thermal }: { thermal: boolean }) {
-  return (
-    <article className={thermal ? "text-center" : ""}>
-      <DocumentHeader title="Payment Receipt" reference={PAYMENT_RECEIPT.receiptNo} />
-      <div className={`text-sm ${thermal ? "space-y-3" : "grid grid-cols-2 gap-x-8 gap-y-3"}`}>
-        {[
-          ["Date / time", `${PAYMENT_RECEIPT.date} · ${PAYMENT_RECEIPT.time}`],
-          ["Guest", PAYMENT_RECEIPT.guest],
-          ["Room", PAYMENT_RECEIPT.room],
-          ["Amount", money(PAYMENT_RECEIPT.amount)],
-          ["Method", PAYMENT_RECEIPT.method],
-          ["Reference", PAYMENT_RECEIPT.reference],
-          ["Cashier", PAYMENT_RECEIPT.cashier],
-        ].map(([label, value]) => <div key={label} className={thermal ? "border-b border-black pb-2" : "flex justify-between border-b border-black pb-2"}><span className="text-xs">{label}</span><strong style={{ fontFamily: label === "Amount" || label === "Reference" ? mono : undefined }}>{value}</strong></div>)}
-      </div>
-      <footer className="mt-6 border-t border-black pt-3 text-xs">{HOTEL_PRINT_DETAILS.legalEntity}<br />{HOTEL_PRINT_DETAILS.address}<br />TIN {HOTEL_PRINT_DETAILS.tin}<br /><br />Thank you for your payment.</footer>
-    </article>
-  );
-}
-
-function RegistrationCard() {
-  const rows = [
-    ["Guest name", REGISTRATION_CARD.guest], ["Phone", REGISTRATION_CARD.phone], ["Email", REGISTRATION_CARD.email],
-    ["Nationality", REGISTRATION_CARD.nationality], ["Address", REGISTRATION_CARD.address], ["ID captured", `${REGISTRATION_CARD.idType} · ${REGISTRATION_CARD.idNumber}`],
-    ["Room", REGISTRATION_CARD.room], ["Arrival / departure", REGISTRATION_CARD.stay], ["Nightly rate", money(REGISTRATION_CARD.rate)], ["Vehicle registration", REGISTRATION_CARD.vehicle],
-  ];
-  return <article><DocumentHeader title="Registration Card" /><div className="grid grid-cols-2 gap-x-8">{rows.map(([label, value]) => <div key={label} className="border-b border-black py-3 text-xs"><div className="uppercase mb-1">{label}</div><strong style={{ fontFamily: label.includes("rate") || label.includes("ID") ? mono : undefined }}>{value}</strong></div>)}</div><div className="mt-6 text-xs"><strong>Guest declaration and terms</strong><p className="mt-2 leading-relaxed">{REGISTRATION_CARD.terms}</p></div><div className="grid grid-cols-3 gap-8 mt-12 text-xs"><div className="border-t border-black pt-2">Guest signature</div><div className="border-t border-black pt-2">Date / time</div><div className="h-28 border border-black flex items-center justify-center text-center">Guest portal QR<br />placeholder</div></div></article>;
-}
-
 function KitchenTicket() {
   return <article className="text-black"><div className="text-center border-b-2 border-black pb-3"><div className="text-2xl font-black">{KITCHEN_TICKET.priority}</div><div className="text-xl font-bold mt-1">{KITCHEN_TICKET.orderNo}</div><div className="text-lg">{KITCHEN_TICKET.location} · {KITCHEN_TICKET.time}</div></div><div className="py-3">{KITCHEN_TICKET.items.length ? KITCHEN_TICKET.items.map(item => <div key={item.name} className="border-b border-black py-4"><div className="text-xl font-black">{item.quantity} × {item.name}</div><div className="text-base mt-1">{item.modifier}</div></div>) : <div className="py-8 text-center">No ticket items.</div>}</div><div className="border-2 border-black p-3 text-base font-bold">{KITCHEN_TICKET.note}</div><div className="mt-4 text-sm">Server: {KITCHEN_TICKET.server}</div></article>;
 }
@@ -99,11 +51,17 @@ function NightAuditReport() {
 export function PrintTemplates() {
   const [selected, setSelected] = useState<PrintTemplateId>("folio");
   const [receiptSize, setReceiptSize] = useState<"80mm" | "A4">("80mm");
+  // The guest papers show a real booking, newest first; the other three are still sample layouts.
+  const bookings = reservations().filter(r => r.status === "Checked In" || r.status === "Checked Out").sort((a, b) => b.id.localeCompare(a.id));
+  const [booking, setBooking] = useState(bookings[0]?.id ?? "");
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   useEffect(() => { const timer = window.setTimeout(() => setStatus("ready"), 350); return () => window.clearTimeout(timer); }, []);
   const option = PRINT_TEMPLATE_OPTIONS.find(item => item.id === selected)!;
   const thermal = selected === "kitchen" || (selected === "receipt" && receiptSize === "80mm");
-  const preview = selected === "folio" ? <FolioInvoice /> : selected === "receipt" ? <PaymentReceipt thermal={thermal} /> : selected === "registration" ? <RegistrationCard /> : selected === "kitchen" ? <KitchenTicket /> : selected === "trip" ? <TripSheet /> : <NightAuditReport />;
+  const guestPaper = selected === "folio" || selected === "receipt" || selected === "registration";
+  const doc = selected === "folio" ? paper("bill", booking) : selected === "receipt" ? paper("receipt", lastReceipt(booking) ?? "") : selected === "registration" ? paper("registration", booking) : undefined;
+  const preview = selected === "kitchen" ? <KitchenTicket /> : selected === "trip" ? <TripSheet /> : selected === "audit" ? <NightAuditReport />
+    : doc ? <PaperSheet doc={{ ...doc, narrow: thermal }} /> : <p className="m-0 text-sm">{booking ? "Nothing has been paid on this booking, so there is no receipt." : "Papers show here once a guest has checked in."}</p>;
   return (
     <div style={{ fontFamily: sans }}>
       <style>{`@media print { body * { visibility: hidden !important; } .print-preview-paper, .print-preview-paper * { visibility: visible !important; } .print-preview-paper { position: absolute !important; inset: 0 !important; margin: 0 !important; width: 100% !important; max-width: none !important; border: 0 !important; } .no-print { display: none !important; } @page { margin: 12mm; } }`}</style>
@@ -121,7 +79,7 @@ export function PrintTemplates() {
           })}</div>}
         </aside>
         <section className="min-w-0">
-          <div className="no-print flex items-center justify-between gap-3 mb-3"><div><div className="text-sm font-semibold" style={{ color: TEXT }}>{option.name}</div><div className="text-xs" style={{ color: MUTED }}>Paper size: {selected === "receipt" ? receiptSize : option.paper}</div></div>{selected === "receipt" && <div className="flex border rounded-xl overflow-hidden" style={{ borderColor: BORDER }}>{(["80mm", "A4"] as const).map(size => <button key={size} onClick={() => setReceiptSize(size)} className="px-3 py-2 text-xs font-semibold" style={{ backgroundColor: "white", color: receiptSize === size ? TEXT : MUTED, borderBottom: receiptSize === size ? `2px solid ${TEXT}` : "2px solid transparent" }}>{size}</button>)}</div>}</div>
+          <div className="no-print flex items-center justify-between gap-3 mb-3"><div><div className="text-sm font-semibold" style={{ color: TEXT }}>{option.name}</div><div className="text-xs" style={{ color: MUTED }}>Paper size: {selected === "receipt" ? receiptSize : option.paper}{guestPaper ? "" : ". A sample layout, not a real record."}</div></div>{guestPaper && bookings.length > 0 && <select aria-label="Booking to show" value={booking} onChange={e => setBooking(e.target.value)} className="h-9 rounded-xl border bg-white px-3 text-xs" style={{ borderColor: BORDER, color: TEXT }}>{bookings.map(r => <option key={r.id} value={r.id}>{r.guest}, {r.id}</option>)}</select>}{selected === "receipt" && <div className="flex border rounded-xl overflow-hidden" style={{ borderColor: BORDER }}>{(["80mm", "A4"] as const).map(size => <button key={size} onClick={() => setReceiptSize(size)} className="px-3 py-2 text-xs font-semibold" style={{ backgroundColor: "white", color: receiptSize === size ? TEXT : MUTED, borderBottom: receiptSize === size ? `2px solid ${TEXT}` : "2px solid transparent" }}>{size}</button>)}</div>}</div>
           <div className="overflow-auto rounded-xl border p-4 sm:p-8" style={{ borderColor: BORDER, backgroundColor: BG }}>
             <div className="print-preview-paper mx-auto bg-white text-black border border-black p-6 sm:p-10" style={{ width: thermal ? "80mm" : "210mm", minHeight: thermal ? "120mm" : "297mm", maxWidth: "100%", fontFamily: sans, boxShadow: "none" }}>{preview}</div>
           </div>

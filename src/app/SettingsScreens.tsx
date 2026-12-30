@@ -1271,6 +1271,9 @@ const DETAIL_FIELDS: { key: keyof HotelDetails; label: string; hint?: string; ty
   { key: "city", label: "City" },
   { key: "phone", label: "Phone", type: "tel" },
   { key: "email", label: "Email", type: "email" },
+  { key: "bankName", label: "Bank", hint: "Printed on bills with a balance, so guests and companies can pay by transfer" },
+  { key: "bankAccountName", label: "Bank account name" },
+  { key: "bankAccountNo", label: "Bank account number" },
 ];
 
 export function HotelConfiguration({ add, staffName, role, nav }: Props) {

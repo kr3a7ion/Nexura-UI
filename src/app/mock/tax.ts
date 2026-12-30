@@ -1,6 +1,8 @@
 // Tax settings (PRD E2): the one place the VAT rate lives. Every bill line (rooms, extras, the restaurant, quick
 // check-in) takes its VAT from `vatOf`, so changing the rate here changes every new line at once. Lines already on a
 // bill keep the VAT they were charged with: a rate change is never applied backwards.
+import { PROPERTY_PROFILE } from "../constants";
+
 export type TaxSettings = {
   /** Nigeria's VAT, 7.5% since February 2020. */ vatPct: number;
   /** The hotel's tax ID, printed on invoices. */ tin: string;
@@ -8,7 +10,8 @@ export type TaxSettings = {
   /** State consumption tax on food and drink, where the state charges it. Stored; not yet added to bills. */ consumptionPct: number;
   /** Local tourism levy on rooms. Stored; not yet added to bills. */ tourismLevyPct: number;
 };
-const TAX: TaxSettings = { vatPct: 7.5, tin: "", whtPct: 5, consumptionPct: 0, tourismLevyPct: 0 };
+// The TIN is one of the hotel's details, so Tax configuration, Hotel details and every printed bill show the same one.
+const TAX: TaxSettings = { vatPct: 7.5, get tin() { return PROPERTY_PROFILE.tin; }, set tin(v) { PROPERTY_PROFILE.tin = v; }, whtPct: 5, consumptionPct: 0, tourismLevyPct: 0 };
 
 export const taxSettings = (): TaxSettings => ({ ...TAX });
 export const vatRate = () => TAX.vatPct / 100;

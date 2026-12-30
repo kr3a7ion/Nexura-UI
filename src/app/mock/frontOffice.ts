@@ -23,6 +23,7 @@ export type Stay = {
   lastActivity: string; creditLimit: boolean; unposted: boolean;
   details?: BookingDetails;           // what the guest gave when booking
   prepaid?: boolean;                  // the demo booking was paid before the payment records began
+  source?: string;                    // how the booking came in
   endedDay?: number;                  // the business day the guest checked out
 };
 
@@ -151,7 +152,8 @@ export const folios = () => STAYS.map(s => {
 export type ArrivalNote = { kind: string; text: string; by: string; at: string };
 /** What the guest told us when booking. Kept from the booking to the stay, so the desk never asks twice. */
 export type BookingDetails = {
-  phone?: string; email?: string; nationality?: string; idType?: string; idNumber?: string; company?: string;
+  phone?: string; email?: string; nationality?: string; idType?: string; idNumber?: string; idExpiry?: string; address?: string;
+  company?: string; companyAddress?: string; companyTin?: string; // who the bill is made out to, when not the guest
   adults?: number; children?: number; requests?: string; eta?: string;
 };
 /** Something ordered with the booking, priced before VAT for the whole stay. It goes on the bill at check-in. */
@@ -214,7 +216,7 @@ const NO_SHOWS: (Reservation & { reason: string })[] = [];
 const CANCELLED: Reservation[] = [];
 export const gridBookings = (): GridBooking[] => [
   ...LATER,
-  ...STAYS.map(s => ({ id: s.id, room: s.room, guest: s.guest, ...stayDates(s), status: "Checked in" as const, rate: nightlyRate(s), source: "Front desk", vip: s.vip })),
+  ...STAYS.map(s => ({ id: s.id, room: s.room, guest: s.guest, ...stayDates(s), status: "Checked in" as const, rate: nightlyRate(s), source: s.source ?? "Front desk", vip: s.vip })),
   ...ARRIVALS.filter(a => a.room).map(a => ({ id: a.id, room: a.room, guest: a.guest, checkin: businessDay(), checkout: addDays(businessDay(), a.nights), status: (a.status === "Pending" ? "Pending" : "Confirmed") as GridBooking["status"], rate: a.rate, source: a.source ?? "Phone", vip: a.vip })),
 ];
 const laterNights = (b: GridBooking) => Math.round((b.checkout.getTime() - b.checkin.getTime()) / 86400000);
@@ -267,7 +269,7 @@ export const arrivalToStay = (arrivalId: string, room: string, rate: number) => 
   const type = roomType(room), amount = rate * a.nights;
   const stay: Stay = { id: a.id, folio: `FO-${bkNum(a.id)}`, guest: a.guest, av: a.av, room, type, checkin: today(), checkout: short(addDays(businessDay(), a.nights)),
     nights: a.nights, vip: a.vip, phone: a.details?.phone ?? "", visits: 1, paid: a.paid, method: payKind(PAYMENTS.find(p => p.stayId === a.id)?.method), checkoutTime: "11:00", lateCheckout: false, dnd: false,
-    requests: a.requests ? 1 : 0, complaints: 0, lastActivity: "Just now", creditLimit: false, unposted: false, details: a.details, prepaid: true,
+    requests: a.requests ? 1 : 0, complaints: 0, lastActivity: "Just now", creditLimit: false, unposted: false, details: a.details, source: a.source, prepaid: true,
     notes: [...(a.requests ? [{ kind: "Request", text: a.requests, by: "Booking", at: today() }] : []), ...(a.notes ?? [])] };
   CHARGES[a.id] = [{ date: today(), cat: "Room", desc: `${type} Room ${room} × ${a.nights} night${a.nights === 1 ? "" : "s"}`, qty: a.nights, unit: rate, amount, by: "System", tax: vatOf(amount), reversed: false, day: dayNo() }];
   STAYS.push(stay);
@@ -358,10 +360,12 @@ export const movePaidOff = (stayId: string, amount: number) => {
   s.paid -= amount; MOVED_OFF[stayId] = (MOVED_OFF[stayId] ?? 0) + amount; return true;
 };
 /** Every payment on a booking or stay, oldest first. */
-export const paymentsFor = (stayId: string) => {
-  const s = STAYS.find(x => x.id === stayId) ?? ENDED.find(x => x.id === stayId), later = PAYMENTS.filter(p => p.stayId === stayId);
-  const before = (s?.paid ?? 0) + (MOVED_OFF[stayId] ?? 0) - later.reduce((n, p) => n + p.amount, 0);
-  return [...(s && before > 0 ? [{ stayId, amount: before, method: s.method, by: "Front desk", at: s.checkin, ref: s.prepaid ? "Paid when booking" : "Paid at check-in" }] : []), ...later];
+export const paymentsFor = (id: string): (Omit<Payment, "day"> & { day?: number })[] => {
+  const s = STAYS.find(x => x.id === id) ?? ENDED.find(x => x.id === id), recorded = PAYMENTS.filter(p => p.stayId === id);
+  const paid = s?.paid ?? payer(id)?.paid ?? 0;
+  const before = paid + (MOVED_OFF[id] ?? 0) - recorded.reduce((n, p) => n + p.amount, 0);
+  if (before <= 0 || (!s && !payer(id))) return recorded;
+  return [{ stayId: id, amount: before, method: s?.method ?? "Deposit", by: "Front desk", at: s?.checkin ?? "", ref: !s || s.prepaid ? "Paid when booking" : "Paid at check-in" }, ...recorded];
 };
 export const setLateCheckout = (stayId: string, time: string) => {
   const stay = STAYS.find(x => x.id === stayId); if (stay) Object.assign(stay, { lateCheckout: true, checkoutTime: time });
@@ -413,6 +417,14 @@ export const waiveFee = (id: string, by: string) => {
   const row = CHARGES[id]?.find(c => (c.cat === "Cancellation" || c.cat === "No-show") && c.amount > 0); if (!row) return false;
   CHARGES[id].push({ ...row, date: today(), desc: `${row.desc}, waived`, unit: -row.amount, amount: -row.amount, tax: -row.tax, by, day: dayNo() }); return true;
 };
+/** Adds to what is known about a booking's guest or who pays the bill, before, during or after the stay. */
+export const setBookingDetails = (id: string, patch: BookingDetails) => {
+  const b: { details?: BookingDetails; phone?: string } | undefined = STAYS.find(x => x.id === id) ?? ENDED.find(x => x.id === id) ?? ARRIVALS.find(x => x.id === id) ?? LATER.find(x => x.id === id);
+  if (!b) return false;
+  b.details = { ...b.details, ...patch };
+  if (patch.phone !== undefined && "phone" in b) b.phone = patch.phone;
+  return true;
+};
 /** Stays that have checked out, kept with their bill so Finance can still issue and look up the invoice. */
 const ENDED: Stay[] = [];
 export const endedStays = () => ENDED;
@@ -420,7 +432,7 @@ export const endStay = (stayId: string) => {
   const i = STAYS.findIndex(s => s.id === stayId); if (i < 0) return null;
   const [s] = STAYS.splice(i, 1);
   s.endedDay = dayNo(); ENDED.push(s);
-  DEPARTED.push({ id: s.id, guest: s.guest, room: s.room, type: s.type, checkin: s.checkin, checkout: today(), status: "Checked Out", source: "Front desk", nights: s.nights, rate: nightlyRate(s) });
+  DEPARTED.push({ id: s.id, guest: s.guest, room: s.room, type: s.type, checkin: s.checkin, checkout: today(), status: "Checked Out", source: s.source ?? "Front desk", nights: s.nights, rate: nightlyRate(s) });
   return s;
 };
 

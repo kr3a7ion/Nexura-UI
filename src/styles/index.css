@@ -42,7 +42,15 @@ td span[class*="rounded"], td .text-sm.font-semibold, td .text-sm.font-bold, th 
 }
 
 /* Reports' Print button: only the marked area prints (ReportsScreens printReport). */
+/* A guest's paper (suite/Paper.tsx) prints on its own; a receipt prints to an 80 mm roll. */
+.print-copy { display: none; }
+@page { margin: 14mm; }
+@page roll { size: 80mm 200mm; margin: 4mm; }
 @media print {
+  body.printing-paper > :not(.print-copy) { display: none !important; }
+  body.printing-paper > .print-copy { display: block; }
+  .print-roll { page: roll; }
+  body.printing-area button, body.printing-area input { display: none; }
   body.printing-area * { visibility: hidden; }
   body.printing-area [data-print-area], body.printing-area [data-print-area] * { visibility: visible; }
   body.printing-area [data-print-area] { position: absolute; inset: 0 auto auto 0; width: 100%; overflow: visible; }

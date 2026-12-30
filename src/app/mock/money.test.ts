@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { BUSINESS_DATE } from "../constants";
 import { ARRIVALS, CHARGES, STAYS, addDiscount, allPayments, balanceOf, discountParts, leavesToday, openBookings, paymentsFor, reservations } from "./frontOffice";
 import { addBooking, checkIn, checkOut, extendStay, markNoShow, roomFree, walkIn } from "./hotel";
-import { endBooking, endQuote } from "./cancellation";
+import { endBooking, endedBookings, endQuote } from "./cancellation";
 import { openBooking } from "./frontOffice";
 import { decide, waitingFor } from "./approvals";
 import { auditBlockers, closedDays, dayTotals, paymentsToday, runNightAudit } from "./finance";
@@ -53,6 +53,7 @@ describe("cancellation and no-show", () => {
     expect(endBooking(id, "Cancelled", "Ill", "Chioma Nwosu", { waive: "Hospital letter seen" })).toMatchObject({ kept: 20000, refund: 23000, waiverAsked: true });
     expect(CHARGES[id].reduce((n, c) => n + c.amount + c.tax, 0)).toBe(20000);
     approve(`${id}/refund`); approve(`${id}/fee`);
+    expect(endedBookings().find(e => e.id === id)).toMatchObject({ kept: 0, refund: 43000 }); // the history follows the waiver
     expect(CHARGES[id].reduce((n, c) => n + c.amount + c.tax, 0)).toBe(0);
     expect(allPayments().filter(p => p.stayId === id).reduce((n, p) => n + p.amount, 0)).toBe(0);
   });

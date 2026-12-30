@@ -12,6 +12,7 @@ import { ROOMS } from "./property";
 import { workOrder, moveWorkOrder, isOutOfOrder } from "./maintenance";
 import { issueStayKeys, cancelStayKeys, rekeyStay, type KeyChoice } from "./access";
 import { roomState } from "./rooms";
+import { recordGuest, visitNumber } from "./guests";
 import { postWaitingTrips } from "./guestServices";
 
 const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -45,6 +46,7 @@ export const addBooking = (b: NewBooking) => {
   if (day(b.checkin).getTime() === day(BUSINESS_DATE).getTime())
     addArrival({ id, guest: b.guest, av: initials(b.guest), room: b.room, type: b.type, eta: b.details?.eta ?? "", nights: b.nights, rate: b.rate, vip: !!b.vip, requests: b.details?.requests ?? "", paid: 0, extras: b.extras, details: b.details, source: b.source, status, risk: false });
   else addFutureBooking({ id, room: b.room, guest: b.guest, checkin: day(b.checkin), checkout: addDays(day(b.checkin), b.nights), status, rate: b.rate, source: b.source, vip: !!b.vip, type: b.type, paid: 0, extras: b.extras, details: b.details });
+  recordGuest(b.guest, b.details ?? {}, id, b.vip);
   if (b.payment) takePayment(id, b.payment.amount, b.payment.method, b.by ?? "Front desk", b.payment.ref);
   notify("booking.made", { title: `New booking: ${b.guest}`, body: `${b.room ? `Room ${b.room}` : `${b.type}, room at check-in`}, ${b.nights} night${b.nights === 1 ? "" : "s"} from ${day(b.checkin).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.`, link: { screen: "reservation-grid", label: "Reservation Grid" } });
   return id;
@@ -58,6 +60,8 @@ export const checkIn = (arrivalId: string, room: string, rate: number, payment: 
   if (!a || isOutOfOrder(room) || !roomFree(room, BUSINESS_DATE, a.nights, a.id)) return null;
   const stay = arrivalToStay(arrivalId, room, rate);
   if (stay) {
+    recordGuest(stay.guest, stay.details ?? {}, stay.id, stay.vip); // the ID checked at the desk goes on the profile
+    stay.visits = visitNumber(stay.id);
     if (payment) takePayment(stay.id, payment.amount, payment.method, by, payment.ref);
     if (a.extras?.some(e => e.name === LATE_CHECKOUT_EXTRA)) setLateCheckout(stay.id, "14:00");
     issueStayKeys(stay.id, by, keys); // the cards and passcode chosen at the desk, valid to the departure check-out time

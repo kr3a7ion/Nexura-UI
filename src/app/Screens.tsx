@@ -1,9 +1,9 @@
 // Barrel — re-exports all screens by domain file
-export { Badge, EmptyState, ScreenLoading, ScreenError, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, ReservationGrid, NewReservation, CheckOut, InHouseGuests, GuestProfiles, FolioScreen } from "./UIKit";
+export { Badge, EmptyState, ScreenLoading, ScreenError, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, ReservationGrid, NewReservation, CheckOut, InHouseGuests, FolioScreen } from "./UIKit";
 export { DashboardMgmt, DashboardRole } from "./DashboardScreens";
 export { HKBoard, TableManagement, StockDashboard, RoomTypeManagement, RateCalendar, AvailabilityBoard } from "./OperationsScreens";
 export { CheckInWizard, PlaceholderScreen, ArrivalsScreen, DeparturesScreen, GuestMessaging, LostFound, DNDLog } from "./FrontDeskScreens";
-export { ShiftScheduler, ReservationSearch, ReservationDetail, RoomAssignmentBoard, GuestProfileDetail, ComplaintManagement, ComplaintDashboard } from "./AdminScreens";
+export { ShiftScheduler, ReservationSearch, RoomAssignmentBoard, ComplaintManagement, ComplaintDashboard } from "./AdminScreens";
 export { CancellationRefund } from "./CancellationScreen";
 export { WalkInReg, InspectionLog, LinenSupplies, HousekeepingSchedule, PayrollSummary, GroupBookings, Waitlist, RateManagement, HKMyTasks, VendorContacts, StockTransactions } from "./PropertyScreens";
 export { ReportsHome, DailyReport, OccupancyReports, RevenueReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports } from "./ReportsScreens";
@@ -27,3 +27,5 @@ export { MaintenanceSetup } from "./SetupScreens";
 export { LeaveManagement } from "./LeaveScreens";
 export { InvoiceReceipts, CreditNotes, AccountsPayable } from "./FinanceBooksScreens";
 export { TaxConfiguration, AccountingExport } from "./FinanceTaxScreens";
+export { GuestProfiles } from "./GuestProfilesScreen";
+export { ReservationDetail } from "./ReservationScreen";
