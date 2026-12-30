@@ -1,6 +1,7 @@
 // The slide-in check-in (design guide Screen 4): a 440 px panel from the right over a dimmed page, in three steps:
 // Guest, Room and key, Payment. Any "Check in" button opens it, so the desk never loses the page it was on.
 // It saves through the same checkIn() as the full Check-In screen (mock/hotel), so rooms, prices and keys agree.
+import { vatLabel } from "../mock/tax";
 import { useEffect, useRef, useState } from "react";
 import { Check, CreditCard, KeyRound, Nfc, X } from "lucide-react";
 import {
@@ -689,7 +690,7 @@ export function CheckInDrawer({
                         `Room ${s.room}, ${a.nights} × ${naira(q.nightly)}`,
                         naira(q.rooms),
                       ],
-                      ["VAT 7.5%", naira(q.vat)],
+                      [vatLabel(), naira(q.vat)],
                       ["Stay total", naira(q.total)],
                     ].map(([k, v], i) => (
                       <div

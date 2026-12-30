@@ -1,5 +1,6 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
+import { vatOf, withVat, vatLabel } from "./mock/tax";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
   LayoutDashboard, CalendarDays, KeyRound, BedDouble, Wrench,
@@ -73,7 +74,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
   const asksOverride = showOverride && requestedRate > 0 && requestedRate !== selRoom?.rate;
   const nights = form.checkin && form.checkout ? Math.max(0, Math.round((new Date(form.checkout).getTime() - new Date(form.checkin).getTime()) / 86400000)) : 0;
   const subtotal = (effectiveRate ?? 0) * nights;
-  const vat = Math.round(subtotal * 0.075);
+  const vat = vatOf(subtotal);
   const total = subtotal + vat;
   const deposit = form.deposit ? parseInt(form.deposit.replace(/,/g, ""), 10) || 0 : subtotal;
   const guestName = `${form.firstName.trim()} ${form.lastName.trim()}`.trim();
@@ -121,7 +122,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
     ["Guest", guestName || "Not entered"], ["Room", selRoom ? `${selRoom.id} · ${selRoom.type}` : "Not chosen"],
     ["Check-in", form.checkin ? fmtDate(form.checkin) : "Not chosen"], ["Check-out", form.checkout ? fmtDate(form.checkout) : "Not chosen"],
     ["Guests", `${form.adults || "0"} adult${form.adults === "1" ? "" : "s"}, ${form.children || "0"} children`],
-    ["Rate a night", selRoom ? money(selRoom.rate) : "–"], [`Room, ${nights} night${nights === 1 ? "" : "s"}`, money(subtotal)], ["VAT 7.5%", money(vat)],
+    ["Rate a night", selRoom ? money(selRoom.rate) : "–"], [`Room, ${nights} night${nights === 1 ? "" : "s"}`, money(subtotal)], [vatLabel(), money(vat)],
     ["Total", <b key="t" style={NUM}>{money(total)}</b>], ["Deposit now", money(deposit)],
   ];
 
@@ -759,7 +760,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
           const sc       = statusColor(g.status);
           const charges  = g.folio.filter(l => l.category !== "payment").reduce((s, l) => s + l.amount, 0);
           const payments = Math.abs(g.folio.filter(l => l.category === "payment").reduce((s, l) => s + l.amount, 0));
-          const vat      = Math.round(charges * 0.075);
+          const vat      = vatOf(charges);
           const balance  = charges + vat - payments;
           const nextBtnLabel = stage === 0 ? "Send Contract" : stage === 1 ? "Mark Confirmed" : stage === 2 ? "Set Active" : stage === 3 ? "Mark Departed" : "Completed";
 
@@ -1155,7 +1156,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                           </tr>
                         ))}
                         <tr style={{ backgroundColor: SURFACE.subtle, borderBottom: `1.5px dashed ${PASS_DASH}` }}>
-                          <td className="px-5 py-2.5 text-xs font-semibold" style={{ color: PASS_MUTED }}>VAT (7.5%)</td>
+                          <td className="px-5 py-2.5 text-xs font-semibold" style={{ color: PASS_MUTED }}>{vatLabel()}</td>
                           <td></td>
                           <td className="px-5 py-2.5 text-right font-semibold text-xs" style={{ color: PASS_MUTED, fontFamily: mono }}>₦{vat.toLocaleString()}</td>
                         </tr>
@@ -1236,7 +1237,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                       </div>
                       {([
                         [`Deposit (${g.depositPct}%)`, `₦${Math.round(g.estValue * g.depositPct / 100).toLocaleString()}`, g.depositPaid > 0, "On contract signing"],
-                        ["Balance",                     `₦${Math.round(g.estValue * (1 - g.depositPct / 100) * 1.075).toLocaleString()}`, false, "On check-in"],
+                        ["Balance",                     `₦${withVat(g.estValue * (1 - g.depositPct / 100)).toLocaleString()}`, false, "On check-in"],
                       ] as [string, string, boolean, string][]).map(([label, amount, paid, due]) => (
                         <div key={label} className="flex items-center justify-between px-4 py-3" style={{ borderTop: `1px solid ${PASS_DASH}` }}>
                           <div>
@@ -1563,7 +1564,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
         <div className="rounded-xl p-4" style={{ backgroundColor: SURFACE.subtle }}>
           <p className="m-0 mb-2 text-[13px] font-semibold" style={{ color: INK.primary }}>Price per night</p>
           {ROOM_CATEGORIES.filter(rt => v.rooms.includes(rt)).map(rt => (
-            <div key={rt} className="flex justify-between py-0.5 text-[13px]"><span style={{ color: INK.secondary }}>{rt}</span><span style={{ color: INK.primary, ...NUM }}>{naira(typeRate(Number(v.base), rt))} · {naira(Math.round(typeRate(Number(v.base), rt) * 1.075))} with VAT</span></div>
+            <div key={rt} className="flex justify-between py-0.5 text-[13px]"><span style={{ color: INK.secondary }}>{rt}</span><span style={{ color: INK.primary, ...NUM }}>{naira(typeRate(Number(v.base), rt))} · {naira(withVat(typeRate(Number(v.base), rt)))} with VAT</span></div>
           ))}
         </div>
       )}
@@ -1613,7 +1614,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
               const applies = (selectedPlan.rooms as string[]).includes(rt), rate = typeRate(selectedPlan.base, rt);
               return <div key={rt} className="flex items-center justify-between px-4 py-2.5 text-[13px]" style={{ borderBottom: `1px solid ${SURFACE.line}`, opacity: applies ? 1 : 0.5 }}>
                 <span style={{ color: INK.primary }}>{rt}<span className="block text-[12px]" style={{ color: INK.caption }}>{applies ? "In this plan" : "Not in this plan"}</span></span>
-                <span className="text-right" style={NUM}><span className="block font-semibold" style={{ color: INK.primary }}>{naira(rate)}</span><span className="text-[12px]" style={{ color: INK.caption }}>{naira(Math.round(rate * 1.075))} with VAT</span></span>
+                <span className="text-right" style={NUM}><span className="block font-semibold" style={{ color: INK.primary }}>{naira(rate)}</span><span className="text-[12px]" style={{ color: INK.caption }}>{naira(withVat(rate))} with VAT</span></span>
               </div>;
             })}
           </div>

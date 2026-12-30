@@ -1,5 +1,6 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
+import { vatOf, withVat, vatLabel } from "./mock/tax";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Banknote, Bed, CalendarPlus, Car, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleMinus, CircleX, ClipboardList, Clock, Coffee, Download, FileText, Gift, Globe, Layers, Lock, LogOut, Mail, Package, Phone, Plus, Receipt, Search, Star, TrendingDown, TrendingUp, TriangleAlert, User, Users, Wine } from "lucide-react";
 import {
@@ -526,7 +527,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
     return s + (cat ? (cat.name === "Breakfast included" ? cat.price * nights : cat.price) : 0);
   }, 0);
   const subtotal = baseRate * nights + extrasTotal;
-  const vat = Math.round(subtotal * 0.075);
+  const vat = vatOf(subtotal);
   const total = subtotal + vat;
   const depositAmt = form.depositAmount
     ? Number(form.depositAmount)
@@ -720,8 +721,8 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
               </div>
               <div className="p-4" style={{ backgroundColor: UI.surface, borderRadius: UI.radius.control + 2 }}>
                 <Row label={`${naira(baseRate)} × ${nights} night${nights === 1 ? "" : "s"}`} value={naira(baseRate * nights)} />
-                <Row label="VAT 7.5%" value={naira(Math.round(baseRate * nights * 0.075))} />
-                <div className="mt-1 pt-1" style={{ borderTop: `1px solid ${SURFACE.line}` }}><Row label="Room total" value={naira(Math.round(baseRate * nights * 1.075))} strong /></div>
+                <Row label={vatLabel()} value={naira(vatOf(baseRate * nights))} />
+                <div className="mt-1 pt-1" style={{ borderTop: `1px solid ${SURFACE.line}` }}><Row label="Room total" value={naira(withVat(baseRate * nights))} strong /></div>
               </div>
             </>)}
 
@@ -850,7 +851,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
             <div className="mt-2 pt-2" style={{ borderTop: `1px solid ${SURFACE.line}` }}>
               <Row label={`Room, ${nights} night${nights === 1 ? "" : "s"}`} value={naira(baseRate * nights)} />
               {extrasTotal > 0 && <Row label={`Extras (${form.extras.length})`} value={naira(extrasTotal)} />}
-              <Row label="VAT 7.5%" value={naira(vat)} />
+              <Row label={vatLabel()} value={naira(vat)} />
               <div className="mt-1 pt-1" style={{ borderTop: `1px solid ${SURFACE.line}` }}><Row label="Total" value={naira(total)} strong /></div>
             </div>
             {Number(form.depositPct) > 0 && (
@@ -975,7 +976,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const extensionCount = Math.max(1, parseInt(extensionNights) || 1);
   const nightlyRate = roomPrice(g.type);
   const extensionSubtotal = nightlyRate * extensionCount;
-  const extensionTax = Math.round(extensionSubtotal * 0.075);
+  const extensionTax = vatOf(extensionSubtotal);
   const extensionCheckout = addDaysLabel(g.checkout, extensionCount);
 
   const money = (n: number) => `₦${n.toLocaleString()}`;
@@ -1070,7 +1071,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
                 { label: "", width: "88px", cell: c => !c.reversed && !c.movedTo ? <PlainButton danger onClick={() => { setVoidLine(c.i); setVoidReason(""); }}>Void</PlainButton> : null },
               ]} />
             <dl className="m-0 ml-auto max-w-[300px] space-y-1.5 text-[13px]">
-              {([["Charges", money(subtotal)], ["VAT (7.5%)", money(taxTotal)], ["Total", money(grand)], ["Deposit paid", `−${money(g.deposit)}`], ...(gDiscount > 0 ? [["Discount", `−${money(gDiscount)}`]] : [])] as [string, string][]).map(([k, v]) => (
+              {([["Charges", money(subtotal)], [vatLabel(), money(taxTotal)], ["Total", money(grand)], ["Deposit paid", `−${money(g.deposit)}`], ...(gDiscount > 0 ? [["Discount", `−${money(gDiscount)}`]] : [])] as [string, string][]).map(([k, v]) => (
                 <div key={k} className="flex justify-between"><dt style={{ color: INK.secondary }}>{k}</dt><dd className="m-0" style={{ color: INK.primary, ...NUM }}>{v}</dd></div>))}
               <div className="flex justify-between border-t pt-2 text-[15px] font-bold" style={{ borderColor: SURFACE.line, color: balance > 0 ? TONE.danger.ink : STATUS.ready.ink }}>
                 <dt>Balance to pay</dt><dd className="m-0" style={NUM}>{money(balance)}</dd></div>
@@ -1197,7 +1198,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
             <Field label="Why" htmlFor="co-ext-why" required><textarea id="co-ext-why" rows={2} value={extensionReason} onChange={e => setExtensionReason(e.target.value)} placeholder="Guest request, flight change" className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} /></Field>
             <dl className="m-0 space-y-1.5 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: SURFACE.subtle }}>
               <div className="flex justify-between"><dt style={{ color: INK.secondary }}>{extensionCount} night{extensionCount === 1 ? "" : "s"} × {money(nightlyRate)}</dt><dd className="m-0" style={NUM}>{money(extensionSubtotal)}</dd></div>
-              <div className="flex justify-between"><dt style={{ color: INK.secondary }}>VAT 7.5%</dt><dd className="m-0" style={NUM}>{money(extensionTax)}</dd></div>
+              <div className="flex justify-between"><dt style={{ color: INK.secondary }}>{vatLabel()}</dt><dd className="m-0" style={NUM}>{money(extensionTax)}</dd></div>
               <div className="flex justify-between font-semibold"><dt>Added to the bill</dt><dd className="m-0" style={NUM}>{money(extensionSubtotal + extensionTax)}</dd></div>
             </dl>
           </div>
@@ -1405,8 +1406,8 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
                   </div>
                   {(parseInt(chargeForm.amount) || 0) > 0 && (
                     <div className="flex justify-between p-3 rounded-xl text-sm" style={{ backgroundColor: "#EFF6FF", color: PRIMARY }}>
-                      <span>Charge + VAT 7.5%</span>
-                      <span className="font-black" style={{ fontFamily: mono }}>₦{Math.round((parseInt(chargeForm.amount) || 0) * 1.075).toLocaleString()}</span>
+                      <span>Charge + {vatLabel()}</span>
+                      <span className="font-black" style={{ fontFamily: mono }}>₦{withVat((parseInt(chargeForm.amount) || 0)).toLocaleString()}</span>
                     </div>
                   )}
                 </>
@@ -1483,7 +1484,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
                 <button onClick={() => setGuestAction(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border" style={{ borderColor: BORDER, color: MUTED }}>Cancel</button>
                 {guestAction.type === "message" && <button disabled={!messageText.trim()} onClick={() => { add({ type: "success", title: `Message sent via ${messageChannel}`, body: `${actionGuest.guest} · Room ${actionGuest.room}` }); setGuestAction(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-35" style={{ backgroundColor: PRIMARY }}>Send message</button>}
                 {guestAction.type === "charge" && <button disabled={!chargeForm.description.trim() || (parseInt(chargeForm.amount) || 0) <= 0} onClick={() => {
-                  const amount = parseInt(chargeForm.amount) || 0, total = Math.round(amount * 1.075);
+                  const amount = parseInt(chargeForm.amount) || 0, total = withVat(amount);
                   if (!postCharge(actionGuest.id, chargeForm.category, chargeForm.description.trim(), amount, 1, staffName)) { add({ type: "error", title: "That guest is no longer in house." }); return; }
                   setGuests(inHouseGuests());
                   add({ type: "success", title: "Charge posted", body: `${actionGuest.guest} · ${chargeForm.category} · ₦${total.toLocaleString()} incl. VAT` }); setGuestAction(null);
@@ -1794,7 +1795,7 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
                   <b style={{ color: STATUS.ready.ink, ...NUM }}>−{money(p.amount)}</b>
                 </li>))}</ul>}
             <dl className="m-0 mt-4 ml-auto max-w-[300px] space-y-1.5 border-t pt-4 text-[13px]" style={{ borderColor: SURFACE.line }}>
-              {[["Charges", money(chargesTotal)], ["VAT (7.5%)", money(taxTotal)], ["Total", money(grand)], ["Paid", `−${money(paidTotal)}`]].map(([k, v]) => (
+              {[["Charges", money(chargesTotal)], [vatLabel(), money(taxTotal)], ["Total", money(grand)], ["Paid", `−${money(paidTotal)}`]].map(([k, v]) => (
                 <div key={k} className="flex justify-between"><dt style={{ color: INK.secondary }}>{k}</dt><dd className="m-0" style={{ color: INK.primary, ...NUM }}>{v}</dd></div>))}
               <div className="flex justify-between border-t pt-2 text-[15px] font-bold" style={{ borderColor: SURFACE.line, color: balance > 0 ? TONE.danger.ink : STATUS.ready.ink }}>
                 <dt>Balance to pay</dt><dd className="m-0" style={NUM}>{money(Math.max(0, balance))}</dd></div>
@@ -1813,7 +1814,7 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
             </div>
             <Field label="What it is for" htmlFor="fo-desc" required><input id="fo-desc" value={charge.desc} onChange={e => setCharge(p => ({ ...p, desc: e.target.value }))} placeholder="Room service RS-055" className={controlClass} style={controlStyle()} /></Field>
             <Field label="Price each, before VAT (₦)" htmlFor="fo-amt" required><input id="fo-amt" type="number" min="0" value={charge.amount} onChange={e => setCharge(p => ({ ...p, amount: e.target.value }))} className={controlClass} style={{ ...controlStyle(), ...NUM }} /></Field>
-            {amtN > 0 && <div className="flex justify-between rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.info.bg, color: TONE.info.ink }}><span>{money(amtN * qtyN)} + VAT {money(Math.round(amtN * qtyN * 0.075))}</span><b style={NUM}>{money(Math.round(amtN * qtyN * 1.075))}</b></div>}
+            {amtN > 0 && <div className="flex justify-between rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.info.bg, color: TONE.info.ink }}><span>{money(amtN * qtyN)} + VAT {money(vatOf(amtN * qtyN))}</span><b style={NUM}>{money(withVat(amtN * qtyN))}</b></div>}
           </div>
         </Drawer>
       )}

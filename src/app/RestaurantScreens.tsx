@@ -1,4 +1,5 @@
 // Restaurant & POS screens on mock/restaurant.ts (PRD E1, B): the till (floor, menu, bill) and the kitchen board.
+import { vatLabel } from "./mock/tax";
 import { useMemo, useRef, useState } from "react";
 import { Bed, Minus, Plus, UtensilsCrossed } from "lucide-react";
 import type { Screen, Toast } from "./constants";
@@ -182,7 +183,7 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
         <footer className="border-t px-5 py-4" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle }}>
           {live.compBill && (live.compBill.done ? <p className="m-0 mb-2 text-[13px] font-semibold" style={{ color: STATUS.ready.ink }}>Whole bill given free</p>
             : <div className="mb-2"><ApprovalPill approval={live.compBill.approval} /></div>)}
-          <Sum k="Subtotal" v={naira(totals!.subtotal)} /><Sum k="VAT 7.5%" v={naira(totals!.vat)} />
+          <Sum k="Subtotal" v={naira(totals!.subtotal)} /><Sum k={vatLabel()} v={naira(totals!.vat)} />
           <div className="mt-1.5 flex items-baseline justify-between border-t pt-2" style={{ borderColor: SURFACE.line }}>
             <span className="text-sm font-semibold" style={{ color: INK.primary }}>Total</span>
             <span className="text-[24px] font-bold" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{naira(totals!.total)}</span>

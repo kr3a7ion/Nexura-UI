@@ -1,5 +1,6 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
+import { vatOf, withVat, vatLabel } from "./mock/tax";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Activity, AlertCircle, AlertTriangle, Archive, ArrowDownToLine, ArrowRight, ArrowUpFromLine, BarChart3, BedDouble, Bell, BookOpen, Building2, Car, CalendarCheck, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, Cpu, CreditCard, Download, Edit3, Eye, FileText, Filter, Globe, HelpCircle, Home, Inbox, Info, Key, KeyRound, Layers, LayoutDashboard, Lock, LogOut, Mail, MapPin, Menu as MenuIcon, MessageSquare, MinusCircle, MoreHorizontal, NotebookPen, Package, PencilLine, Phone, Plus, PlusCircle, RefreshCw, Search, Send, Server, Settings, Shield, ShieldCheck, ShoppingCart, SquareCheck, Star, Trash2, TrendingDown, TrendingUp, TriangleAlert, Truck, User, UserCheck, Users, UtensilsCrossed, Wifi, WifiOff, Wrench, X, XCircle, Zap } from "lucide-react";
 import {
@@ -146,7 +147,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
   const approvedUpgradeRoom = selData && selectedRoomData && roomPrice(selectedRoomData.type) > selData.rate ? selRoom : null;
   const nightlyRate = selData && selectedRoomData && approvedUpgradeRoom === selRoom ? roomPrice(selectedRoomData.type) : selData?.rate ?? 0;
   const subtotal = selData ? nightlyRate * selData.nights : 0;
-  const vat = Math.round(subtotal * 0.075);
+  const vat = vatOf(subtotal);
   const total = subtotal + vat;
   const cashNum = parseInt(cashReceived.replace(/,/g, "")) || 0;
   const change = payMethod === "Cash" && cashNum > 0 && selData ? Math.max(0, cashNum - selData.deposit) : 0;
@@ -349,7 +350,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   <div className="rounded-xl p-4" style={{ backgroundColor: "white", border: `1.5px solid ${CK_DSH}` }}>
                     <div className="space-y-2 text-sm">
                       <div className="flex justify-between"><span style={{ color: CK_MUT }}>Room × {selData.nights}n</span><span style={{ fontFamily: mono }}>₦{subtotal.toLocaleString()}</span></div>
-                      <div className="flex justify-between"><span style={{ color: CK_MUT }}>VAT (7.5%)</span><span style={{ fontFamily: mono }}>₦{vat.toLocaleString()}</span></div>
+                      <div className="flex justify-between"><span style={{ color: CK_MUT }}>{vatLabel()}</span><span style={{ fontFamily: mono }}>₦{vat.toLocaleString()}</span></div>
                       <div className="flex justify-between font-bold border-t pt-2" style={{ borderColor: CK_DSH, color: TEXT }}><span>Total</span><span style={{ fontFamily: mono }}>₦{total.toLocaleString()}</span></div>
                       <div className="flex justify-between text-base font-black" style={{ color: BRAND_COLOR.solid }}><span>Deposit due</span><span style={{ fontFamily: mono }}>₦{selData.deposit.toLocaleString()}</span></div>
                     </div>
@@ -563,7 +564,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                 <div className="pt-1" style={{ borderTop: `1px solid ${BORDER}` }}>
                   <Facts rows={[
                     ["Room charges", <span style={NUM}>₦{subtotal.toLocaleString()}</span>],
-                    ["VAT 7.5%", <span style={NUM}>₦{vat.toLocaleString()}</span>],
+                    [vatLabel(), <span style={NUM}>₦{vat.toLocaleString()}</span>],
                     ["Total", <strong style={NUM}>₦{total.toLocaleString()}</strong>],
                   ]} />
                 </div>
@@ -857,7 +858,7 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
   const close = () => { setOpenId(null); setMode("view"); };
   const checkOutBtn = (d: Departure, full?: boolean) => { const B = full ? MainButton : PlainButton; return <B full={full} onClick={e => { e.stopPropagation(); add({ type: "info", title: "Check-out started", body: `Room ${d.room} · ${d.guest}` }); nav?.("check-out", "Check-Out", d.id); }}><LogOut size={14} />Check out</B>; };
   const toggle = (room: string) => setSelectedRooms(rs => rs.includes(room) ? rs.filter(r => r !== room) : [...rs, room]);
-  const chargeTotal = Math.round((parseInt(chargeAmount) || 0) * 1.075);
+  const chargeTotal = withVat((parseInt(chargeAmount) || 0));
 
   return (
     <div>
@@ -932,7 +933,7 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
             <Field label="Amount before VAT (₦)" htmlFor="dep-charge-amt" required>
               <input id="dep-charge-amt" type="number" min={0} value={chargeAmount} onChange={e => setChargeAmount(e.target.value)} className={controlClass} style={{ ...controlStyle(), ...NUM }} />
             </Field>
-            {chargeTotal > 0 && <div className="flex justify-between rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.info.bg, color: TONE.info.ink }}><span>With 7.5% VAT</span><b style={NUM}>₦{chargeTotal.toLocaleString()}</b></div>}
+            {chargeTotal > 0 && <div className="flex justify-between rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.info.bg, color: TONE.info.ink }}><span>With {vatLabel()}</span><b style={NUM}>₦{chargeTotal.toLocaleString()}</b></div>}
           </div>}
         </Drawer>
       )}

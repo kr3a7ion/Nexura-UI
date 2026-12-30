@@ -2,6 +2,7 @@
 // as tickets; the bill closes by payment or by a charge to a guest's room, which lands on their folio as one line.
 // Voids above the desk limit and every comp wait for approval. Items sold as they are (drinks, bottled water) come off
 // their store when the bill closes, and an open bill holds them so two bills never promise the same bottle.
+import { vatOf, withVat } from "./tax";
 import { MENU_ITEMS, TABLE_LAYOUT } from "../constants";
 import { STAYS, DESK_LIMIT, postCharge } from "./frontOffice";
 import { item, onHand, registerItemUse, sellFromStore, setBillHolds, available, type StoreName } from "./stores";
@@ -18,7 +19,7 @@ export type OrderLine = { n: number; itemId: string; qty: number; price: number;
 export type PayMethod = "Cash" | "Card" | "Transfer";
 export type Order = {
   id: string; table?: string; room?: string; covers: number; openedBy: string; at: Date; lines: OrderLine[];
-  status: "Open" | "Paid" | "Charged to room"; method?: PayMethod; amount?: number; day?: number; stayId?: string; guest?: string; closedBy?: string; closedAt?: Date;
+  status: "Open" | "Paid" | "Charged to room"; method?: PayMethod; amount?: number; vat?: number; day?: number; stayId?: string; guest?: string; closedBy?: string; closedAt?: Date;
   compBill?: { reason: string; approval: Approval; done: boolean };
 };
 
@@ -143,7 +144,7 @@ export function moveTicket(orderId: string, n: number, to: "New" | "Cooking" | "
   return null;
 }
 
-const lineValue = (l: OrderLine) => Math.round(l.qty * l.price * 1.075);
+const lineValue = (l: OrderLine) => withVat(l.qty * l.price);
 const GIVEN_FREE = "This bill is being given free; open a new bill for anything else";
 const sentLine = (orderId: string, n: number, reason: string, why: string): { o: Order; l: OrderLine } | string => {
   const o = openOne(orderId); if (typeof o === "string") return o;
@@ -187,7 +188,7 @@ export function compBill(orderId: string, by: string, reason: string): "Asked" |
 export function orderTotals(orderId: string) {
   const o = order(orderId); if (!o || o.compBill?.done) return { subtotal: 0, vat: 0, total: 0 };
   const subtotal = o.lines.filter(l => l.state !== "Voided" && l.state !== "Comped").reduce((n, l) => n + l.qty * l.price, 0);
-  const vat = Math.round(subtotal * 0.075);
+  const vat = vatOf(subtotal);
   return { subtotal, vat, total: subtotal + vat };
 }
 
@@ -199,10 +200,10 @@ const close = (o: Order, by: string, patch: Partial<Order>): string | null => {
   for (const l of o.lines) { const s = menuItem(l.itemId)?.stock; if (!s) continue; const k = `${s.store}|${s.sku}`; const t = take.get(k) ?? { store: s.store, sku: s.sku, qty: 0 }; t.qty += l.qty * s.qty; take.set(k, t); }
   // Check every store first, so a shortfall leaves the bill open and nothing sold.
   for (const t of take.values()) if (t.qty > onHand(t.store, t.sku)) return `The ${t.store} has only ${onHand(t.store, t.sku)} ${item(t.sku)?.unit ?? ""} of ${item(t.sku)?.name ?? t.sku}; count the store`;
-  const amount = orderTotals(o.id).total;
+  const { total: amount, vat } = orderTotals(o.id);
   o.status = patch.status!; // releases the bill's holds before selling
   for (const t of take.values()) sellFromStore(t.store, t.sku, t.qty, by, o.id);
-  Object.assign(o, patch, { amount, day: dayNo(), closedBy: by, closedAt: now() });
+  Object.assign(o, patch, { amount, vat, day: dayNo(), closedBy: by, closedAt: now() });
   return null;
 };
 
