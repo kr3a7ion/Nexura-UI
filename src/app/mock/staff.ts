@@ -41,6 +41,7 @@ const STAFF: StaffRecord[] = [
   { id:"EMP-032", name:"Kemi Adebayo",     role:"Security Officer",      dept:"Security",    phone:"0833-032-1032", email:"k.adebayo@grandpalms.ng",  empType:"Full-time",  hireDate:"6 Jun 2024", status:"Active",   shift:"Morning 07:00–15:00", gender:"F" },
   { id:"EMP-033", name:"Femi Ogunleye",    role:"Waiter",                dept:"Restaurant",  phone:"0834-033-1033", email:"f.ogunleye@grandpalms.ng", empType:"Full-time",  hireDate:"3 Mar 2025", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
   { id:"EMP-034", name:"Zainab Lawal",     role:"Night Auditor",         dept:"Front Desk",  phone:"0835-034-1034", email:"z.lawal@grandpalms.ng",    empType:"Full-time",  hireDate:"9 Jan 2024", status:"Active",   shift:"Night 23:00–07:00",   gender:"F" },
+  { id:"EMP-035", name:"Blessing Nwankwo", role:"HR Officer",            dept:"HR",          phone:"0830-030-1030", email:"b.nwankwo@grandpalms.ng",  empType:"Full-time",  hireDate:"6 Jan 2025", status:"Active",   shift:"Morning 07:00–15:00", gender:"F" },
 ];export const staffAll = () => STAFF;
 /** A person who gets a sign-in also gets an HR record, so they count as at work. HR fills in the rest. */
 export const hireStaff = (p: { name: string; role: string; dept: string; level?: Level }) => {
@@ -48,6 +49,8 @@ export const hireStaff = (p: { name: string; role: string; dept: string; level?:
   const n = STAFF.reduce((m, s) => Math.max(m, Number(s.id.slice(4)) || 0), 0) + 1;
   STAFF.push({ id: `EMP-${String(n).padStart(3, "0")}`, ...p, phone: "", email: "", empType: "Full-time", hireDate: "", status: "Active", shift: "" });
 };
+/** Takes back someone added by mistake during setup, before they ever worked here. */
+export const unhire = (name: string) => { const i = STAFF.findIndex(s => s.name === name); if (i >= 0) STAFF.splice(i, 1); };
 /** Empties the staff list (first-run setup on a new server). */
 export const clearStaff = () => { STAFF.length = 0; };
 export const staffRecord = (name: string) => STAFF.find(s => s.name === name);

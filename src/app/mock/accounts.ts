@@ -1,6 +1,6 @@
 import { keep } from "../saved";
 import { LOGIN_ACCOUNTS, type LoginAccount, type LoginKind } from "./staffLogin";
-import { clearStaff, hireStaff, isHrOrManager, staffRecord } from "./staff";
+import { unhire, clearStaff, hireStaff, isHrOrManager, staffRecord } from "./staff";
 
 // Sign-in rules. shortcut: accounts live in browser memory; the hotel server checks them (hashed) once sign-in is wired.
 const MAX_ATTEMPTS = 5;
@@ -35,7 +35,8 @@ export function signIn(username: string, password: string, kind: LoginKind, now 
     return { ok: false, reason: "Wrong username or password" };
   }
   if (account.closed) return { ok: false, reason: "This account is closed" };
-  if (account.kind !== kind) return { ok: false, reason: kind === "staff" ? "Owners sign in at the owner address" : "Staff sign in at the hotel terminal" };
+  // The owner of this hotel, made at first-run setup, may use either address and lands in their hotel.
+  if (account.kind !== kind && !(kind === "cloud" && RECOVERY.has(key))) return { ok: false, reason: kind === "staff" ? "Owners sign in at the owner address" : "Staff sign in at the hotel terminal" };
   FAILS.delete(key);
   return { ok: true, account, mustChange: !!account.mustChange };
 }
@@ -74,9 +75,11 @@ const temporaryPassword = () => randomText(10);
 const ROLES: Record<string, [roleName: string, dept: string]> = {
   MGT: ["Hotel Manager", "Management"], FD: ["Front Desk", "Front Desk"], RSV: ["Reservations", "Front Desk"], HK: ["Housekeeping", "Housekeeping"],
   MX: ["Maintenance", "Maintenance"], RT: ["Restaurant", "Restaurant"], FIN: ["Finance", "Finance"], STH: ["Store House", "Store house"],
-  SEC: ["Security", "Security"], IT: ["IT Administrator", "IT"], FLT: ["Fleet", "Fleet"], DRV: ["Driver", "Fleet"],
+  SEC: ["Security", "Security"], IT: ["IT Administrator", "IT"], FLT: ["Fleet", "Fleet"], DRV: ["Driver", "Fleet"], HR: ["HR Officer", "HR"],
 };
 
+/** Roles that can open accounts themselves, so only a manager gives them. */
+const MANAGER_GIVES = ["MGT", "IT", "HR"];
 /** The sign-in roles, for pickers: code and the name people see. */
 export const roleOptions = () => Object.entries(ROLES).map(([code, [name]]) => ({ code, name }));
 
@@ -101,13 +104,24 @@ export function createAccount(by: { name: string; role: string }, input: { name:
   if (!input.name.trim() || !username) return { reason: "Enter a name and username" };
   const role = ROLES[input.role];
   if (!role) return { reason: "Choose a role" };
-  if ((input.role === "MGT" || input.role === "IT") && by.role !== "MGT") return { reason: "Only a manager can create manager or IT accounts" };
+  if (MANAGER_GIVES.includes(input.role) && by.role !== "MGT") return { reason: "Only a manager can create manager, IT or HR accounts" };
   if (taken(username)) return { reason: "That username is taken" };
   const password = temporaryPassword();
   const name = input.name.trim();
   ACCOUNTS.push({ username, password, name, role: input.role, roleName: role[0], destination: "hms", branches: 1, kind: "staff", mustChange: true });
   hireStaff({ name, role: role[0], dept: role[1], level: input.role === "MGT" ? "Manager" : "Staff" });
   return { username, temporaryPassword: password };
+}
+
+/** Accounts nobody has signed in to yet, with their temporary passwords, for whoever is setting the hotel up. */
+export const newAccounts = () => ACCOUNTS.filter(a => a.kind === "staff" && a.mustChange && !a.closed);
+/** Takes back an account added by mistake during setup. Once the person has signed in, HR marks them as left instead. */
+export function removeNewAccount(by: { name: string; role: string }, username: string): string | null {
+  if (by.role !== "MGT") return "Only a manager removes an account";
+  const a = newAccounts().find(x => x.username === norm(username));
+  if (!a) return "That person has already signed in";
+  ACCOUNTS.splice(ACCOUNTS.indexOf(a), 1); unhire(a.name);
+  return null;
 }
 
 /** Someone forgot their password: HR, IT or a manager gives them a new temporary one, which they replace at sign-in. */
@@ -155,7 +169,7 @@ export function setAccountRole(by: { name: string; role: string }, username: str
   if (a.closed) return "That account is closed.";
   const next = ROLES[role];
   if (!next) return "Choose a role.";
-  if ([role, a.role].some(r => r === "MGT" || r === "IT") && by.role !== "MGT") return "Only a manager can give the manager or IT role.";
+  if ([role, a.role].some(r => MANAGER_GIVES.includes(r)) && by.role !== "MGT") return "Only a manager can give the manager, IT or HR role.";
   if (role !== "MGT" && isLastManager(a.username)) return "The hotel needs at least one manager account.";
   Object.assign(a, { role, roleName: next[0] });
   // The staff record follows the role, as when the account was made: their department, and level when it moves.

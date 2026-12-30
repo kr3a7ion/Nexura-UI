@@ -5,7 +5,7 @@
 // Seeds use the business date and the stays in mock/frontOffice.ts; nothing here calls back into another department
 // while loading.
 import { keep } from "../saved";
-import { BUSINESS_DATE } from "../constants";
+import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import { STAYS, stayDates } from "./frontOffice";
 import { notify } from "./notify";
 import { leadsOf } from "./staff";
@@ -131,6 +131,10 @@ export const addCard = (stayId: string, by: string): GuestKey | string => {
   if (activeKeysFor(stayId).filter(k => k.kind === "Card").length >= SETTINGS.cardsPerStay) return `A stay can hold ${SETTINGS.cardsPerStay} cards at once. Cancel one first.`;
   return issue(stayId, "Card", by);
 };
+const FEE = { lostCard: EMPTY_HOTEL ? 0 : 2000 };
+/** What a guest pays for a lost card, before VAT; 0 when the hotel doesn't charge. Set in Front Office Setup. */
+export const lostCardFee = () => FEE.lostCard;
+export const setLostCardFee = (n: number) => { FEE.lostCard = n; };
 /** A lost card stops working at once and a new one is encoded in its place. */
 export const reportLost = (keyId: string, by: string, note?: string): GuestKey | string => {
   const k = KEYS.find(x => x.id === keyId);
@@ -173,4 +177,4 @@ export const stopAllKeys = (stayId: string, by: string, reason: string): number 
   return live.length;
 };
 
-keep("access", { SETTINGS, SYSTEM, KEYS, LOG, DEPARTED, DEPARTED_BY, get keySeq() { return keySeq; }, set keySeq(v) { keySeq = v; }, get logSeq() { return logSeq; }, set logSeq(v) { logSeq = v; } });
+keep("access", { FEE, SETTINGS, SYSTEM, KEYS, LOG, DEPARTED, DEPARTED_BY, get keySeq() { return keySeq; }, set keySeq(v) { keySeq = v; }, get logSeq() { return logSeq; }, set logSeq(v) { logSeq = v; } });

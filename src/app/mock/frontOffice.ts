@@ -19,7 +19,7 @@ export type Stay = {
   paid: number;                       // deposits and payments so far
   method: "Cash" | "Card" | "Transfer";
   checkoutTime: string; lateCheckout: boolean;
-  dnd: boolean; requests: number; complaints: number;
+  dnd: boolean; /** Do not disturb lifts itself then. */ dndUntil?: Date; requests: number; complaints: number;
   notes?: ArrivalNote[];              // notes and the request typed on the booking, kept through the stay
   lastActivity: string; creditLimit: boolean; unposted: boolean;
   details?: BookingDetails;           // what the guest gave when booking

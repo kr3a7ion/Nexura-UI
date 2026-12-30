@@ -17,7 +17,7 @@ const of = (role: Role) => {
 /** Plain names for each role, used on the settings screens. */
 export const ROLE_NAMES: Record<Role, string> = {
   MGT: "Managers", FD: "Front desk", RSV: "Reservations", HK: "Housekeeping", MX: "Maintenance", RT: "Restaurant",
-  FIN: "Finance", STH: "Store house", SEC: "Security", IT: "IT", FLT: "Fleet", DRV: "Drivers",
+  FIN: "Finance", STH: "Store house", SEC: "Security", IT: "IT", FLT: "Fleet", DRV: "Drivers", HR: "HR",
 };
 export const ALL_ROLES = Object.keys(ROLE_NAMES) as Role[];
 

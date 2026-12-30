@@ -168,6 +168,18 @@ const HOME: Record<Role, (name: string) => { stats: HomeStat[]; alerts: HomeAler
     ],
     alerts: openAlarms().map(e => alert(`Room ${e.room}: door ${e.kind.toLowerCase()}`, "Access & Security", fmtWhen(e.at), "error", "room-access", "Locks & Doors")),
   }),
+  HR: () => {
+    const h = hrToday();
+    return {
+      stats: [
+        stat("In today", `${h.in} of ${h.expected}`, `${h.late} late, ${h.absent} absent`, "attendance", "Attendance"),
+        stat("Leave to decide", String(h.leaveWaiting), `${h.onLeave} on leave today`, "leave-management", "Leave"),
+        stat("First sign-ins", String(h.firstSignIn), "Still on a temporary password", "user-management", "Staff accounts"),
+        stat("Left this month", String(h.leftThisMonth), `${count(h.keysToRecover, "staff key")} to get back`, "staff-directory", "Staff"),
+      ],
+      alerts: [],
+    };
+  },
   DRV: name => {
     const mine = openTrips().filter(t => t.driver === name).sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime)), done = doneToday().filter(t => t.driver === name);
     const km = done.reduce((n, t) => n + Math.max(0, (t.odomEnd ?? 0) - (t.odomStart ?? 0)), 0);

@@ -229,16 +229,29 @@ export const recordWelfareCheck = (
   return null;
 };
 
-/** The guest turns Do not disturb on or off. Turning it on starts the 24-hour clock again. */
-export const setDnd = (room: string, on: boolean) => {
+/** The guest turns Do not disturb on or off, until a time if they gave one. Turning it on starts the 24-hour clock again. */
+export const setDnd = (room: string, on: boolean, until?: Date) => {
   const s = STAYS.find((x) => x.room === room);
   if (!s) return;
   s.dnd = on;
+  s.dndUntil = on ? until : undefined;
   if (on) DND_SINCE[s.id] = now();
   else {
     delete DND_SINCE[s.id];
     TOLD.delete(s.id);
   }
+};
+
+/** The next time the clock shows this time ("14:00"): today, or tomorrow if it has passed. */
+export const nextAt = (time: string) => {
+  const [h, m] = time.split(":").map(Number), d = new Date(now());
+  d.setHours(h, m, 0, 0);
+  if (d <= now()) d.setDate(d.getDate() + 1);
+  return d;
+};
+/** Lifts Do not disturb where its time is up. Runs with the suite's minute timer. */
+export const liftDueDnd = () => {
+  for (const s of STAYS) if (s.dnd && s.dndUntil && s.dndUntil <= now()) setDnd(s.room, false);
 };
 
 // ── H8 Out of order ────────────────────────────────────────────────────────────────────────────────

@@ -6,6 +6,7 @@
 import { keep } from "../saved";
 import type { Screen } from "../constants";
 import { PROPERTY_PROFILE } from "../constants";
+import { lostCardFee, setLostCardFee } from "./access";
 import { CHECKLIST } from "./housekeeping";
 import {
   kitchenLateMinutes,
@@ -125,6 +126,16 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
           label: "Walk-ins pay the whole stay up front",
           kind: "toggle",
           ...policy("walkInFull"),
+        },
+      ],
+    },
+    {
+      title: "Room keys",
+      settings: [
+        {
+          ...num("card.fee", "Lost card fee", "₦", 0, 100000, "Before VAT. The desk is asked to add it when it replaces a lost card. 0 means no fee."),
+          get: lostCardFee,
+          set: (v) => setLostCardFee(v as number),
         },
       ],
     },

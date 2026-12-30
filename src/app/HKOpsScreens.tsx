@@ -35,7 +35,7 @@ import {
 stampNow, ORANGE_INK, TEAL_INK, WARNING_INK, fmtDate, BUSINESS_DATE } from "./constants";
 import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE, STATUS } from "./tokens";
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
-import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, hkAttendants, attendantsToday, assignRoom, whyNotAssign } from "./mock/housekeeping";
+import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, whyNotInspect, hkAttendants, attendantsToday, assignRoom, whyNotAssign } from "./mock/housekeeping";
 import { SHIFTS as HOTEL_SHIFTS, shiftHours } from "./mock/teams";
 import { STAYS } from "./mock/frontOffice";
 import { ReportFaultDialog } from "./FaultScreens";
@@ -46,10 +46,11 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
   const waiting = hkRooms().filter(r => r.hkSt === "Clean");
   // Opened from the board's Inspect button with a room number.
   const [room, setRoom] = useState<string | null>(navParam && /^\d+$/.test(navParam) ? navParam : null);
-  const [failed, setFailed] = useState<number[]>([]);
+  const [right, setRight] = useState<number[]>([]); // nothing is ticked until someone has looked at it
+  const failed = CHECKLIST.map((_, i) => i).filter(i => !right.includes(i));
   const [notes, setNotes] = useState("");
-  const open = (r: string) => { setRoom(r); setFailed([]); setNotes(""); };
-  const score = CHECKLIST.length - failed.length;
+  const open = (r: string) => { setRoom(r); setRight([]); setNotes(""); };
+  const score = right.length, barred = room ? whyNotInspect(room, staffName) : null;
   const submit = () => {
     if (!room) return;
     const attendant = hkRooms().find(r => r.id === room)?.attendant ?? "Unassigned";
@@ -156,12 +157,12 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
                 {hkRooms().map(r => <option key={r.id} value={r.id}>{r.id}{r.hkSt === "Clean" ? " (waiting)" : ""}</option>)}
               </select>
             </label>
-            <p className="text-sm mb-2" style={{ color: MUTED }}>Untick anything that is not right.</p>
+            <p className="text-sm mb-2" style={{ color: MUTED }}>Tick each thing you have checked and found right.</p>
             <ul className="space-y-1">
               {CHECKLIST.map((item, i) => (
                 <li key={item}>
-                  <label className="flex items-center gap-3 h-10 px-2 rounded-lg hover:bg-slate-50 text-sm" style={{ color: failed.includes(i) ? ERROR : TEXT }}>
-                    <input type="checkbox" className="w-4 h-4" checked={!failed.includes(i)} onChange={() => setFailed(f => f.includes(i) ? f.filter(x => x !== i) : [...f, i])} />
+                  <label className="flex items-center gap-3 h-10 px-2 rounded-lg hover:bg-slate-50 text-sm" style={{ color: TEXT }}>
+                    <input type="checkbox" className="w-4 h-4" checked={right.includes(i)} onChange={() => setRight(f => f.includes(i) ? f.filter(x => x !== i) : [...f, i])} />
                     {item}
                   </label>
                 </li>
@@ -170,8 +171,8 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
             <label htmlFor="ins-notes" className="text-sm font-medium block mt-4 mb-1.5" style={{ color: TEXT }}>Notes for the attendant</label>
             <textarea id="ins-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full px-3 py-2 rounded-xl border text-sm outline-none resize-none" style={{ borderColor: BORDER }} />
             <div className="mt-4 flex items-center justify-between gap-3">
-              <span className="text-sm" style={{ color: score >= PASS_MARK ? TEXT : ERROR }}>{score} of {CHECKLIST.length} · {score >= PASS_MARK ? "passes" : "goes back to the attendant"}</span>
-              <div className="flex gap-2"><BtnO label="Cancel" onClick={() => setRoom(null)} /><button onClick={submit} className="h-10 px-4 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: SURFACE.sidebar }}>{score >= PASS_MARK ? "Pass room" : "Send back"}</button></div>
+              <span className="text-sm" style={{ color: barred ? ERROR : TEXT }}>{barred ?? `${score} of ${CHECKLIST.length} right. ${PASS_MARK} pass the room.`}</span>
+              <div className="flex gap-2"><BtnO label="Cancel" onClick={() => setRoom(null)} /><button onClick={submit} disabled={!!barred} className="h-10 px-4 disabled:opacity-40 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: SURFACE.sidebar }}>{score >= PASS_MARK ? "Pass room" : "Send back"}</button></div>
             </div>
           </div>
         </>

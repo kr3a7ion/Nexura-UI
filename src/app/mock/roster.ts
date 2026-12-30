@@ -4,7 +4,7 @@
 // Availability only: no clock-in, late minutes, overtime or leave (HR feeds attendance in Phase 3).
 import { keep } from "../saved";
 import { BUSINESS_DATE, sample } from "../constants";
-import { staffAll, isEmployed } from "./staff";
+import { staffAll, staffRecord, isEmployed } from "./staff";
 
 export type StaffRole = "Technician" | "Team lead" | "Supervisor" | "Head of department";
 export type Staff = { name: string; trade: string; role: StaffRole; team?: string };
@@ -182,7 +182,9 @@ export const canSetUp = (name: string, role: string) => role === "MGT" || ["Head
  *  never changes them: nobody sets their own authority. Managers and the head of department only. */
 export const canSetAuthority = (name: string, role: string) => role === "MGT" || staff(name)?.role === "Head of department";
 
-/** Signing off a job (and confirming its materials) is a Maintenance supervisor's or the head of department's call. */
-export const canVerify = (name: string) => ["Supervisor", "Head of department"].includes(staff(name)?.role ?? "");
+const isManager = (name: string) => { const s = staffRecord(name); return s?.dept === "Management" && s.level === "Manager" && s.status === "Active"; };
+/** Signing off a job (and confirming its materials) is a Maintenance supervisor's or the head of department's call. A hotel
+ *  manager can too, so a hotel without a supervisor yet can still close its jobs. */
+export const canVerify = (name: string) => isManager(name) || ["Supervisor", "Head of department"].includes(staff(name)?.role ?? "");
 
 keep("roster", { TEAMS, PROFILE, PATTERNS, DAYS, SEED });

@@ -64,6 +64,8 @@ import {
   type DoorEventKind,
   type Lock as DoorLock,
 } from "./mock/doors";
+import { postCharge } from "./mock/frontOffice";
+import { withVat } from "./mock/tax";
 import {
   keyById,
   keysFor,
@@ -71,6 +73,7 @@ import {
   validUntil,
   keyLog,
   addCard,
+  lostCardFee,
   reportLost,
   replacePasscode,
   cancelKey,
@@ -129,6 +132,7 @@ export function GuestKeys({ add, staffName }: { add: Add; staffName: string }) {
   const [chip, setChip] = useState<GuestChip>("all");
   const [openId, setOpenId] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<GuestKey | null>(null);
+  const [lost, setLost] = useState<GuestKey | null>(null); // asked about before a fee goes on the bill
   const [why, setWhy] = useState("");
   const [, redraw] = useState(0);
   const done = (r: unknown, ok: (k: GuestKey) => string) => {
@@ -137,6 +141,12 @@ export function GuestKeys({ add, staffName }: { add: Add; staffName: string }) {
       add({ type: "success", title: ok(r as GuestKey) });
       redraw((n) => n + 1);
     }
+  };
+  const replaceLost = (k: GuestKey, charge: boolean) => {
+    const r = reportLost(k.id, staffName);
+    if (charge && typeof r !== "string") postCharge(k.stayId, "Extras", `Lost card ${k.serial}`, lostCardFee(), 1, staffName);
+    done(r, (n) => `${k.serial} stopped; ${n.serial} encoded${charge ? ". The fee is on the bill" : ""}`);
+    setLost(null);
   };
   const lostToday = (id: string) =>
     keysFor(id).some((k) => keyState(k) === "Lost");
@@ -327,12 +337,7 @@ export function GuestKeys({ add, staffName }: { add: Add; staffName: string }) {
                 {k.kind === "Card" && keyState(k) === "Active" && (
                   <div className="mt-2 flex flex-wrap gap-2">
                     <PlainButton
-                      onClick={() =>
-                        done(
-                          reportLost(k.id, staffName),
-                          (n) => `${k.serial} stopped; ${n.serial} encoded`,
-                        )
-                      }
+                      onClick={() => lostCardFee() ? setLost(k) : replaceLost(k, false)}
                     >
                       Card lost, replace it
                     </PlainButton>
@@ -351,6 +356,25 @@ export function GuestKeys({ add, staffName }: { add: Add; staffName: string }) {
             ))}
           </ul>
         </Drawer>
+      )}
+      {lost && (
+        <Dialog
+          title={`Replace ${lost.serial}`}
+          sub="The lost card stops working at once and a new one is encoded."
+          onClose={() => setLost(null)}
+          footer={
+            <>
+              <PlainButton onClick={() => replaceLost(lost, false)}>Replace, no fee</PlainButton>
+              <MainButton onClick={() => replaceLost(lost, true)}>
+                Replace and charge ₦{withVat(lostCardFee()).toLocaleString()}
+              </MainButton>
+            </>
+          }
+        >
+          <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>
+            The hotel's lost card fee is ₦{lostCardFee().toLocaleString()} plus VAT. It goes on {lost.guest}'s bill.
+          </p>
+        </Dialog>
       )}
       {cancelling && (
         <Dialog

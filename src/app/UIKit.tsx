@@ -30,7 +30,7 @@ import { UI, Dialog, downloadCsv, controlClass, controlStyle, Field, Card, Secti
 import { ROOM_TYPES, planRate, plansFor, roomPrice, roomTypeNames } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
 import { activeKeysFor, keysFor, stopAllKeys } from "./mock/access";
-import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, LATE_CHECKOUT_EXTRA, discountChange } from "./mock/hotel";
+import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, voidItemOrAsk, itemsOnCharge, deskMayDiscount, LATE_CHECKOUT_EXTRA, discountChange } from "./mock/hotel";
 import { requestApproval } from "./mock/approvals";
 import { addDiscount, discountParts, nightlyRate as rateOfStay, postCharge, moveCharges, takePayment, paymentsFor, DESK_LIMIT } from "./mock/frontOffice";
 import { findGuest, guestOfBooking, guests } from "./mock/guests";
@@ -45,7 +45,8 @@ import { openRequestsFor } from "./mock/guestRequests";
 import { MainButton, PlainButton } from "./suite/kit";
 import { AgendaHead, CalendarToolbar, DataTable, DetailCard, DetailLayout, Drawer, Facts, FilterBar, FormCard, FormFooter, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
 import { Initials, NUM, OUT_OF_ORDER_HATCH, StatusPill, TapeChart } from "./suite/glass";
-import { closedOn } from "./mock/roomSignals";
+import { closedOn, nextAt, setDnd } from "./mock/roomSignals";
+import { fmtWhen } from "./mock/maintenance";
 import { DIET_MAX, MEAL_PLANS, PICKUP_FARE, setGuestPlan, type MealPlan } from "./mock/guestServices";
 import { HeldItemsStrip, OutOfOrderConflicts } from "./suite/roomSignals";
 import { initialsOf, tapeStays } from "./mock/front-officeHome";
@@ -896,6 +897,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const [corporateRef, setCorporateRef]      = useState("");
   const [voidLine, setVoidLine]             = useState<number | null>(null);
   const [voidReason, setVoidReason]         = useState("");
+  const [voidItem, setVoidItem]             = useState<number | null>(null); // one item of a food order, or the whole line
   const [showDiscount, setShowDiscount]     = useState(false);
   const [discountAmt, setDiscountAmt]       = useState("");
   const [discountReason, setDiscountReason] = useState("");
@@ -943,7 +945,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const charges    = CHARGES[selectedId] ?? [];
   /** Small voids are done at the desk; above DESK_LIMIT a manager approves (mock/hotel.ts voidOrAsk). */
   const askVoid = (line: number, reason: string) => {
-    const c = charges[line], r = voidOrAsk(selectedId, line, staffName, reason);
+    const c = charges[line], r = voidItem === null ? voidOrAsk(selectedId, line, staffName, reason) : voidItemOrAsk(selectedId, line, voidItem, staffName, reason);
     if (r === "Voided") { redrawBill(n => n + 1); add({ type: "success", title: "Charge voided", body: `${c?.desc}. ${reason}` }); return; }
     if (r !== "Asked") { add({ type: "error", title: r }); return; }
     add({ type: "info", title: "Void sent for approval", body: `${c?.desc}. Above ₦${DESK_LIMIT.toLocaleString()}, a manager approves it from their dashboard.` });
@@ -965,6 +967,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const owedBack     = Math.max(0, paid - grand); // the guest paid more than the bill
   const refundAsked  = approvalFor("Refund", `${selectedId}/refund/desk`);
   const discountNum  = parseInt(discountAmt || "0") || 0;
+  const needsManager = discountNum > 0 && !deskMayDiscount(selectedId, discountNum); // every discount on the stay counts
   const cashNum      = parseInt(cashAmt.replace(/,/g, "")) || 0;
   const cardNum      = parseInt(cardAmt.replace(/,/g, "")) || 0;
   const totalReceived =
@@ -994,7 +997,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   );
   const closeDiscount = () => { setShowDiscount(false); setDiscountAmt(""); setDiscountReason(""); };
   const closeLate = () => { setShowLateCharge(false); setLateChargeDesc(""); setLateChargeAmt(""); };
-  const closeVoid = () => { setVoidLine(null); setVoidReason(""); };
+  const closeVoid = () => { setVoidLine(null); setVoidReason(""); setVoidItem(null); };
 
   if (ALL_GUESTS.length === 0) return (
     <div>
@@ -1246,6 +1249,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
       {voidLine !== null && (
         <Dialog danger title="Void this charge?" sub={`${charges[voidLine]?.desc}, ${money(charges[voidLine]?.amount ?? 0)}. A reversal goes on the bill and can't be undone. Above ${money(DESK_LIMIT)} a manager approves it first.`} onClose={closeVoid}
           footer={<><PlainButton onClick={closeVoid}>Cancel</PlainButton><PlainButton danger disabled={!voidReason} onClick={() => { if (voidLine !== null) askVoid(voidLine, voidReason); closeVoid(); }}>Void charge</PlainButton></>}>
+          <VoidWhat stayId={selectedId} line={voidLine} item={voidItem} onItem={setVoidItem} />
           <fieldset className="m-0 border-0 p-0"><legend className="mb-2 text-[13px] font-semibold" style={{ color: INK.primary }}>Why</legend>
             <div className="space-y-2">{["Guest complaint", "Incorrectly posted", "Complimentary — VIP service", "Manager override", "Other"].map(r => (
               <label key={r} className="flex cursor-pointer items-center gap-2.5 rounded-xl border px-4 py-3 text-[13px]" style={{ borderColor: voidReason === r ? TONE.danger.line : SURFACE.line, backgroundColor: voidReason === r ? TONE.danger.bg : SURFACE.card, color: INK.primary }}>
@@ -1258,7 +1262,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
         <Drawer eyebrow={`${g.guest} · room ${g.room}`} title="Give a discount" onClose={closeDiscount}
           footer={<><MainButton full disabled={!discountReason || discountNum <= 0 || discountNum > balance} onClick={() => {
             const amt = discountNum;
-            if (amt > DESK_LIMIT) {
+            if (needsManager) {
               requestApproval({ kind: "Discount", dept: "Front Office", ref: selectedId, title: `${g.guest}, room ${g.room}`, detail: `₦${amt.toLocaleString()} off the bill`,
                 reason: discountReason, requestedBy: staffName, change: discountChange(selectedId, amt, discountReason) });
               add({ type: "info", title: `Discount of ₦${amt.toLocaleString()} sent for approval`, body: "A manager approves it from their dashboard." });
@@ -1267,10 +1271,10 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
               add({ type: "success", title: `Discount applied: ₦${amt.toLocaleString()}`, body: discountReason });
             }
             closeDiscount();
-          }}>{discountNum > DESK_LIMIT ? "Send for approval" : "Give discount"}</MainButton><PlainButton onClick={closeDiscount}>Cancel</PlainButton></>}>
+          }}>{needsManager ? "Send for approval" : "Give discount"}</MainButton><PlainButton onClick={closeDiscount}>Cancel</PlainButton></>}>
           <div className="space-y-4">
             <Field label="Amount (₦)" htmlFor="co-disc" required error={discountNum > balance ? `It can't be more than the ${money(balance)} still to pay.` : undefined}
-              hint={discountNum > DESK_LIMIT ? `Above ${money(DESK_LIMIT)} a manager approves it from their dashboard; the bill changes once they do.` : `Up to ${money(DESK_LIMIT)} is given at the desk.`}>
+              hint={needsManager ? `Above ${money(DESK_LIMIT)} for the whole stay, a manager approves it from their dashboard; the bill changes once they do.` : `The desk gives up to ${money(DESK_LIMIT)} on one stay.`}>
               <input id="co-disc" type="number" min={0} value={discountAmt} onChange={e => setDiscountAmt(e.target.value)} className={controlClass} style={{ ...controlStyle(discountNum > balance), ...NUM }} /></Field>
             <Field label="Why" htmlFor="co-disc-why" required><textarea id="co-disc-why" rows={2} value={discountReason} onChange={e => setDiscountReason(e.target.value)} placeholder="Guest complaint, loyalty benefit" className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} /></Field>
           </div>
@@ -1301,6 +1305,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
 export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; staffName: string }) {
   const [faultRoom, setFaultRoom] = useState<string | null>(null);
   const [requestFor, setRequestFor] = useState<string | null>(null);
+  const [dndFor, setDndFor] = useState<string | null>(null);
   const [ihSearch, setIhSearch] = useState("");
   const [ihFilter, setIhFilter] = useState("All");
   const [guests, setGuests] = useState(inHouseGuests);
@@ -1373,11 +1378,12 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
             folio: nav && (() => nav("folio", "Folio", selected.id)),
             checkOut: nav && (() => nav("check-out", "Check-Out", selected.id)),
             profile: nav && (() => nav("guest-profiles", "Guest Profiles", guestOfBooking(selected.id)?.id)),
-            request: () => setRequestFor(selected.id), charge: () => openAction("charge", selected), extend: () => openAction("extend", selected),
+            request: () => setRequestFor(selected.id), dnd: () => setDndFor(selected.id), charge: () => openAction("charge", selected), extend: () => openAction("extend", selected),
             move: () => openAction("move", selected), fault: () => setFaultRoom(selected.room), revoke: () => openAction("revoke", selected),
           }} /> : <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Pick a guest on the left.</p>}
         </div>
       )}
+      {dndFor && <DndDialog stayId={dndFor} add={add} onClose={() => { setDndFor(null); setGuests(inHouseGuests()); }} />}
       {requestFor && <GuestRequestDialog stayId={requestFor} add={add} staffName={staffName} onClose={() => { setRequestFor(null); setGuests(inHouseGuests()); }} />}
       {guestAction && actionGuest && (
         <>
@@ -1442,6 +1448,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
                     <span style={{ color: MUTED }}>New checkout</span>
                     <span className="font-bold" style={{ color: SUCCESS }}>{addDaysLabel(actionGuest.checkout, parseInt(extendNights) || 1)} · {PROPERTY_PROFILE.checkOutTime}</span>
                   </div>
+                  <PriceNote stayId={actionGuest.id} nights={parseInt(extendNights) || 1} />
                 </>
               )}
 
@@ -1462,6 +1469,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
                     <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Move Reason *</label>
                     <textarea value={moveReason} onChange={e => setMoveReason(e.target.value)} rows={2} placeholder="Maintenance issue, guest request, service recovery…" aria-label="Maintenance issue, guest request, service recovery" className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none" style={{ border: `1.5px solid ${BORDER}` }} />
                   </div>
+                  {moveRoom && <PriceNote stayId={actionGuest.id} room={moveRoom} />}
                   <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: "#FFFBEB", color: "#92400E", border: "1px solid #FDE68A" }}>
                     <TriangleAlert size={14} className="flex-shrink-0" />Room access will be reissued for the new room and housekeeping will be notified about both rooms.
                   </div>
@@ -1535,6 +1543,8 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
   const [payMethod, setPayMethod] = useState("Cash");
   const [voidId, setVoidId] = useState<number | null>(null);
   const [voidReason, setVoidReason] = useState("");
+  const [voidItem, setVoidItem] = useState<number | null>(null);
+  const closeVoid = () => { setVoidId(null); setVoidReason(""); setVoidItem(null); };
   const lines = (CHARGES[id] ?? []).map((c, i) => ({ ...c, id: i })).filter(l => !l.movedTo);
   const PAYMENTS = paymentsFor(id).map((p, i) => ({ date: p.at, desc: p.ref ?? "Payment", method: p.method, amount: p.amount, by: p.by, id: `P${i}` }));
   const roomLine = lines.find(l => l.cat === "Room" && !l.reversed);
@@ -1668,9 +1678,10 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
       )}
       {voiding && (
         <Dialog danger title="Reverse this charge?" sub={`${voiding.desc}, ${money(voiding.amount + voiding.tax)}. The line stays on the bill, marked reversed. Above ${money(DESK_LIMIT)} a manager approves it first.`}
-          onClose={() => { setVoidId(null); setVoidReason(""); }}
-          footer={<><PlainButton onClick={() => { setVoidId(null); setVoidReason(""); }}>Cancel</PlainButton>
-            <PlainButton danger disabled={!voidReason} onClick={() => { const c = CHARGES[id]?.[voidId!], r = voidOrAsk(id, voidId!, staffName, voidReason); add(r === "Voided" ? { type: "success", title: "Charge reversed", body: `${c?.desc}. ${voidReason}` } : r === "Asked" ? { type: "info", title: "Reversal sent for approval", body: `${c?.desc}. Above ₦${DESK_LIMIT.toLocaleString()}, a manager approves it from their dashboard.` } : { type: "error", title: r }); redraw(n => n + 1); setVoidId(null); setVoidReason(""); }}>Reverse charge</PlainButton></>}>
+          onClose={closeVoid}
+          footer={<><PlainButton onClick={closeVoid}>Cancel</PlainButton>
+            <PlainButton danger disabled={!voidReason} onClick={() => { const c = CHARGES[id]?.[voidId!], r = voidItem === null ? voidOrAsk(id, voidId!, staffName, voidReason) : voidItemOrAsk(id, voidId!, voidItem, staffName, voidReason); add(r === "Voided" ? { type: "success", title: "Charge reversed", body: `${c?.desc}. ${voidReason}` } : r === "Asked" ? { type: "info", title: "Reversal sent for approval", body: `${c?.desc}. Above ₦${DESK_LIMIT.toLocaleString()}, a manager approves it from their dashboard.` } : { type: "error", title: r }); redraw(n => n + 1); setVoidId(null); setVoidReason(""); }}>Reverse charge</PlainButton></>}>
+          <VoidWhat stayId={id} line={voidId!} item={voidItem} onItem={setVoidItem} />
           <fieldset className="m-0 border-0 p-0">
             <legend className="mb-2 text-[13px] font-semibold" style={{ color: INK.primary }}>Why</legend>
             <div className="space-y-2">{["Guest complaint / dispute", "Incorrectly posted", "Complimentary by manager", "Other"].map(r => (
@@ -1680,6 +1691,53 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
         </Dialog>
       )}
     </div>
+  );
+}
+
+/** What an extension adds to the bill, or what a room move does to the price, shown before the desk confirms it. */
+function PriceNote({ stayId, nights, room }: { stayId: string; nights?: number; room?: string }) {
+  const s = STAYS.find(x => x.id === stayId); if (!s) return null;
+  const rate = rateOfStay(s), money = (n: number) => `₦${n.toLocaleString()}`;
+  const type = room ? ROOMS.find(r => r.id === room)?.type : undefined, usual = type ? roomPrice(type) : 0;
+  const rows: [string, string][] = type
+    ? [["Price a night now", `${money(rate)}, ${s.type}`], [`Usual price of room ${room}`, `${money(usual)}, ${type}`], ["Price a night after the move", money(rate)]]
+    : [[`${nights} night${nights === 1 ? "" : "s"} × ${money(rate)}`, money(rate * nights!)], [vatLabel(), money(vatOf(rate * nights!))], ["Added to the bill", money(withVat(rate * nights!))]];
+  return (
+    <div className="rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: SURFACE.subtle }}>
+      <dl className="m-0 space-y-1.5">{rows.map(([k, v], i) => <div key={k} className={`flex justify-between gap-3 ${i === rows.length - 1 ? "font-semibold" : ""}`}><dt style={{ color: i === rows.length - 1 ? INK.primary : INK.secondary }}>{k}</dt><dd className="m-0 text-right" style={NUM}>{v}</dd></div>)}</dl>
+      {type && usual !== rate && <p className="m-0 mt-2 text-[12px]" style={{ color: INK.secondary }}>Moving keeps the guest's price. {usual > rate ? "To charge for the better room, post a charge to the bill." : "To give money back, use a discount."}</p>}
+    </div>
+  );
+}
+
+/** The guest asks not to be disturbed, with a time it ends if they gave one. */
+function DndDialog({ stayId, add, onClose }: { stayId: string; add: AddToast; onClose: () => void }) {
+  const s = STAYS.find(x => x.id === stayId), [until, setUntil] = useState("");
+  if (!s) return null;
+  const save = (on: boolean) => {
+    setDnd(s.room, on, on && until ? nextAt(until) : undefined);
+    add({ type: "success", title: on ? `Room ${s.room}: do not disturb${s.dndUntil ? ` until ${fmtWhen(s.dndUntil)}` : ""}` : `Room ${s.room}: do not disturb lifted`, body: on ? "Housekeeping sees it on their board and leaves the room alone." : "Housekeeping can clean the room again." });
+    onClose();
+  };
+  return (
+    <Dialog title={s.dnd ? "Lift do not disturb?" : "Do not disturb"} sub={`${s.guest}, room ${s.room}`} onClose={onClose}
+      footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={() => save(!s.dnd)}>{s.dnd ? "Lift it" : "Turn it on"}</MainButton></>}>
+      {!s.dnd && <Field label="Until" htmlFor="dnd-until" hint="Leave empty if the guest gave no time. It then stays on until someone lifts it.">
+        <input id="dnd-until" type="time" value={until} onChange={e => setUntil(e.target.value)} className={controlClass} style={controlStyle()} /></Field>}
+    </Dialog>
+  );
+}
+
+/** A food order is one line on the bill; this lets the desk take off a single item instead of the whole order. */
+function VoidWhat({ stayId, line, item, onItem }: { stayId: string; line: number; item: number | null; onItem: (n: number | null) => void }) {
+  const items = itemsOnCharge(stayId, line);
+  if (!items.length) return null;
+  return (
+    <div className="mb-4"><Field label="What to take off" htmlFor="void-what">
+      <select id="void-what" value={item ?? ""} onChange={e => onItem(e.target.value ? Number(e.target.value) : null)} className={controlClass} style={controlStyle()}>
+        <option value="">The whole order</option>
+        {items.map(i => <option key={i.n} value={i.n}>{i.label}, ₦{i.total.toLocaleString()} with VAT</option>)}
+      </select></Field></div>
   );
 }
 

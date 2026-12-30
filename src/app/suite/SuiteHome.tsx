@@ -9,6 +9,7 @@ import { Badge, EmptyState, PageHeader, StatCard } from "../UIKit";
 import { DEPARTMENT_HOME } from "../mock/departmentHome";
 import { departmentLine, homeToday } from "../mock/suiteHome";
 import type { Department, DepartmentId } from "./departments";
+import { firstSteps, hideFirstSteps } from "../mock/firstSteps";
 import { ApprovalsCard } from "./ApprovalsCard";
 
 const META: Record<DepartmentId, { description: string }> = {
@@ -30,7 +31,7 @@ const META: Record<DepartmentId, { description: string }> = {
 const ROLE_LABELS: Record<Role, string> = {
   MGT: "Hotel Manager", FD: "Front Desk", HK: "Housekeeping", MX: "Maintenance",
   FIN: "Finance", RT: "Restaurant", RSV: "Reservations", IT: "IT Administrator",
-  DRV: "Driver", FLT: "Fleet Supervisor", SEC: "Security", STH: "Store House",
+  DRV: "Driver", FLT: "Fleet Supervisor", SEC: "Security", STH: "Store House", HR: "HR",
 };
 
 type PortalId = "field-app" | "org-portal" | "admin-console";
@@ -88,6 +89,8 @@ export function SuiteHome({
           </div>
         }
       />
+
+      {role === "MGT" && <FirstStepsCard departments={departments.map(d => d.id)} onOpenScreen={onOpenScreen} />}
 
       <section aria-label="Today" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(item => (
@@ -182,5 +185,36 @@ export function DepartmentHome({ department, nav }: { department: Department; na
         </section>
       ))}
     </div>
+  );
+}
+
+/** A new hotel's short list of what to do after setup. */
+function FirstStepsCard({ departments, onOpenScreen }: { departments: DepartmentId[]; onOpenScreen: (screen: Screen, label: string) => void }) {
+  const [, redraw] = useState(0);
+  const steps = firstSteps(departments);
+  if (!steps.length) return null;
+  const done = steps.filter(s => s.done).length;
+  return (
+    <section aria-label="Getting started" className="mb-6 rounded-2xl border bg-white p-5" style={{ borderColor: BORDER }}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="m-0 text-base font-bold" style={{ color: TEXT, fontFamily: display }}>Get your hotel ready</h2>
+          <p className="m-0 mt-0.5 text-[13px]" style={{ color: MUTED }}>{done} of {steps.length} done. Each one ticks itself once it is in place.</p>
+        </div>
+        <button onClick={() => { hideFirstSteps(); redraw(n => n + 1); }} className="h-9 rounded-[10px] border px-3 text-[13px] font-semibold" style={{ borderColor: BORDER, color: TEXT }}>Hide this list</button>
+      </div>
+      <ul className="m-0 mt-4 grid list-none gap-2 p-0 lg:grid-cols-2">
+        {steps.map(s => (
+          <li key={s.title} className="flex">
+            <button onClick={() => onOpenScreen(s.screen, s.label)} className="flex min-h-[56px] w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left transition hover:shadow-sm" style={{ borderColor: BORDER }}>
+              <span aria-hidden="true" className="flex h-6 w-6 flex-none items-center justify-center rounded-full border" style={s.done ? { backgroundColor: SUCCESS, borderColor: SUCCESS, color: "#FFFFFF" } : { borderColor: SUBTLE }}>{s.done && <Check size={13} />}</span>
+              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold" style={{ color: s.done ? MUTED : TEXT }}>{s.title}{s.done && <span className="sr-only"> (done)</span>}</span>
+                {!s.done && <span className="block text-xs" style={{ color: MUTED }}>{s.why}</span>}</span>
+              {!s.done && <ArrowRight size={15} className="flex-none" style={{ color: MUTED }} aria-hidden="true" />}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -99,14 +99,14 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "hr", name: "HR & Staff", icon: Users, accent: "#BE185D",
     // Shift scheduler and Payroll stay off the menu until they run on the data (plan, decision 1). Role access lives in Properties & Settings.
-    roles: ["MGT"], home: "dept-hr",
+    roles: ["MGT", "HR"], home: "dept-hr",
     screens: [group("People", [["Staff", "staff-directory"], ["Attendance", "attendance"], ["Staff accounts", "user-management"], ["Leave", "leave-management"], ["Department team", "department-levels"], ["Store requests", "my-store-requests"]])],
   },
   {
     id: "communications", name: "Communications", icon: MessageSquare, accent: "#2563EB",
     // Not a department: the way every department talks to the others and to guest relations. Nobody runs it, so it has
     // no store, roster or setup. Complaints stay off the menu until they run on the data (plan, decision 1).
-    roles: ["MGT", "FD", "HK", "MX", "FIN", "RT", "RSV", "IT", "DRV", "FLT", "SEC", "STH"], home: "dept-communications", shared: true,
+    roles: ["MGT", "FD", "HK", "MX", "FIN", "RT", "RSV", "IT", "DRV", "FLT", "SEC", "STH", "HR"], home: "dept-communications", shared: true,
     screens: [group("Talk", [["Inbox", "inbox"], ["Announcements", "announcements"]])],
   },
   {
@@ -134,6 +134,10 @@ export const DEPARTMENTS: Department[] = [
 
 // Departments every hotel runs; setup chooses the rest.
 export const CORE_DEPARTMENTS: DepartmentId[] = ["communications", "hr", "reports", "it-system", "properties-settings"];
+/** The department a sign-in role works in, when it is one the hotel can leave off; undefined for managers and IT, who
+ *  only help out in those, and for HR. */
+export const departmentOfRole = (role: string) => ["MGT", "IT"].includes(role) ? undefined
+  : DEPARTMENTS.find(d => !CORE_DEPARTMENTS.includes(d.id) && d.roles.includes(role as Role));
 let chosen: Set<string> | null = null;
 /** Set by first-run setup. Until then (the demo hotel) every department is on. */
 export const setDepartmentsOn = (ids: string[]) => { chosen = new Set([...ids, ...CORE_DEPARTMENTS]); };

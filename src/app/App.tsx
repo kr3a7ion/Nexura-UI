@@ -66,6 +66,7 @@ const FleetHome = lazy(() => import("./suite/home/fleetHome"));
 import { SuiteHome, DepartmentHome } from "./suite/SuiteHome";
 import { escalate, resumeClock } from "./mock/maintenance";
 import { backToSample, openSaved, startSaving } from "./saved";
+import { liftDueDnd } from "./mock/roomSignals";
 import { generateDue } from "./mock/ppm";
 import { PowerStrip, seesPowerStrip } from "./PlantScreens";
 import { canSetUp } from "./mock/roster";
@@ -594,7 +595,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   // Late jobs chase themselves: check every minute on the demo clock.
   // Planned jobs coming due are raised on the same check, as FacilityFlow's host sweep does.
   // Marked as left while signed in: the session ends at the next minute's check.
-  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
+  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); liftDueDnd(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
   const notices = noticesFor(staffName, role);
   // The bell counts the whole inbox: notices and chat messages (PRD E4).
   const unread = inboxUnread(staffName, role);
@@ -614,7 +615,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   });
   const openItem = (i: InboxItem) => { if (i.kind === "notice") return openNotice(i.notice); markItemRead(i, staffName); setNotifOpen(false); nav("inbox", "Inbox", `${i.thread.id}~${Date.now()}`); };
   const openNotice = (n: Notice) => { markRead(n.id, staffName); setNotifOpen(false); if (n.link) nav(n.link.screen as SuiteScreen, n.link.label, n.link.param ?? ""); };
-  const roleLabels: Record<Role, string> = { MGT: "Manager", FLT: "Fleet Supervisor", FD: "Front Desk", HK: "Housekeeping", MX: "Maintenance", FIN: "Finance", RT: "Restaurant", RSV: "Reservations", IT: "IT Admin", DRV: "Driver", SEC: "Security", STH: "Store House" };
+  const roleLabels: Record<Role, string> = { MGT: "Manager", FLT: "Fleet Supervisor", FD: "Front Desk", HK: "Housekeeping", MX: "Maintenance", FIN: "Finance", RT: "Restaurant", RSV: "Reservations", IT: "IT Admin", DRV: "Driver", SEC: "Security", STH: "Store House", HR: "HR" };
   const mainAction = mainActionFor(role, opens);
 
   return (

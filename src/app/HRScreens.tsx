@@ -185,18 +185,18 @@ function StaffRecordPanel({ s, by, onEdit, onLeft, done }: { s: StaffRecord; by:
 function PersonDialog({ title, depts, initial, editing, onClose, onSave }: { title: string; depts: string[]; initial: typeof EMPTY; editing?: boolean; onClose: () => void; onSave: (v: typeof EMPTY) => void }) {
   const [v, setV] = useState(initial);
   const set = (k: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV(p => ({ ...p, [k]: e.target.value }));
-  const input = (k: keyof typeof EMPTY, label: string, placeholder = "", type = "text") =>
-    <Field label={label} htmlFor={`p-${k}`}><input id={`p-${k}`} type={type} value={v[k]} onChange={set(k)} placeholder={placeholder} className={`${controlClass} h-10`} style={controlStyle()} /></Field>;
+  const input = (k: keyof typeof EMPTY, label: string, placeholder = "", type = "text", required = false) =>
+    <Field label={label} htmlFor={`p-${k}`} required={required}><input id={`p-${k}`} type={type} value={v[k]} onChange={set(k)} placeholder={placeholder} className={`${controlClass} h-10`} style={controlStyle()} /></Field>;
   return (
     <Dialog title={title} wide onClose={onClose} footer={<><Plain onClick={onClose}>Cancel</Plain><Main onClick={() => onSave(v)}>{editing ? "Save record" : "Add to staff"}</Main></>}>
-      {!editing && input("name", "Full name", "Kemi Adebayo")}
+      {!editing && input("name", "Full name", "Kemi Adebayo", "text", true)}
       <div className="grid gap-4 sm:grid-cols-2">
-        {input("jobTitle", "Job title", "Housekeeping Attendant")}
-        <Field label="Department" htmlFor="p-dept"><input id="p-dept" list="p-depts" value={v.dept} onChange={set("dept")} className={`${controlClass} h-10`} style={controlStyle()} /><datalist id="p-depts">{depts.map(d => <option key={d} value={d} />)}</datalist></Field>
+        {input("jobTitle", "Job title", "Housekeeping Attendant", "text", true)}
+        <Field label="Department" htmlFor="p-dept" required><input id="p-dept" list="p-depts" value={v.dept} onChange={set("dept")} className={`${controlClass} h-10`} style={controlStyle()} /><datalist id="p-depts">{depts.map(d => <option key={d} value={d} />)}</datalist></Field>
         {input("phone", "Phone", "0803 123 4567", "tel")}
         {input("email", "Email (optional)", "name@hotel.ng", "email")}
         <Field label="Employment" htmlFor="p-emp"><select id="p-emp" value={v.empType} onChange={set("empType")} className={`${controlClass} h-10`} style={controlStyle()}>{["Full-time", "Part-time", "Contract"].map(x => <option key={x}>{x}</option>)}</select></Field>
-        {!editing && input("hireDate", "Start date", "YYYY-MM-DD")}
+        {!editing && input("hireDate", "Start date", "", "date", true)}
         {input("shift", "Shift", `${SHIFTS[0].name} ${shiftHours(SHIFTS[0])}`)}
       </div>
     </Dialog>

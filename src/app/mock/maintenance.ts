@@ -329,7 +329,7 @@ export const moveWorkOrder = (id: string, to: WOStatus, m: Move): string | null 
   const missing = to === "Completed" ? missingCritical(w) : [];
   if (missing.length) return `${missing.length} critical step${missing.length === 1 ? "" : "s"} on the checklist ${missing.length === 1 ? "has" : "have"} not been recorded: ${missing.slice(0, 3).map(i => i.task).join("; ")}${missing.length > 3 ? `; and ${missing.length - 3} more` : ""}.`;
   if (to === "Verified" && m.by === w.completedBy) return "You completed this job, so someone else must verify it.";
-  if (to === "Verified" && !canVerify(m.by)) return "Only a Maintenance supervisor or the head of department verifies a job.";
+  if (to === "Verified" && !canVerify(m.by)) return "Only a Maintenance supervisor, the head of department or a hotel manager verifies a job.";
   if ((to === "Cancelled" || sentBack || reopened) && !note) return "Say why.";
   // Materials: what was used is stated at completion and confirmed by the verifier; only then does it leave the store.
   if (to === "Completed") { const r = checkClaim(id, m.used ?? []); if (r) return r; }
@@ -360,6 +360,9 @@ export const moveWorkOrder = (id: string, to: WOStatus, m: Move): string | null 
   if (to === "Assigned" && prevTech && prevTech !== VENDOR && prevTech !== m.tech) notify("workOrder.assigned", { title: `${w.id} is no longer yours: ${w.title}`, body: `Reassigned by ${m.by} to ${m.team ? `the ${m.team} team` : m.tech}.`, people: [prevTech], link });
   if (to === "Assigned" && m.team) { const t = team(m.team)!; notify("workOrder.assigned", { title: `${w.id} is with your team: ${w.title}`, body: `${w.location}. ${priorityLabel(w.priority)}: first to accept takes it, by ${fmtWhen(respondDue(w))}.`, people: [...new Set([...teamMembers(t.name), t.lead])], level: PRIORITIES[w.priority].level, link }); }
   if ((sentBack || reopened) && w.tech) notify("workOrder.reopened", { title: `${w.id} ${sentBack ? "sent back" : "reopened"}: ${w.title}`, body: note, people: [w.tech], link });
+  // Whoever reported the fault hears who is coming and when it is done, so they can tell the guest.
+  if (to === "Accepted" && w.reportedBy !== m.by) notify("workOrder.assigned", { title: `${assignee(w)} is coming to ${w.location}`, body: `${w.id}: ${w.title}.`, people: [w.reportedBy], link });
+  if (to === "Completed" && w.reportedBy !== m.by) notify("workOrder.verified", { title: `Fixed: ${w.title}`, body: `${w.location}. ${m.by}: ${note}`, people: [w.reportedBy], link });
   if (to === "Completed") notify("workOrder.completed", { title: `${w.id} is ready to verify: ${w.title}`, body: `Completed by ${m.by}: ${note}`, link });
   if (to === "Verified") onPlannedVerified(w);
   if (to === "Verified") notify("workOrder.verified", { title: `Signed off: ${w.title}`, body: `${w.id}, ${w.location}. Verified by ${m.by}.`, people: [w.reportedBy], link });
