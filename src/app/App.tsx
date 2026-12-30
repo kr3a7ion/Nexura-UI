@@ -280,9 +280,9 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   // Settings
   if (screen === "hotel-config") return <HotelConfiguration {...it} />;
   if (screen === "door-lock-settings") return <DoorLockSettings add={add} role={role} staffName={staffName} />;
-  if (screen === "my-preferences") return <MyPreferences add={add} />;
-  if (screen === "settings-sync") return <SyncSettings add={add} />;
-  if (screen === "print-settings") return <PrintSettings add={add} />;
+  if (screen === "my-preferences") return <MyPreferences add={add} staffName={staffName} />;
+  if (screen === "settings-sync") return <SyncSettings add={add} staffName={staffName} role={role} />;
+  if (screen === "print-settings") return <PrintSettings add={add} staffName={staffName} role={role} />;
   if ((screen as string) === "print-templates") return <PrintTemplates />;
   // Fleet
   if (screen === "dispatch-board") return <DispatchColumns add={add} staffName={staffName} role={role} />;
