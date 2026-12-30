@@ -2,10 +2,13 @@
 // and Trips, Vehicles and Fuel with real exports. Every change goes through mock/dispatch, vehicles and fuel.
 import { useMemo, useState } from "react";
 import type { Role, Screen, Toast } from "./constants";
-import { TEXT, display } from "./constants";
-import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
-import { MainButton as Main, PlainButton as Plain, PageHead as Head, LINE } from "./suite/kit";
-import { Dialog, DragArea, DragCard, DropZone, Field, SplitView, controlClass, controlStyle, downloadText, useShortcuts } from "./ui";
+import { display } from "./constants";
+import { NEXURA_DEEP } from "./AuthFrame";
+import { MainButton as Main, PlainButton as Plain, PageHead as Head, LINE, Figure } from "./suite/kit";
+import { DataTable, DetailCard, Drawer, Facts, FilterBar } from "./suite/layouts";
+import { NUM, StatusPill } from "./suite/glass";
+import { BRAND_COLOR, INK, STATUS, SURFACE } from "./tokens";
+import { Dialog, DragArea, DragCard, DropZone, Field, controlClass, controlStyle, downloadText } from "./ui";
 import { assignTrip, cancelTrip, completeTrip, dispatchTrip, distanceKm, today, tripsCsv } from "./mock/dispatch";
 import { trips, type Trip } from "./mock/fleet";
 import { costPerKm, fills, fuelCsv, logFuel } from "./mock/fuel";
@@ -16,13 +19,13 @@ type Add = (t: Omit<Toast, "id">) => void;
 type Props = { add: Add; staffName: string; role: Role; nav?: (screen: Screen, label: string, param?: string) => void };
 type Ask = { kind: "assign"; trip: Trip; vehicle?: string } | { kind: "out" | "back" | "cancel"; trip: Trip } | { kind: "workshop"; vehicle: Vehicle };
 const naira = (n: number) => `₦${n.toLocaleString()}`;
-const PILL: Record<VehicleState | DriverState, React.CSSProperties> = {
-  Available: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP }, Out: { backgroundColor: NEXURA_DEEP, color: "white" },
-  Assigned: { backgroundColor: "#FFF4E0", color: "#8A4B00" }, Maintenance: { backgroundColor: "#F1F4F4", color: "#64748B" },
-  Free: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP }, Booked: { backgroundColor: "#FFF4E0", color: "#8A4B00" }, "On a trip": { backgroundColor: NEXURA_DEEP, color: "white" }, "Not in": { backgroundColor: "white", color: "#64748B", boxShadow: "inset 0 0 0 1px #D5DBEC" },
-  "Can't drive": { backgroundColor: "#FDECEC", color: "#9B1C1C" },
+type Tone = keyof typeof STATUS;
+const PILL: Record<VehicleState | DriverState, Tone> = {
+  Available: "ready", Out: "checkedIn", Assigned: "inspect", Maintenance: "outOfOrder",
+  Free: "ready", Booked: "inspect", "On a trip": "checkedIn", "Not in": "outOfOrder", "Can't drive": "vip",
 };
-const Pill = ({ s }: { s: keyof typeof PILL }) => <span className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold" style={PILL[s]}>{s}</span>;
+const Pill = ({ s }: { s: keyof typeof PILL }) => <StatusPill status={PILL[s]} label={s} />;
+const TRIP_TONE: Record<string, Tone> = { requested: "inspect", assigned: "group", "in-progress": "checkedIn", completed: "ready", cancelled: "vip" };
 const route = (t: Trip) => `${t.pickup} to ${t.dropoff}`;
 const who = (t: Trip) => t.guest ? `Guest ${t.guest}, ${t.pax} ${t.pax === 1 ? "person" : "people"}` : `${t.dept ?? "Staff"}, ${t.requestedBy}`;
 const isFleet = (role: Role) => role === "FLT" || role === "MGT";
@@ -87,31 +90,31 @@ export function FleetYard({ add, staffName, role, nav }: Props) {
       <DragArea onDrop={drop}>
         <div className="flex flex-col gap-5 lg:flex-row">
           <section aria-label="Waiting to go" className="lg:w-[300px] lg:shrink-0">
-            {role !== "DRV" && <h2 className="mb-2 text-base font-bold" style={{ fontFamily: display, color: TEXT }}>{waiting.length ? `${waiting.length} waiting to go` : "Nothing waiting"}</h2>}
+            {role !== "DRV" && <h2 className="mb-2 text-base font-bold" style={{ fontFamily: display, color: INK.primary }}>{waiting.length ? `${waiting.length} waiting to go` : "Nothing waiting"}</h2>}
             <div className="space-y-2.5">{waiting.map(t => (
               <DragCard key={t.id} id={t.id} label={`${t.id}, ${route(t)} at ${t.scheduledTime}`} className="rounded-[14px] border bg-white px-3.5 py-3" style={{ borderColor: LINE }}>
-                <div className="flex justify-between text-xs" style={{ color: "#64748B" }}><span>{t.id}</span><b style={{ color: NEXURA_DEEP }}>{t.scheduledTime}</b></div>
-                <p className="mt-1.5 text-sm font-semibold" style={{ color: TEXT }}>{route(t)}</p>
-                <p className="text-xs" style={{ color: NEXURA_INK }}>{who(t)}</p>
+                <div className="flex justify-between text-xs" style={{ color: INK.caption }}><span>{t.id}</span><b style={{ color: NEXURA_DEEP }}>{t.scheduledTime}</b></div>
+                <p className="mt-1.5 text-sm font-semibold" style={{ color: INK.primary }}>{route(t)}</p>
+                <p className="text-xs" style={{ color: INK.caption }}>{who(t)}</p>
                 {isFleet(role) && <Plain className="mt-2.5 w-full" onPointerDown={e => e.stopPropagation()} onClick={() => setAsk({ kind: "assign", trip: t })}>Give a vehicle and driver</Plain>}
               </DragCard>))}</div>
-            <h2 className="mb-1 mt-5 text-[15px] font-bold" style={{ fontFamily: display, color: TEXT }}>Drivers today</h2>
-            {driversToday().map(d => <div key={d.name} className="flex items-center justify-between py-1.5 text-[13px]" style={{ borderTop: "1px solid #E6EEEC", color: TEXT }} title={d.why ?? undefined}>{d.name}<Pill s={d.state} /></div>)}
+            <h2 className="mb-1 mt-5 text-[15px] font-bold" style={{ fontFamily: display, color: INK.primary }}>Drivers today</h2>
+            {driversToday().map(d => <div key={d.name} className="flex items-center justify-between py-1.5 text-[13px]" style={{ borderTop: `1px solid ${SURFACE.line}`, color: INK.primary }} title={d.why ?? undefined}>{d.name}<Pill s={d.state} /></div>)}
           </section>
           <section aria-label="The yard" className="grid min-w-0 flex-1 content-start gap-3.5 md:grid-cols-2">
             {vehicles().map(v => { const s = vehicleState(v.id), on = tripOn(v.id), t = mine(on) ? on : undefined, job = workshopJob(v.id), due = papersDue(v); return (
-              <DropZone key={v.id} id={v.id} className="rounded-2xl bg-white px-5 py-4" style={{ border: s === "Available" ? "2px dashed #2D5BFF" : `1px solid ${LINE}` }}>
-                <div className="flex items-start justify-between gap-3"><div><b className="text-xl" style={{ fontFamily: display, letterSpacing: "-0.02em", color: TEXT }}>{v.plate}</b>
-                  <p className="text-[13px]" style={{ color: NEXURA_INK }}>{v.make} {v.model}, {v.type.toLowerCase()}, {v.seats} seats</p></div><Pill s={s} /></div>
-                <p className="mt-3 text-sm leading-relaxed" style={{ color: "#334155" }}>
+              <DropZone key={v.id} id={v.id} className="rounded-2xl bg-white px-5 py-4" style={{ border: s === "Available" ? `2px dashed ${BRAND_COLOR.solid}` : `1px solid ${LINE}` }}>
+                <div className="flex items-start justify-between gap-3"><div><b className="text-xl" style={{ fontFamily: display, letterSpacing: "-0.02em", color: INK.primary }}>{v.plate}</b>
+                  <p className="text-[13px]" style={{ color: INK.caption }}>{v.make} {v.model}, {v.type.toLowerCase()}, {v.seats} seats</p></div><Pill s={s} /></div>
+                <p className="mt-3 text-sm leading-relaxed" style={{ color: INK.secondary }}>
                   {job ? `In the workshop: ${job.title.split(": ").slice(1).join(": ")} (${job.id}, ${job.status.toLowerCase()}).` : t ? `${t.id} with ${t.driver}: ${route(t)}${isOut(t) ? `, out since the start reading ${t.odomStart?.toLocaleString()} km` : ` at ${t.scheduledTime}`}.` : on ? (isOut(on) ? "Out on a trip." : "Given to a trip.") : isFleet(role) ? "Free now. Drop a request here." : "Free now."}</p>
-                <div className="mt-3 flex items-center justify-between gap-2 text-xs" style={{ color: "#64748B" }}>
+                <div className="mt-3 flex items-center justify-between gap-2 text-xs" style={{ color: INK.caption }}>
                   <span>{v.odometer.toLocaleString()} km</span>
-                  <span style={{ color: due.some(d => d.expired) ? "#9B1C1C" : undefined }}>{due.length ? due.map(d => `${d.what} ${d.expired ? "expired" : "due"} ${d.date}`).join(", ") : "Papers fine"}</span>
+                  <span style={{ color: due.some(d => d.expired) ? STATUS.vip.ink : undefined }}>{due.length ? due.map(d => `${d.what} ${d.expired ? "expired" : "due"} ${d.date}`).join(", ") : "Papers fine"}</span>
                 </div>
                 {isFleet(role) && s === "Available" && <Plain className="mt-3" onClick={() => setAsk({ kind: "workshop", vehicle: v })}>Send to the workshop</Plain>}
               </DropZone>); })}
-            {!vehicles().length && <p className="text-sm" style={{ color: NEXURA_INK }}>No vehicles yet. Add them in Vehicles.</p>}
+            {!vehicles().length && <p className="text-sm" style={{ color: INK.caption }}>No vehicles yet. Add them in Vehicles.</p>}
           </section>
         </div>
       </DragArea>
@@ -141,14 +144,14 @@ export function DispatchColumns({ add, staffName, role }: Props) {
       <Head title="Dispatch" sub={role === "DRV" ? "Your trips today. Send yours off and close it when you are back." : "Give each waiting request a vehicle and a driver, send it off, and close it when it is back."}
         actions={isFleet(role) && <Main onClick={() => { downloadText(`trips-${today()}.csv`, tripsCsv()); add({ type: "success", title: "Trips exported" }); }}>Export trips</Main>} />
       <div className="grid items-start gap-4 lg:grid-cols-3">{cols.map(c => (
-        <section key={c.title} aria-label={c.title} className="rounded-2xl p-3.5" style={{ backgroundColor: "#EEF4F3" }}>
-          <div className="flex items-baseline justify-between px-1 pb-2.5"><h2 className="m-0 text-base font-bold" style={{ fontFamily: display, color: TEXT }}>{c.title}</h2><b className="text-[22px]" style={{ fontFamily: display, color: NEXURA_DEEP }}>{c.list.length}</b></div>
-          {!c.list.length && <p className="px-1 pb-1 text-[13px]" style={{ color: NEXURA_INK }}>Nothing here.</p>}
+        <section key={c.title} aria-label={c.title} className="rounded-2xl p-3.5" style={{ backgroundColor: SURFACE.subtle }}>
+          <div className="flex items-baseline justify-between px-1 pb-2.5"><h2 className="m-0 text-base font-bold" style={{ fontFamily: display, color: INK.primary }}>{c.title}</h2><b className="text-[22px]" style={{ fontFamily: display, color: NEXURA_DEEP }}>{c.list.length}</b></div>
+          {!c.list.length && <p className="px-1 pb-1 text-[13px]" style={{ color: INK.caption }}>Nothing here.</p>}
           <div className="space-y-2">{c.list.map(t => { const a = action(t), v = vehicle(t.vehicle); return (
             <article key={t.id} className="rounded-xl border bg-white px-3.5 py-3" style={{ borderColor: LINE }}>
-              <div className="flex justify-between text-xs" style={{ color: "#64748B" }}><span>{t.id}</span><b style={{ color: NEXURA_DEEP }}>{t.status === "cancelled" ? "Cancelled" : t.scheduledTime}</b></div>
-              <p className="mt-1 text-sm font-semibold" style={{ color: TEXT }}>{route(t)}</p>
-              <p className="text-xs" style={{ color: NEXURA_INK }}>{v ? `${v.plate} with ${t.driver}` : who(t)}{t.odomStart !== undefined ? `, start ${t.odomStart.toLocaleString()} km` : ""}{distanceKm(t) !== undefined ? `, ${distanceKm(t)} km` : ""}{t.status === "cancelled" ? `. ${t.cancelNote}` : ""}</p>
+              <div className="flex justify-between text-xs" style={{ color: INK.caption }}><span>{t.id}</span><b style={{ color: NEXURA_DEEP }}>{t.status === "cancelled" ? "Cancelled" : t.scheduledTime}</b></div>
+              <p className="mt-1 text-sm font-semibold" style={{ color: INK.primary }}>{route(t)}</p>
+              <p className="text-xs" style={{ color: INK.caption }}>{v ? `${v.plate} with ${t.driver}` : who(t)}{t.odomStart !== undefined ? `, start ${t.odomStart.toLocaleString()} km` : ""}{distanceKm(t) !== undefined ? `, ${distanceKm(t)} km` : ""}{t.status === "cancelled" ? `. ${t.cancelNote}` : ""}</p>
               {(a || (isFleet(role) && c.title !== "Back today")) && <div className="mt-2.5 flex gap-2">
                 {a && <Plain className="flex-1" onClick={() => setAsk(a.ask)}>{a.label}</Plain>}
                 {isFleet(role) && c.title !== "Back today" && <Plain danger onClick={() => setAsk({ kind: "cancel", trip: t })}>Cancel</Plain>}
@@ -164,23 +167,38 @@ export function DispatchColumns({ add, staffName, role }: Props) {
 export function TripsScreen({ add, role, staffName }: Props) {
   const [picked, setPicked] = useState<string>();
   const [q, setQ] = useState("");
-  const rows = trips().filter(t => t.vehicle && (role !== "DRV" || t.driver === staffName) && (!q || `${t.id} ${route(t)} ${t.driver} ${vehicle(t.vehicle)?.plate}`.toLowerCase().includes(q.toLowerCase())));
-  const sel = rows.find(t => t.id === picked);
-  useShortcuts({ Escape: () => setPicked(undefined) });
+  const [chip, setChip] = useState("All");
+  const all = trips().filter(t => t.vehicle && (role !== "DRV" || t.driver === staffName));
+  const rows = all.filter(t => (chip === "All" || t.status === chip) && (!q.trim() || `${t.id} ${route(t)} ${t.driver} ${vehicle(t.vehicle)?.plate}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const sel = all.find(t => t.id === picked);
+  const states = ["All", ...[...new Set(all.map(t => t.status))]];
   return (
     <div>
-      <Head title="Trips" sub={`${rows.length} trips with a vehicle. Select one to see its steps.`}
+      <Head title="Trips" sub={`${all.length} trips with a vehicle. Select one to see its steps.`}
         actions={<Main onClick={() => { downloadText(`trips-${today()}.csv`, tripsCsv(rows)); add({ type: "success", title: `${rows.length} trips exported` }); }}>Export to CSV</Main>} />
-      <SplitView rows={rows} rowKey={t => t.id} selected={picked} onSelect={setPicked} rowLabel={t => `${t.id}, ${route(t)}`} empty="No trips match."
-        toolbar={<input aria-label="Search trips" value={q} onChange={e => setQ(e.target.value)} placeholder="Search by trip, place, driver or plate" className={`${controlClass} h-9 max-w-sm`} style={controlStyle()} />}
+      <FilterBar query={q} onQuery={setQ} placeholder="Search by trip, place, driver or plate"
+        chips={states.map(c => ({ id: c, label: c === "All" ? "All" : c.replace("-", " ").replace(/^./, x => x.toUpperCase()), count: c === "All" ? all.length : all.filter(t => t.status === c).length }))} chip={chip} onChip={setChip} />
+      <DataTable rows={rows} rowKey={t => t.id} rowLabel={t => `${t.id}, ${route(t)}`} onRow={t => setPicked(t.id)}
+        empty={{ title: "No trips match", body: "Try another search or status." }}
         columns={[
-          { label: "Trip", cell: t => <span className="font-semibold">{t.id}</span> }, { label: "Route", cell: route }, { label: "Vehicle", cell: t => vehicle(t.vehicle)?.plate ?? t.vehicle },
-          { label: "Driver", cell: t => t.driver }, { label: "Status", cell: t => t.status.replace("-", " ") }, { label: "Km", cell: t => distanceKm(t) ?? "" },
-        ]}
-        detail={sel && <div className="p-5">
-          <h2 className="m-0 text-lg font-bold" style={{ fontFamily: display, color: TEXT }}>{sel.id}</h2><p className="text-sm" style={{ color: NEXURA_INK }}>{route(sel)} at {sel.scheduledTime}. {who(sel)}.</p>
-          <ol className="mt-4 space-y-2 text-sm">{sel.events.map((e, i) => <li key={i} style={{ color: TEXT }}><b>{e.time}</b> {e.event}, {e.actor}{e.note ? `. ${e.note}` : ""}</li>)}</ol>
-        </div>} />
+          { label: "Trip", cell: t => <span className="min-w-0"><b style={{ color: INK.primary }}>{t.id}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{t.day} {t.scheduledTime}</span></span> },
+          { label: "Route", cell: route },
+          { label: "Vehicle", cell: t => vehicle(t.vehicle)?.plate ?? t.vehicle, phoneHide: true },
+          { label: "Driver", cell: t => t.driver, phoneHide: true },
+          { label: "Km", cell: t => <span style={NUM}>{distanceKm(t) ?? ""}</span>, align: "right", phoneHide: true },
+          { label: "Status", cell: t => <StatusPill status={TRIP_TONE[t.status] ?? "group"} label={t.status.replace("-", " ").replace(/^./, x => x.toUpperCase())} /> },
+        ]} />
+      {sel && <Drawer eyebrow={`${route(sel)} at ${sel.scheduledTime}`} title={sel.id} onClose={() => setPicked(undefined)}>
+        <div className="space-y-4">
+          <DetailCard title="The trip">
+            <Facts rows={[["For", who(sel)], ["Vehicle", vehicle(sel.vehicle)?.plate ?? "Not given"], ["Driver", sel.driver ?? "Not given"], ["Distance", distanceKm(sel) !== undefined ? `${distanceKm(sel)} km` : "Not back yet"],
+              ["Status", <StatusPill status={TRIP_TONE[sel.status] ?? "group"} label={sel.status.replace("-", " ")} />]]} />
+          </DetailCard>
+          <DetailCard title="Steps">
+            <ol className="m-0 list-none space-y-2 p-0 text-[13px]">{sel.events.map((e, i) => <li key={i} style={{ color: INK.primary }}><b style={NUM}>{e.time}</b> {e.event}, {e.actor}{e.note ? `. ${e.note}` : ""}</li>)}</ol>
+          </DetailCard>
+        </div>
+      </Drawer>}
     </div>
   );
 }
@@ -190,29 +208,42 @@ export function VehiclesScreen({ add, staffName, role }: Props) {
   const [, redraw] = useState(0);
   const [picked, setPicked] = useState<string>();
   const [ask, setAsk] = useState<Ask>();
-  const sel = vehicles().find(v => v.id === picked);
-  useShortcuts({ Escape: () => setPicked(undefined) });
+  const [q, setQ] = useState("");
+  const all = vehicles();
+  const rows = all.filter(v => !q.trim() || `${v.plate} ${v.make} ${v.model} ${v.type}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const sel = all.find(v => v.id === picked);
   const exportRows = () => toCsv([["Plate", "Vehicle", "Seats", "State", "Odometer km", "Licence", "Insurance", "Roadworthiness", "Fuel per km"],
-    ...vehicles().map(v => [v.plate, `${v.make} ${v.model}`, v.seats, vehicleState(v.id), v.odometer, v.papers.licence, v.papers.insurance, v.papers.roadworthiness, costPerKm(v.id) ?? ""])]);
+    ...all.map(v => [v.plate, `${v.make} ${v.model}`, v.seats, vehicleState(v.id), v.odometer, v.papers.licence, v.papers.insurance, v.papers.roadworthiness, costPerKm(v.id) ?? ""])]);
+  const papersCell = (v: Vehicle) => { const d = papersDue(v); return d.length ? <StatusPill status={d.some(x => x.expired) ? "vip" : "dirty"} label={`${d.map(x => x.what).join(", ").replace(/^./, c => c.toUpperCase())} ${d.some(x => x.expired) ? "expired" : "due"}`} /> : <StatusPill status="ready" label="Papers fine" />; };
   return (
     <div>
       <Head title="Vehicles" sub="The hotel's vehicles, their state, papers and running cost."
         actions={<Main onClick={() => { downloadText(`vehicles-${today()}.csv`, exportRows()); add({ type: "success", title: "Vehicles exported" }); }}>Export to CSV</Main>} />
-      <SplitView rows={vehicles()} rowKey={v => v.id} selected={picked} onSelect={setPicked} rowLabel={v => `${v.plate}, ${v.make} ${v.model}`} empty="No vehicles yet."
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Figure label="Free now" value={String(all.filter(v => vehicleState(v.id) === "Available").length)} note={`Of ${all.length} vehicles`} tone="ready" />
+        <Figure label="Out or booked" value={String(all.filter(v => ["Out", "Assigned"].includes(vehicleState(v.id))).length)} note="On trips today" tone="checkedIn" />
+        <Figure label="Papers due" value={String(all.filter(v => papersDue(v).length).length)} note="Licence, insurance, roadworthiness" tone={all.some(v => papersDue(v).some(d => d.expired)) ? "vip" : "dirty"} />
+      </div>
+      <FilterBar query={q} onQuery={setQ} placeholder="Search plate, make or type" />
+      <DataTable rows={rows} rowKey={v => v.id} rowLabel={v => `${v.plate}, ${v.make} ${v.model}`} onRow={v => setPicked(v.id)}
+        empty={{ title: all.length ? "No vehicles match" : "No vehicles yet", body: all.length ? "Try another search." : "Vehicles are added in Fleet Setup." }}
         columns={[
-          { label: "Plate", cell: v => <span className="font-semibold">{v.plate}</span> }, { label: "Vehicle", cell: v => `${v.make} ${v.model}` },
-          { label: "State", cell: v => <Pill s={vehicleState(v.id)} /> }, { label: "Odometer", cell: v => `${v.odometer.toLocaleString()} km` },
-          { label: "Papers", cell: v => { const d = papersDue(v); return d.length ? <span style={{ color: d.some(x => x.expired) ? "#9B1C1C" : "#8A4B00" }}>{d.map(x => x.what).join(", ")}</span> : "Fine"; } },
-        ]}
-        detail={sel && <div className="p-5">
-          <div className="flex items-start justify-between gap-3"><div><h2 className="m-0 text-lg font-bold" style={{ fontFamily: display, color: TEXT }}>{sel.plate}</h2>
-            <p className="text-sm" style={{ color: NEXURA_INK }}>{sel.make} {sel.model}, {sel.type.toLowerCase()}, {sel.seats} seats</p></div><Pill s={vehicleState(sel.id)} /></div>
-          {[["Odometer", `${sel.odometer.toLocaleString()} km`], ["Licence until", sel.papers.licence], ["Insurance until", sel.papers.insurance], ["Roadworthiness until", sel.papers.roadworthiness],
-            ["Fuel per km", costPerKm(sel.id) !== null ? naira(costPerKm(sel.id)!) : "No finished trips yet"], ["Workshop", workshopJob(sel.id) ? `${workshopJob(sel.id)!.id}, ${workshopJob(sel.id)!.status.toLowerCase()}` : "Not in the workshop"]]
-            .map(([k, val]) => <div key={k} className="flex justify-between gap-3 py-2 text-sm" style={{ borderTop: "1px solid #F1F4FA" }}><span style={{ color: NEXURA_INK }}>{k}</span><span style={{ color: TEXT }}>{val}</span></div>)}
-          {isFleet(role) && vehicleState(sel.id) === "Available" && <Plain className="mt-4" onClick={() => setAsk({ kind: "workshop", vehicle: sel })}>Send to the workshop</Plain>}
-        </div>} />
-      {ask && <StepDialog ask={ask} by={{ name: staffName, role }} add={add} onClose={() => setAsk(undefined)} onDone={() => { setAsk(undefined); redraw(n => n + 1); }} />}
+          { label: "Plate", cell: v => <span className="min-w-0"><b style={{ color: INK.primary }}>{v.plate}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{v.make} {v.model}, {v.seats} seats</span></span> },
+          { label: "State", cell: v => <Pill s={vehicleState(v.id)} /> },
+          { label: "Odometer", cell: v => <span style={NUM}>{v.odometer.toLocaleString()} km</span>, align: "right", phoneHide: true },
+          { label: "Papers", cell: papersCell, phoneHide: true },
+        ]} />
+      {sel && <Drawer eyebrow={`${sel.make} ${sel.model}, ${sel.type.toLowerCase()}, ${sel.seats} seats`} title={sel.plate} onClose={() => setPicked(undefined)}
+        footer={isFleet(role) && vehicleState(sel.id) === "Available" ? <Plain onClick={() => setAsk({ kind: "workshop", vehicle: sel })}>Send to the workshop</Plain> : undefined}>
+        <div className="space-y-4">
+          <DetailCard title="Now"><Facts rows={[["State", <Pill s={vehicleState(sel.id)} />], ["Odometer", `${sel.odometer.toLocaleString()} km`],
+            ["Workshop", workshopJob(sel.id) ? `${workshopJob(sel.id)!.id}, ${workshopJob(sel.id)!.status.toLowerCase()}` : "Not in the workshop"],
+            ["Fuel per km", costPerKm(sel.id) !== null ? naira(costPerKm(sel.id)!) : "No finished trips yet"]]} /></DetailCard>
+          <DetailCard title="Papers"><Facts rows={[["Licence until", sel.papers.licence], ["Insurance until", sel.papers.insurance], ["Roadworthiness until", sel.papers.roadworthiness]]} />
+            <div className="mt-2">{papersCell(sel)}</div></DetailCard>
+        </div>
+      </Drawer>}
+      {ask && <StepDialog ask={ask} by={{ name: staffName, role }} add={add} onClose={() => setAsk(undefined)} onDone={() => { setAsk(undefined); setPicked(undefined); redraw(n => n + 1); }} />}
     </div>
   );
 }
@@ -242,17 +273,23 @@ export function FuelScreen({ add, staffName, role }: Props) {
           <Field label="Odometer (km)" htmlFor="fuel-o"><input id="fuel-o" inputMode="numeric" value={f.odometer} onChange={num("odometer")} className={`${controlClass} h-10`} style={controlStyle()} /></Field>
           <Field label="Station (optional)" htmlFor="fuel-s"><input id="fuel-s" value={f.station} onChange={e => setF(p => ({ ...p, station: e.target.value }))} className={`${controlClass} h-10`} style={controlStyle()} /></Field>
         </div>
-        <div className="mt-3 flex items-center justify-between gap-3 text-sm" style={{ color: NEXURA_INK }}><span>{Number(f.litres) > 0 && Number(f.price) > 0 ? `Total ${naira(Math.round(Number(f.litres) * Number(f.price)))}` : "Total shows here"}</span><Main onClick={save}>Record the fill</Main></div>
+        <div className="mt-3 flex items-center justify-between gap-3 text-sm" style={{ color: INK.caption }}><span>{Number(f.litres) > 0 && Number(f.price) > 0 ? `Total ${naira(Math.round(Number(f.litres) * Number(f.price)))}` : "Total shows here"}</span><Main onClick={save}>Record the fill</Main></div>
       </section>
       <div className="grid gap-5 lg:grid-cols-[1fr_280px]">
-        <section aria-label="Fills" className="overflow-x-auto rounded-2xl border bg-white" style={{ borderColor: LINE }}>
-          <table className="w-full text-left text-sm"><thead><tr style={{ color: NEXURA_INK }}>{["Day", "Vehicle", "Litres", "Per litre", "Total", "Odometer", "By"].map(h => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
-            <tbody>{list.map(x => <tr key={x.id} style={{ borderTop: "1px solid #F1F4FA", color: TEXT }}><td className="px-4 py-2.5">{x.day}</td><td className="px-4">{vehicle(x.vehicle)?.plate}</td><td className="px-4">{x.litres}</td><td className="px-4">{naira(x.pricePerLitre)}</td><td className="px-4 font-semibold">{naira(x.total)}</td><td className="px-4">{x.odometer.toLocaleString()}</td><td className="px-4">{x.by}</td></tr>)}
-              {!list.length && <tr><td colSpan={7} className="px-4 py-6" style={{ color: NEXURA_INK }}>No fills yet. Record the first one above.</td></tr>}</tbody></table>
-        </section>
+        <div className="min-w-0"><DataTable rows={list} rowKey={x => String(x.id)} rowLabel={x => `${x.day}, ${vehicle(x.vehicle)?.plate}, ${naira(x.total)}`}
+          empty={{ title: "No fills yet", body: "Record the first one above." }}
+          columns={[
+            { label: "Day", cell: x => x.day },
+            { label: "Vehicle", cell: x => <b style={{ color: INK.primary }}>{vehicle(x.vehicle)?.plate}</b> },
+            { label: "Litres", cell: x => <span style={NUM}>{x.litres}</span>, align: "right", phoneHide: true },
+            { label: "Per litre", cell: x => <span style={NUM}>{naira(x.pricePerLitre)}</span>, align: "right", phoneHide: true },
+            { label: "Total", cell: x => <b style={NUM}>{naira(x.total)}</b>, align: "right" },
+            { label: "Odometer", cell: x => <span style={NUM}>{x.odometer.toLocaleString()} km</span>, align: "right", phoneHide: true },
+            { label: "By", cell: x => x.by, phoneHide: true },
+          ]} /></div>
         <section aria-label="Cost per km" className="self-start rounded-2xl border bg-white px-5 py-4" style={{ borderColor: LINE }}>
-          <h2 className="m-0 mb-1 text-base font-bold" style={{ fontFamily: display, color: TEXT }}>Fuel per km</h2>
-          {vehicles().map(v => <div key={v.id} className="flex justify-between py-2 text-sm" style={{ borderTop: "1px solid #F1F4FA", color: TEXT }}><span>{v.plate}</span><span>{costPerKm(v.id) !== null ? naira(costPerKm(v.id)!) : "—"}</span></div>)}
+          <h2 className="m-0 mb-1 text-base font-bold" style={{ fontFamily: display, color: INK.primary }}>Fuel per km</h2>
+          {vehicles().map(v => <div key={v.id} className="flex justify-between py-2 text-sm" style={{ borderTop: `1px solid ${SURFACE.line}`, color: INK.primary }}><span>{v.plate}</span><span>{costPerKm(v.id) !== null ? naira(costPerKm(v.id)!) : "Not yet"}</span></div>)}
         </section>
       </div>
     </div>
