@@ -17,7 +17,7 @@ const ICON = { size: 16, strokeWidth: 1.75 } as const;
 
 export type PanelActions = {
   folio?: () => void; checkOut?: () => void; profile?: () => void;
-  charge: () => void; extend: () => void; move: () => void; fault: () => void; revoke: () => void;
+  request: () => void; charge: () => void; extend: () => void; move: () => void; fault: () => void; revoke: () => void;
 };
 
 export function GuestStayPanel({ stayId, actions }: { stayId: string; actions: PanelActions }) {
@@ -71,6 +71,7 @@ export function GuestStayPanel({ stayId, actions }: { stayId: string; actions: P
           <p className="m-0 leading-8" style={{ color: INK.primary, ...NUM }}><span className="text-[28px] font-extrabold" style={{ fontFamily: display, letterSpacing: "-0.02em" }}>{s.room}</span> <span className="text-[13px]" style={{ color: INK.secondary }}>{s.type} · Floor {room?.floor ?? "?"}</span></p>
           <p className="m-0 mt-1 inline-flex items-center gap-1.5 text-[13px]" style={{ color: keys ? INK.secondary : STATUS.vip.ink }}><KeyRound size={14} strokeWidth={1.75} />{keys ? `${keys} key${keys === 1 ? "" : "s"} working` : "No working keys"}</p>
           <div className="mt-3 flex flex-wrap gap-2">
+            <PlainButton onClick={actions.request}>Guest request</PlainButton>
             <PlainButton onClick={actions.move}>Move room</PlainButton>
             <PlainButton onClick={actions.extend}>Extend stay</PlainButton>
             <PlainButton onClick={actions.fault}>Report a fault</PlainButton>

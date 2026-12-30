@@ -11,6 +11,7 @@ import {
   setKitchenLateMinutes,
 } from "./restaurant-posHome";
 import { bookingPolicy, setBookingPolicy, type BookingPolicy } from "./bookingPolicy";
+import { laundryLineProblem, laundryLines, setLaundryLines } from "./guestRequests";
 import { staffRecord } from "./staff";
 import { SHIFTS, shiftHours, teamOf, type TeamDept } from "./teams";
 
@@ -25,6 +26,10 @@ export type Setting = {
   max?: number;
   /** For a list: exactly this many lines (the 12-point checklist), or any number from 1. */
   lines?: number;
+  /** For a list: why a line can't be kept, or null. */
+  lineProblem?: (line: string) => string | null;
+  /** For a list: it may be empty. */
+  optional?: boolean;
   /** For a link: the screen where this is set already. */
   screen?: Screen;
   linkLabel?: string;
@@ -176,6 +181,22 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
               CHECKLIST[i] = t;
             });
           },
+        },
+      ],
+    },
+    {
+      title: "Laundry prices",
+      sub: "What a guest pays for each piece, before VAT. It goes on their bill when the laundry is done.",
+      settings: [
+        {
+          key: "laundry",
+          label: "Price list",
+          kind: "list",
+          optional: true,
+          hint: "One piece per line, ending with its price in naira: Shirt 1500.",
+          lineProblem: laundryLineProblem,
+          get: laundryLines,
+          set: (v) => setLaundryLines(v as string[]),
         },
       ],
     },
@@ -480,6 +501,9 @@ export const whyNot = (s: Setting, v: Value): string | null => {
   if (s.kind === "list") {
     const lines = (v as string[]).map((x) => x.trim());
     if (lines.some((x) => !x)) return `${s.label}: no line can be empty.`;
+    const wrong = lines.map((x) => s.lineProblem?.(x)).find(Boolean);
+    if (wrong) return wrong;
+    if (s.optional && !lines.length) return null;
     if (s.lines ? lines.length !== s.lines : !lines.length)
       return s.lines
         ? `${s.label}: keep exactly ${s.lines} items.`

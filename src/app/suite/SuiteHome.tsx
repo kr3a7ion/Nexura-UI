@@ -1,7 +1,7 @@
 import { useOpens } from "./opens";
 import { businessDay } from "../mock/day";
 import { useState } from "react";
-import { ArrowRight, Check, Globe, LayoutGrid, Pin, Shield, Smartphone } from "lucide-react";
+import { ArrowRight, Check, LayoutGrid, Pin, Shield, Smartphone } from "lucide-react";
 import type { Role, Screen } from "../constants";
 import { BUSINESS_DATE, propertyLabel } from "../constants";
 import { BG, BORDER, ERROR, MUTED, PRIMARY, SUBTLE, SUCCESS, TEXT, WARNING, display } from "../constants";
@@ -33,7 +33,7 @@ const ROLE_LABELS: Record<Role, string> = {
   DRV: "Driver", FLT: "Fleet Supervisor", SEC: "Security", STH: "Store House",
 };
 
-type PortalId = "field-app" | "guest-access" | "org-portal" | "admin-console";
+type PortalId = "field-app" | "org-portal" | "admin-console";
 
 export function SuiteHome({
   staffName, role, departments, offline, pinned, onTogglePin, onOpenDepartment,
@@ -70,7 +70,6 @@ export function SuiteHome({
 
   const portals = [
     { id: "field-app" as const, label: "Field App", sub: "Tasks on a phone", icon: Smartphone, show: true },
-    { id: "guest-access" as const, label: "Guest Portal", sub: "What guests see", icon: Globe, show: true },
     { id: "org-portal" as const, label: "Owner Portal", sub: "All branches", icon: LayoutGrid, show: role === "MGT" },
     { id: "admin-console" as const, label: "Admin Console", sub: "Platform controls", icon: Shield, show: role === "MGT" || role === "IT" },
   ].filter(portal => portal.show);

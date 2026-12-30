@@ -2,6 +2,7 @@
 // knows (the open items, read from live records), the outgoing person counts the cash, float or keys and writes only
 // what the system cannot know, and the incoming person acknowledges it. Nobody acknowledges their own handover.
 // Maintenance keeps its own handover (mock/handover.ts), which also carries plant and permits.
+import { guestRequests, isOpenRequest, requestDue, requestRoom, type RequestDept } from "./guestRequests";
 import type { Screen } from "../constants";
 import { approvalsOf, type ApprovalKind } from "./approvals";
 import { dayNo } from "./day";
@@ -9,7 +10,7 @@ import { openAlarms, locks } from "./doors";
 import { trips } from "./fleet";
 import { ARRIVALS, depositDue, allPayments, departures } from "./frontOffice";
 import { hkRooms } from "./housekeeping";
-import { now } from "./maintenance";
+import { fmtWhen, now } from "./maintenance";
 import { notify } from "./notify";
 import { requisitions } from "./requisitions";
 import { closedOrders, openOrders, orderTotals, where } from "./restaurant";
@@ -90,6 +91,17 @@ const time = (d?: Date) =>
     ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
     : "";
 
+/** What guests asked this team for and nobody has finished. */
+const askedOf = (dept: RequestDept): OpenItem[] =>
+  guestRequests()
+    .filter((r) => r.dept === dept && isOpenRequest(r))
+    .map((r) => ({
+      id: r.id,
+      text: `Room ${requestRoom(r)}, ${r.guest}: ${r.kind.toLowerCase()}${r.note ? ` (${r.note})` : ""}, wanted ${fmtWhen(requestDue(r))}`,
+      screen: "guest-requests" as Screen,
+      label: "Guest Requests",
+    }));
+
 /** What each department carries over, and what it counts. Read fresh every time, so it is never out of date. */
 export const RULES: Record<
   TeamDept,
@@ -97,6 +109,7 @@ export const RULES: Record<
 > = {
   "front-office": {
     items: () => [
+      ...askedOf("Front Desk"),
       ...departures()
         .filter((d) => d.balance > 0)
         .map((d) => ({
@@ -126,8 +139,9 @@ export const RULES: Record<
     },
   },
   housekeeping: {
-    items: () =>
-      hkRooms().flatMap((r) => [
+    items: () => [
+      ...askedOf("Housekeeping"),
+      ...hkRooms().flatMap((r) => [
         ...(r.dnd
           ? [
               {
@@ -159,6 +173,7 @@ export const RULES: Record<
             ]
           : []),
       ]),
+    ],
   },
   "restaurant-pos": {
     items: () =>

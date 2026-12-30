@@ -46,7 +46,8 @@ import OrgPortal from "./OrgPortalScreens";
 import { PrintTemplates } from "./PrintTemplates";
 import { PaperHost } from "./suite/Paper";
 import { FieldApp } from "./FieldApp";
-import { GuestPortal } from "./GuestPortal";
+import { GuestPortalClosed } from "./GuestPortalClosed";
+import { GuestRequests } from "./GuestRequestsScreen";
 import { Sidebar } from "./suite/Sidebar";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import { BRAND_COLOR, CARD_SHADOW, INK, MAIN_FILL, STATUS, SURFACE } from "./tokens";
@@ -104,7 +105,6 @@ import {
   LostFound, DNDLog,
   WorkOrders, WorkOrderDetail, MaintenanceRoster, MaintenanceHandover, Permits, MaintenanceSetup, AssetRegister, PlannedWork, VendorContacts,
   TableManagement,
-  GuestMessaging,
   InvoiceReceipts, AccountsPayable, RevenueReports, TaxConfiguration, AccountingExport, CreditNotes,
   ComplaintManagement, ComplaintDashboard,
   StockDashboard, StockTransactions,
@@ -222,7 +222,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "cash-drawer") return <TakingsToday />;
   // Communications
   if (screen === "inbox") return <InboxScreen add={add} staffName={staffName} role={role} nav={nav as (s: string, l: string, p?: string) => void} param={navParam} />;
-  if (screen === "guest-messaging") return <GuestMessaging add={add} />;
+  if (screen === "guest-requests") return <GuestRequests add={add} staffName={staffName} role={role} />;
   if (screen === "announcements") return <AnnouncementsScreen add={add} staffName={staffName} role={role} />;
   if (screen === "complaint-management") return <ComplaintManagement add={add} />;
   if (screen === "complaint-dashboard") return <ComplaintDashboard />;
@@ -369,7 +369,7 @@ export default function App() {
   if (authState === "field-app") return <FieldApp onExit={() => setAuthState("login")} />;
   // shortcut: the mock owner portal has no per-hotel view yet, so the chosen hotel is not passed on; wire it when the portal reads real data.
   if (authState === "choose-hotel" && account) return <ChooseHotelScreen account={account} onContinue={() => setAuthState("org-portal")} onSignOut={handleLogout} />;
-  if (authState === "guest-access") return <GuestPortal qrLanding={window.location.hash.includes("/qr")} onExit={() => { window.location.hash = ""; setAuthState("login"); }} />;
+  if (authState === "guest-access") return <GuestPortalClosed />;
   if (authState === "admin-console") return <>{lock}<AdminConsole onLogout={handleLogout} /></>;
   if (authState === "org-portal") return <>{lock}<OrgPortal onLogout={handleLogout} /></>;
   if (authState === "force-change-password") return <ForceChangePasswordScreen username={account?.username ?? ""} temporaryPassword={account?.password ?? ""} onComplete={password => { setAccount(current => current && { ...current, password }); setAuthState("hms"); }} />;
@@ -434,7 +434,7 @@ function PermissionsChangedDialog({ onReLogin }: { onReLogin: () => void }) {
 
 // ─── Department suite shell ───────────────────────────────────────────────────
 type SuiteScreen = Screen | "suite-home" | Department["home"];
-type SuitePortal = "field-app" | "guest-access" | "org-portal" | "admin-console";
+type SuitePortal = "field-app" | "org-portal" | "admin-console";
 
 // Which department a person reports from, shown on their fault reports.
 const DEPT_OF: Partial<Record<Role, string>> = { HK: "Housekeeping", FD: "Front Office", RSV: "Front Office", MX: "Maintenance", RT: "Restaurant", MGT: "Management", SEC: "Security", STH: "Store house" };

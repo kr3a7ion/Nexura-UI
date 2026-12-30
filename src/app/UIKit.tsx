@@ -40,6 +40,8 @@ import { BillToDrawer } from "./suite/BillToDrawer";
 import { ReportFaultDialog } from "./FaultScreens";
 import { PAY_METHODS, paymentCovers } from "./mock/settle";
 import { GuestStayPanel } from "./suite/GuestStayPanel";
+import { GuestRequestDialog } from "./GuestRequestsScreen";
+import { openRequestsFor } from "./mock/guestRequests";
 import { MainButton, PlainButton } from "./suite/kit";
 import { AgendaHead, CalendarToolbar, DataTable, DetailCard, DetailLayout, Drawer, Facts, FilterBar, FormCard, FormFooter, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
 import { Initials, NUM, OUT_OF_ORDER_HATCH, StatusPill, TapeChart } from "./suite/glass";
@@ -1059,6 +1061,8 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
               <PlainButton onClick={() => openPaper("bill", selectedId)}><FileText size={15} />Print or email the bill</PlainButton>
             </div>
           </DetailCard>
+          {openRequestsFor(selectedId).length > 0 && <p role="status" className="m-0 mb-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.dirty.pill, color: STATUS.dirty.ink }}>
+            Not finished yet: {openRequestsFor(selectedId).map(r => r.kind.toLowerCase()).join(", ")}. Ask the guest before they leave. Laundry is charged when it is marked done in Guest Requests.</p>}
           <BillApprovals stayId={selectedId} />
 
           <FormCard title="1. Check the bill" sub="A posted charge is never edited: a wrong one is voided and stays on the bill.">
@@ -1296,6 +1300,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
 
 export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; staffName: string }) {
   const [faultRoom, setFaultRoom] = useState<string | null>(null);
+  const [requestFor, setRequestFor] = useState<string | null>(null);
   const [ihSearch, setIhSearch] = useState("");
   const [ihFilter, setIhFilter] = useState("All");
   const [guests, setGuests] = useState(inHouseGuests);
@@ -1368,11 +1373,12 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
             folio: nav && (() => nav("folio", "Folio", selected.id)),
             checkOut: nav && (() => nav("check-out", "Check-Out", selected.id)),
             profile: nav && (() => nav("guest-profiles", "Guest Profiles", guestOfBooking(selected.id)?.id)),
-            charge: () => openAction("charge", selected), extend: () => openAction("extend", selected),
+            request: () => setRequestFor(selected.id), charge: () => openAction("charge", selected), extend: () => openAction("extend", selected),
             move: () => openAction("move", selected), fault: () => setFaultRoom(selected.room), revoke: () => openAction("revoke", selected),
           }} /> : <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Pick a guest on the left.</p>}
         </div>
       )}
+      {requestFor && <GuestRequestDialog stayId={requestFor} add={add} staffName={staffName} onClose={() => { setRequestFor(null); setGuests(inHouseGuests()); }} />}
       {guestAction && actionGuest && (
         <>
           <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setGuestAction(null)} />
