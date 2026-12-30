@@ -14,9 +14,16 @@ export type RequestDept = "Housekeeping" | "Front Desk";
 /** Each kind and the department that delivers it. */
 export const REQUEST_KINDS = {
   "Towels or toiletries": "Housekeeping", "Clean the room": "Housekeeping", "Change the bedding": "Housekeeping", "Extra bed or cot": "Housekeeping",
-  "Laundry": "Housekeeping", "Wake-up call": "Front Desk", "Lost key": "Front Desk", "Something else": "Front Desk",
+  "Laundry": "Housekeeping", "Wake-up call": "Front Desk", "Lost key": "Front Desk",
+  "Extend my stay": "Front Desk", "Allergy or diet note": "Front Desk", "Pay my bill": "Front Desk", "Something else": "Front Desk",
 } as const satisfies Record<string, RequestDept>;
 export type RequestKind = keyof typeof REQUEST_KINDS;
+/** Kinds that mean nothing without a note, and what to ask for. */
+const NEEDS_NOTE: Partial<Record<RequestKind, string>> = {
+  "Something else": "Write what the guest asked for",
+  "Extend my stay": "Write until which day the guest wants to stay",
+  "Allergy or diet note": "Write the allergy or diet",
+};
 export type LaundryLine = { item: string; qty: number; price: number };
 export type GuestRequest = {
   id: string; stayId: string; guest: string; room: string; kind: RequestKind; dept: RequestDept; note: string;
@@ -60,7 +67,7 @@ export function addGuestRequest(by: string, x: { stayId: string; kind: RequestKi
   const laundry = (x.laundry ?? []).filter(l => l.qty > 0), note = x.note.trim();
   if (x.kind === "Laundry" && !laundry.length) return "Say what is in the laundry";
   if (x.kind === "Wake-up call" && !x.time) return "Say what time to call";
-  if (x.kind === "Something else" && !note) return "Write what the guest asked for";
+  if (NEEDS_NOTE[x.kind] && !note) return NEEDS_NOTE[x.kind]!;
   const dept: RequestDept = REQUEST_KINDS[x.kind];
   const r: GuestRequest = { id: `GR-${String(++seq).padStart(3, "0")}`, stayId: s.id, guest: s.guest, room: s.room, kind: x.kind, dept, note, at: now(),
     due: x.time ? nextTime(x.time) : undefined, by, laundry: x.kind === "Laundry" ? laundry : [], status: "Open" };
