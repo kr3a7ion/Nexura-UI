@@ -3,6 +3,7 @@
 // (the night audit) starts empty; earlier days stay readable by their day number.
 // shortcut: marked by hand on the web suite; a clock-in terminal or the Field app can feed it later.
 import { keep } from "../saved";
+import { EMPTY_HOTEL } from "../constants";
 import { businessDay, dayNo } from "./day";
 import { leaves } from "./leave";
 import { dayKey } from "./roster";
@@ -89,7 +90,7 @@ export const markAbsent = (name: string, by: By, reason: string): string | null 
 // The demo's morning (day 0, 10:15): those due by now came in five minutes early; one was late and one stayed away.
 const SEED_BY = "HR";
 const at = (min: number) => { const d = businessDay(); d.setHours(0, min, 0, 0); return d; };
-for (const r of staffAll().filter(r => r.status === "Active")) {
+if (!EMPTY_HOTEL) for (const r of staffAll().filter(r => r.status === "Active")) {
   const s = shiftTimes(r);
   if (!s || s.start > 10 * 60) continue;
   if (r.name === "Sani Abdullahi") MARKS.set(key(r.name), { absent: "No call, no show", by: SEED_BY });

@@ -193,7 +193,7 @@ function PersonDialog({ title, depts, initial, editing, onClose, onSave }: { tit
       <div className="grid gap-4 sm:grid-cols-2">
         {input("jobTitle", "Job title", "Housekeeping Attendant", "text", true)}
         <Field label="Department" htmlFor="p-dept" required><input id="p-dept" list="p-depts" value={v.dept} onChange={set("dept")} className={`${controlClass} h-10`} style={controlStyle()} /><datalist id="p-depts">{depts.map(d => <option key={d} value={d} />)}</datalist></Field>
-        {input("phone", "Phone", "0803 123 4567", "tel")}
+        {input("phone", "Phone", "0803 123 4567", "tel", true)}
         {input("email", "Email (optional)", "name@hotel.ng", "email")}
         <Field label="Employment" htmlFor="p-emp"><select id="p-emp" value={v.empType} onChange={set("empType")} className={`${controlClass} h-10`} style={controlStyle()}>{["Full-time", "Part-time", "Contract"].map(x => <option key={x}>{x}</option>)}</select></Field>
         {!editing && input("hireDate", "Start date", "", "date", true)}

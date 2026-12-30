@@ -83,7 +83,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
   const DONE_WORD: Record<string, string> = { "In Progress": "cleaning started", Clean: "marked clean, waiting for inspection", Dirty: "sent back to be cleaned" };
   const move = (roomId: string, to: HKStatus) => {
     if (rooms.find(x => x.id === roomId)?.hkSt === to) return; // dropped back on its own column: nothing moved
-    const r = boardMove(roomId, to);
+    const r = boardMove(roomId, to, staffName);
     if (r === "inspect") { nav?.("hk-inspection", "Inspection Log", roomId); return; }
     if (r) { add({ type: "warning", title: r }); return; }
     setRooms(hkRooms());
@@ -91,7 +91,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
   };
   const bulkMove = () => {
     if (!bulkTarget || selected.length === 0) return;
-    selected.forEach(id => updateRoom(id, { hkSt: bulkTarget as HKStatus, ...(bulkTarget === "Clean" ? { awaitingInspection: true } : bulkTarget === "Dirty" ? { awaitingInspection: false } : {}) }));
+    selected.forEach(id => updateRoom(id, { hkSt: bulkTarget as HKStatus, ...(bulkTarget === "Clean" ? { awaitingInspection: true, cleanedBy: staffName } : bulkTarget === "Dirty" ? { awaitingInspection: false } : {}) }));
     setRooms(hkRooms());
     add({ type: "success", title: `${selected.length} rooms moved to ${COLS.find(c => c.id === bulkTarget)?.label.toLowerCase()}` });
     setSelected([]); setBulkTarget("");
@@ -608,7 +608,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
     }
     const code = newType.code.toUpperCase().slice(0,4);
     if (roomTypes.find(r=>r.code===code)) { add({ type:"warning", title:"Code already exists", body:code }); return; }
-    const rt: RT = { code, name:newType.name, count:0, available:0, maxOcc:Number(newType.maxOcc)||2, beds:newType.beds||"1 King", size:newType.size||"30 m²", amenities:[], base:Number(newType.base), description:newType.description, order:roomTypes.length+1 };
+    const rt: RT = { code, name:newType.name, count:0, available:0, maxOcc:Number(newType.maxOcc)||2, beds:newType.beds, size:newType.size, amenities:[], base:Number(newType.base), description:newType.description, order:roomTypes.length+1 };
     setRoomTypes(prev=>[...prev, rt]);
     setSelected(rt);
     setShowAddType(false);

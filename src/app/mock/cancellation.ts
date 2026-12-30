@@ -6,7 +6,7 @@ import { PROPERTY_PROFILE } from "../constants";
 import { approvable, requestApproval } from "./approvals";
 import { bookingPolicy } from "./bookingPolicy";
 import { businessDay, dayNo } from "./day";
-import { closeBooking, openBooking, postFee, refundClosedBooking, waiveFee, type BookingDetails, type OpenBooking } from "./frontOffice";
+import { closeBooking, openBooking, postFee, oweRefund, waiveFee, type BookingDetails, type OpenBooking } from "./frontOffice";
 import { now } from "./maintenance";
 import { notify } from "./notify";
 
@@ -35,10 +35,10 @@ const LIST: EndedBooking[] = [];
 /** Bookings cancelled or not turned up, newest first. */
 export const endedBookings = (): readonly EndedBooking[] => LIST;
 
-const refundIt = approvable("booking.refund", (approver, id: string, amount: number, note: string) => refundClosedBooking(id, amount, approver, note));
+const refundIt = approvable("booking.refund", (approver, id: string, amount: number, note: string) => oweRefund(id, amount, approver, note));
 const waiveIt = approvable("booking.waive-fee", (approver, id: string) => {
   const e = LIST.find(x => x.id === id);
-  if (!e || !waiveFee(id, approver) || !refundClosedBooking(id, e.kept, approver, "Fee waived")) return false;
+  if (!e || !waiveFee(id, approver) || !oweRefund(id, e.kept, approver, "Fee waived")) return false;
   e.kept = 0; e.refund = e.paid; // the history shows what the hotel ended up keeping
   return true;
 });

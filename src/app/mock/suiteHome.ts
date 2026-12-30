@@ -8,7 +8,7 @@ import { tanks } from "./setup";
 import { levelOf } from "./power";
 import { maintenancePower } from "./maintenanceHome";
 import { workOrders, isOpen, isUrgent, isOverdue, fmtWhen } from "./maintenance";
-import { locks, openAlarms, lowBattery } from "./doors";
+import { locks, locksConnected, openAlarms, lowBattery } from "./doors";
 import { lowStock, STORES } from "./stores";
 import { keys, keyState } from "./access";
 import { itAttention, itLayers } from "./itHome";
@@ -197,7 +197,7 @@ const HOME: Record<Role, (name: string) => { stats: HomeStat[]; alerts: HomeAler
 /** The line under each department on Suite Home. */
 const LINE: Record<DepartmentId, (name: string, role: Role) => string> = {
   "front-office": () => `${count(ARRIVALS.length, "arrival")} to come`,
-  "access-security": () => openAlarms().length ? count(openAlarms().length, "door alarm") : `${locks().filter(l => l.online).length} of ${count(locks().length, "lock")} online`,
+  "access-security": () => openAlarms().length ? count(openAlarms().length, "door alarm") : !locksConnected() ? "Locks not connected yet" : `${locks().filter(l => l.online).length} of ${count(locks().length, "lock")} online`,
   housekeeping: () => `${count(ROOMS.filter(r => roomState(r.id) === "Ready").length, "room")} ready`,
   maintenance: () => { const n = workOrders().filter(w => isOpen(w) && isUrgent(w)).length; return n ? `${n} P1 or P2` : "Nothing urgent"; },
   "restaurant-pos": () => count(restaurantToday().openBills, "open bill"),

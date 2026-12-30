@@ -11,10 +11,11 @@ import { bookingTone } from "./suite/guest";
 import { ContactLinks } from "./suite/ContactLinks";
 import { BillToDrawer } from "./suite/BillToDrawer";
 import { openPaper } from "./suite/Paper";
-import { ARRIVALS, STAYS, endedStays, initials, openBooking, reservations } from "./mock/frontOffice";
+import { ARRIVALS, STAYS, endedStays, initials, openBooking, refunds, reservations } from "./mock/frontOffice";
 import { businessDay } from "./mock/day";
 import { endedBookings } from "./mock/cancellation";
 import { guestOfBooking } from "./mock/guests";
+import { approvalsForStay } from "./mock/approvals";
 import { byMethod, paper } from "./mock/papers";
 import { receiptsFor } from "./mock/invoices";
 import { keysFor, keyState } from "./mock/access";
@@ -39,6 +40,9 @@ export function ReservationDetail({ add, nav, resId = "" }: { add: (t: Omit<Toas
   const receipts = receiptsFor(r.id), keys = keysFor(r.id), plan = planOf(r.id);
   const notes = [...(open && d.requests ? [{ kind: "Request", text: d.requests, by: "Booking", at: "" }] : []), ...(stay?.notes ?? ARRIVALS.find(a => a.id === r.id)?.notes ?? [])];
   const arrivesNow = !!open && open.checkin <= businessDay();
+  // Where the refund stands: with a manager, approved and still to pay, paid, or declined.
+  const owed = refunds().find(x => x.booking === r.id), asked = approvalsForStay(r.id).find(a => a.kind === "Refund");
+  const refundWord = !ended ? "" : `${money(owed?.amount ?? ended.refund)} ${owed?.paid ? `was paid back by ${byMethod(owed.paid.method)} on ${owed.paid.at}` : owed ? "is approved and waits for Finance to pay it" : asked?.status === "Declined" ? "was asked for and declined" : "goes back to the guest once a manager approves"}`;
   const missing = <span style={{ color: INK.caption }}>Not given</span>;
 
   return (
@@ -64,7 +68,7 @@ export function ReservationDetail({ add, nav, resId = "" }: { add: (t: Omit<Toas
           <ContactLinks phone={phone} email={email} />
         </div>
         {ended && <p className="m-0 mt-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>
-          {ended.kind === "Cancelled" ? "Cancelled" : "Did not arrive"} by {ended.by}: {ended.reason}. Of {money(ended.paid)} paid, the hotel kept {money(ended.kept)} and {ended.refund > 0 ? `${money(ended.refund)} goes back to the guest once approved` : "nothing is due back"}.</p>}
+          {ended.kind === "Cancelled" ? "Cancelled" : "Did not arrive"} by {ended.by}: {ended.reason}. Of {money(ended.paid)} paid, the hotel kept {money(ended.kept)} and {ended.refund > 0 ? refundWord : "nothing is due back"}.</p>}
       </DetailCard>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-2">

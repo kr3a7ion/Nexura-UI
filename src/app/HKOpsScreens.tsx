@@ -380,7 +380,7 @@ export function HKMyTasks({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
 
   const setStatus = (id: string, s: string) => {
     setStatuses(p => ({ ...p, [id]: s }));
-    updateRoom(id, { hkSt: s as "Dirty" });
+    updateRoom(id, { hkSt: s as "Dirty", ...(s === "Clean" ? { cleanedBy: staffName } : {}) });
     add({ type: "success", title: s === "In Progress" ? `Room ${id}: cleaning started` : `Room ${id} marked ${s.toLowerCase()}` });
   };
 

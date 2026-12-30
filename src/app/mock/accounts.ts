@@ -1,5 +1,6 @@
 import { keep } from "../saved";
 import { LOGIN_ACCOUNTS, type LoginAccount, type LoginKind } from "./staffLogin";
+import { departmentOfRole, departmentsOn } from "../suite/departments";
 import { unhire, clearStaff, hireStaff, isHrOrManager, staffRecord } from "./staff";
 
 // Sign-in rules. shortcut: accounts live in browser memory; the hotel server checks them (hashed) once sign-in is wired.
@@ -80,8 +81,9 @@ const ROLES: Record<string, [roleName: string, dept: string]> = {
 
 /** Roles that can open accounts themselves, so only a manager gives them. */
 const MANAGER_GIVES = ["MGT", "IT", "HR"];
-/** The sign-in roles, for pickers: code and the name people see. */
-export const roleOptions = () => Object.entries(ROLES).map(([code, [name]]) => ({ code, name }));
+/** The sign-in roles, for pickers: code and the name people see. Roles of a department that is switched off are left out. */
+export const roleOptions = (on = departmentsOn().map(d => d.id as string)) => Object.entries(ROLES).map(([code, [name]]) => ({ code, name }))
+  .filter(r => { const dept = departmentOfRole(r.code); return !dept || on.includes(dept.id); });
 
 /** Holds a username for an account still being set up (the owner, during first-run setup). */
 export const reserveUsername = (username: string) => { RESERVED.add(norm(username)); };
@@ -105,6 +107,7 @@ export function createAccount(by: { name: string; role: string }, input: { name:
   const role = ROLES[input.role];
   if (!role) return { reason: "Choose a role" };
   if (MANAGER_GIVES.includes(input.role) && by.role !== "MGT") return { reason: "Only a manager can create manager, IT or HR accounts" };
+  if (!/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(username)) return { reason: "Use only letters, numbers and dots in a username, for example tola.bello" };
   if (taken(username)) return { reason: "That username is taken" };
   const password = temporaryPassword();
   const name = input.name.trim();
@@ -138,6 +141,8 @@ export function resetPassword(by: { name: string; role: string }, username: stri
 }
 
 const newRecoveryCode = (username: string) => { const code = randomText(12).toUpperCase().match(/.{4}/g)!.join("-"); RECOVERY.set(norm(username), code); return code; };
+/** The code without the dashes, which people leave out or type as spaces. */
+const plain = (code: string) => code.replace(/[^a-z0-9]/gi, "").toUpperCase();
 export const hasRecoveryCode = () => RECOVERY.size > 0;
 /** The owner forgot their password and no other manager can reset it: the code from setup lets them choose a new one.
  *  Wrong codes count towards the same 15-minute lock as wrong passwords. */
@@ -145,7 +150,7 @@ export function recoverAccount(username: string, code: string, password: string,
   const key = norm(username), a = find(key);
   if (lockedUntil(key, now)) return { reason: "This username is locked for 15 minutes" };
   if (password.length < 8 || !/\d/.test(password)) return { reason: "Use at least 8 characters, with a number" };
-  if (!a || a.closed || !RECOVERY.has(key) || RECOVERY.get(key) !== code.trim().toUpperCase()) { countFail(key, now); return { reason: "Wrong username or recovery code" }; }
+  if (!a || a.closed || !RECOVERY.has(key) || plain(RECOVERY.get(key)!) !== plain(code)) { countFail(key, now); return { reason: "Wrong username or recovery code" }; }
   Object.assign(a, { password, mustChange: false });
   FAILS.delete(key);
   return { newCode: newRecoveryCode(key) };

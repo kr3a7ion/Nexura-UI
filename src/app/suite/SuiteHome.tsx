@@ -1,9 +1,9 @@
 import { useOpens } from "./opens";
 import { businessDay } from "../mock/day";
 import { useState } from "react";
-import { ArrowRight, Check, LayoutGrid, Pin, Shield, Smartphone } from "lucide-react";
+import { ArrowRight, Check, LayoutGrid, Pin, Smartphone } from "lucide-react";
 import type { Role, Screen } from "../constants";
-import { BUSINESS_DATE, propertyLabel } from "../constants";
+import { BUSINESS_DATE, EMPTY_HOTEL, propertyLabel } from "../constants";
 import { BG, BORDER, ERROR, MUTED, PRIMARY, SUBTLE, SUCCESS, TEXT, WARNING, display } from "../constants";
 import { Badge, EmptyState, PageHeader, StatCard } from "../UIKit";
 import { DEPARTMENT_HOME } from "../mock/departmentHome";
@@ -34,7 +34,7 @@ const ROLE_LABELS: Record<Role, string> = {
   DRV: "Driver", FLT: "Fleet Supervisor", SEC: "Security", STH: "Store House", HR: "HR",
 };
 
-type PortalId = "field-app" | "org-portal" | "admin-console";
+type PortalId = "field-app";
 
 export function SuiteHome({
   staffName, role, departments, offline, pinned, onTogglePin, onOpenDepartment,
@@ -69,11 +69,9 @@ export function SuiteHome({
     onTogglePin(department.id);
   };
 
-  const portals = [
-    { id: "field-app" as const, label: "Field App", sub: "Tasks on a phone", icon: Smartphone, show: true },
-    { id: "org-portal" as const, label: "Owner Portal", sub: "All branches", icon: LayoutGrid, show: role === "MGT" },
-    { id: "admin-console" as const, label: "Admin Console", sub: "Platform controls", icon: Shield, show: role === "MGT" || role === "IT" },
-  ].filter(portal => portal.show);
+  // The Owner Portal and Admin Console open only from their own sign-ins: they reach other branches and other hotels.
+  // The Field App still shows sample tasks, so a real hotel does not see it.
+  const portals = EMPTY_HOTEL ? [] : [{ id: "field-app" as const, label: "Field App", sub: "Tasks on a phone", icon: Smartphone }];
 
   return (
     <div>

@@ -1,9 +1,9 @@
 // MX-07 Vendor Contacts: the outside contractors Maintenance calls on (List layout, PRD F1).
 // The rules live in mock/vendors.ts: contract end dates, calls logged, and jobs handed to a vendor as work orders.
 import { useState } from "react";
-import { Download, Phone, Star, Wrench } from "lucide-react";
+import { Download, Phone, Plus, Star, Wrench } from "lucide-react";
 import type { Toast } from "./constants";
-import { INK, SURFACE, type Status } from "./tokens";
+import { INK, STATUS, SURFACE, type Status } from "./tokens";
 import { PageHeader } from "./UIKit";
 import { Field, controlClass, controlStyle, downloadCsv } from "./ui";
 import {
@@ -23,6 +23,7 @@ import {
 } from "./mock/maintenance";
 import {
   CALL_OUTCOMES,
+  addVendor,
   RENEW_WITHIN,
   callsWith,
   contractEndLabel,
@@ -91,6 +92,7 @@ export function VendorContacts({
     priority: WOPriority;
   }>({ title: "", location: "", priority: "P3" });
   const [err, setErr] = useState("");
+  const [adding, setAdding] = useState<Parameters<typeof addVendor>[0] | null>(null);
   const all = vendors();
   const q = query.trim().toLowerCase();
   const rows = all.filter(
@@ -145,10 +147,16 @@ export function VendorContacts({
         title="Vendor Contacts"
         sub={`Outside contractors Maintenance calls on. Contracts ending within ${RENEW_WITHIN} days are marked to renew.`}
         actions={
-          <PlainButton onClick={exportCsv}>
-            <Download size={15} />
-            Export
-          </PlainButton>
+          <>
+            <PlainButton onClick={exportCsv}>
+              <Download size={15} />
+              Export
+            </PlainButton>
+            <MainButton onClick={() => { setErr(""); setAdding({ company: "", cat: "", contact: "", phone: "", email: "", services: "", contractEnds: "" }); }}>
+              <Plus size={15} />
+              Add a vendor
+            </MainButton>
+          </>
         }
       />
       <FilterBar
@@ -404,6 +412,28 @@ export function VendorContacts({
           );
         })()}
 
+      {adding && (
+        <Drawer eyebrow="Vendor Contacts" title="Add a vendor" onClose={() => setAdding(null)}
+          footer={<>
+            <MainButton full onClick={() => {
+              const why = addVendor(adding);
+              if (why) { setErr(why); return; }
+              add({ type: "success", title: `${adding.company.trim()} added` });
+              setAdding(null); setErr("");
+            }}>Add the vendor</MainButton>
+            <PlainButton onClick={() => setAdding(null)}>Cancel</PlainButton>
+          </>}>
+          <div className="space-y-4">
+            {([["company", "Company", true], ["cat", "What they do", true], ["contact", "Contact person", false], ["phone", "Phone", true], ["email", "Email", false], ["services", "Services covered", false], ["contractEnds", "Contract ends", true]] as const).map(([k, label, required]) => (
+              <Field key={k} label={label} htmlFor={`vn-${k}`} required={required}>
+                <input id={`vn-${k}`} type={k === "contractEnds" ? "date" : k === "email" ? "email" : k === "phone" ? "tel" : "text"} value={adding[k]}
+                  onChange={(e) => setAdding({ ...adding, [k]: e.target.value })} className={controlClass} style={controlStyle()} />
+              </Field>
+            ))}
+            {err && <p role="alert" className="m-0 text-[13px] font-semibold" style={{ color: STATUS.vip.ink }}>{err}</p>}
+          </div>
+        </Drawer>
+      )}
       {open && mode === "call" && (
         <Drawer
           eyebrow={`${open.contact} · ${open.phone}`}

@@ -39,6 +39,8 @@ const log = (room: string, kind: DoorEventKind, by?: string, note?: string) => {
 };
 
 export const locks = () => ROOMS.map(r => lockFor(r.id));
+/** A new hotel's locks report nothing until their system is connected, so the app must not call them online. */
+export const locksConnected = () => !EMPTY_HOTEL || EVENTS.length > 0;
 export const lockOf = (room: string) => ROOMS.some(r => r.id === room) ? lockFor(room) : undefined;
 export const doorEvents = (room?: string) => room ? EVENTS.filter(e => e.room === room) : EVENTS;
 export const openAlarms = () => EVENTS.filter(e => ALARMS.includes(e.kind) && !e.clearedBy);

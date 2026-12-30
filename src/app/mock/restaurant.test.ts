@@ -116,7 +116,7 @@ describe("restaurant", () => {
     expect(setMenuItem(BIODUN, "RT", id, { price: 1300 })).toBe("Only the restaurant's supervisors and managers change the menu");
     expect(setMenuItem("Grace Ojo", "RT", id, { price: 1300, available: true })).toBeNull();
     expect(menu().find(m => m.id === id)).toMatchObject({ price: 1300, available: true });
-    expect(setMenuItem("Grace Ojo", "RT", id, { price: 0 })).toBe("Set a price above zero");
+    expect(setMenuItem("Grace Ojo", "RT", id, { price: 0 })).toBe("Set a price in whole naira, above zero");
   });
 
   it("an unavailable item cannot be added", () => {

@@ -7,7 +7,7 @@ import { addWorkOrder, moveWorkOrder, now, VENDOR, workOrder } from "./maintenan
 import { notices } from "./notify";
 import { addLine, chargeToRoom, menu, openOrder, order, orderTotals, sendToKitchen, moveTicket } from "./restaurant";
 import { canVerify } from "./roster";
-import { liftDueDnd, nextAt, setDnd } from "./roomSignals";
+import { clockAt, liftDueDnd, setDnd } from "./roomSignals";
 
 const BOSS = "Adaeze Okonkwo", DESK = "Chioma Nwosu";
 
@@ -45,7 +45,7 @@ describe("what the front desk could not do", () => {
     const s = STAYS[2], soon = new Date(now().getTime() + 60_000);
     setDnd(s.room, true, soon); liftDueDnd(); expect(s.dnd).toBe(true);
     s.dndUntil = new Date(now().getTime() - 1000); liftDueDnd(); expect([s.dnd, s.dndUntil]).toEqual([false, undefined]);
-    expect(nextAt("00:00") > now()).toBe(true);
+    expect(clockAt("00:00", 0)).toBe(null); expect(clockAt("00:00", 2)!.getTime() - now().getTime()).toBeGreaterThan(24 * 3600_000);
   });
 
   it("lets a manager sign a repair off, and tells whoever reported it", () => {

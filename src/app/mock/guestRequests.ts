@@ -4,6 +4,7 @@
 // Faults go to Maintenance as fault reports and meals to room service, so neither is logged here.
 // shortcut: held in browser memory; the hotel server stores them once it exists.
 import { keep } from "../saved";
+import { parsePriceLine } from "./priceLines";
 import { EMPTY_HOTEL, type Role } from "../constants";
 import { STAYS, endedStays, postCharge, postLateCharge } from "./frontOffice";
 import { now } from "./maintenance";
@@ -30,12 +31,11 @@ let seq = 0;
 
 // ── Laundry prices, one line each: "Shirt 1500". Changed in Housekeeping Setup; a new hotel writes its own.
 let LAUNDRY: { item: string; price: number }[] = EMPTY_HOTEL ? [] : [{ item: "Shirt", price: 1500 }, { item: "Trousers", price: 2000 }, { item: "Dress", price: 3500 }, { item: "Native wear, two piece", price: 4500 }];
-const parseLine = (line: string) => { const m = line.trim().match(/^(.*\S)\s+₦?([\d,]+)$/), price = m ? Number(m[2].replace(/,/g, "")) : 0; return m && price > 0 ? { item: m[1], price } : null; };
 export const laundryPrices = () => LAUNDRY;
 export const laundryLines = () => LAUNDRY.map(l => `${l.item} ${l.price}`);
 /** Why a price line can't be read, or null. */
-export const laundryLineProblem = (line: string) => parseLine(line) ? null : `Laundry prices: end "${line.trim()}" with its price, for example "Shirt 1500".`;
-export const setLaundryLines = (lines: string[]) => { LAUNDRY = lines.flatMap(l => parseLine(l) ?? []); };
+export const laundryLineProblem = (line: string) => parsePriceLine(line) ? null : `Laundry prices: end "${line.trim()}" with its price, for example "Shirt 1500".`;
+export const setLaundryLines = (lines: string[]) => { LAUNDRY = lines.flatMap(l => parsePriceLine(l) ?? []); };
 
 export const guestRequests = () => REQUESTS;
 export const isOpenRequest = (r: GuestRequest) => r.status === "Open" || r.status === "Started";
@@ -91,6 +91,10 @@ export function dropRequest(by: string, role: string, id: string, reason: string
   if (!reason.trim()) return "Say why it was not done";
   Object.assign(r, { status: "Not done", handledBy: by, closedAt: now(), reason: reason.trim() }); recount(r.stayId); return null;
 }
+/** At check-out: what was still open is closed. Laundry stays open, because it is charged when it comes back. */
+export const closeRequestsOf = (stayId: string, by: string) => {
+  for (const r of openRequestsFor(stayId)) if (r.kind !== "Laundry") Object.assign(r, { status: "Not done", handledBy: by, closedAt: now(), reason: "The guest checked out" });
+};
 /** The guest's room now: a guest who moved is found in the new room. */
 export const requestRoom = (r: GuestRequest) => (STAYS.find(s => s.id === r.stayId) ?? endedStays().find(s => s.id === r.stayId))?.room ?? r.room;
 

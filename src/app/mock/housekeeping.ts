@@ -18,6 +18,8 @@ export type HKRoom = {
   priority: boolean; since: string; dnd: boolean; awaitingInspection: boolean; note: string;
   /** The stay whose check-out made the room dirty (H2). Any later status change clears it. */
   dirtiedBy?: string;
+  /** Who cleaned it last. They can't inspect their own work. */
+  cleanedBy?: string;
   guestState: "Departure" | "Arrival" | "Stayover" | "Vacant";
 };
 
@@ -27,7 +29,7 @@ export const hkAttendants = () => staffAll().filter(s => s.dept === "Housekeepin
 export const attendantsToday = () => hkAttendants().filter(isInToday);
 
 // Housekeeping's own facts per room; guestState is filled in from Front Office below.
-type HKFacts = Pick<HKRoom, "hkSt" | "attendant" | "priority" | "since" | "awaitingInspection" | "note">;
+type HKFacts = Pick<HKRoom, "hkSt" | "attendant" | "priority" | "since" | "awaitingInspection" | "note" | "cleanedBy">;
 const FACTS: Record<string, HKFacts> = {
   "101": { hkSt: "Dirty",       attendant: "Fatima Musa", priority: true,  since: "08:00", awaitingInspection: false, note: "" },
   "102": { hkSt: "In Progress", attendant: "Fatima Musa", priority: false, since: "09:15", awaitingInspection: false, note: "Re-clean after failed inspection" },
@@ -62,7 +64,7 @@ export const hkStatus = (id: string) => PROPERTY_ROOMS.some(r => r.id === id) ? 
 export const roomsFor = (attendant: string) => hkRooms().filter(r => r.attendant === attendant);
 
 // Status changes made on the board, My Tasks or an inspection.
-export const updateRoom = (id: string, patch: Partial<Pick<HKRoom, "hkSt" | "attendant" | "awaitingInspection" | "note" | "priority" | "dirtiedBy">>) => {
+export const updateRoom = (id: string, patch: Partial<Pick<HKRoom, "hkSt" | "attendant" | "awaitingInspection" | "note" | "priority" | "dirtiedBy" | "cleanedBy">>) => {
   if (!PROPERTY_ROOMS.some(r => r.id === id)) return;
   // A status change for any other reason (a re-clean, back from Maintenance) is no longer the check-out's doing.
   Object.assign(factsOf(id), patch.hkSt && !("dirtiedBy" in patch) ? { ...patch, dirtiedBy: undefined } : patch);
@@ -91,7 +93,7 @@ export const INSPECTIONS: Inspection[] = [
 ];
 export const passed = (i: Inspection) => CHECKLIST.length - i.failed.length >= PASS_MARK;
 /** Nobody passes their own cleaning. Returns why this person can't inspect the room, or null. */
-export const whyNotInspect = (room: string, by: string) => SEEN[room]?.attendant === by ? `You cleaned room ${room}, so a supervisor, a manager or another attendant inspects it.` : null;
+export const whyNotInspect = (room: string, by: string) => [SEEN[room]?.attendant, SEEN[room]?.cleanedBy].includes(by) ? `You cleaned room ${room}, so a supervisor, a manager or another attendant inspects it.` : null;
 export const addInspection = (i: Omit<Inspection, "id">) => {
   const next = { ...i, id: `INS-${String(Number(INSPECTIONS[0]?.id.slice(4) ?? 0) + 1).padStart(3, "0")}` };
   INSPECTIONS.unshift(next);
@@ -129,7 +131,7 @@ export const vipRooms = () => new Set([...STAYS.filter(s => s.vip).map(s => s.ro
 /** A card dropped on a column. Rooms move on one step at a time, or back to Dirty to be cleaned again.
  *  Clean to Ready goes through the inspection checklist, so it answers "inspect" instead of moving the room.
  *  Returns null when moved, "inspect", or why not. */
-export const boardMove = (id: string, to: HKStatus): null | "inspect" | string => {
+export const boardMove = (id: string, to: HKStatus, by?: string): null | "inspect" | string => {
   const r = hkRooms().find(x => x.id === id); if (!r) return "There is no such room.";
   const from = TURNOVER.indexOf(r.hkSt), next = TURNOVER.indexOf(to);
   if (from === next) return null;
@@ -137,7 +139,7 @@ export const boardMove = (id: string, to: HKStatus): null | "inspect" | string =
   if (next !== from + 1) return from === 3 ? `Room ${id} is ready. Drop it on Dirty to have it cleaned again.` : `Room ${id} moves one step at a time. Next for it: ${STEP_NAME[TURNOVER[from + 1]]}.`;
   if (to === "In Progress" && r.dnd) return `Room ${id} has Do not disturb on. Clean it when the guest lifts it.`;
   if (to === "Inspected") return "inspect";
-  updateRoom(id, { hkSt: to, ...(to === "Clean" ? { awaitingInspection: true } : {}) });
+  updateRoom(id, { hkSt: to, ...(to === "Clean" ? { awaitingInspection: true, cleanedBy: by } : {}) });
   return null;
 };
 

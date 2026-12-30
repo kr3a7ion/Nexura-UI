@@ -469,7 +469,7 @@ export function WorkOrderDetail({ add, nav, id, staffName }: { add: Add; nav?: N
 
       {(dialog === "assign" || dialog === "reopen") && (
         <Dialog title={dialog === "reopen" ? "Reopen work order" : assignee(w) ? "Reassign" : "Assign"} onClose={() => setDialog(null)}
-          sub={dialog === "reopen" ? "It goes back to the technician, who must accept it again." : `${priorityLabel(w.priority)}: someone must accept it by ${fmtWhen(respondDue(w))}.`}
+          sub={dialog === "reopen" ? "It goes back to the technician, who must accept it again." : `${priorityLabel(w.priority)}: someone must accept it by ${fmtWhen(respondDue(w))}. Only technicians clocked in with HR are listed.`}
           footer={<><PlainButton onClick={() => setDialog(null)}>Cancel</PlainButton><MainButton onClick={() => go("Assigned", { ...target(tech), note: text }, `${w.id} ${dialog === "reopen" ? "reopened" : "assigned"} to ${targetLabel(tech)}`)}>{dialog === "reopen" ? "Reopen" : "Assign"}</MainButton></>}>
           <Select id="as-tech" label="Person in today, or a team" value={tech} onChange={setTech} options={assignOptions()} />
           <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Someone missing? They are not marked present on today's roster.</p>

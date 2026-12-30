@@ -5,6 +5,7 @@ import { BUSINESS_DATE, PROPERTY_PROFILE, fmtDate } from "../constants";
 import { bookingPolicy } from "./bookingPolicy";
 import { CHARGES, STAYS, bookingTotal, endedStays, openBooking, paymentsFor, stayDates, type BookingDetails } from "./frontOffice";
 import { accounts } from "./finance";
+import { planOf } from "./guestServices";
 import { invoiceOf, invoices, receiptsFor, receipts, type Invoice } from "./invoices";
 import { vatLabel, vatOf } from "./tax";
 
@@ -40,6 +41,13 @@ const bankLine = () => {
   return bankName && bankAccountNo ? `Pay by transfer to ${bankName}, ${bankAccountNo}${bankAccountName ? `, ${bankAccountName}` : ""}. Quote the bill number.` : "";
 };
 
+/** Payments keep "29 Dec"; a paper needs the year. A payment is never later than today. */
+const withYear = (at: string) => {
+  if (!at) return fmtDate(BUSINESS_DATE);
+  const d = new Date(`${at} ${BUSINESS_DATE.getFullYear()}`); if (d > BUSINESS_DATE) d.setFullYear(d.getFullYear() - 1);
+  return fmtDate(d);
+};
+
 /** One guest or booking in the shape papers need, whether it is still to come, in house or checked out. */
 const party = (id: string) => {
   const s = STAYS.find(x => x.id === id) ?? endedStays().find(x => x.id === id);
@@ -60,7 +68,7 @@ function confirmation(id: string): Paper | undefined {
   return {
     kind: "confirmation", title: "Booking confirmation", number: id, date: fmtDate(BUSINESS_DATE), to: [b.guest], email: b.details.email,
     facts: known([["Arriving", `${fmtDate(p.checkin)}, from ${PROPERTY_PROFILE.checkInTime}`], ["Leaving", `${fmtDate(p.checkout)}, by ${PROPERTY_PROFILE.checkOutTime}`], ["Room", roomWord(p)],
-      ["Guests", b.details.adults ? `${b.details.adults} adult${b.details.adults === 1 ? "" : "s"}${b.details.children ? `, ${b.details.children} child${b.details.children === 1 ? "" : "ren"}` : ""}` : ""], ["Requests", b.details.requests]]),
+      ["Guests", b.details.adults ? `${b.details.adults} adult${b.details.adults === 1 ? "" : "s"}${b.details.children ? `, ${b.details.children} child${b.details.children === 1 ? "" : "ren"}` : ""}` : ""], ["Meals", planOf(id).plan], ["Dietary note", planOf(id).diet], ["Company", b.details.company], ["Requests", b.details.requests]]),
     lines: [{ date: "", desc: `${b.type} room, ${nightsWord(b.nights)} at ${naira(b.rate)}`, amount: room }, ...extras.map(e => ({ date: "", desc: e.name, amount: e.price }))],
     totals: [{ label: vatLabel(), amount: vatOf(net) }, { label: "Total", amount: total }, { label: "Paid", amount: -b.paid }, { label: "Still to pay", amount: total - b.paid, strong: true }],
     notes: [`Free to cancel until ${t.freeHours} hours before check-in time on the day of arrival. After that the fee is ${t.feePct}% of the first night, and ${t.noShowPct}% if you do not arrive.`],
@@ -109,7 +117,7 @@ export function paper(kind: PaperKind, id: string): Paper | undefined {
   }
   const r = receipts().find(x => x.id === id); if (!r) return;
   return {
-    kind, title: "Receipt", number: r.id, date: r.at || fmtDate(BUSINESS_DATE), to: [r.from], narrow: true, email: r.booking ? party(r.booking)?.details.email : undefined,
+    kind, title: "Receipt", number: r.id, date: withYear(r.at), to: [r.from], narrow: true, email: r.booking ? party(r.booking)?.details.email : undefined,
     facts: known([["Booking", r.booking], ["Room", r.room], ["Bill", r.invoice], ["Paid by", r.method], ["Reference", r.ref], ["Taken by", r.by]]),
     totals: [{ label: "Amount received", amount: r.amount, strong: true }], notes: ["Thank you."],
   };

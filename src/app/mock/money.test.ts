@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { BUSINESS_DATE } from "../constants";
-import { ARRIVALS, CHARGES, STAYS, addDiscount, allPayments, balanceOf, discountParts, leavesToday, openBookings, paymentsFor, reservations } from "./frontOffice";
+import { ARRIVALS, CHARGES, STAYS, addDiscount, allPayments, balanceOf, discountParts, leavesToday, openBookings, paymentsFor, refundsToPay, reservations } from "./frontOffice";
 import { addBooking, checkIn, checkOut, extendStay, markNoShow, roomFree, walkIn } from "./hotel";
 import { endBooking, endedBookings, endQuote } from "./cancellation";
 import { openBooking } from "./frontOffice";
 import { decide, waitingFor } from "./approvals";
-import { auditBlockers, closedDays, dayTotals, paymentsToday, runNightAudit } from "./finance";
+import { auditBlockers, closedDays, dayTotals, payRefund, paymentsToday, runNightAudit } from "./finance";
 import { openOrders, payOrder } from "./restaurant";
 import { journal, periods, totalsOf } from "./ledgerExport";
 import { today as rosterToday } from "./roster";
@@ -15,6 +15,9 @@ const plus = (n: number) => { const d = new Date(BUSINESS_DATE); d.setDate(d.get
 const free = (nights: number, from = 0) => ["110", "111", "113", "114", "115", "116", "119", "120", "105", "106", "107"].find(r => roomFree(r, plus(from), nights))!;
 const base = { type: "Deluxe", nights: 2, rate: 40000, source: "Phone" };
 const approve = (ref: string) => decide(waitingFor("MGT").find(a => a.ref === ref)!.id, true, "Grace Mensah", "MGT");
+
+/** Finance hands back every refund approved on a booking. */
+const payBack = (id: string) => { for (const r of refundsToPay(id)) expect(payRefund("Grace Mensah", "MGT", r.id, "Cash", "")).toBeNull(); };
 
 describe("booking payments reach the bill", () => {
   test("a deposit by transfer is kept with its method and reference, and check-in adds nothing to it", () => {
@@ -44,7 +47,7 @@ describe("cancellation and no-show", () => {
     expect(reservations().find(r => r.id === id)?.status).toBe("Cancelled");
     expect(roomFree(room, plus(9), 2)).toBe(true);
     expect(allPayments().filter(p => p.stayId === id)).toHaveLength(1);
-    expect(approve(`${id}/refund`)).toBeFalsy();
+    expect(approve(`${id}/refund`)).toBeFalsy(); payBack(id);
     expect(allPayments().filter(p => p.stayId === id).reduce((n, p) => n + p.amount, 0)).toBe(0);
     expect(endBooking(id, "Cancelled", "Again", "Chioma Nwosu")).toBe("That booking is no longer open.");
   });
@@ -52,7 +55,7 @@ describe("cancellation and no-show", () => {
     const id = addBooking({ ...base, guest: "Late Cancel", room: "", checkin: plus(1), payment: { amount: 43000, method: "Cash" } })!;
     expect(endBooking(id, "Cancelled", "Ill", "Chioma Nwosu", { waive: "Hospital letter seen" })).toMatchObject({ kept: 20000, refund: 23000, waiverAsked: true });
     expect(CHARGES[id].reduce((n, c) => n + c.amount + c.tax, 0)).toBe(20000);
-    approve(`${id}/refund`); approve(`${id}/fee`);
+    approve(`${id}/refund`); approve(`${id}/fee`); payBack(id);
     expect(endedBookings().find(e => e.id === id)).toMatchObject({ kept: 0, refund: 43000 }); // the history follows the waiver
     expect(CHARGES[id].reduce((n, c) => n + c.amount + c.tax, 0)).toBe(0);
     expect(allPayments().filter(p => p.stayId === id).reduce((n, p) => n + p.amount, 0)).toBe(0);

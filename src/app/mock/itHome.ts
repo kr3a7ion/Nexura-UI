@@ -3,7 +3,7 @@
 import type { Screen } from "../constants";
 import { accountStatus, accountsAll, lockedUsernames } from "./accounts";
 import { NOT_SEEN_MIN, devices, deviceState, minutesSince } from "./devices";
-import { doorEvents, locks, lowBattery, openAlarms } from "./doors";
+import { doorEvents, locks, locksConnected, lowBattery, openAlarms } from "./doors";
 import { errorsLog } from "./errors";
 import { now } from "./maintenance";
 import { LEVEL_ORDER, type Level } from "./notify";
@@ -57,7 +57,8 @@ export const itLayers = (t = now()): Layer[] => {
   const staff = accountsAll().filter(a => a.kind === "staff"), locked = lockedUsernames();
   const active = staff.filter(a => accountStatus(a.username) === "Active").length, firstDue = staff.filter(a => accountStatus(a.username) === "Waiting for first sign-in").length;
   const backupBad = age === null || !last?.ok || age > 24;
-  return [
+  const none = "Not connected yet", nothing = [{ value: "None", label: "readings yet" }];
+  const layers: Layer[] = [
     { name: "Hotel server", tone: s.diskUsedPct >= DISK_FULL_PCT ? "bad" : s.diskUsedPct >= DISK_WARN_PCT ? "warn" : "ok",
       headline: upDays ? `Up ${upDays} ${upDays === 1 ? "day" : "days"}` : "Up since today", sub: `Disk ${s.diskUsedPct}% full, database ${size(s.databaseMb)}`,
       figures: [{ value: upDays ? `${upDays} ${upDays === 1 ? "day" : "days"}` : "Today", label: upDays ? "up" : "up since" }, { value: `${s.diskUsedPct}%`, label: "disk used" }, { value: `${size(s.databaseMb)}`, label: "database" }],
@@ -82,4 +83,7 @@ export const itLayers = (t = now()): Layer[] => {
       figures: [{ value: String(active), label: "active" }, { value: String(locked.length), label: "locked" }, { value: String(firstDue), label: "first sign-in due" }],
       note: locked.length ? `${locked.map(u => u.username).join(", ")} locked after too many wrong passwords.` : "Nobody is locked out.", screen: "user-management", label: "Staff accounts" },
   ];
+  // A new hotel's server and locks have not reported, so their layers say that instead of made-up readings.
+  return layers.map(l => l.name === "Hotel server" && !s.connected ? { ...l, headline: none, sub: "The hotel runs in this browser for now", figures: nothing, note: "Uptime and disk space show here once the hotel server is installed." }
+    : l.name === "Door locks" && !locksConnected() ? { ...l, headline: none, sub: `${all.length} rooms`, figures: nothing, note: "Connect the lock system in Access & Security, Setup." } : l);
 };

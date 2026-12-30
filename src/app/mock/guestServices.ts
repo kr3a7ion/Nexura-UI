@@ -6,7 +6,8 @@
 // Each is read from the record that owns it: the booking or the trip. Kept by booking id, which a stay keeps.
 // shortcut: kept in memory like the rest of the demo; the hotel server stores them with the booking.
 import { keep } from "../saved";
-import { EMPTY_HOTEL, type Role } from "../constants";
+import { EMPTY_HOTEL, PROPERTY_PROFILE, type Role } from "../constants";
+import { airports } from "./extras";
 import { ARRIVALS, CHARGES, STAYS, gridBookings, postCharge, postLateCharge } from "./frontOffice";
 import { notify } from "./notify";
 import { requestTrip, trip, trips, type Trip } from "./fleet";
@@ -102,15 +103,14 @@ export const mealPlanBoard = () => {
 // ── H4 Airport pickup ─────────────────────────────────────────────────────────────────────────────
 /** Longest dietary note the kitchen ticket shows in full. */
 export const DIET_MAX = 120;
-export const AIRPORT = "Nnamdi Azikiwe Int'l Airport";
-export const HOTEL = "Grand Palms Abuja";
 /** A trip's status in the desk's words. */
 export const TRIP_WORD: Partial<Record<Trip["status"], string>> = {
   "waiting-fleet": "Waiting for Fleet", requested: "Approved, no car yet", assigned: "Car and driver given", dispatched: "On the way",
   "en-route": "On the way", "in-transit": "Guest on board", completed: "Done", cancelled: "Cancelled", "turned-down": "Turned down",
 };
-/** The fare a pickup goes out at. Fleet can change the final fare when the trip comes back. */
-export const PICKUP_FARE = 18000;
+/** The hotel's fare for an airport. Fleet can change the final fare when the trip comes back. */
+export const pickupFare = (airport: string) => airports().find(a => a.item === airport)?.price ?? 0;
+const tripWord = (t: Trip) => `${t.id}, airport ${t.pickup === PROPERTY_PROFILE.name ? "drop-off" : "pickup"}${t.flight ? ` (${t.flight})` : ""}`;
 
 /** The airport trips booked for a guest, newest first. Cancelled and turned-down trips stay on the list so the desk can see why. */
 export const pickupsFor = (booking: string): Trip[] =>
@@ -124,6 +124,7 @@ export const livePickup = (booking: string) =>
 
 export type PickupInput = {
   booking: string;
+  airport: string;
   direction: "To the hotel" | "To the airport";
   time: string;
   flight: string;
@@ -135,6 +136,9 @@ export const whyNotPickup = (p: PickupInput): string | null => {
     STAYS.find((s) => s.id === p.booking);
   if (!g)
     return "Only a guest arriving today or staying with us can have a pickup booked.";
+  if (!airports().length)
+    return "No airport fare is set yet. A manager adds it in Front Office Setup.";
+  if (!pickupFare(p.airport)) return "Choose the airport.";
   if (livePickup(p.booking))
     return `${g.guest} already has an airport trip booked.`;
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time))
@@ -162,15 +166,15 @@ export const bookPickup = (
       priority: "Normal",
       guest: g.guest,
       reservationRef: p.booking,
-      pickup: toHotel ? AIRPORT : HOTEL,
-      dropoff: toHotel ? HOTEL : AIRPORT,
+      pickup: toHotel ? p.airport : PROPERTY_PROFILE.name,
+      dropoff: toHotel ? PROPERTY_PROFILE.name : p.airport,
       scheduledTime: p.time,
       pax: p.pax,
       flight: p.flight.trim().toUpperCase(),
       terminal: "International",
       tripMode: "one-way",
       chargeType: "folio",
-      quotedFare: PICKUP_FARE,
+      quotedFare: pickupFare(p.airport),
       notes: `Booked by the front desk for ${p.booking}.`,
     },
     by,
@@ -191,7 +195,7 @@ export const postTripToFolio = (id: string, by = "Fleet"): boolean => {
   )
     return false;
   const fare = t.finalFare ?? t.quotedFare; // a waiting surcharge is already in the final fare
-  const what = `${t.id}, airport ${t.dropoff === AIRPORT ? "drop-off" : "pickup"}${t.flight ? ` (${t.flight})` : ""}`;
+  const what = tripWord(t);
   if (!STAYS.some((s) => s.id === t.reservationRef)) {
     // Gone already (a drop-off that ends after check-out): a late charge on the closed bill, and Finance is told.
     if (!postLateCharge(t.reservationRef, "Transport", what, fare, by)) return false; // not in house yet: check-in posts it
@@ -208,7 +212,7 @@ export const postTripToFolio = (id: string, by = "Fleet"): boolean => {
     !postCharge(
       t.reservationRef,
       "Transport",
-      `${t.id}, airport ${t.dropoff === AIRPORT ? "drop-off" : "pickup"}${t.flight ? ` (${t.flight})` : ""}`,
+      tripWord(t),
       fare,
       1,
       by,

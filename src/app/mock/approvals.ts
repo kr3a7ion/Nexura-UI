@@ -65,6 +65,16 @@ export const requestApproval = (a: Omit<Approval, "id" | "at" | "status">) => {
   return created;
 };
 
+/** Asks again for something that was declined, for example after sorting out what the manager questioned. */
+export const askAgain = (id: string, by: string, why: string): string | null => {
+  const a = LIST.find(x => x.id === id);
+  if (!a || a.status !== "Declined" || LIST.some(x => x.kind === a.kind && x.ref === a.ref && x.status === "Waiting")) return "This has already been asked for again.";
+  if (why.trim().length < 3) return "Say what changed since it was declined.";
+  const { kind, dept, ref, title, detail, change } = a;
+  requestApproval({ kind, dept, ref, title, detail, change, reason: why.trim(), requestedBy: by });
+  return null;
+};
+
 export const waitingFor = (role: Role, name?: string) => LIST.filter(a => a.status === "Waiting" && canApprove(role, a.dept, name));
 
 // Nobody approves their own request. Returns a reason when the decision is refused.

@@ -21,7 +21,7 @@ import { HandshakeChip } from "./suite/handshake";
 import {
   addMenuItem, addTable,
   addLine, canChangeMenu, chargeToRoom, eightySixed, outOfStock, closedOrders, compBill, compLine, kitchenTickets, menu, menuItem, moveTicket, openOrder, openOrders, order, orderOnTable, orderTotals,
-  payOrder, sendToKitchen, setLineQty, setMenuItem, voidLine, waitingApproval, where, tables, type MenuItem, type Order, type OrderLine, type PayMethod, type Ticket,
+  payOrder, readPrice, sendToKitchen, setLineQty, setMenuItem, voidLine, waitingApproval, where, tables, type MenuItem, type Order, type OrderLine, type PayMethod, type Ticket,
 } from "./mock/restaurant";
 import { addBooking, booking, bookings, cancelBooking, clashOn, completeBooking, coversBySlot, dayOffset, freeTablesFor, markNoShow, seatBooking, seatWalkIn, stayOf, timeOf, type Booking, type BookingStatus, type NewBooking } from "./mock/dining";
 
@@ -252,6 +252,8 @@ const COLUMNS: { col: Column; title: string; tone: BoardTone; hint: string }[] =
   { col: "Ready", title: "Ready to serve", tone: "done", hint: "Nothing waiting at the pass" },
 ];
 /** Where a ticket goes, short enough for a pill: "Table T02" or "Room 202". */
+// The dietary note of the guest whose room ordered, so the kitchen sees an allergy on the ticket itself.
+const dietOf = (orderId: string) => { const room = order(orderId)?.room; return room ? planInRoom(room)?.diet : undefined; };
 const placeOf = (orderId: string) => { const o = order(orderId); return o?.table ? `Table ${o.table}` : `Room ${o?.room ?? ""}`; };
 const columnOf = (t: Ticket): Column => t.line.state === "Ready" ? "Ready" : t.line.startedAt ? "Cooking" : "New";
 
@@ -290,6 +292,7 @@ export function KitchenBoard({ add, staffName }: { add: Add; staffName: string }
                   <p className="m-0 text-[30px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{t.line.qty}<span className="ml-1 text-[18px]" style={{ color: INK.caption }}>×</span></p>
                   <b className="mt-1.5 line-clamp-2 block text-[15px] leading-5" style={{ color: INK.primary }}>{menuItem(t.line.itemId)?.name}</b>
                   {t.line.note && <p className="m-0 mt-1 line-clamp-2 text-[12px]" style={{ color: INK.secondary }}>{t.line.note}</p>}
+                  {dietOf(t.orderId) && <p className="m-0 mt-1.5 rounded-lg px-2 py-1 text-[12px] font-semibold" style={{ backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>{dietOf(t.orderId)}</p>}
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   {late ? <StatusPill status="vip" label="Late" /> : <span />}
@@ -365,8 +368,8 @@ export function MenuSetup({ add, staffName, role }: { add: Add; staffName: strin
         ...(open.needs ? [["Needs", `${outOfStock(open)?.ingredient ?? open.needs.sku} from the ${open.needs.store} store`] as [string, React.ReactNode]] : []),
       ]} />
       {canEdit ? <div className="mt-5 flex items-end gap-2">
-        <div className="min-w-0 flex-1"><Field label="New price (₦)" htmlFor="mn-price"><input id="mn-price" inputMode="numeric" value={price} onChange={e => setPrice(e.target.value.replace(/\D/g, ""))} className={controlClass} style={controlStyle()} /></Field></div>
-        <MainButton disabled={Number(price) === open.price} onClick={() => save({ price: Number(price) }, `${open.name} now ${naira(Number(price))}`)}>Save price</MainButton>
+        <div className="min-w-0 flex-1"><Field label="New price (₦)" htmlFor="mn-price"><input id="mn-price" inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} className={controlClass} style={controlStyle()} /></Field></div>
+        <MainButton disabled={readPrice(price) === open.price} onClick={() => save({ price: readPrice(price) }, `${open.name} now ${naira(readPrice(price))}`)}>Save price</MainButton>
       </div> : <p className="m-0 mt-5 text-[13px]" style={{ color: INK.caption }}>Only the restaurant's supervisors and managers change prices or switch dishes off.</p>}
     </Drawer>}
   </div>;
@@ -379,7 +382,7 @@ function DishDialog({ onClose, onSave }: { onClose: () => void; onSave: (x: { na
   const [f, setF] = useState({ name: "", cat: "", price: "", stock: "" });
   const set = (k: keyof typeof f) => (v: string) => setF(p => ({ ...p, [k]: v }));
   const cats = [...new Set(["Starters", "Mains", "Drinks", "Desserts", ...menu().map(m => m.cat)])];
-  const save = () => { const [store, sku] = f.stock.split("|"); onSave({ name: f.name, cat: f.cat, price: Number(f.price), stock: sku ? { store: store as StoreName, sku } : undefined }); };
+  const save = () => { const [store, sku] = f.stock.split("|"); onSave({ name: f.name, cat: f.cat, price: readPrice(f.price), stock: sku ? { store: store as StoreName, sku } : undefined }); };
   return <Dialog title="Add a dish or drink" sub="It goes on the till straight away." onClose={onClose}
     footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={save}>Add to the menu</MainButton></>}>
     <Field label="Name" htmlFor="nd-name" required>{textInput("nd-name", f.name, set("name"))}</Field>
@@ -388,7 +391,7 @@ function DishDialog({ onClose, onSave }: { onClose: () => void; onSave: (x: { na
         <input id="nd-cat" list="nd-cats" value={f.cat} onChange={e => set("cat")(e.target.value)} className={controlClass} style={controlStyle()} />
         <datalist id="nd-cats">{cats.map(c => <option key={c} value={c} />)}</datalist>
       </Field>
-      <Field label="Price (₦)" htmlFor="nd-price" required hint={`Before ${vatLabel()}.`}>{textInput("nd-price", f.price, set("price"), true)}</Field>
+      <Field label="Price (₦)" htmlFor="nd-price" required hint={`Before ${vatLabel()}.`}><input id="nd-price" inputMode="decimal" value={f.price} onChange={e => set("price")(e.target.value)} className={controlClass} style={controlStyle()} /></Field>
     </div>
     <Field label="Comes off a store" htmlFor="nd-stock" hint="For something sold as it is, such as a bottle of water.">
       <select id="nd-stock" value={f.stock} onChange={e => set("stock")(e.target.value)} className={controlClass} style={controlStyle()}>
