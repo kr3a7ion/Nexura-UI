@@ -12,6 +12,8 @@ import { businessDay, dayNo, startNextDay } from "./day";
 import { roomsTonight } from "./rooms";
 
 const finance = (by: string, role: string) => role === "MGT" || role === "FIN" || staffRecord(by)?.dept === "Finance";
+/** Finance staff and managers: who may take, move, refund and pay money. */
+export const isFinance = finance;
 const money = (n: number) => `₦${n.toLocaleString()}`;
 const TODAY_LABEL = () => businessDay().toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 

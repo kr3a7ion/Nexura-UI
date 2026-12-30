@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { creditNotes, invoices, receipts } from "./invoices";
+import { STAYS, balanceOf, takePayment, voidCharge, CHARGES } from "./frontOffice";
+import { checkOut } from "./hotel";
+
+describe("invoices", () => {
+  it("each guest's invoice is their folio: the same total, payments and balance", () => {
+    const s = STAYS[0];
+    const inv = invoices().find(i => i.ref === s.folio)!;
+    expect(inv.billTo).toBe(s.guest);
+    expect(inv.balance).toBe(balanceOf(s));
+    expect(inv.total).toBe(inv.subtotal + inv.tax - inv.discount);
+    expect(takePayment(s.id, 1000, "Cash", "Front desk")).toBe(true);
+    expect(invoices().find(i => i.ref === s.folio)!.paid).toBe(inv.paid + 1000);
+    expect(receipts().some(r => r.from === s.guest && r.amount === 1000 && r.method === "Cash")).toBe(true);
+  });
+
+  it("a voided charge becomes a credit note", () => {
+    const s = STAYS.find(x => (CHARGES[x.id] ?? []).some(r => !r.reversed && !r.movedTo))!;
+    const before = creditNotes().length;
+    const line = (CHARGES[s.id] ?? []).findIndex(r => !r.reversed && !r.movedTo);
+    expect(voidCharge(s.id, line, "Bello Musa", "Charged twice")).toBe(true);
+    const notes = creditNotes();
+    expect(notes.length).toBe(before + 1);
+    expect(notes.at(-1)).toMatchObject({ kind: "Void", guest: s.guest, reason: "Charged twice" });
+  });
+
+  it("a guest who checks out keeps their invoice", () => {
+    const s = STAYS.find(x => balanceOf(x) <= 0) ?? STAYS[STAYS.length - 1];
+    if (balanceOf(s) > 0) takePayment(s.id, balanceOf(s), "Card", "Front desk");
+    const r = checkOut(s.id, "Front desk");
+    expect(r).toBeTruthy();
+    const inv = invoices().find(i => i.ref === s.folio)!;
+    expect(inv.inHouse).toBe(false);
+    expect(inv.status).toMatch(/Paid|Overpaid/);
+  });
+});

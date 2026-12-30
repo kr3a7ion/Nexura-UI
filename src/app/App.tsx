@@ -7,6 +7,7 @@ import { businessDay } from "./mock/day";
 import { DiningReservations, KitchenBoard, MenuSetup, PosTerminal, RoomChargesToday, RoomServiceOrders, TakingsToday } from "./RestaurantScreens";
 import { seedDemoBills } from "./mock/restaurant";
 import { seedDemoDining } from "./mock/dining";
+import { seedDemoPayables } from "./mock/payables";
 import { EMPTY_HOTEL } from "./constants";
 import type { StoreName } from "./mock/stores";
 import { Products, Suppliers, PurchaseOrdersScreen } from "./PurchasingScreens";
@@ -235,13 +236,13 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "tax-config") return <TaxConfiguration add={add} />;
   if (screen === "refund-processing") return <RefundsAndWriteOffs />;
   // Finance
-  if (screen === "invoices") return <InvoiceReceipts add={add} />;
-  if (screen === "accounts-payable") return <AccountsPayable add={add} />;
+  if (screen === "invoices") return <InvoiceReceipts />;
+  if (screen === "accounts-payable") return <AccountsPayable add={add} staffName={staffName} role={role} />;
   if (screen === "daily-summary") return <PaymentsToday />;
   if (screen === "rp-revenue" || screen === "revenue-reports") return <RevenueReports add={add} />;
   if (screen === "rp-daily") return <DailyReport add={add} />;
   if (screen === "accounting-export") return <AccountingExport add={add} />;
-  if (screen === "credit-notes") return <CreditNotes add={add} />;
+  if (screen === "credit-notes") return <CreditNotes />;
   // Inventory
   if (screen === "stock-dashboard") return <StockDashboard add={add} />;
   if (screen === "products") return <Products />;
@@ -322,7 +323,7 @@ class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () =>
 
 // ─── App Root — manages auth layer routing ────────────────────────────────────
 // Demo: a couple of tables with bills going (not on a new hotel).
-if (!EMPTY_HOTEL) { seedDemoBills(); seedDemoDining(); }
+if (!EMPTY_HOTEL) { seedDemoBills(); seedDemoDining(); seedDemoPayables(); }
 
 // A new hotel server shows first-run setup. #fresh clears the demo hotel so setup can be tried.
 if (window.location.hash === "#fresh") { startFresh(); window.history.replaceState(null, "", window.location.pathname); }
