@@ -7,7 +7,7 @@ import { approvalsOf, type ApprovalKind } from "./approvals";
 import { dayNo } from "./day";
 import { openAlarms, locks } from "./doors";
 import { trips } from "./fleet";
-import { ARRIVALS, allPayments, departures } from "./frontOffice";
+import { ARRIVALS, depositDue, allPayments, departures } from "./frontOffice";
 import { hkRooms } from "./housekeeping";
 import { now } from "./maintenance";
 import { notify } from "./notify";
@@ -105,9 +105,9 @@ export const RULES: Record<
           screen: "departures" as Screen,
           label: "Departures",
         })),
-      ...ARRIVALS.filter((a) => a.balance > 0).map((a) => ({
+      ...ARRIVALS.filter((a) => depositDue(a) > 0).map((a) => ({
         id: `arr-${a.id}`,
-        text: `${a.guest} arriving ${a.eta}: deposit of ${naira(a.balance)} not collected yet`,
+        text: `${a.guest} arriving ${a.eta || "today"}: deposit of ${naira(depositDue(a))} not collected yet`,
         screen: "arrivals" as Screen,
         label: "Arrivals",
       })),

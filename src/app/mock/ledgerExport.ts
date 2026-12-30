@@ -158,7 +158,7 @@ export function journal(p: Period): JournalLine[] {
     // A write-off is a negative sale: it goes out as a debit, never as a negative credit.
     for (const [cat, v] of sales)
       if (v > 0) line(1, REVENUE[cat] ?? "other", `${cat} revenue`, 0, v);
-      else line(1, REVENUE[cat] ?? "other", `${cat}`, -v, 0);
+      else line(1, REVENUE[cat] ?? "other", cat === "Discount" ? "Discounts given" : `${cat} taken back`, -v, 0);
     if (p.totals.vat) line(1, "vat", "VAT on charges", 0, p.totals.vat);
   }
   Object.entries(p.totals.payments)

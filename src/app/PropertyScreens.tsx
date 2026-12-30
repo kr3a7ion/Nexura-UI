@@ -33,7 +33,7 @@ import {
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel } from "./constants";
 import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "./tokens";
-import { DataTable, Drawer, Facts, FilterBar, FormCard, FormFooter, MainButton, PlainButton } from "./suite/layouts";
+import { DataTable, Drawer, Facts, FilterBar, FormCard, FormFooter, MainButton, PlainButton, isoDay } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
 import { Dialog, Field, controlClass, controlStyle } from "./ui";
 
@@ -47,6 +47,7 @@ import { roomPrice, roomTypeNames } from "./mock/property";
 import { hkRooms } from "./mock/housekeeping";
 import { reservations } from "./mock/frontOffice";
 import { walkIn } from "./mock/hotel";
+import { bookingPolicy } from "./mock/bookingPolicy";
 import { requestApproval } from "./mock/approvals";
 import { setRoomRate } from "./mock/frontOffice";
 export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; staffName: string }) {
@@ -60,7 +61,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
   const [tried, setTried] = useState(false); // errors show under their fields after the first try, not while typing
   const initialForm = {
     firstName: "", lastName: "", phone: "", email: "", nationality: "Nigerian", address: "",
-    idType: "International Passport", idNumber: "", checkin: "2026-06-24", checkout: "2026-06-25",
+    idType: "International Passport", idNumber: "", checkout: isoDay(new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + 1)),
     adults: "1", children: "0", deposit: "", paymentMethod: "Cash", paymentRef: "", specialRequests: "",
   };
   const [form, setForm] = useState(initialForm);
@@ -72,11 +73,12 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
   // The guest checks in at the standard rate; an override changes the bill only once it is approved.
   const effectiveRate = selRoom?.rate;
   const asksOverride = showOverride && requestedRate > 0 && requestedRate !== selRoom?.rate;
-  const nights = form.checkin && form.checkout ? Math.max(0, Math.round((new Date(form.checkout).getTime() - new Date(form.checkin).getTime()) / 86400000)) : 0;
-  const subtotal = (effectiveRate ?? 0) * nights;
+  // A walk-in arrives now, so only the check-out date is asked.
+  const nights = form.checkout ? Math.max(0, Math.round((new Date(form.checkout).getTime() - new Date(isoDay(BUSINESS_DATE)).getTime()) / 86400000)) : 0;
+  const subtotal = (effectiveRate ?? 0) * nights, policy = bookingPolicy();
   const vat = vatOf(subtotal);
   const total = subtotal + vat;
-  const deposit = form.deposit ? parseInt(form.deposit.replace(/,/g, ""), 10) || 0 : subtotal;
+  const deposit = form.deposit ? parseInt(form.deposit.replace(/,/g, ""), 10) || 0 : policy.walkInFull ? total : withVat((effectiveRate ?? 0) * Math.min(nights, policy.depositNights));
   const guestName = `${form.firstName.trim()} ${form.lastName.trim()}`.trim();
   // The same checks registerWalkIn makes, in words under the field each belongs to.
   const errors: Partial<Record<"room" | "firstName" | "lastName" | "contact" | "idNumber" | "dates" | "adults" | "deposit" | "paymentRef" | "reason", string>> = {
@@ -102,7 +104,9 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
     if (deposit < 0 || deposit > total) { add({ type: "error", title: "Invalid deposit", body: "Deposit cannot exceed the stay total." }); return; }
     if (form.paymentMethod !== "Cash" && deposit > 0 && !form.paymentRef.trim()) { add({ type: "error", title: "Payment reference required", body: `Enter the ${form.paymentMethod} transaction reference.` }); return; }
     if (asksOverride && !overrideReason.trim()) { add({ type: "error", title: "Say why the rate should change", body: "The approver sees this reason." }); return; }
-    const stay = walkIn({ guest: guestName, room: selRoom.id, type: selRoom.type, nights, rate: effectiveRate ?? selRoom.rate, source: "Walk-in", balance: total - deposit }, deposit, staffName);
+    const stay = walkIn({ guest: guestName, room: selRoom.id, type: selRoom.type, nights, rate: effectiveRate ?? selRoom.rate, source: "Walk-in",
+      details: { phone: form.phone.trim(), email: form.email.trim(), nationality: form.nationality, idType: form.idType, idNumber: form.idNumber.trim(), adults: Number(form.adults), children: Number(form.children), requests: form.specialRequests.trim() },
+    }, deposit > 0 ? { amount: deposit, method: form.paymentMethod, ref: form.paymentRef } : null, staffName);
     if (!stay) { add({ type: "error", title: `Room ${selRoom.id} is not free for those nights`, body: "Choose another room or fewer nights." }); return; }
     const id = stay.id;
     if (asksOverride) requestApproval({ kind: "Rate override", dept: "Front Office", ref: id, title: `${guestName}, room ${selRoom.id}`,
@@ -120,7 +124,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
     <select id={`wi-${key}`} value={form[key]} onChange={e => updateForm(key, e.target.value)} className={controlClass} style={controlStyle()}>{options.map(o => <option key={o}>{o}</option>)}</select>;
   const summaryRows: [string, React.ReactNode][] = [
     ["Guest", guestName || "Not entered"], ["Room", selRoom ? `${selRoom.id} · ${selRoom.type}` : "Not chosen"],
-    ["Check-in", form.checkin ? fmtDate(form.checkin) : "Not chosen"], ["Check-out", form.checkout ? fmtDate(form.checkout) : "Not chosen"],
+    ["Check-in", fmtDate(BUSINESS_DATE)], ["Check-out", form.checkout ? fmtDate(form.checkout) : "Not chosen"],
     ["Guests", `${form.adults || "0"} adult${form.adults === "1" ? "" : "s"}, ${form.children || "0"} children`],
     ["Rate a night", selRoom ? money(selRoom.rate) : "–"], [`Room, ${nights} night${nights === 1 ? "" : "s"}`, money(subtotal)], [vatLabel(), money(vat)],
     ["Total", <b key="t" style={NUM}>{money(total)}</b>], ["Deposit now", money(deposit)],
@@ -177,14 +181,14 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
               <Field label="Email" htmlFor="wi-email">{input("email", undefined, { type: "email", placeholder: "guest@email.com" })}</Field>
               <Field label="Nationality" htmlFor="wi-nationality">{select("nationality", ["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "American", "Other"])}</Field>
               <Field label="Address" htmlFor="wi-address">{input("address", undefined, { placeholder: "12 Murtala Mohammed Way, Abuja" })}</Field>
-              <Field label="ID type" htmlFor="wi-idType" required>{select("idType", ["International Passport", "National ID", "Driver's License", "Voter's Card"])}</Field>
+              <Field label="ID type" htmlFor="wi-idType" required>{select("idType", ["International Passport", "NIN", "National ID", "Driver's Licence", "Voter's Card"])}</Field>
               <Field label="ID number" htmlFor="wi-idNumber" required error={err("idNumber")}>{input("idNumber", err("idNumber"), { placeholder: "A12345678" })}</Field>
             </div>
           </FormCard>
 
           <FormCard title="Stay">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Check-in" htmlFor="wi-checkin" required>{input("checkin", undefined, { type: "date" })}</Field>
+              <Field label="Check-in" htmlFor="wi-checkin" hint="A walk-in arrives today."><input id="wi-checkin" value={fmtDate(BUSINESS_DATE)} readOnly className={controlClass} style={{ ...controlStyle(), backgroundColor: SURFACE.subtle }} /></Field>
               <Field label="Check-out" htmlFor="wi-checkout" required error={err("dates")}>{input("checkout", err("dates"), { type: "date" })}</Field>
               <Field label="Adults" htmlFor="wi-adults" error={err("adults")}>{input("adults", err("adults"), { type: "number" })}</Field>
               <Field label="Children" htmlFor="wi-children">{input("children", undefined, { type: "number" })}</Field>
@@ -194,7 +198,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
 
           <FormCard title="Payment" sub="The deposit is taken now and opens the guest's bill.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Deposit (₦)" htmlFor="wi-deposit" error={err("deposit")} hint="Leave empty to take the room cost before VAT.">{input("deposit", err("deposit"), { placeholder: subtotal.toLocaleString() })}</Field>
+              <Field label="Deposit (₦)" htmlFor="wi-deposit" error={err("deposit")} hint={policy.walkInFull ? "Leave empty to take the whole stay with VAT." : `Leave empty to take ${policy.depositNights} night${policy.depositNights === 1 ? "" : "s"} with VAT.`}>{input("deposit", err("deposit"), { placeholder: deposit.toLocaleString() })}</Field>
               <Field label="Paid by" htmlFor="wi-paymentMethod">{select("paymentMethod", ["Cash", "POS / Card", "Bank Transfer"])}</Field>
             </div>
             {form.paymentMethod !== "Cash" && <Field label={form.paymentMethod === "POS / Card" ? "POS receipt number" : "Transfer reference"} htmlFor="wi-paymentRef" required error={err("paymentRef")}>{input("paymentRef", err("paymentRef"), { placeholder: "Transaction or terminal reference" })}</Field>}
@@ -1650,397 +1654,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
   );
 }
 
-// R-08 Cancellation & Refund
-export function CancellationRefund({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const ALL_RES = reservations();
-  // Opens on the first booking still to arrive, so there is something to cancel.
-  const firstFuture = ALL_RES.find(r => r.status !== "Checked In" && new Date(`${r.checkin} ${BUSINESS_DATE.getFullYear()}`) > BUSINESS_DATE) ?? ALL_RES[0];
-  const [lookupQ,      setLookupQ]      = useState(firstFuture?.id ?? "");
-  const [selectedRes,  setSelectedRes]  = useState(firstFuture);
-  const [waived,       setWaived]       = useState(false);
-  const [waiverReason, setWaiverReason] = useState("");
-  const [cancelReason, setCancelReason] = useState("");
-  const [approver,     setApprover]     = useState("Grace Mensah");
-  const [refundMethod, setRefundMethod] = useState("Original Method");
-  const [refundNote,   setRefundNote]   = useState("");
-  const [step,         setStep]         = useState<"form"|"refund"|"done">("form");
-  const [cancRef,      setCancRef]      = useState("");
-
-  const CANCEL_REASONS: { label: string; icon: React.ElementType; sub: string }[] = [
-    { label: "Guest Request",      icon: User,           sub: "Guest initiated"          },
-    { label: "OTA Cancellation",   icon: Globe,          sub: "Via booking platform"     },
-    { label: "Medical / Emergency",icon: AlertCircle,    sub: "Compassionate waiver"     },
-    { label: "Duplicate Booking",  icon: Copy,           sub: "Reservation error"        },
-    { label: "Force Majeure",      icon: CloudLightning, sub: "Act of God / flight etc." },
-    { label: "Other",              icon: MoreHorizontal, sub: "See notes"                },
-  ];
-  const cancFee  = 17500;
-  const deposit  = 35000;
-  const refund   = waived ? deposit : deposit - cancFee;
-
-  // Days until check-in (using checkin string like "28 Jun 2026")
-  const checkinDate = new Date(selectedRes.checkin + " 2026");
-  const daysToCheckin = Math.ceil((checkinDate.getTime() - BUSINESS_DATE.getTime()) / 86400000);
-  const withinWindow  = daysToCheckin <= 2;
-
-  const lookupResult = ALL_RES.find(r =>
-    r.id.toLowerCase().includes(lookupQ.toLowerCase()) ||
-    r.guest.toLowerCase().includes(lookupQ.toLowerCase())
-  );
-
-  const AUDIT_HISTORY = [
-    { ts:"22 Jun 14:03", action:"BK-2820 cancelled — fee ₦17,500 retained",             by:"Fatima Al-Hassan", type:"cancel" },
-    { ts:"18 Jun 09:22", action:"BK-2801 cancelled — fee waived (medical emergency)",    by:"Grace Mensah",    type:"waived" },
-    { ts:"15 Jun 11:00", action:"Refund ₦42,000 processed — Bank Transfer",              by:"Bola Adewale",    type:"refund" },
-    { ts:"10 Jun 16:45", action:"BK-2778 cancelled — fee ₦17,500 retained",              by:"John Abubakar",   type:"cancel" },
-  ];
-
-  const doCancel = () => {
-    if (!cancelReason) { add({ type:"warning", title:"Select a cancellation reason" }); return; }
-    const ref = `CX-${Math.floor(10000 + Math.random() * 90000)}`;
-    setCancRef(ref);
-    add({ type:"warning", title:"Reservation cancelled", body:`${selectedRes.id} · ${ref}` });
-    setStep("refund");
-  };
-
-  const doRefund = () => {
-    add({ type:"success", title:"Refund processed", body:`₦${refund.toLocaleString()} → ${selectedRes.guest} via ${refundMethod}` });
-    setStep("done");
-  };
-
-  const reset = () => {
-    setStep("form"); setWaived(false); setWaiverReason(""); setCancelReason(""); setRefundNote(""); setCancRef("");
-  };
-
-  const kpi = [
-    { label:"Cancellations",  value:"24",       sub:"This month",          color:ERROR,   icon:XCircle    },
-    { label:"Total Refunded", value:"₦384,500", sub:"Returned to guests",  color:WARNING_INK, icon:DollarSign },
-    { label:"Fees Collected", value:"₦98,000",  sub:"Cancellation charges", color:SUCCESS, icon:TrendingUp },
-  ];
-
-  return (
-    <div>
-      <PageHeader title="Cancellation & Refund" sub="Cancel a booking under the hotel's policy, then refund what the guest is owed." />
-
-      {/* KPI strip */}
-      <div className="grid grid-cols-1 gap-4 mb-5 sm:grid-cols-3">
-        {kpi.map(k => <StatCard key={k.label} label={k.label} value={String(k.value)} sub={k.sub} icon={k.icon} accent={k.color} />)}
-      </div>
-
-      {/* Reservation lookup bar */}
-      <div className="mb-4">
-        <form className="flex max-w-xl items-center gap-2.5" onSubmit={e => { e.preventDefault(); if (lookupResult) { setSelectedRes(lookupResult); reset(); } else add({ type: "warning", title: "No reservation found" }); }}>
-          <label className="relative flex h-10 min-w-0 flex-1 items-center">
-            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3.5" style={{ color: INK.caption }} />
-            <input value={lookupQ} onChange={e => setLookupQ(e.target.value)} placeholder="Booking number or guest name" aria-label="Booking number or guest name"
-              className="h-10 w-full rounded-full border bg-white pl-10 pr-4 text-[14px] outline-none focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]" style={{ borderColor: SURFACE.line, color: INK.primary }} />
-          </label>
-          <PlainButton type="submit">Find booking</PlainButton>
-        </form>
-        {lookupResult && lookupResult.id !== selectedRes.id && (
-          <div className="mt-2 flex max-w-xl items-center gap-3 rounded-2xl border bg-white p-3" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${BRAND_COLOR.solid}18` }}>
-              <User size={15} style={{ color: BRAND_COLOR.solid }} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold" style={{ color: TEXT }}>{lookupResult.guest}</p>
-              <p className="text-xs" style={{ color: MUTED, fontFamily: mono }}>{lookupResult.id} · {lookupResult.type} · {lookupResult.checkin}–{lookupResult.checkout}</p>
-            </div>
-            <PlainButton className="!h-9 flex-shrink-0" onClick={() => { setSelectedRes(lookupResult); reset(); }}>Use this booking</PlainButton>
-          </div>
-        )}
-      </div>
-
-      {/* ── DONE OVERLAY ── */}
-      {step === "done" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-6"
-          style={{ backgroundColor: "rgba(15,23,42,0.55)", backdropFilter: "blur(2px)" }}>
-          <div className="bg-white rounded-2xl overflow-hidden w-full max-w-md shadow-2xl">
-            {/* Hero */}
-            <div className="px-8 pb-4 pt-8 text-center relative" style={{ backgroundColor: "#FFFFFF" }}>
-              <button aria-label="Close" onClick={reset}
-                className="absolute top-4 right-4 w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-[rgba(17,19,40,0.06)]"
-                style={{ color: INK.secondary }}>
-                <X size={16} />
-              </button>
-              <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
-                style={{ backgroundColor: TONE.success.bg }}>
-                <CheckCircle2 size={30} style={{ color: TONE.success.ink }} />
-              </div>
-              <p className="m-0 mb-1 text-[13px] font-semibold" style={{ color: TONE.success.ink }}>Cancellation complete</p>
-              <p className="m-0 mb-1 text-[28px] font-bold" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{cancRef}</p>
-              <p className="m-0 text-sm" style={{ color: INK.secondary }}>{selectedRes.guest} · {selectedRes.id}</p>
-            </div>
-            {/* Body */}
-            <div className="px-6 py-5">
-              <div className="grid grid-cols-1 gap-2.5 mb-4 sm:grid-cols-3">
-                {([
-                  ["Cancellation Ref", cancRef,                      mono     ],
-                  ["Refund Amount",    `₦${refund.toLocaleString()}`, mono     ],
-                  ["Refund Via",       refundMethod,                  undefined],
-                ] as [string, string, string | undefined][]).map(([k, v, f]) => (
-                  <div key={k} className="p-3 rounded-xl text-center" style={{ backgroundColor:SURFACE.subtle }}>
-                    <p className="m-0 mb-1 text-[12px]" style={{ color: INK.caption }}>{k}</p>
-                    <p className="text-sm font-bold truncate" style={{ color: TEXT, fontFamily: f }}>{v}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="flex items-center gap-2 p-3 rounded-xl mb-5" style={{ backgroundColor:TONE.success.bg, border:`1px solid ${TONE.success.line}` }}>
-                <CheckCircle2 size={13} style={{ color: SUCCESS }} />
-                <span className="text-xs font-medium" style={{ color: SUCCESS }}>Confirmation email sent · Refund queued for processing</span>
-              </div>
-              <MainButton full onClick={reset}><Plus size={16} />Cancel another booking</MainButton>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── MAIN FORM (always visible; done overlay sits on top) ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-
-          {/* Left — Cancellation form */}
-          <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
-            {/* Step header */}
-            <div className="flex items-center gap-3 px-5 py-4 border-b" style={{ borderColor: SURFACE.line }}>
-              <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                style={step === "refund" ? { backgroundColor: TONE.success.ink, color: "#FFFFFF" } : { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF" }}>
-                {step === "refund" ? "✓" : "1"}
-              </div>
-              <p className="m-0 text-[15px] font-bold" style={{ color: step === "refund" ? TONE.success.ink : INK.primary, fontFamily: display }}>
-                {step === "refund" ? "Cancellation confirmed" : "Cancel the booking"}
-              </p>
-              {step === "refund" && <span className="text-xs ml-auto font-semibold" style={{ color: TEXT, fontFamily: mono }}>{cancRef}</span>}
-            </div>
-
-            <div className="p-5">
-              {/* Reservation card */}
-              <div className="flex items-center gap-3 p-4 rounded-xl mb-4" style={{ backgroundColor:SURFACE.subtle, border:`1px solid ${BORDER}` }}>
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                  style={{ backgroundColor: `${BRAND_COLOR.solid}14` }}>
-                  <User size={18} style={{ color: BRAND_COLOR.solid }} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold" style={{ color: TEXT }}>{selectedRes.guest}</p>
-                  <p className="text-xs" style={{ color: MUTED, fontFamily: mono }}>{selectedRes.id} · {selectedRes.type} · {selectedRes.checkin}–{selectedRes.checkout}</p>
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <p className="text-xs font-bold" style={{ color: withinWindow ? ERROR : SUCCESS }}>
-                    {daysToCheckin > 0 ? `${daysToCheckin}d to check-in` : daysToCheckin === 0 ? "Today" : "Past"}
-                  </p>
-                  <p className="text-xs" style={{ color: withinWindow ? ERROR : SUCCESS }}>
-                    {withinWindow ? "Fee applies" : "Free cancel"}
-                  </p>
-                </div>
-              </div>
-
-              {/* Policy banner */}
-              <div className="border-l-4 p-3 rounded-r-xl mb-4" style={{ borderColor: withinWindow ? ERROR : SUCCESS, backgroundColor: withinWindow ? TONE.danger.bg : TONE.success.bg }}>
-                <p className="text-xs font-bold mb-1" style={{ color: withinWindow ? ERROR : SUCCESS }}>
-                  {withinWindow ? "Within cancellation window — fee applies" : "Outside cancellation window — free cancellation"}
-                </p>
-                <ul className="text-xs space-y-0.5" style={{ color: withinWindow ? TONE.danger.ink : TONE.success.ink }}>
-                  <li>• Free cancellation up to 48 hours before check-in</li>
-                  <li>• Within 48 hours: ₦{cancFee.toLocaleString()} (50% first night)</li>
-                  <li>• No-show: 100% of first night charged</li>
-                </ul>
-              </div>
-
-              {/* Fee calculation */}
-              <div className="space-y-2 text-sm mb-4 p-3 rounded-xl" style={{ backgroundColor:SURFACE.subtle }}>
-                {([
-                  ["Cancellation fee",  `₦${waived ? 0 : cancFee.toLocaleString()}`, waived ? MUTED : ERROR],
-                  ["Deposit paid",      `₦${deposit.toLocaleString()}`,               TEXT  ],
-                ] as [string, string, string][]).map(([k, v, c]) => (
-                  <div key={k} className="flex justify-between">
-                    <span style={{ color: MUTED }}>{k}</span>
-                    <span className="font-semibold" style={{ color: c, fontFamily: mono, textDecoration: waived && k === "Cancellation fee" ? "line-through" : undefined }}>{v}</span>
-                  </div>
-                ))}
-                <div className="flex justify-between font-bold pt-2 border-t" style={{ borderColor: BORDER }}>
-                  <span style={{ color: TEXT }}>Refundable</span>
-                  <span style={{ color: refund > 0 ? SUCCESS : ERROR, fontFamily: mono }}>₦{refund.toLocaleString()}</span>
-                </div>
-              </div>
-
-              {/* Cancellation reason */}
-              <div className="mb-4">
-                <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>
-                  Why is it cancelled? <span style={{ color: ERROR }}>*</span>
-                </label>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {CANCEL_REASONS.map(r => {
-                    const selected = cancelReason === r.label;
-                    const RIcon = r.icon;
-                    return (
-                      <button key={r.label} onClick={() => setCancelReason(r.label)}
-                        className="flex items-start gap-3 px-4 py-3.5 border-2 text-left transition-all"
-                        style={{
-                          borderRadius: 10,
-                          borderColor: selected ? BRAND_COLOR.solid : BORDER,
-                          backgroundColor: selected ? TONE.info.bg : "white",
-                        }}>
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
-                          style={{ backgroundColor: selected ? `${BRAND_COLOR.solid}18` : TONE.neutral.bg }}>
-                          <RIcon size={15} style={{ color: selected ? BRAND_COLOR.solid : MUTED }} />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold leading-tight" style={{ color: selected ? BRAND_COLOR.solid : TEXT }}>{r.label}</p>
-                          <p className="text-xs mt-0.5" style={{ color: selected ? `${BRAND_COLOR.solid}99` : SUBTLE }}>{r.sub}</p>
-                        </div>
-                        {selected && (
-                          <div className="w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0 ml-auto mt-0.5"
-                            style={{ backgroundColor: BRAND_COLOR.solid }}>
-                            <CheckCircle2 size={10} color="white" />
-                          </div>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Waiver toggle */}
-              <label className="flex items-center gap-3 p-3 rounded-xl border cursor-pointer mb-3" style={{ borderColor: waived ? WARNING : BORDER, backgroundColor: waived ? TONE.warning.bg : "white" }}>
-                <div className="w-4 h-4 rounded border-2 flex items-center justify-center flex-shrink-0"
-                  style={{ borderColor: waived ? WARNING : TONE.neutral.line, backgroundColor: waived ? WARNING : "transparent" }}>
-                  {waived && <CheckCircle2 size={10} color="white" />}
-                </div>
-                <input type="checkbox" className="hidden" checked={waived} onChange={e => setWaived(e.target.checked)} />
-                <div>
-                  <p className="text-sm font-medium" style={{ color: TEXT }}>Waive cancellation fee</p>
-                  <p className="text-xs" style={{ color: MUTED }}>Manager authorisation required</p>
-                </div>
-              </label>
-
-              {waived && (
-                <div className="space-y-2 mb-4">
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Waiver reason</label>
-                    <textarea value={waiverReason} onChange={e => setWaiverReason(e.target.value)} rows={2}
-                      placeholder="e.g. Guest experienced medical emergency…" aria-label="e.g. Guest experienced medical emergency"
-                      className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
-                  </div>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Approving manager</label>
-                    <select aria-label="Approving Manager" value={approver} onChange={e => setApprover(e.target.value)} className={controlClass} style={controlStyle()}>
-                      {["Grace Mensah","Bola Adewale","John Abubakar"].map(m => <option key={m}>{m}</option>)}
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {/* Action buttons — clear hierarchy, disabled when already done */}
-              {step === "form" && (
-                <button onClick={doCancel}
-                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold text-white"
-                  style={{ backgroundColor: ERROR }}>
-                  <XCircle size={15} />Confirm Cancellation
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Right — Refund + Audit */}
-          <div className="space-y-4">
-            {/* Refund panel — locked until step = "refund" */}
-            <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
-              <div className="flex items-center gap-3 px-5 py-4 border-b" style={{ borderColor: SURFACE.line }}>
-                <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
-                  style={step === "refund" ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF" } : { backgroundColor: TONE.neutral.line, color: "#FFFFFF" }}>2</div>
-                <p className="m-0 text-[15px] font-bold" style={{ color: step === "refund" ? INK.primary : INK.secondary, fontFamily: display }}>Refund the guest</p>
-                {step === "form" && <span className="text-xs ml-auto" style={{ color: SUBTLE }}>Complete step 1 first</span>}
-              </div>
-
-              <div className={`p-5 transition-opacity ${step === "form" ? "opacity-40 pointer-events-none select-none" : ""}`}>
-                {/* Refund summary */}
-                <div className="flex items-center gap-3 p-3 rounded-xl mb-4" style={{ backgroundColor:`${SUCCESS}10`, border:`1px solid ${SUCCESS}30` }}>
-                  <DollarSign size={16} style={{ color: SUCCESS }} />
-                  <div>
-                    <p className="text-sm font-bold" style={{ color: TEXT, fontFamily: mono }}>₦{refund.toLocaleString()} to refund</p>
-                    <p className="text-xs" style={{ color: MUTED }}>Deposit ₦{deposit.toLocaleString()} · Fee {waived ? "waived" : `₦${cancFee.toLocaleString()} retained`}</p>
-                  </div>
-                </div>
-
-                <div className="mb-3">
-                  <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Refund method</label>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    {([
-                      { label: "Original Method", icon: CreditCard,  sub: "Card / transfer" },
-                      { label: "Cash",             icon: DollarSign, sub: "Physical payout" },
-                      { label: "Bank Transfer",    icon: Building2,  sub: "1–3 business days" },
-                    ] as { label: string; icon: React.ElementType; sub: string }[]).map(m => {
-                      const sel = refundMethod === m.label;
-                      const MI = m.icon;
-                      return (
-                        <button key={m.label} onClick={() => setRefundMethod(m.label)}
-                          className="flex flex-col items-start gap-2 px-3 py-3 border-2 text-left transition-all"
-                          style={{ borderRadius: 10, borderColor: sel ? BRAND_COLOR.solid : BORDER, backgroundColor: sel ? TONE.info.bg : "white" }}>
-                          <div className="w-7 h-7 rounded-lg flex items-center justify-center"
-                            style={{ backgroundColor: sel ? `${BRAND_COLOR.solid}18` : TONE.neutral.bg }}>
-                            <MI size={13} style={{ color: sel ? BRAND_COLOR.solid : MUTED }} />
-                          </div>
-                          <div>
-                            <p className="text-xs font-semibold leading-tight" style={{ color: sel ? BRAND_COLOR.solid : TEXT }}>{m.label}</p>
-                            <p className="text-xs mt-0.5" style={{ color: sel ? `${BRAND_COLOR.solid}80` : SUBTLE }}>{m.sub}</p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="mb-3">
-                  <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Refund amount (₦)</label>
-                  <input aria-label="Refund amount (₦)" value={refund.toLocaleString()} readOnly
-                    className={`${controlClass} font-semibold`}
-                    style={{ ...controlStyle(), ...NUM, color: TONE.success.ink, backgroundColor: TONE.success.bg }} />
-                </div>
-
-                <div className="mb-3">
-                  <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Approving manager</label>
-                  <select aria-label="Approving Manager" value={approver} onChange={e => setApprover(e.target.value)} className={controlClass} style={controlStyle()}>
-                    {["Grace Mensah","Bola Adewale","John Abubakar"].map(m => <option key={m}>{m}</option>)}
-                  </select>
-                </div>
-
-                <div className="mb-4">
-                  <label className="mb-1.5 block text-sm font-medium" style={{ color: INK.primary }}>Note for guest (optional)</label>
-                  <textarea value={refundNote} onChange={e => setRefundNote(e.target.value)} rows={2}
-                    placeholder="Message to include in refund notification…" aria-label="Message to include in refund notification"
-                    className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
-                </div>
-
-                <MainButton onClick={doRefund}><DollarSign size={16} />Process refund</MainButton>
-              </div>
-            </div>
-
-            {/* Audit trail */}
-            <div className="bg-white rounded-2xl border p-5" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
-              <h3 className="m-0 mb-4 text-[15px] font-bold" style={{ color: INK.primary, fontFamily: display }}>Recent cancellations</h3>
-              <div className="space-y-3">
-                {AUDIT_HISTORY.map(a => (
-                  <div key={a.ts + a.by} className="flex gap-3 items-start">
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
-                      style={{ backgroundColor: a.type==="refund" ? TONE.info.bg : a.type==="waived" ? TONE.warning.bg : TONE.danger.bg }}>
-                      {a.type==="refund"
-                        ? <DollarSign size={13} style={{ color: BRAND_COLOR.solid }} />
-                        : a.type==="waived"
-                        ? <AlertTriangle size={13} style={{ color: ORANGE_INK }} />
-                        : <XCircle size={13} style={{ color: ERROR }} />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium" style={{ color: TEXT }}>{a.action}</p>
-                      <p className="text-xs mt-0.5" style={{ color: MUTED }}><span style={{ fontFamily: mono }}>{a.ts}</span> · {a.by}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-    </div>
-  );
-}
+// R-08 Cancellation & Refund → CancellationScreen.tsx
 
 
 

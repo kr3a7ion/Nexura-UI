@@ -97,7 +97,7 @@ describe("H4 airport pickup: Front Office books it, Fleet drives it, the fare go
     expect(dispatchTrip("TRP-0040", odo + 1, KUNLE)).toBeNull();
     expect(completeTrip("TRP-0040", odo + 40, KUNLE)).toBeNull();
     expect(CHARGES["BK-2855"]?.some((c) => c.cat === "Transport")).toBeFalsy(); // not in house yet
-    expect(checkIn("BK-2855", "502", 85000, 0, "Chioma Nwosu")).toBeTruthy();
+    expect(checkIn("BK-2855", "502", 85000, null, "Chioma Nwosu")).toBeTruthy();
     const lines = CHARGES["BK-2855"].filter((c) => c.cat === "Transport");
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({

@@ -37,7 +37,7 @@ describe("approvals", () => {
   });
 
   test("an approved rate override changes the walk-in's room charge", () => {
-    const stay = walkIn({ guest: "Rate Test", room: "116", type: "Executive", nights: 2, rate: 70000, source: "Walk-in" }, 0)!;
+    const stay = walkIn({ guest: "Rate Test", room: "116", type: "Executive", nights: 2, rate: 70000, source: "Walk-in" }, null)!;
     setRoomRate(stay.id, 60000);
     expect(CHARGES[stay.id][0]).toMatchObject({ unit: 60000, amount: 120000, tax: 9000 });
   });

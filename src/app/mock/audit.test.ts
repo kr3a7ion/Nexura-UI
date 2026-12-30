@@ -14,8 +14,8 @@ describe("Phase 1 audit fixes", () => {
   test("1. check-in refuses a room booked by someone else on a later night of the stay", () => {
     const ngozi = ARRIVALS.find(a => a.guest === "Ngozi Adeyemi")!; // Deluxe, 4 nights; 104 is booked from tomorrow
     expect(roomFree("104", BUSINESS_DATE, ngozi.nights, ngozi.id)).toBe(false);
-    expect(checkIn(ngozi.id, "104", ngozi.rate, 0)).toBeNull();
-    expect(checkIn(ngozi.id, "112", ngozi.rate, 0)).toBeNull(); // out of order
+    expect(checkIn(ngozi.id, "104", ngozi.rate, null)).toBeNull();
+    expect(checkIn(ngozi.id, "112", ngozi.rate, null)).toBeNull(); // out of order
   });
 
   test("2. a booking number is never given twice, even after a no-show", () => {

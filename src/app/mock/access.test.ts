@@ -6,7 +6,7 @@ import { keysFor, activeKeysFor, keyState, validUntil, addCard, reportLost, repl
 
 const arriveAndCheckIn = (room: string, nights = 2) => {
   const id = addBooking({ guest: `Key Guest ${room}`, room, type: "Deluxe", checkin: BUSINESS_DATE, nights, rate: 55000, source: "Phone" })!;
-  return checkIn(id, room, 55000, 0, "Chioma Nwosu")!;
+  return checkIn(id, room, 55000, null, "Chioma Nwosu")!;
 };
 
 describe("guest keys follow the stay (A1)", () => {
@@ -39,7 +39,7 @@ describe("guest keys follow the stay (A1)", () => {
   });
 
   test("a walk-in gets keys too", () => {
-    const stay = walkIn({ guest: "Walk In Keys", room: "115", type: "Deluxe", nights: 1, rate: 55000, source: "Walk-in" }, 0, "Chioma Nwosu")!;
+    const stay = walkIn({ guest: "Walk In Keys", room: "115", type: "Deluxe", nights: 1, rate: 55000, source: "Walk-in" }, null, "Chioma Nwosu")!;
     expect(activeKeysFor(stay.id).length).toBe(2);
   });
 

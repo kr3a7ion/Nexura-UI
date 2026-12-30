@@ -5,6 +5,7 @@ import { requestApproval, setApproverPeople } from "./approvals";
 import { money } from "./setup";
 import { checkClaim, commitClaim, checkConfirm, issueConfirmed, clearClaim, claimFor, takenFor, type Line } from "./stores";
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
+import { dayNo, dayNoAt } from "./day";
 import { notify, type Level } from "./notify";
 import { pendingFor } from "./handover";
 import { onPlannedVerified, missingCritical, type CheckResult } from "./ppm";
@@ -63,11 +64,11 @@ export const priorityLabel = (p: WOPriority) => `${p} · ${PRIORITIES[p].name}`;
 export const HOLD_REASONS = ["Waiting for parts", "Waiting for access", "Waiting for a vendor", "Waiting for approval"];
 // The demo clock starts mid-morning on the business date and runs in real time, so holds and deadlines move.
 // shortcut: a browser clock; the hotel server's clock replaces it.
-export const NOW = new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate(), 10, 15);
 const LOADED = Date.now();
-export const now = () => new Date(NOW.getTime() + Date.now() - LOADED);
 /** A real-clock moment (Date.now()) on the demo clock, so notices sort with door and key events. */
-export const demoTime = (ms: number) => new Date(NOW.getTime() + ms - LOADED);
+export const demoTime = (ms: number) =>
+  new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() - (dayNo() - dayNoAt(ms)), 10, 15, 0, ms - LOADED);
+export const now = () => demoTime(Date.now());
 
 const at = (dayOffset: number, h: number, m = 0) => new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + dayOffset, h, m);
 const plusMin = (d: Date, m: number) => new Date(d.getTime() + m * 60000);

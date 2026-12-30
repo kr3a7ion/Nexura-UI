@@ -17,7 +17,7 @@ import { checkIn } from "../mock/hotel";
 import { activeKeysFor, newPasscode } from "../mock/access";
 import {
   PAY_METHODS,
-  paidAtCheckIn,
+  paymentAtCheckIn,
   pendingArrival,
   pendingArrivals,
   quote,
@@ -126,7 +126,12 @@ export function CheckInDrawer({
   useEffect(() => {
     if (!a) return;
     const id = suggestedRoom(a);
-    setS({ ...blank(), room: id, ready: !!id });
+    setS({
+      ...blank(),
+      idNumber: a.details?.idNumber ?? "",
+      room: id,
+      ready: !!id,
+    });
     setStep(1);
     setTried(false);
   }, [picked]);
@@ -146,7 +151,11 @@ export function CheckInDrawer({
       a.id,
       s.room,
       q!.nightly,
-      paidAtCheckIn(a, s.method),
+      paymentAtCheckIn(
+        q!.deposit,
+        s.method,
+        s.method === "Cash" ? undefined : s.reference,
+      ),
       staffName,
       {
         cards: s.keys === "pin" ? 0 : s.cards,
@@ -690,15 +699,19 @@ export function CheckInDrawer({
                         `Room ${s.room}, ${a.nights} × ${naira(q.nightly)}`,
                         naira(q.rooms),
                       ],
+                      ...(q.extras > 0
+                        ? [["Extras from the booking", naira(q.extras)]]
+                        : []),
                       [vatLabel(), naira(q.vat)],
                       ["Stay total", naira(q.total)],
-                    ].map(([k, v], i) => (
+                      ["Already paid", naira(q.paid)],
+                    ].map(([k, v]) => (
                       <div
                         key={k}
                         className="flex justify-between py-1 text-sm"
                         style={{
-                          color: i === 2 ? INK.primary : INK.secondary,
-                          fontWeight: i === 2 ? 600 : 400,
+                          color: k === "Stay total" ? INK.primary : INK.secondary,
+                          fontWeight: k === "Stay total" ? 600 : 400,
                         }}
                       >
                         <span>{k}</span>
@@ -720,6 +733,16 @@ export function CheckInDrawer({
                       </span>
                     </div>
                   </div>
+                  {q.deposit <= 0 ? (
+                    <p
+                      className="m-0 text-sm"
+                      style={{ color: STATUS.ready.ink }}
+                    >
+                      {q.paid > 0
+                        ? "The deposit is already paid. Nothing to take now."
+                        : "The hotel's terms ask for no deposit."}
+                    </p>
+                  ) : (
                   <div>
                     {label("How the guest pays")}
                     <div className="flex flex-wrap gap-2">
@@ -793,13 +816,14 @@ export function CheckInDrawer({
                             className="m-0 mt-2 text-[13px]"
                             style={{ color: INK.secondary }}
                           >
-                            Nothing is taken now. The deposit goes on the
-                            company's bill.
+                            Nothing is taken now. The bill moves to the
+                            company at check-out.
                           </p>
                         </>
                       )}
                     </div>
                   </div>
+                  )}
                 </>
               )}
             </>

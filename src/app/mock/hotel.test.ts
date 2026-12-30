@@ -39,15 +39,15 @@ describe("hotel actions", () => {
     const id = addBooking({ guest: "Test Three", room: "111", type: "Deluxe", checkin: BUSINESS_DATE, nights: 2, rate: 55000, source: "Phone" })!;
     expect(ARRIVALS.some(a => a.id === id)).toBe(true);
     expect(roomState("111")).toBe("Arriving today");
-    checkIn(id, "111", 55000, 0);
+    checkIn(id, "111", 55000, null);
     expect(ARRIVALS.some(a => a.id === id)).toBe(false);
     expect(roomState("111")).toBe("Occupied");
     expect(hkRooms().find(r => r.id === "111")?.guestState).toBe("Stayover");
   });
 
   test("a walk-in is booked and checked in at once, and cannot take an occupied room", () => {
-    expect(walkIn({ guest: "Test Four", room: "113", type: "Deluxe", nights: 1, rate: 55000, source: "Walk-in" }, 55000)?.room).toBe("113");
-    expect(walkIn({ guest: "Test Five", room: "113", type: "Deluxe", nights: 1, rate: 55000, source: "Walk-in" }, 0)).toBeNull();
+    expect(walkIn({ guest: "Test Four", room: "113", type: "Deluxe", nights: 1, rate: 55000, source: "Walk-in" }, { amount: 55000, method: "Cash" })?.room).toBe("113");
+    expect(walkIn({ guest: "Test Five", room: "113", type: "Deluxe", nights: 1, rate: 55000, source: "Walk-in" }, null)).toBeNull();
   });
 
   test("closing the last out-of-order order sends the room to Housekeeping dirty", () => {

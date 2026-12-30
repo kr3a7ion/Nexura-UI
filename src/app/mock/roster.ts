@@ -22,7 +22,8 @@ export const parseDay = (k: string) => { const [y, m, d] = k.split("-").map(Numb
 export const addDays = (k: string, n: number) => { const d = parseDay(k); d.setDate(d.getDate() + n); return dayKey(d); };
 export const weekStart = (k: string) => addDays(k, -((parseDay(k).getDay() + 6) % 7)); // Monday
 export const weekOf = (from: string) => Array.from({ length: 7 }, (_, i) => addDays(from, i));
-export const TODAY = dayKey(BUSINESS_DATE);
+/** Today's key, "2026-06-24". A function, because the night audit moves the business date on. */
+export const today = () => dayKey(BUSINESS_DATE);
 
 const TEAMS: Team[] = [
   { name: "Electrical and HVAC", trade: "Electrical", lead: "Bola Adewale", supervisor: "Yusuf Garba" },
@@ -72,10 +73,10 @@ const SEED: Record<string, (string | null)[]> = { // Monday to Sunday
   "Musa Danladi":   ["SP-2", "SP-2", "SP-2", "SP-2", null, null, "SP-2"],
   "Yusuf Garba":    ["SP-1", "SP-1", "SP-1", "SP-1", "SP-1", null, null],
 };
-weekOf(weekStart(TODAY)).forEach((date, i) => {
+weekOf(weekStart(today())).forEach((date, i) => {
   for (const [name, row] of Object.entries(SEED)) {
     const shift = row[i];
-    const status: DayStatus = !shift ? "Off" : date < TODAY ? "Present" : date === TODAY ? (name === "Musa Danladi" ? "Absent" : "Present") : "Scheduled";
+    const status: DayStatus = !shift ? "Off" : date < today() ? "Present" : date === today() ? (name === "Musa Danladi" ? "Absent" : "Present") : "Scheduled";
     DAYS.set(key(name, date), { staff: name, date, shift, status, published: true, ...(status === "Absent" ? { reason: "Sick", markedBy: "Yusuf Garba", source: "Maintenance" as const } : {}) });
   }
 });
@@ -126,8 +127,8 @@ export const markDay = (s: string, date: string, status: "Present" | "Absent", b
 };
 
 /** The one question the job board asks: who is marked present today. */
-export const presentToday = () => STAFF().filter(s => rosterDay(s.name, TODAY)?.status === "Present").map(s => s.name);
-export const isPresentToday = (name: string) => rosterDay(name, TODAY)?.status === "Present";
+export const presentToday = () => STAFF().filter(s => rosterDay(s.name, today())?.status === "Present").map(s => s.name);
+export const isPresentToday = (name: string) => rosterDay(name, today())?.status === "Present";
 
 // ── Maintenance setup ────────────────────────────────────────────────────────
 export const ROLES: StaffRole[] = ["Technician", "Team lead", "Supervisor", "Head of department"];

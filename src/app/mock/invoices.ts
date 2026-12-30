@@ -5,8 +5,7 @@ import {
   CHARGES,
   STAYS,
   balanceOf,
-  chargesTotal,
-  discountOf,
+  discountParts,
   endedStays,
   paymentsFor,
   type ChargeRow,
@@ -62,11 +61,12 @@ const invNo = (ref: string) =>
   ref.startsWith("FO-") ? `INV-${ref.slice(3)}` : `INV-${ref}`;
 
 function guestInvoice(s: Stay, inHouse: boolean): Invoice {
-  const rows = (CHARGES[s.id] ?? []).filter(live);
+  const rows = (CHARGES[s.id] ?? []).filter((r) => live(r) && r.cat !== "Discount");
   const subtotal = rows.reduce((n, r) => n + r.amount, 0),
-    tax = rows.reduce((n, r) => n + r.tax, 0);
-  const discount = discountOf(s.id),
-    total = chargesTotal(s.id) - discount,
+    off = discountParts(s.id),
+    tax = rows.reduce((n, r) => n + r.tax, 0) - off.tax;
+  const discount = off.net, // before VAT; its VAT is already out of `tax`
+    total = subtotal - discount + tax,
     balance = balanceOf(s);
   return {
     id: invNo(s.folio),

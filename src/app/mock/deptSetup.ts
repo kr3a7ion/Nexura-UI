@@ -10,6 +10,7 @@ import {
   kitchenLateMinutes,
   setKitchenLateMinutes,
 } from "./restaurant-posHome";
+import { bookingPolicy, setBookingPolicy, type BookingPolicy } from "./bookingPolicy";
 import { staffRecord } from "./staff";
 import { SHIFTS, teamOf, type TeamDept } from "./teams";
 
@@ -31,6 +32,12 @@ export type Setting = {
   set?: (v: Value) => void;
 };
 export type Section = { title: string; sub?: string; settings: Setting[] };
+
+// The booking terms live in mock/bookingPolicy.ts, where check-in and cancellation read them.
+const policy = (key: keyof BookingPolicy): Pick<Setting, "get" | "set"> => ({
+  get: () => bookingPolicy()[key],
+  set: (v) => setBookingPolicy({ [key]: v }),
+});
 
 // Settings with nowhere else to live yet, by "dept.key".
 const KEPT = new Map<string, Value>();
@@ -105,13 +112,13 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
             7,
             "Nights paid up front before keys are issued.",
           ),
-          ...kept("front-office", "deposit.nights", 1),
+          ...policy("depositNights"),
         },
         {
           key: "deposit.walkIn",
           label: "Walk-ins pay the whole stay up front",
           kind: "toggle",
-          ...kept("front-office", "deposit.walkIn", true),
+          ...policy("walkInFull"),
         },
       ],
     },
@@ -126,7 +133,7 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
             0,
             168,
           ),
-          ...kept("front-office", "cancel.freeHours", 48),
+          ...policy("freeHours"),
         },
         {
           ...num(
@@ -136,7 +143,7 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
             0,
             100,
           ),
-          ...kept("front-office", "cancel.feePct", 50),
+          ...policy("feePct"),
         },
         {
           ...num(
@@ -146,7 +153,7 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
             0,
             100,
           ),
-          ...kept("front-office", "cancel.noShowPct", 100),
+          ...policy("noShowPct"),
         },
       ],
     },

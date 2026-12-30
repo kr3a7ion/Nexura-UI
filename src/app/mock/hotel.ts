@@ -4,7 +4,8 @@
 import { BUSINESS_DATE } from "../constants";
 import { CHARGES, DESK_LIMIT, voidCharge } from "./frontOffice";
 import { requestApproval } from "./approvals";
-import { ARRIVALS, STAYS, gridBookings, bookedOn, nextBookingId, initials, addFutureBooking, addArrival, arrivalToStay, endStay, setBookingRoom, arrivalToNoShow, stayDates, addNights, setStayRoom } from "./frontOffice";
+import { ARRIVALS, STAYS, gridBookings, bookedOn, nextBookingId, initials, addFutureBooking, addArrival, arrivalToStay, endStay, setBookingRoom, setLateCheckout, stayDates, addNights, setStayRoom, takePayment, type BookingDetails, type BookingExtra } from "./frontOffice";
+import { endBooking } from "./cancellation";
 import { updateRoom, hkStatus, hkRooms } from "./housekeeping";
 import { notify } from "./notify";
 import { ROOMS } from "./property";
@@ -29,27 +30,36 @@ export const typeAvailable = (type: string, checkin: Date, nights: number) => {
   return Math.min(...Array.from({ length: Math.max(1, nights) }, (_, i) => { const n = addDays(day(checkin), i); n.setHours(12); return sellable - bookedOn(type, n); }));
 };
 
-export type NewBooking = { guest: string; room: string; type: string; checkin: Date; nights: number; rate: number; source: string; vip?: boolean; status?: "Confirmed" | "Pending"; balance?: number };
+/** Money the guest hands over: how much, how, and the terminal or transfer reference. */
+export type PaymentIn = { amount: number; method: string; ref?: string };
+/** The extra that also moves the check-out time. */
+export const LATE_CHECKOUT_EXTRA = "Late check-out (2 pm)";
+export type NewBooking = { guest: string; room: string; type: string; checkin: Date; nights: number; rate: number; source: string; vip?: boolean; status?: "Confirmed" | "Pending"; extras?: BookingExtra[]; details?: BookingDetails; payment?: PaymentIn; by?: string };
 // Saves a booking, or returns null when the room is already taken on one of those nights.
 // A booking starting today joins today's arrivals, so Check-In offers it.
 export const addBooking = (b: NewBooking) => {
+  if (day(b.checkin) < day(BUSINESS_DATE)) return null; // nobody can arrive in the past
   // A chosen room must be free, and the type must have a room left once bookings with no room yet are counted.
   if (b.nights < 1 || (b.room && !roomFree(b.room, b.checkin, b.nights)) || typeAvailable(b.type, b.checkin, b.nights) < 1) return null;
   const id = nextBookingId(), status = b.status ?? "Confirmed";
   if (day(b.checkin).getTime() === day(BUSINESS_DATE).getTime())
-    addArrival({ id, guest: b.guest, av: initials(b.guest), room: b.room, type: b.type, eta: "", nights: b.nights, rate: b.rate, vip: !!b.vip, requests: "", balance: b.balance ?? b.rate * b.nights, status, risk: false });
-  else addFutureBooking({ id, room: b.room, guest: b.guest, checkin: day(b.checkin), checkout: addDays(day(b.checkin), b.nights), status, rate: b.rate, source: b.source, vip: !!b.vip, type: b.type });
+    addArrival({ id, guest: b.guest, av: initials(b.guest), room: b.room, type: b.type, eta: b.details?.eta ?? "", nights: b.nights, rate: b.rate, vip: !!b.vip, requests: b.details?.requests ?? "", paid: 0, extras: b.extras, details: b.details, source: b.source, status, risk: false });
+  else addFutureBooking({ id, room: b.room, guest: b.guest, checkin: day(b.checkin), checkout: addDays(day(b.checkin), b.nights), status, rate: b.rate, source: b.source, vip: !!b.vip, type: b.type, paid: 0, extras: b.extras, details: b.details });
+  if (b.payment) takePayment(id, b.payment.amount, b.payment.method, b.by ?? "Front desk", b.payment.ref);
   notify("booking.made", { title: `New booking: ${b.guest}`, body: `${b.room ? `Room ${b.room}` : `${b.type}, room at check-in`}, ${b.nights} night${b.nights === 1 ? "" : "s"} from ${day(b.checkin).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.`, link: { screen: "reservation-grid", label: "Reservation Grid" } });
   return id;
 };
 
-// Turns today's arrival into a guest in the room; Housekeeping then sees a stayover.
-export const checkIn = (arrivalId: string, room: string, rate: number, paid: number, by = "Front desk", keys?: KeyChoice) => {
+// Turns today's arrival into a guest in the room; Housekeeping then sees a stayover. `payment` is what the desk takes
+// now; what was paid on the booking is already on it.
+export const checkIn = (arrivalId: string, room: string, rate: number, payment: PaymentIn | null, by = "Front desk", keys?: KeyChoice) => {
   // The room must be free for every night of the stay, not just tonight, and not out of order.
   const a = ARRIVALS.find(x => x.id === arrivalId);
   if (!a || isOutOfOrder(room) || !roomFree(room, BUSINESS_DATE, a.nights, a.id)) return null;
-  const stay = arrivalToStay(arrivalId, room, rate, paid);
+  const stay = arrivalToStay(arrivalId, room, rate);
   if (stay) {
+    if (payment) takePayment(stay.id, payment.amount, payment.method, by, payment.ref);
+    if (a.extras?.some(e => e.name === LATE_CHECKOUT_EXTRA)) setLateCheckout(stay.id, "14:00");
     issueStayKeys(stay.id, by, keys); // the cards and passcode chosen at the desk, valid to the departure check-out time
     postWaitingTrips(stay.id); // an airport pickup that came back before the guest was in goes on the new bill
     notify("guest.checkedIn", { title: `${stay.guest} checked in to room ${room}`, body: "Now a stayover on the Housekeeping board." });
@@ -58,9 +68,9 @@ export const checkIn = (arrivalId: string, room: string, rate: number, paid: num
 };
 
 // A walk-in is a booking for tonight checked in straight away.
-export const walkIn = (b: Omit<NewBooking, "checkin" | "status">, paid: number, by = "Front desk") => {
+export const walkIn = (b: Omit<NewBooking, "checkin" | "status" | "payment">, payment: PaymentIn | null, by = "Front desk") => {
   const id = addBooking({ ...b, checkin: BUSINESS_DATE });
-  return id ? checkIn(id, b.room, b.rate, paid, by) : null;
+  return id ? checkIn(id, b.room, b.rate, payment, by) : null;
 };
 
 // Ends the stay and puts the room on the Housekeeping board to be cleaned.
@@ -149,10 +159,6 @@ export const assignRoom = (id: string, room: string) => {
   setBookingRoom(id, room);
   return true;
 };
-// The room is released, so the grid and New Reservation can sell it again.
-export const markNoShow = (arrivalId: string, reason: string) => {
-  const a = arrivalToNoShow(arrivalId, reason);
-  if (a) notify("arrival.noShow", { title: `No-show: ${a.guest}`, body: `${a.id}${a.room ? `, room ${a.room} released` : ""}. ${reason}` });
-  return a;
-};
+/** The room is released, and the no-show fee in the hotel's terms is kept from what the guest paid (mock/cancellation.ts). */
+export const markNoShow = (arrivalId: string, reason: string, by = "Front desk") => endBooking(arrivalId, "No Show", reason, by);
 const attendantOf = (room: string) => hkRooms().find(r => r.id === room)?.attendant ?? "";

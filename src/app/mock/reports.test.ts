@@ -20,7 +20,7 @@ describe("occupancy (PRD E6)", () => {
     const before = tonight(), row = () => dailyReport().rows.find(r => r.figure === "Occupancy")!.cells[0];
     const occBefore = row();
     const a = ARRIVALS.find(x => x.room && roomState(x.room) !== "Occupied")!;
-    expect(arrivalToStay(a.id, a.room, a.rate, 0)).not.toBeNull();
+    expect(arrivalToStay(a.id, a.room, a.rate)).not.toBeNull();
     const after = tonight();
     expect(after.sold).toBe(before.sold + 1);
     expect(after.occupancy!).toBeGreaterThan(before.occupancy!);
