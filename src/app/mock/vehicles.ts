@@ -75,6 +75,52 @@ export const sendToWorkshop = (id: string, problem: string, by: { name: string; 
   addWorkOrder({ title: `${v.make} ${v.model} ${v.plate}: ${problem.trim()}`, location: "Fleet yard", cat: "Mechanical", priority: "P3", reportedBy: by.name, desc: problem.trim(), asset: id });
   return null;
 };
+// ─── Adding to the register ────────────────────────────────────────────────────────────────────────────────
+// A new hotel starts with no vehicles and no licences, so Fleet (or a manager) enters the first ones here.
+type By = { name: string; role: string };
+const canEdit = (by: By) => by.role === "FLT" || by.role === "MGT";
+const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
+const PAPER_NAMES = { licence: "Vehicle licence", insurance: "Insurance", roadworthiness: "Roadworthiness" } as const;
+const whyNotPapers = (p: Vehicle["papers"]): string | null => {
+  for (const [k, label] of Object.entries(PAPER_NAMES)) if (!isDate(p[k as keyof Vehicle["papers"]])) return `Give the date the ${label.toLowerCase()} runs out.`;
+  return null;
+};
+export type NewVehicle = { plate: string; make: string; model: string; type: string; seats: number; odometer: number; papers: Vehicle["papers"] };
+/** Adds a vehicle to the register. Plates are unique (spaces and case ignored). Returns the vehicle or why not. */
+export const addVehicle = (by: By, v: NewVehicle): Vehicle | string => {
+  if (!canEdit(by)) return "Only Fleet or a manager adds vehicles.";
+  const plate = v.plate.trim().toUpperCase().replace(/\s+/g, " ");
+  if (plate.replace(/\s/g, "").length < 4) return "Give the vehicle's plate number.";
+  const key = (x: string) => x.replace(/\s/g, "").toUpperCase();
+  if (VEHICLES.some(x => key(x.plate) === key(plate))) return `${plate} is already on the register.`;
+  if (!v.make.trim() || !v.model.trim()) return "Give the make and model.";
+  if (!Number.isInteger(v.seats) || v.seats < 1 || v.seats > 80) return "Seats must be a whole number from 1 to 80.";
+  if (!Number.isFinite(v.odometer) || v.odometer < 0) return "Give the odometer reading in km.";
+  const why = whyNotPapers(v.papers); if (why) return why;
+  let n = VEHICLES.length + 1, id = `VEH-${String(n).padStart(3, "0")}`;
+  while (VEHICLES.some(x => x.id === id)) id = `VEH-${String(++n).padStart(3, "0")}`;
+  const made: Vehicle = { id, plate, make: v.make.trim(), model: v.model.trim(), type: v.type.trim() || "Saloon", seats: v.seats, odometer: Math.round(v.odometer), papers: { ...v.papers } };
+  VEHICLES.push(made);
+  return made;
+};
+/** Renews a vehicle's papers, for example when the new insurance comes in. */
+export const updatePapers = (by: By, id: string, papers: Vehicle["papers"]): string | null => {
+  if (!canEdit(by)) return "Only Fleet or a manager changes a vehicle's papers.";
+  const v = vehicle(id); if (!v) return "There is no such vehicle.";
+  const why = whyNotPapers(papers); if (why) return why;
+  v.papers = { ...papers };
+  return null;
+};
+/** Records or renews a driver's licence. Only Fleet's drivers (HR's staff list) can hold one here. */
+export const setLicence = (by: By, name: string, no: string, expires: string): string | null => {
+  if (!canEdit(by)) return "Only Fleet or a manager records driving licences.";
+  if (!fleetDrivers().includes(name)) return `${name} is not one of Fleet's drivers. HR adds drivers to the staff list.`;
+  if (no.trim().length < 5) return "Give the licence number as it is on the card.";
+  if (!isDate(expires)) return "Give the date the licence runs out.";
+  LICENCES[name] = { no: no.trim().toUpperCase(), expires };
+  return null;
+};
+
 /** The furthest a vehicle can go between two readings; more is a typing mistake. */
 export const MAX_JUMP_KM = 2000;
 export const whyNotReading = (v: Vehicle, km: number, what: string, from = v.odometer): string | null =>

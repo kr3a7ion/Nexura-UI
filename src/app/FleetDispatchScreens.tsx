@@ -12,6 +12,7 @@ import { Dialog, DragArea, DragCard, DropZone, Field, controlClass, controlStyle
 import { assignTrip, cancelTrip, completeTrip, dispatchTrip, distanceKm, today, tripsCsv } from "./mock/dispatch";
 import { trips, type Trip } from "./mock/fleet";
 import { costPerKm, fills, fuelCsv, logFuel } from "./mock/fuel";
+import { addVehicle, fleetDrivers, licenceOf, setLicence, updatePapers, type NewVehicle } from "./mock/vehicles";
 import { toCsv } from "./mock/csv";
 import { driversToday, isOut, papersDue, sendToWorkshop, tripOn, vehicle, vehicleState, vehicles, workshopJob, type DriverState, type Vehicle, type VehicleState } from "./mock/vehicles";
 
@@ -65,6 +66,54 @@ function StepDialog({ ask, by, add, onDone, onClose }: { ask: Ask; by: { name: s
         <input id="step-text" value={text} onChange={e => setText(e.target.value)} placeholder={ask.kind === "cancel" ? "Guest's flight was changed" : "Brakes squeal"} className={`${controlClass} h-10`} style={controlStyle()} /></Field>}
     </Dialog>
   );
+}
+
+// ─── Register dialogs: add a vehicle, renew its papers, record a driver's licence ───────────────────────────
+const input = (id: string, value: string, set: (v: string) => void, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) =>
+  <input id={id} value={value} onChange={e => set(e.target.value)} className={`${controlClass} h-10`} style={controlStyle()} {...extra} />;
+const PAPER_LABEL = { licence: "Vehicle licence until", insurance: "Insurance until", roadworthiness: "Roadworthiness until" } as const;
+function PapersFields({ papers, set }: { papers: Vehicle["papers"]; set: (p: Vehicle["papers"]) => void }) {
+  return <div className="grid gap-4 sm:grid-cols-3">{(Object.keys(PAPER_LABEL) as (keyof Vehicle["papers"])[]).map(k =>
+    <Field key={k} label={PAPER_LABEL[k]} htmlFor={`pp-${k}`}>{input(`pp-${k}`, papers[k], v => set({ ...papers, [k]: v }), { type: "date" })}</Field>)}</div>;
+}
+function VehicleDialog({ by, add, onDone, onClose }: { by: { name: string; role: Role }; add: Add; onDone: (id: string) => void; onClose: () => void }) {
+  const [f, setF] = useState({ plate: "", make: "", model: "", type: "Saloon", seats: "4", odometer: "" });
+  const [papers, setPapers] = useState<Vehicle["papers"]>({ licence: "", insurance: "", roadworthiness: "" });
+  const set = (k: keyof typeof f) => (v: string) => setF(p => ({ ...p, [k]: k === "seats" || k === "odometer" ? v.replace(/[^\d]/g, "") : v }));
+  const save = () => {
+    const v: NewVehicle = { ...f, seats: Number(f.seats), odometer: f.odometer === "" ? NaN : Number(f.odometer), papers };
+    const r = addVehicle(by, v);
+    if (typeof r === "string") add({ type: "error", title: r }); else { add({ type: "success", title: `${r.plate} added to the register` }); onDone(r.id); }
+  };
+  return <Dialog title="Add a vehicle" wide sub="It goes on the register as free. Papers due within 30 days show in amber." onClose={onClose}
+    footer={<><Plain onClick={onClose}>Cancel</Plain><Main onClick={save}>Add the vehicle</Main></>}>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Plate number" htmlFor="nv-plate">{input("nv-plate", f.plate, set("plate"), { placeholder: "ABJ 123 XA" })}</Field>
+      <Field label="Type" htmlFor="nv-type"><select id="nv-type" value={f.type} onChange={e => set("type")(e.target.value)} className={`${controlClass} h-10`} style={controlStyle()}>
+        {["Saloon", "SUV", "Van", "Bus", "Pickup"].map(t => <option key={t}>{t}</option>)}</select></Field>
+      <Field label="Make" htmlFor="nv-make">{input("nv-make", f.make, set("make"), { placeholder: "Toyota" })}</Field>
+      <Field label="Model" htmlFor="nv-model">{input("nv-model", f.model, set("model"), { placeholder: "Camry" })}</Field>
+      <Field label="Seats" htmlFor="nv-seats">{input("nv-seats", f.seats, set("seats"), { inputMode: "numeric" })}</Field>
+      <Field label="Odometer now (km)" htmlFor="nv-odo">{input("nv-odo", f.odometer, set("odometer"), { inputMode: "numeric" })}</Field>
+    </div>
+    <div className="mt-4"><PapersFields papers={papers} set={setPapers} /></div>
+  </Dialog>;
+}
+function PapersDialog({ v, by, add, onDone, onClose }: { v: Vehicle; by: { name: string; role: Role }; add: Add; onDone: () => void; onClose: () => void }) {
+  const [papers, setPapers] = useState<Vehicle["papers"]>({ ...v.papers });
+  const save = () => { const r = updatePapers(by, v.id, papers); if (r) add({ type: "error", title: r }); else { add({ type: "success", title: `${v.plate}'s papers updated` }); onDone(); } };
+  return <Dialog title={`Renew ${v.plate}'s papers`} wide sub="Put in the new dates from the renewed papers." onClose={onClose}
+    footer={<><Plain onClick={onClose}>Cancel</Plain><Main onClick={save}>Save the dates</Main></>}><PapersFields papers={papers} set={setPapers} /></Dialog>;
+}
+function LicenceDialog({ name, by, add, onDone, onClose }: { name: string; by: { name: string; role: Role }; add: Add; onDone: () => void; onClose: () => void }) {
+  const l = licenceOf(name);
+  const [no, setNo] = useState(l?.no ?? ""), [exp, setExp] = useState(l?.expires ?? "");
+  const save = () => { const r = setLicence(by, name, no, exp); if (r) add({ type: "error", title: r }); else { add({ type: "success", title: `${name}'s driving licence saved` }); onDone(); } };
+  return <Dialog title={`${l ? "Renew" : "Record"} ${name}'s driving licence`} sub="A driver can only be given a trip while their licence is in date." onClose={onClose}
+    footer={<><Plain onClick={onClose}>Cancel</Plain><Main onClick={save}>Save the licence</Main></>}>
+    <Field label="Licence number" htmlFor="dl-no">{input("dl-no", no, setNo, { placeholder: "FCT/DL/2026/00001" })}</Field>
+    <Field label="Runs out on" htmlFor="dl-exp">{input("dl-exp", exp, setExp, { type: "date" })}</Field>
+  </Dialog>;
 }
 
 // ─── Fleet home, concept A: the yard ─────────────────────────────────────────────────────────────────────────
@@ -208,8 +257,11 @@ export function VehiclesScreen({ add, staffName, role }: Props) {
   const [, redraw] = useState(0);
   const [picked, setPicked] = useState<string>();
   const [ask, setAsk] = useState<Ask>();
+  const [form, setForm] = useState<{ kind: "vehicle" } | { kind: "papers"; v: Vehicle } | { kind: "licence"; name: string }>();
   const [q, setQ] = useState("");
   const all = vehicles();
+  const by = { name: staffName, role };
+  const closeForm = () => { setForm(undefined); redraw(n => n + 1); };
   const rows = all.filter(v => !q.trim() || `${v.plate} ${v.make} ${v.model} ${v.type}`.toLowerCase().includes(q.trim().toLowerCase()));
   const sel = all.find(v => v.id === picked);
   const exportRows = () => toCsv([["Plate", "Vehicle", "Seats", "State", "Odometer km", "Licence", "Insurance", "Roadworthiness", "Fuel per km"],
@@ -218,15 +270,16 @@ export function VehiclesScreen({ add, staffName, role }: Props) {
   return (
     <div>
       <Head title="Vehicles" sub="The hotel's vehicles, their state, papers and running cost."
-        actions={<Main onClick={() => { downloadText(`vehicles-${today()}.csv`, exportRows()); add({ type: "success", title: "Vehicles exported" }); }}>Export to CSV</Main>} />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        actions={<>{all.length > 0 && <Plain onClick={() => { downloadText(`vehicles-${today()}.csv`, exportRows()); add({ type: "success", title: "Vehicles exported" }); }}>Export to CSV</Plain>}
+          {isFleet(role) && <Main onClick={() => setForm({ kind: "vehicle" })}>Add a vehicle</Main>}</>} />
+      {all.length > 0 && <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Figure label="Free now" value={String(all.filter(v => vehicleState(v.id) === "Available").length)} note={`Of ${all.length} vehicles`} tone="ready" />
         <Figure label="Out or booked" value={String(all.filter(v => ["Out", "Assigned"].includes(vehicleState(v.id))).length)} note="On trips today" tone="checkedIn" />
         <Figure label="Papers due" value={String(all.filter(v => papersDue(v).length).length)} note="Licence, insurance, roadworthiness" tone={all.some(v => papersDue(v).some(d => d.expired)) ? "vip" : "dirty"} />
-      </div>
+      </div>}
       <FilterBar query={q} onQuery={setQ} placeholder="Search plate, make or type" />
       <DataTable rows={rows} rowKey={v => v.id} rowLabel={v => `${v.plate}, ${v.make} ${v.model}`} onRow={v => setPicked(v.id)}
-        empty={{ title: all.length ? "No vehicles match" : "No vehicles yet", body: all.length ? "Try another search." : "Vehicles are added in Fleet Setup." }}
+        empty={{ title: all.length ? "No vehicles match" : "No vehicles yet", body: all.length ? "Try another search." : isFleet(role) ? "Add the hotel's first vehicle with Add a vehicle." : "Fleet adds the hotel's vehicles here." }}
         columns={[
           { label: "Plate", cell: v => <span className="min-w-0"><b style={{ color: INK.primary }}>{v.plate}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{v.make} {v.model}, {v.seats} seats</span></span> },
           { label: "State", cell: v => <Pill s={vehicleState(v.id)} /> },
@@ -234,7 +287,8 @@ export function VehiclesScreen({ add, staffName, role }: Props) {
           { label: "Papers", cell: papersCell, phoneHide: true },
         ]} />
       {sel && <Drawer eyebrow={`${sel.make} ${sel.model}, ${sel.type.toLowerCase()}, ${sel.seats} seats`} title={sel.plate} onClose={() => setPicked(undefined)}
-        footer={isFleet(role) && vehicleState(sel.id) === "Available" ? <Plain onClick={() => setAsk({ kind: "workshop", vehicle: sel })}>Send to the workshop</Plain> : undefined}>
+        footer={isFleet(role) ? <><Plain onClick={() => setForm({ kind: "papers", v: sel })}>Renew papers</Plain>
+          {vehicleState(sel.id) === "Available" && <Plain onClick={() => setAsk({ kind: "workshop", vehicle: sel })}>Send to the workshop</Plain>}</> : undefined}>
         <div className="space-y-4">
           <DetailCard title="Now"><Facts rows={[["State", <Pill s={vehicleState(sel.id)} />], ["Odometer", `${sel.odometer.toLocaleString()} km`],
             ["Workshop", workshopJob(sel.id) ? `${workshopJob(sel.id)!.id}, ${workshopJob(sel.id)!.status.toLowerCase()}` : "Not in the workshop"],
@@ -243,7 +297,20 @@ export function VehiclesScreen({ add, staffName, role }: Props) {
             <div className="mt-2">{papersCell(sel)}</div></DetailCard>
         </div>
       </Drawer>}
-      {ask && <StepDialog ask={ask} by={{ name: staffName, role }} add={add} onClose={() => setAsk(undefined)} onDone={() => { setAsk(undefined); setPicked(undefined); redraw(n => n + 1); }} />}
+      <div className="mt-5"><DetailCard title="Drivers and licences">
+        <p className="mb-2 mt-0 text-[13px]" style={{ color: INK.caption }}>Drivers come from HR's staff list (Fleet department). A driver can only be given a trip while their licence is in date.</p>
+        {fleetDrivers().length ? fleetDrivers().map(name => { const l = licenceOf(name), out = !!l && l.expires < today(); return (
+          <div key={name} className="flex flex-wrap items-center justify-between gap-2 py-2 text-[13px]" style={{ borderTop: `1px solid ${SURFACE.line}`, color: INK.primary }}>
+            <span className="min-w-0"><b>{name}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{l ? `${l.no}, runs out ${l.expires}` : "No licence on file"}</span></span>
+            <span className="flex items-center gap-2"><StatusPill status={!l ? "dirty" : out ? "vip" : "ready"} label={!l ? "No licence" : out ? "Expired" : "In date"} />
+              {isFleet(role) && <Plain onClick={() => setForm({ kind: "licence", name })}>{l ? "Renew" : "Record licence"}</Plain>}</span>
+          </div>); })
+          : <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>No drivers yet. HR adds them to the staff list in the Fleet department with a job title such as Driver.</p>}
+      </DetailCard></div>
+      {ask && <StepDialog ask={ask} by={by} add={add} onClose={() => setAsk(undefined)} onDone={() => { setAsk(undefined); setPicked(undefined); redraw(n => n + 1); }} />}
+      {form?.kind === "vehicle" && <VehicleDialog by={by} add={add} onClose={() => setForm(undefined)} onDone={id => { closeForm(); setPicked(id); }} />}
+      {form?.kind === "papers" && <PapersDialog v={form.v} by={by} add={add} onClose={() => setForm(undefined)} onDone={closeForm} />}
+      {form?.kind === "licence" && <LicenceDialog name={form.name} by={by} add={add} onClose={() => setForm(undefined)} onDone={closeForm} />}
     </div>
   );
 }
