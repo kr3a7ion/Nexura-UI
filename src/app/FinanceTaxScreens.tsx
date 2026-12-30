@@ -213,7 +213,7 @@ export function TaxConfiguration({ add, role }: { add: Add; role: string }) {
             <DetailCard title="Company invoices">
               <SettingRow
                 label="Hotel's tax ID (TIN)"
-                hint="Printed on every invoice. 8 digits, a dash and 4 digits."
+                hint="Kept for the printed invoice, which comes with the print work. 8 digits, a dash and 4 digits."
               >
                 <input
                   aria-label="Hotel's tax ID (TIN)"

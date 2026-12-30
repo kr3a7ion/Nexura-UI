@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { exportHistory, exportJournal, glAccounts, journal, periods, setGlCode, totalsOf } from "./ledgerExport";
-import { seedDemoBills } from "./restaurant";
+import { addLine, menu, openOrder, orderOnTable, payOrder, seedDemoBills, tables, type Order } from "./restaurant";
+import { ARRIVALS } from "./frontOffice";
+import { checkIn } from "./hotel";
+import { dayTotals, paymentsToday } from "./finance";
+import { setTaxSettings } from "./tax";
+import { moneyIn } from "./ledgerExport";
 
 describe("accounting export", () => {
   it("every day's journal balances, and sales debit the guest ledger", () => {
@@ -33,5 +38,39 @@ describe("accounting export", () => {
     expect(setGlCode("FIN", "rooms", "1100")).toBe("1100 is already used for Cash on hand");
     expect(setGlCode("FIN", "rooms", "410-001")).toBeNull();
     expect(glAccounts().find(a => a.key === "rooms")!.code).toBe("410-001");
+  });
+
+  it("the desk's payment names go to the right money account", () => {
+    expect(moneyIn("POS / Card")).toBe("card");
+    expect(moneyIn("Cash + POS")).toBe("card");
+    expect(moneyIn("Bank Transfer")).toBe("bank");
+    expect(moneyIn("Cash")).toBe("cash");
+    expect(moneyIn("Refund")).toBe("bank");
+  });
+
+  it("a deposit taken at check-in is in the day's payments, so the guest ledger is not overstated", () => {
+    const a = ARRIVALS.find(x => x.room);
+    if (!a) return;
+    const before = paymentsToday().filter(p => p.source === `Check-in, ${a.guest}`).length;
+    expect(checkIn(a.id, a.room!, a.rate, 30000)).toBeTruthy();
+    const dep = paymentsToday().filter(p => p.source === `Check-in, ${a.guest}`);
+    expect(dep.length).toBe(before + 1);
+    expect(dep.at(-1)!.amount).toBe(30000);
+    const t = totalsOf(journal(periods()[0]));
+    expect(t.debit).toBe(t.credit);
+  });
+
+  it("a restaurant bill keeps the VAT it was charged when the rate later changes", () => {
+    const free = tables().find(t => !orderOnTable(t.id));
+    const o = openOrder("Chika Obi", { table: free?.id ?? tables()[0].id, covers: 2 }) as Order;
+    const dish = menu().find(m => m.available && !m.stock) ?? menu()[0];
+    expect(addLine(o.id, dish.id, 1, "Chika Obi")).toBeNull();
+    const vatBefore = dayTotals().vat;
+    expect(payOrder(o.id, "Cash", "Chika Obi")).toBeNull();
+    const charged = Math.round(dish.price * 0.075);
+    expect(dayTotals().vat - vatBefore).toBe(charged);
+    expect(setTaxSettings("FIN", { vatPct: 10 })).toBeNull();
+    expect(dayTotals().vat - vatBefore).toBe(charged);
+    expect(setTaxSettings("FIN", { vatPct: 7.5 })).toBeNull();
   });
 });

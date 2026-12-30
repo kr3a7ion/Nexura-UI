@@ -2,7 +2,7 @@
 // refunds and write-offs (always approved), and the night audit that closes the business day.
 // Folio lines are never edited: a refund is a payment the other way, a write-off a new line with no tax.
 import type { Screen } from "../constants";
-import { ARRIVALS, CHARGES, STAYS, allPayments, balanceOf, leavesToday, moveCharges, movePaidOff, postAdjustment, refundPayment } from "./frontOffice";
+import { ARRIVALS, CHARGES, STAYS, allPayments, paymentsFor, balanceOf, leavesToday, moveCharges, movePaidOff, postAdjustment, refundPayment } from "./frontOffice";
 import { closedOrders, openOrders } from "./restaurant";
 import { requestApproval, waitingFor } from "./approvals";
 import { staffRecord } from "./staff";
@@ -90,6 +90,8 @@ export type DayPayment = { source: string; amount: number; method: string; by: s
 export const paymentsToday = (): DayPayment[] => {
   const d = dayNo(), guest = (id: string) => STAYS.find(s => s.id === id)?.guest ?? id;
   return [
+    // Deposits taken at check-in today sit on the stay itself, not in the payments list.
+    ...STAYS.filter(s => s.checkin === TODAY_LABEL()).flatMap(s => paymentsFor(s.id).filter(p => p.ref === "Paid at check-in").map(p => ({ source: `Check-in, ${s.guest}`, amount: p.amount, method: p.method, by: p.by }))),
     ...allPayments().filter(p => p.day === d).map(p => ({ source: `Front desk, ${guest(p.stayId)}`, amount: p.amount, method: p.method, by: p.by })),
     ...closedOrders().filter(o => o.day === d && o.status === "Paid").map(o => ({ source: `Restaurant, ${o.id}`, amount: o.amount ?? 0, method: o.method!, by: o.closedBy ?? "" })),
     ...RECEIPTS.filter(r => r.day === d && !r.fromGuest).map(r => ({ source: `City ledger, ${ACCOUNTS.find(a => a.id === r.accountId)!.name}`, amount: r.amount, method: r.method, by: r.by })),
@@ -107,7 +109,8 @@ export const dayTotals = (): DayTotals => {
     if (r.cat === "Restaurant") roomCharges += r.amount + r.tax;
   }
   for (const o of closedOrders().filter(x => x.day === d && x.status === "Paid")) {
-    const net = Math.round((o.amount ?? 0) / 1.075);
+    // The VAT the bill was actually charged, so a later change of rate doesn't re-split old bills.
+    const net = (o.amount ?? 0) - (o.vat ?? Math.round((o.amount ?? 0) * (1 - 1 / 1.075)));
     revenue.Restaurant = (revenue.Restaurant ?? 0) + net; vat += (o.amount ?? 0) - net;
   }
   for (const p of paymentsToday()) payments[p.method] = (payments[p.method] ?? 0) + p.amount;

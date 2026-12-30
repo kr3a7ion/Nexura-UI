@@ -74,13 +74,11 @@ const REVENUE: Record<string, GlKey> = {
   Bar: "bar",
   Laundry: "laundry",
 };
-const MONEY_IN: Record<string, GlKey> = {
-  Cash: "cash",
-  Card: "card",
-  Transfer: "bank",
-  Cheque: "bank",
-  Refund: "bank",
-};
+/** Where a payment's money went, from the method's name as the desk recorded it ("POS / Card", "Bank Transfer", ...).
+ *  A mixed "Cash + POS" payment is one amount with no split recorded, so it goes to card settlements, which
+ *  Finance reconciles against the POS slips. Refunds were paid out by transfer. */
+export const moneyIn = (method: string): GlKey =>
+  /transfer|bank|cheque|refund/i.test(method) ? "bank" : /card|pos/i.test(method) ? "card" : /cash/i.test(method) ? "cash" : "bank";
 
 export type JournalLine = {
   date: string;
@@ -157,15 +155,17 @@ export function journal(p: Period): JournalLine[] {
   const gross = sales.reduce((n, [, v]) => n + v, 0) + p.totals.vat;
   if (gross) {
     line(1, "guestLedger", "Charges to guests", gross, 0);
+    // A write-off is a negative sale: it goes out as a debit, never as a negative credit.
     for (const [cat, v] of sales)
-      line(1, REVENUE[cat] ?? "other", `${cat} revenue`, 0, v);
+      if (v > 0) line(1, REVENUE[cat] ?? "other", `${cat} revenue`, 0, v);
+      else line(1, REVENUE[cat] ?? "other", `${cat}`, -v, 0);
     if (p.totals.vat) line(1, "vat", "VAT on charges", 0, p.totals.vat);
   }
   Object.entries(p.totals.payments)
     .filter(([, v]) => v !== 0)
     .sort()
     .forEach(([method, v], i) => {
-      const k = MONEY_IN[method] ?? "bank",
+      const k = moneyIn(method),
         n = i + 2,
         desc = v > 0 ? `${method} received` : `${method} paid out`;
       if (v > 0) {
