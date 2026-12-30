@@ -1,4 +1,4 @@
-import { BRAND_COLOR } from "./tokens";
+import { BRAND_COLOR, TONE } from "./tokens";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { PRIMARY, TEAL, ERROR, SUCCESS, BORDER, TEXT, MUTED, SUBTLE } from "./constants";
 import { AuthFrame, NEXURA_DEEP, greeting } from "./AuthFrame";
@@ -14,20 +14,22 @@ function PasswordField({ id, label, value, onChange, invalid, autoFocus, autoCom
   return (
     <div>
       <label htmlFor={id} className="mb-2 block text-[13px] font-medium" style={{ color: TEXT }}>{label}</label>
-      <div className={`flex h-12 items-center gap-2 rounded-[10px] border bg-white px-3.5 focus-within:ring-1 ${invalid ? "border-[#D32F2F] focus-within:ring-[#D32F2F]" : "border-[#E2E8F0] focus-within:border-[#2D5BFF] focus-within:ring-[#2D5BFF]"}`}>
+      <div className={`flex h-12 items-center gap-2 rounded-[10px] border bg-white px-3.5 focus-within:ring-1 ${invalid ? "border-[var(--danger-solid)] focus-within:ring-[var(--danger-solid)]" : "border-[var(--border-hairline)] focus-within:border-[var(--net-syncing)] focus-within:ring-[var(--net-syncing)]"}`}>
         <input aria-label={label} id={id} type={show ? "text" : "password"} value={value} onChange={e => onChange(e.target.value)} autoComplete={autoComplete} autoFocus={autoFocus} aria-invalid={invalid} className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none" style={{ color: TEXT }} />
-        <button type="button" onClick={() => setShow(v => !v)} aria-label={show ? "Hide password" : "Show password"} className="text-[13px] font-medium" style={{ color: "#1D4ED8" }}>{show ? "Hide" : "Show"}</button>
+        <button type="button" onClick={() => setShow(v => !v)} aria-label={show ? "Hide password" : "Show password"} className="text-[13px] font-medium" style={{ color: TONE.info.ink }}>{show ? "Hide" : "Show"}</button>
       </div>
     </div>
   );
 }
 
 function SubmitButton({ children, disabled }: { children: ReactNode; disabled?: boolean }) {
-  return <button type="submit" disabled={disabled} className="h-12 w-full rounded-[10px] px-8 text-[15px] font-semibold text-white sm:w-auto transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5BFF] disabled:cursor-not-allowed disabled:bg-[#E2E8F0] disabled:text-[#94A3B8] disabled:hover:opacity-100" style={disabled ? undefined : { backgroundImage: BRAND_COLOR.gradient }}>{children}</button>;
+  return <button type="submit" disabled={disabled} className="h-12 w-full rounded-[10px] px-8 text-[15px] font-semibold text-white sm:w-auto transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--net-syncing)] disabled:cursor-not-allowed disabled:bg-[var(--border-hairline)] disabled:text-[var(--text-muted)] disabled:hover:opacity-100" style={disabled ? undefined : { backgroundImage: BRAND_COLOR.gradient }}>{children}</button>;
 }
 
 const Note = ({ children }: { children: ReactNode }) => <p className="text-[13px]" style={{ color: MUTED }}>{children}</p>;
 const ErrorText = ({ children }: { children: ReactNode }) => <p role="alert" className="text-sm font-medium leading-relaxed" style={{ color: ERROR }}>{children}</p>;
+/** Time left on a lock as minutes and seconds, such as 14:32. */
+export const countdown = (ms: number) => { const sec = Math.max(0, Math.ceil(ms / 1000)); return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`; };
 const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (account: LoginAccount, mustChange: boolean) => void }) {
@@ -39,8 +41,8 @@ export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (acco
   const [, redraw] = useState(0);
   const until = lockedUntil(username);
   const locked = until > 0;
-  // Wake the screen when the lock ends, so the button comes back without a key press.
-  useEffect(() => { if (!until) return; const t = window.setTimeout(() => redraw(n => n + 1), until - Date.now() + 50); return () => window.clearTimeout(t); }, [until]);
+  // While locked, redraw every second: the countdown runs live and the button comes back by itself when the lock ends.
+  useEffect(() => { if (!until) return; const t = window.setInterval(() => redraw(n => n + 1), 1000); return () => window.clearInterval(t); }, [until]);
   const helper = kind === "staff" ? "ask your manager to reset your password" : "contact Nexura support";
 
   const submit = (event: FormEvent) => {
@@ -66,16 +68,16 @@ export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (acco
         <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label htmlFor="login-username" className="mb-2 block text-[13px] font-medium" style={{ color: TEXT }}>Username</label>
-          <input aria-label="Username" id="login-username" value={username} onChange={e => { setUsername(e.target.value); setError(""); }} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus className="h-12 w-full rounded-[10px] border border-[#D5DBEC] bg-white px-3.5 text-[15px] outline-none focus:border-[#2D5BFF] focus:ring-1 focus:ring-[#2D5BFF]" style={{ color: TEXT }} />
+          <input aria-label="Username" id="login-username" value={username} onChange={e => { setUsername(e.target.value); setError(""); }} autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus className="h-12 w-full rounded-[10px] border border-[var(--border-hairline)] bg-white px-3.5 text-[15px] outline-none focus:border-[var(--net-syncing)] focus:ring-1 focus:ring-[var(--net-syncing)]" style={{ color: TEXT }} />
         </div>
         <PasswordField id="login-password" label="Password" value={password} onChange={v => { setPassword(v); setError(""); }} invalid={!!error && !!username.trim()} />
         </div>
         {locked
-          ? <ErrorText>Too many wrong tries. This username is locked for 15 minutes. Try again at {clock(until)}, or {helper}.</ErrorText>
+          ? <ErrorText>Too many wrong tries, so this username is locked. Try again in <b role="timer" aria-live="off" style={{ fontVariantNumeric: "tabular-nums" }}>{countdown(until - Date.now())}</b> (at {clock(until)}), or {helper}.</ErrorText>
           : error && <ErrorText>{error}</ErrorText>}
         <SubmitButton disabled={locked || busy}>{busy ? "Signing in…" : "Sign in"}</SubmitButton>
         <Note>Forgot your password? {kind === "staff" ? "Ask your manager, HR or IT to reset it." : "Contact Nexura support."}
-          {kind === "staff" && hasRecoveryCode() && <> Own this hotel? <button type="button" onClick={() => setRecovering(true)} className="font-medium underline underline-offset-4" style={{ color: "#1D4ED8" }}>Use your recovery code</button>.</>}</Note>
+          {kind === "staff" && hasRecoveryCode() && <> Own this hotel? <button type="button" onClick={() => setRecovering(true)} className="font-medium underline underline-offset-4" style={{ color: TONE.info.ink }}>Use your recovery code</button>.</>}</Note>
       </form>
     </AuthLayout>
   );
@@ -95,7 +97,7 @@ function RecoverScreen({ onBack }: { onBack: () => void }) {
   const text = (id: string, label: string, key: "username" | "code") => (
     <div>
       <label htmlFor={id} className="mb-2 block text-[13px] font-medium" style={{ color: TEXT }}>{label}</label>
-      <input id={id} value={f[key]} onChange={e => set(key)(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} className="h-12 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3.5 text-[15px] outline-none focus:border-[#2D5BFF] focus:ring-1 focus:ring-[#2D5BFF]" style={{ color: TEXT }} />
+      <input id={id} value={f[key]} onChange={e => set(key)(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} className="h-12 w-full rounded-[10px] border border-[var(--border-hairline)] bg-white px-3.5 text-[15px] outline-none focus:border-[var(--net-syncing)] focus:ring-1 focus:ring-[var(--net-syncing)]" style={{ color: TEXT }} />
     </div>
   );
   if (newCode) return (
@@ -114,7 +116,7 @@ function RecoverScreen({ onBack }: { onBack: () => void }) {
         <PasswordField id="recover-password" label="New password" value={f.password} onChange={set("password")} autoComplete="new-password" />
         {error && <ErrorText>{error}</ErrorText>}
         <SubmitButton>Change password</SubmitButton>
-        <Note><button type="button" onClick={onBack} className="font-medium underline underline-offset-4" style={{ color: "#1D4ED8" }}>Back to sign in</button></Note>
+        <Note><button type="button" onClick={onBack} className="font-medium underline underline-offset-4" style={{ color: TONE.info.ink }}>Back to sign in</button></Note>
       </form>
     </AuthLayout>
   );
@@ -174,7 +176,7 @@ export function LockScreen({ account, onUnlock, onSignOut }: { account: LoginAcc
           <PasswordField id="unlock-password" label="Password" value={password} onChange={v => { setPassword(v); setError(""); }} invalid={!!error} autoFocus />
           {error && <ErrorText>{error}</ErrorText>}
           <SubmitButton>Unlock</SubmitButton>
-          <Note>Not you? <button type="button" onClick={onSignOut} className="font-medium underline underline-offset-4" style={{ color: "#1D4ED8" }}>Sign out</button> to let someone else in.</Note>
+          <Note>Not you? <button type="button" onClick={onSignOut} className="font-medium underline underline-offset-4" style={{ color: TONE.info.ink }}>Sign out</button> to let someone else in.</Note>
         </form>
       </AuthLayout>
     </div>
@@ -191,7 +193,7 @@ export function ChooseHotelScreen({ account, onContinue, onSignOut }: { account:
         <fieldset className="space-y-2.5">
           <legend className="sr-only">Hotel</legend>
           {HOTELS.map(([name, place]) => (
-            <label key={name} className="flex cursor-pointer flex-col rounded-[10px] border bg-white px-4 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[#2D5BFF]" style={hotel === name ? { borderColor: TEAL, boxShadow: `0 0 0 1px ${TEAL}` } : { borderColor: BORDER }}>
+            <label key={name} className="flex cursor-pointer flex-col rounded-[10px] border bg-white px-4 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--net-syncing)]" style={hotel === name ? { borderColor: TEAL, boxShadow: `0 0 0 1px ${TEAL}` } : { borderColor: BORDER }}>
               <input type="radio" name="hotel" value={name} checked={hotel === name} onChange={() => setHotel(name)} className="sr-only" />
               <span className="text-[15px] font-semibold" style={{ color: TEXT }}>{name}</span>
               <span className="text-[13px]" style={{ color: MUTED }}>{place}</span>
@@ -199,7 +201,7 @@ export function ChooseHotelScreen({ account, onContinue, onSignOut }: { account:
           ))}
         </fieldset>
         <SubmitButton>Continue</SubmitButton>
-        <Note>Signed in as {account.username}. Not you? <button type="button" onClick={onSignOut} className="font-medium underline underline-offset-4" style={{ color: "#1D4ED8" }}>Sign out</button>.</Note>
+        <Note>Signed in as {account.username}. Not you? <button type="button" onClick={onSignOut} className="font-medium underline underline-offset-4" style={{ color: TONE.info.ink }}>Sign out</button>.</Note>
       </form>
     </AuthLayout>
   );
