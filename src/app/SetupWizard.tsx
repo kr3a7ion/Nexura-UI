@@ -1,9 +1,9 @@
-import { BRAND_COLOR } from "./tokens";
+import { BRAND_COLOR, CARD_SHADOW, INK, SURFACE, TONE } from "./tokens";
 import { useState } from "react";
 import { Check, Copy, Pencil, Plus, Trash2 } from "lucide-react";
-import { AuthChrome, NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
+import { AuthChrome, NEXURA_INK } from "./AuthFrame";
 import { Field, controlClass, controlStyle } from "./ui";
-import { BORDER, ERROR, MUTED, PRIMARY, TEAL, TEAL_INK, TEXT, display } from "./constants";
+import { BORDER, ERROR, MUTED, TEAL, TEAL_INK, TEXT, display } from "./constants";
 import { CORE_DEPARTMENTS, DEPARTMENTS } from "./suite/departments";
 import { finishSetup, ownerRecoveryCode, roomNumbers, setupDraft, saveDepartments, saveOwner, saveProperty, saveRooms } from "./mock/hotelSetup";
 import { createAccount, newAccounts, removeNewAccount, roleOptions } from "./mock/accounts";
@@ -83,26 +83,32 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
   );
   return (
     <AuthChrome kind="staff" label="New hotel setup">
-      <div className="flex flex-wrap items-start gap-x-14 gap-y-8 px-6 pb-16 pt-6 sm:px-14 sm:pt-9">
-      <nav aria-label="Setup steps" className="w-60 shrink-0">
-        <h1 className="m-0 text-[30px] font-bold leading-tight" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.02em" }}>Set up your hotel</h1>
+      <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-4 pb-16 pt-6 sm:px-6 sm:pt-9">
+      <nav aria-label="Setup steps">
+        <h1 className="m-0 text-[28px] font-bold leading-tight" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.02em" }}>Set up your hotel</h1>
         <p className="mt-2 text-sm" style={{ color: NEXURA_INK }}>Five steps, all on this hotel's own server.</p>
-        <ol className="mt-6 space-y-1">
+        {/* The guide's horizontal stepper: done steps fill in, the line between them fills as you go. */}
+        <ol className="mt-5 flex items-start">
           {STEPS.map((name, i) => {
             const n = i + 1, done = n < step, current = n === step;
             return (
-              <li key={name} aria-current={current ? "step" : undefined} className="flex h-10 items-center gap-3 text-sm" style={{ color: current ? NEXURA_DEEP : done ? TEXT : NEXURA_INK, fontWeight: current ? 700 : 500 }}>
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[12px] font-semibold" style={done ? { backgroundColor: TEAL, borderColor: TEAL, color: "white" } : current ? { backgroundColor: NEXURA_DEEP, borderColor: NEXURA_DEEP, color: "white" } : { borderColor: "#D5DBEC", backgroundColor: "white" }}>
-                  {done ? <Check size={13} /> : n}
-                </span>
-                {name}
+              <li key={name} aria-current={current ? "step" : undefined} className="flex flex-1 flex-col items-center gap-1.5 text-center">
+                <div className="flex w-full items-center">
+                  <span className={`h-0.5 flex-1 ${i === 0 ? "invisible" : ""}`} style={{ backgroundColor: n <= step ? BRAND_COLOR.solid : SURFACE.lineStrong }} />
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[12px] font-semibold transition-colors duration-200 motion-reduce:transition-none"
+                    style={done ? { background: BRAND_COLOR.gradient, borderColor: "transparent", color: "white" } : current ? { backgroundColor: "white", borderColor: BRAND_COLOR.solid, color: BRAND_COLOR.solid, boxShadow: `0 0 0 4px ${TONE.info.bg}` } : { backgroundColor: "white", borderColor: SURFACE.lineStrong, color: INK.caption }}>
+                    {done ? <Check size={14} aria-label="Done" /> : n}
+                  </span>
+                  <span className={`h-0.5 flex-1 ${i === STEPS.length - 1 ? "invisible" : ""}`} style={{ backgroundColor: n < step ? BRAND_COLOR.solid : SURFACE.lineStrong }} />
+                </div>
+                <span className={`text-[12px] sm:text-[13px] ${current ? "" : "hidden sm:block"}`} style={{ color: current ? INK.primary : done ? INK.secondary : INK.caption, fontWeight: current ? 700 : 500 }}>{name}</span>
               </li>
             );
           })}
         </ol>
       </nav>
 
-      <section aria-label={`Step ${step} of 5`} className="min-w-0 max-w-[680px] flex-1 basis-[420px] rounded-2xl border bg-white p-6 sm:p-8" style={{ borderColor: "#E6EAF5" }}>
+      <section aria-label={`Step ${step} of 5`} className="min-w-0 rounded-2xl border bg-white p-5 sm:p-8" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
             <p className="text-[13px] font-semibold" style={{ color: TEAL_INK }}>Step {step} of 5</p>
             <h2 className="mt-1 text-[22px] font-bold" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.01em" }}>{["Who owns this hotel", "About the property", "Room types and rooms", "Departments and shifts", "First staff accounts"][step - 1]}</h2>
             <p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{[
@@ -208,7 +214,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
                 </div>
                 {made.length > 0 && (
                   <div className="overflow-x-auto rounded-[10px] border" style={{ borderColor: BORDER }}><table className="w-full text-[13px]">
-                    <thead><tr className="text-left" style={{ color: MUTED, backgroundColor: "#F8FAFC" }}><th className="px-3 py-2 font-medium">Name</th><th className="hidden px-3 py-2 font-medium sm:table-cell">Username</th><th className="px-3 py-2 font-medium"><span className="hidden sm:inline">Temporary password</span><span className="sm:hidden">Password</span></th><th className="px-3 py-2"><span className="sr-only">Actions</span></th></tr></thead>
+                    <thead><tr className="text-left" style={{ color: MUTED, backgroundColor: SURFACE.subtle }}><th className="px-3 py-2 font-medium">Name</th><th className="hidden px-3 py-2 font-medium sm:table-cell">Username</th><th className="px-3 py-2 font-medium"><span className="hidden sm:inline">Temporary password</span><span className="sm:hidden">Password</span></th><th className="px-3 py-2"><span className="sr-only">Actions</span></th></tr></thead>
                     <tbody>{made.map(m => <tr key={m.username} className="border-t" style={{ borderColor: BORDER, color: TEXT }}><td className="px-3 py-2">{m.name}<span className="block sm:hidden" style={{ color: MUTED }}>{m.username}</span></td><td className="hidden px-3 py-2 sm:table-cell">{m.username}</td><td className="px-3 py-2 font-semibold">{m.password}</td>
                       <td className="px-1 py-1"><span className="flex justify-end">
                         {([["Copy", Copy, () => copy(m.username, signInText(m))], ["Edit", Pencil, () => takeBack(m, true)], ["Remove", Trash2, () => takeBack(m, false)]] as const).map(([label, Icon, act]) =>
@@ -225,8 +231,8 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
               {error && <p role="alert" className="text-sm font-medium" style={{ color: ERROR }}>{error}</p>}
             </div>
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-5" style={{ borderColor: "#E6EAF5" }}>
-          <button type="button" onClick={() => { setError(""); setStep(step - 1); }} disabled={step === 1} className="h-11 rounded-[10px] border px-5 text-sm font-medium disabled:opacity-40" style={{ borderColor: "#D5DBEC", color: TEXT }}>Back</button>
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-5" style={{ borderColor: SURFACE.line }}>
+          <button type="button" onClick={() => { setError(""); setStep(step - 1); }} disabled={step === 1} className="h-11 rounded-[10px] border px-5 text-sm font-medium disabled:opacity-40" style={{ borderColor: SURFACE.lineStrong, color: TEXT }}>Back</button>
           <div className="flex items-center gap-3">
             {step === 5 && made.length === 0 && <span className="text-[13px]" style={{ color: NEXURA_INK }}>You can add staff later</span>}
             <button type="button" onClick={next} className="h-11 rounded-[10px] px-6 text-sm font-semibold text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}>
