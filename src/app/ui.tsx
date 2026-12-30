@@ -2,6 +2,7 @@
 // so screens look and behave the same. Change a value here, not on a screen.
 import { toCsv } from "./mock/csv";
 import React from "react";
+import { createPortal } from "react-dom";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from "@dnd-kit/core";
 import { BORDER, ERROR, MUTED, PRIMARY, SUBTLE, TEXT, TEAL_INK, display } from "./constants";
 import { CARD_SHADOW, MAIN_FILL } from "./tokens";
@@ -146,11 +147,13 @@ export function Dialog({ title, sub, onClose, children, footer, danger, wide }: 
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
-  return (
+  // Portalled to <body>, so a dialog opened from a side drawer always sits above it, whatever the page layout.
+  return createPortal(
     <>
-      <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(15,23,42,0.45)" }} onClick={onClose} />
+      {/* Above the side drawer (z-50), so a dialog opened from a drawer is never hidden behind it; toasts stay on top (z-60). */}
+      <div className="fixed inset-0 z-[55]" style={{ backgroundColor: "rgba(15,23,42,0.45)" }} onClick={onClose} />
       <div role="dialog" aria-modal="true" aria-label={title}
-        className={`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white w-[calc(100%-32px)] ${wide ? "max-w-xl" : "max-w-md"} max-h-[90vh] overflow-y-auto`}
+        className={`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[56] bg-white w-[calc(100%-32px)] ${wide ? "max-w-xl" : "max-w-md"} max-h-[90vh] overflow-y-auto`}
         style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
         <div className="px-6 pt-5 pb-4 flex items-start justify-between gap-3" style={{ borderBottom: `1px solid ${BORDER}` }}>
           <div>
@@ -162,7 +165,8 @@ export function Dialog({ title, sub, onClose, children, footer, danger, wide }: 
         <div className="px-6 py-5 space-y-4">{children}</div>
         {footer && <div className="px-6 py-4 flex justify-end gap-3" style={{ borderTop: `1px solid ${BORDER}`, backgroundColor: UI.surface }}>{footer}</div>}
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
 
