@@ -1,15 +1,17 @@
 // HR screens on the data (PRD E3, B): Attendance as today's shift timeline (concept B) and Staff as a list with the
 // record beside it, where HR edits a person, changes their sign-in role or marks them as left.
-import { BRAND_COLOR, TONE } from "./tokens";
+import { BRAND_COLOR, INK, STATUS, SURFACE, TONE } from "./tokens";
+import { MainButton, PageHead, PlainButton } from "./suite/kit";
+import { DataTable, Drawer, FilterBar } from "./suite/layouts";
+import { StatusPill } from "./suite/glass";
 import { keysHeldBy } from "./mock/staffKeys";
 import { originOfStaffKey } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
 import { fmtWhen } from "./mock/maintenance";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Role, Toast } from "./constants";
-import { TEXT, display } from "./constants";
-import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
-import { Dialog, Field, SplitView, controlClass, controlStyle, useShortcuts } from "./ui";
+import { NEXURA_DEEP } from "./AuthFrame";
+import { Dialog, Field, controlClass, controlStyle, useShortcuts } from "./ui";
 import { accountOf, roleOptions, setAccountRole } from "./mock/accounts";
 import { attendanceToday, clockIn, clockOut, markAbsent, shiftTimes, stateOf } from "./mock/attendance";
 import { businessDay } from "./mock/day";
@@ -21,14 +23,12 @@ import { StatePill } from "./suite/home/hrHome";
 
 type Add = (t: Omit<Toast, "id">) => void;
 type Props = { add: Add; staffName: string; role: Role };
-const LINE = "#E6EAF5";
+const LINE = SURFACE.line;
 const time = (d?: Date) => d ? d.toTimeString().slice(0, 5) : "";
-const Head = ({ title, sub, actions }: { title: string; sub: string; actions?: React.ReactNode }) => <div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div>
-  <h1 className="m-0 text-[30px] font-extrabold leading-tight" style={{ fontFamily: display, letterSpacing: "-0.03em", color: TEXT }}>{title}</h1><p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{sub}</p></div>{actions}</div>;
-const Main = (p: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className={`h-10 rounded-[10px] px-4 text-sm font-semibold text-white disabled:opacity-50 ${p.className ?? ""}`} style={{ backgroundImage: BRAND_COLOR.gradient }} />;
-const Plain = (p: React.ButtonHTMLAttributes<HTMLButtonElement> & { danger?: boolean }) => { const { danger, ...rest } = p;
-  return <button {...rest} className={`h-10 rounded-[10px] border bg-white px-4 text-sm font-semibold ${p.className ?? ""}`} style={{ borderColor: "#D5DBEC", color: danger ? "#9B1C1C" : NEXURA_DEEP }} />; };
-const Pair = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="flex justify-between gap-3 py-2 text-sm" style={{ borderTop: "1px solid #F1F4FA" }}><span style={{ color: NEXURA_INK }}>{k}</span><span className="text-right" style={{ color: TEXT }}>{v || "—"}</span></div>;
+const Head = PageHead;
+const Main = ({ className = "", ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <MainButton {...p} full={className.includes("w-full")} className={className.replace("w-full", "")} />;
+const Plain = ({ className = "", ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { danger?: boolean }) => <PlainButton {...p} className={className} />;
+const Pair = ({ k, v }: { k: string; v: React.ReactNode }) => <div className="flex justify-between gap-3 py-2 text-sm" style={{ borderTop: `1px solid ${SURFACE.line}` }}><span style={{ color: INK.caption }}>{k}</span><span className="text-right" style={{ color: INK.primary }}>{v || "Not set"}</span></div>;
 /** Today's date with the current time of day: when someone is clocked in or out. */
 const nowToday = () => { const n = now(), d = businessDay(); d.setHours(n.getHours(), n.getMinutes(), 0, 0); return d; };
 
@@ -53,37 +53,37 @@ export function AttendanceTimeline({ add, staffName, role }: Props) {
   return (
     <div>
       <Head title="Today's shifts" sub={`${inCount} of ${expected} in. Each bar is a shift; the filled part is time worked so far. Select a person to clock them in or out.`} actions={
-        <div className="flex flex-wrap gap-4 text-xs" style={{ color: NEXURA_INK }}>
-          {[["Worked", NEXURA_DEEP], ["Late start", "#E8A23B"], ["Still to come", "#CFE3E0"]].map(([l, c]) => <span key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-[18px] rounded-[3px]" style={{ backgroundColor: c }} />{l}</span>)}
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-[18px] rounded-[3px] bg-white" style={{ boxShadow: "inset 0 0 0 1.5px #C0392B" }} />Absent</span>
+        <div className="flex flex-wrap gap-4 text-xs" style={{ color: INK.caption }}>
+          {[["Worked", NEXURA_DEEP], ["Late start", STATUS.dirty.ink], ["Still to come", TONE.neutral.line]].map(([l, c]) => <span key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-[18px] rounded-[3px]" style={{ backgroundColor: c }} />{l}</span>)}
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-[18px] rounded-[3px] bg-white" style={{ boxShadow: `inset 0 0 0 1.5px ${STATUS.vip.ink}` }} />Absent</span>
         </div>} />
       <div className="flex overflow-hidden rounded-2xl border bg-white" style={{ borderColor: LINE }}>
         <div className="min-w-0 flex-1 overflow-x-auto">
           <div className="relative min-w-[760px] px-5 pb-4 pt-3">
-            <div className="mb-1.5 flex pl-[210px] text-[11px]" style={{ color: "#64748B" }}>
+            <div className="mb-1.5 flex pl-[210px] text-[11px]" style={{ color: INK.caption }}>
               {Array.from({ length: 9 }, (_, i) => <span key={i} className="flex-1">{String(6 + i * 2).padStart(2, "0")}:00</span>)}
             </div>
-            <div aria-hidden="true" className="pointer-events-none absolute bottom-4 top-9 w-0.5" style={{ backgroundColor: "#2D5BFF", left: `calc(20px + 210px + (100% - 250px) * ${(Math.min(Math.max(nowMin, FROM), TO) - FROM) / (TO - FROM)})` }} />
+            <div aria-hidden="true" className="pointer-events-none absolute bottom-4 top-9 w-0.5" style={{ backgroundColor: BRAND_COLOR.solid, left: `calc(20px + 210px + (100% - 250px) * ${(Math.min(Math.max(nowMin, FROM), TO) - FROM) / (TO - FROM)})` }} />
             {rows.map((r, i) => {
               const s = shiftTimes(staffRecord(r.name)), end = s ? (s.end <= s.start ? TO : s.end) : 0;
               const start = r.inAt ? minsOf(r.inAt) : s?.start ?? 0, stop = r.outAt ? minsOf(r.outAt) : Math.min(nowMin, end || TO);
               const on = picked === r.name;
               return (
                 <button key={r.name} onClick={() => setPicked(on ? undefined : r.name)} aria-pressed={on} aria-label={`${r.name}, ${r.dept}, ${r.state}`}
-                  className="flex h-10 w-full items-center text-left" style={{ borderTop: i ? "1px solid #F1F4FA" : undefined, backgroundColor: on ? "#F2F8F7" : undefined, boxShadow: on ? `inset 3px 0 0 ${NEXURA_DEEP}` : undefined }}>
-                  <span className="flex w-[210px] shrink-0 flex-col pl-2 leading-tight"><span className="truncate text-[13px] font-semibold" style={{ color: TEXT }}>{r.name}</span><span className="text-[11px]" style={{ color: "#64748B" }}>{r.dept}</span></span>
+                  className="flex h-10 w-full items-center text-left" style={{ borderTop: i ? `1px solid ${SURFACE.line}` : undefined, backgroundColor: on ? SURFACE.subtle : undefined, boxShadow: on ? `inset 3px 0 0 ${NEXURA_DEEP}` : undefined }}>
+                  <span className="flex w-[210px] shrink-0 flex-col pl-2 leading-tight"><span className="truncate text-[13px] font-semibold" style={{ color: INK.primary }}>{r.name}</span><span className="text-[11px]" style={{ color: INK.caption }}>{r.dept}</span></span>
                   <span className="relative h-3.5 flex-1">
-                    {s && r.state !== "On leave" && <span className="absolute top-0 h-3.5 rounded" style={{ left: pct(s.start), width: `calc(${pct(end)} - ${pct(s.start)})`, ...(r.state === "Absent" ? { backgroundColor: "white", boxShadow: "inset 0 0 0 1.5px #C0392B" } : { backgroundColor: "#CFE3E0" }) }} />}
-                    {r.inAt && <span className="absolute top-0 h-3.5 rounded" style={{ left: pct(start), width: `calc(${pct(Math.max(stop, start))} - ${pct(start)})`, backgroundColor: r.state === "Late" ? "#E8A23B" : NEXURA_DEEP }} />}
-                    {(r.state === "On leave" || (!s && !r.inAt)) && <span className="absolute -top-0.5 text-xs" style={{ left: 0, color: NEXURA_INK }}>{r.state === "On leave" ? "On leave" : "No shift today"}</span>}
+                    {s && r.state !== "On leave" && <span className="absolute top-0 h-3.5 rounded" style={{ left: pct(s.start), width: `calc(${pct(end)} - ${pct(s.start)})`, ...(r.state === "Absent" ? { backgroundColor: "white", boxShadow: `inset 0 0 0 1.5px ${STATUS.vip.ink}` } : { backgroundColor: TONE.neutral.line }) }} />}
+                    {r.inAt && <span className="absolute top-0 h-3.5 rounded" style={{ left: pct(start), width: `calc(${pct(Math.max(stop, start))} - ${pct(start)})`, backgroundColor: r.state === "Late" ? STATUS.dirty.ink : NEXURA_DEEP }} />}
+                    {(r.state === "On leave" || (!s && !r.inAt)) && <span className="absolute -top-0.5 text-xs" style={{ left: 0, color: INK.caption }}>{r.state === "On leave" ? "On leave" : "No shift today"}</span>}
                   </span>
                 </button>
               );
             })}
           </div>
         </div>
-        {sel && <aside aria-label="Details" className="w-[340px] shrink-0 overflow-auto p-5" style={{ borderLeft: `1px solid ${LINE}` }}>
-          <div className="flex items-start justify-between gap-3"><div><h2 className="m-0 text-lg font-bold" style={{ fontFamily: display, color: TEXT }}>{sel.name}</h2><p className="text-sm" style={{ color: NEXURA_INK }}>{sel.dept}</p></div><StatePill state={sel.state} /></div>
+        {sel && <Drawer eyebrow={sel.dept} title={sel.name} onClose={() => setPicked(undefined)}>
+          <StatePill state={sel.state} />
           <div className="mt-3"><Pair k="Shift" v={sel.shift} /><Pair k="In" v={time(sel.inAt)} /><Pair k="Out" v={time(sel.outAt)} />{sel.reason && <Pair k="Absent because" v={sel.reason} />}{sel.by && <Pair k="Marked by" v={sel.by} />}</div>
           {sel.state !== "On leave" && <div className="mt-4 space-y-3">
             {!sel.inAt && <Main className="w-full" onClick={() => run(clockIn(sel.name, nowToday(), by), `${sel.name} clocked in at ${time(nowToday())}`)}>Clock in now</Main>}
@@ -93,13 +93,14 @@ export function AttendanceTimeline({ add, staffName, role }: Props) {
                 <Plain danger className="shrink-0 whitespace-nowrap" onClick={() => run(markAbsent(sel.name, by, reason), `${sel.name} marked absent`)}>Mark absent</Plain></div>
             </Field>}
           </div>}
-        </aside>}
+        </Drawer>}
       </div>
     </div>
   );
 }
 
 // ─── Staff: the list, the record beside it ────────────────────────────────────────────────────────────────────
+const LEFT = "__left";
 const EMPTY = { name: "", jobTitle: "", dept: "", phone: "", email: "", empType: "Full-time", hireDate: "", shift: "" };
 
 export function StaffScreen({ add, staffName, role }: Props) {
@@ -109,35 +110,34 @@ export function StaffScreen({ add, staffName, role }: Props) {
   const [dept, setDept] = useState("All");
   const [showLeft, setShowLeft] = useState(false);
   const [dialog, setDialog] = useState<"add" | "edit" | "left">();
-  const search = useRef<HTMLInputElement>(null);
   const by = { name: staffName, role };
   const all = staffAll();
   const depts = useMemo(() => [...new Set(all.map(s => s.dept))].sort(), [all.length]);
   const rows = all.filter(s => (showLeft ? s.status === "Left" : s.status !== "Left") && (dept === "All" || s.dept === dept)
     && (!q || `${s.name} ${s.role} ${s.id}`.toLowerCase().includes(q.toLowerCase())));
   const sel = all.find(s => s.id === picked);
-  useShortcuts({ "/": () => search.current?.focus(), n: () => setDialog("add"), Escape: () => dialog ? setDialog(undefined) : setPicked(undefined) });
+  useShortcuts({ n: () => setDialog("add"), Escape: () => dialog ? setDialog(undefined) : setPicked(undefined) });
   const done = (why: string | null | StaffRecord, ok: string) => { if (typeof why === "string") { add({ type: "error", title: why }); return false; } add({ type: "success", title: ok }); redraw(n => n + 1); return true; };
 
   return (
     <div>
       <Head title="Staff" sub={`${all.filter(s => s.status !== "Left").length} people on staff. Select a person to see their record, change their sign-in role or mark them as left.`}
         actions={<Main onClick={() => setDialog("add")} title="Add a person (N)">Add a person</Main>} />
-      <SplitView rows={rows} rowKey={s => s.id} selected={picked} onSelect={setPicked} rowLabel={s => `${s.name}, ${s.role}`}
-        empty={showLeft ? "Nobody has left yet." : "No one matches. Clear the search or choose all departments."}
-        toolbar={<>
-          <input ref={search} aria-label="Search staff" value={q} onChange={e => setQ(e.target.value)} placeholder="Search by name, job or ID  ( / )" className={`${controlClass} h-9 max-w-xs`} style={controlStyle()} />
-          <select aria-label="Department" value={dept} onChange={e => setDept(e.target.value)} className={`${controlClass} h-9 w-auto`} style={controlStyle()}>{["All", ...depts].map(d => <option key={d} value={d}>{d === "All" ? "All departments" : d}</option>)}</select>
-          <label className="ml-auto flex items-center gap-2 text-sm" style={{ color: NEXURA_INK }}><input type="checkbox" checked={showLeft} onChange={e => { setShowLeft(e.target.checked); setPicked(undefined); }} />Show people who left</label>
-        </>}
+      <FilterBar query={q} onQuery={setQ} placeholder="Search by name, job or staff ID"
+        chips={[...["All", ...depts].map(d => ({ id: d, label: d === "All" ? "All departments" : d, count: all.filter(s => s.status !== "Left" && (d === "All" || s.dept === d)).length })), { id: LEFT, label: "Left", count: all.filter(s => s.status === "Left").length }]}
+        chip={showLeft ? LEFT : dept} onChip={c => { setPicked(undefined); if (c === LEFT) { setShowLeft(true); setDept("All"); } else { setShowLeft(false); setDept(c); } }} />
+      <DataTable rows={rows} rowKey={s => s.id} rowLabel={s => `${s.name}, ${s.role}`} onRow={s => setPicked(s.id)}
+        empty={{ title: showLeft ? "Nobody has left yet" : "No one matches", body: showLeft ? "People marked as left appear here." : "Clear the search or choose all departments." }}
         columns={[
-          { label: "Name", cell: s => <span className="font-semibold">{s.name}{keysHeldBy(s.name).some(k => k.flagged || k.status === "Stopped") && <span className="ml-2 rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>Key not back</span>}</span> },
-          { label: "Job", cell: s => s.role },
+          { label: "Name", cell: s => <span className="min-w-0"><b style={{ color: INK.primary }}>{s.name}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{s.id}</span></span> },
+          { label: "Job", cell: s => s.role, phoneHide: true },
           { label: "Department", cell: s => s.dept },
-          { label: "Today", cell: s => s.status === "Left" ? <span style={{ color: NEXURA_INK }}>Left {s.leftOn}</span> : <StatePill state={stateOf(s.name)} /> },
-          { label: "Sign-in", cell: s => { const a = accountOf(s.name); return a ? (a.closed ? "Closed" : a.roleName) : <span style={{ color: NEXURA_INK }}>None</span>; } },
-        ]}
-        detail={sel && <StaffRecordPanel key={sel.id} s={sel} by={by} onEdit={() => setDialog("edit")} onLeft={() => setDialog("left")} done={done} />} />
+          { label: "Today", cell: s => s.status === "Left" ? <StatusPill status="outOfOrder" label={`Left ${s.leftOn ?? ""}`.trim()} /> : <span className="flex flex-wrap gap-1.5"><StatePill state={stateOf(s.name)} />{keysHeldBy(s.name).some(k => k.flagged || k.status === "Stopped") && <StatusPill status="vip" label="Key not back" />}</span> },
+          { label: "Sign-in", cell: s => { const a = accountOf(s.name); return a ? (a.closed ? "Closed" : a.roleName) : <span style={{ color: INK.caption }}>None</span>; }, phoneHide: true },
+        ]} />
+      {sel && <Drawer eyebrow={`${sel.role} · ${sel.dept}`} title={sel.name} onClose={() => setPicked(undefined)}>
+        <StaffRecordPanel key={sel.id} s={sel} by={by} onEdit={() => setDialog("edit")} onLeft={() => setDialog("left")} done={done} />
+      </Drawer>}
       {dialog === "add" && <PersonDialog title="Add a person" depts={depts} initial={EMPTY} onClose={() => setDialog(undefined)}
         onSave={v => { const r = addStaff(by, v); if (done(r, `${v.name.trim()} added to the staff list`)) { setDialog(undefined); if (typeof r !== "string") setPicked(r.id); } }} />}
       {dialog === "edit" && sel && <PersonDialog title={`Edit ${sel.name}`} depts={depts} editing
@@ -154,11 +154,8 @@ function StaffRecordPanel({ s, by, onEdit, onLeft, done }: { s: StaffRecord; by:
   const [nextRole, setNextRole] = useState(account?.role ?? "");
   const left = s.status === "Left";
   return (
-    <div className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div><h2 className="m-0 text-lg font-bold" style={{ fontFamily: display, color: TEXT }}>{s.name}</h2><p className="text-sm" style={{ color: NEXURA_INK }}>{s.role}, {s.dept}</p></div>
-        {left ? <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ backgroundColor: "#F1F4F4", color: NEXURA_INK }}>Left</span> : <StatePill state={stateOf(s.name)} />}
-      </div>
+    <div>
+      <div>{left ? <StatusPill status="outOfOrder" label="Left" /> : <StatePill state={stateOf(s.name)} />}</div>
       {keysHeldBy(s.name).map(k => (
         <div key={k.id} role="status" className="mt-3 rounded-xl px-3 py-2.5 text-[13px]" style={{ backgroundColor: k.flagged || k.status === "Stopped" ? TONE.danger.bg : TONE.warning.bg, border: `1px solid ${k.flagged || k.status === "Stopped" ? TONE.danger.line : TONE.warning.line}`, color: k.flagged || k.status === "Stopped" ? TONE.danger.ink : TONE.warning.ink }}>
           <p className="m-0 font-semibold">{k.flagged || k.status === "Stopped" ? "Holds a staff key that is not back" : "Holds a staff key this shift"}: {k.kind.toLowerCase()} key {k.id}, {k.opens.toLowerCase()}</p>
@@ -172,12 +169,12 @@ function StaffRecordPanel({ s, by, onEdit, onLeft, done }: { s: StaffRecord; by:
         {left && <><Pair k="Last day" v={s.leftOn} /><Pair k="Reason" v={s.leftReason} /></>}
       </div>
       {!left && <>
-        <h3 className="mb-2 mt-5 text-sm font-semibold" style={{ color: TEXT }}>Sign-in</h3>
-        {account ? (account.closed ? <p className="text-sm" style={{ color: NEXURA_INK }}>Closed.</p> :
+        <h3 className="mb-2 mt-5 text-sm font-semibold" style={{ color: INK.primary }}>Sign-in</h3>
+        {account ? (account.closed ? <p className="text-sm" style={{ color: INK.caption }}>Closed.</p> :
           <div className="flex gap-2">
             <select aria-label="Sign-in role" value={nextRole} onChange={e => setNextRole(e.target.value)} className={`${controlClass} h-10`} style={controlStyle()}>{roleOptions().map(r => <option key={r.code} value={r.code}>{r.name}</option>)}</select>
             <Plain disabled={nextRole === account.role} onClick={() => done(setAccountRole(by, account.username, nextRole), `${s.name} is now ${roleOptions().find(r => r.code === nextRole)?.name}. It applies at their next sign-in.`)}>Change role</Plain>
-          </div>) : <p className="text-sm" style={{ color: NEXURA_INK }}>No sign-in yet. Make one on Staff accounts.</p>}
+          </div>) : <p className="text-sm" style={{ color: INK.caption }}>No sign-in yet. Make one on Staff accounts.</p>}
         <div className="mt-6 flex gap-2"><Plain className="flex-1" onClick={onEdit}>Edit record</Plain><Plain className="flex-1" danger onClick={onLeft}>Mark as left</Plain></div>
       </>}
     </div>
@@ -211,7 +208,7 @@ function LeftDialog({ name, hasSignIn, onClose, onSave }: { name: string; hasSig
   return (
     <Dialog title={`Mark ${name} as left`} danger onClose={onClose}
       sub={`${hasSignIn ? "Their sign-in closes at once. " : ""}Any staff key they hold stops opening doors, and Security is told to recover it.`}
-      footer={<><Plain onClick={onClose}>Cancel</Plain><button onClick={() => onSave(date, reason)} className="h-10 rounded-[10px] px-4 text-sm font-semibold text-white" style={{ backgroundColor: "#9B1C1C" }}>Mark as left</button></>}>
+      footer={<><Plain onClick={onClose}>Cancel</Plain><button onClick={() => onSave(date, reason)} className="h-10 rounded-[10px] px-4 text-sm font-semibold text-white" style={{ backgroundColor: STATUS.vip.ink }}>Mark as left</button></>}>
       <Field label="Last day" htmlFor="left-date"><input id="left-date" value={date} onChange={e => setDate(e.target.value)} placeholder="YYYY-MM-DD" className={`${controlClass} h-10`} style={controlStyle()} /></Field>
       <Field label="Reason" htmlFor="left-reason"><input id="left-reason" value={reason} onChange={e => setReason(e.target.value)} placeholder="Resigned" className={`${controlClass} h-10`} style={controlStyle()} /></Field>
     </Dialog>
