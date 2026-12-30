@@ -1,6 +1,8 @@
-// Guest requests: what guests asked the desk for, who delivers it and whether it is done (mock/guestRequests.ts).
+// Guest requests: what guests asked the desk for, or sent from the Guest Portal, who delivers it and whether it is done
+// (mock/guestRequests.ts). The desk also gives each guest their portal link from here.
 import { useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Link2, Minus, Plus } from "lucide-react";
+import { GuestLinkDialog } from "./suite/GuestLinkDialog";
 import type { Role, Toast } from "./constants";
 import { INK, type Status } from "./tokens";
 import { Dialog, Field, controlClass, controlStyle } from "./ui";
@@ -30,6 +32,7 @@ export function GuestRequests({ add, staffName, role }: { add: Add; staffName: s
   const [chip, setChip] = useState<Chip>("open");
   const [openId, setOpenId] = useState<string>();
   const [asking, setAsking] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [dropping, setDropping] = useState(false);
   const [reason, setReason] = useState("");
   // Housekeeping staff see their own work; the desk and managers see every request.
@@ -43,7 +46,8 @@ export function GuestRequests({ add, staffName, role }: { add: Add; staffName: s
   const total = open ? requestTotal(open) : 0;
   return <div>
     <PageHead title="Guest requests" sub="What guests asked for, who brings it and by when. Faults go to Maintenance, meals to room service."
-      actions={<MainButton onClick={() => setAsking(true)}><Plus size={16} />New request</MainButton>} />
+      actions={<>{(role === "FD" || role === "MGT") && <PlainButton onClick={() => setLinking(true)}><Link2 size={16} aria-hidden="true" />Guest portal link</PlainButton>}
+        <MainButton onClick={() => setAsking(true)}><Plus size={16} />New request</MainButton></>} />
     <FilterBar query={q} onQuery={setQ} placeholder="Search guest, room or request" chip={chip} onChip={setChip}
       chips={([["open", "To do"], ["late", "Late"], ["closed", "Closed"], ["all", "All"]] as [Chip, string][]).map(([id, label]) => ({ id, label, count: mine.filter(r => inChip(r, id)).length }))} />
     <DataTable rows={rows} rowKey={r => r.id} rowLabel={r => `${r.kind}, room ${requestRoom(r)}`} onRow={r => setOpenId(r.id)}
@@ -55,6 +59,7 @@ export function GuestRequests({ add, staffName, role }: { add: Add; staffName: s
         { label: "Wanted", cell: r => <span style={NUM}>{wanted(r)}</span> },
         { label: "Status", cell: pill },
       ]} />
+    {linking && <GuestLinkDialog add={add} staffName={staffName} role={role} onClose={() => setLinking(false)} />}
     {asking && <GuestRequestDialog add={add} staffName={staffName} onClose={() => { setAsking(false); redraw(n => n + 1); }} />}
     {open && <Drawer eyebrow={`${open.id} · ${open.dept}`} title={`${open.kind}, room ${requestRoom(open)}`} onClose={close}
       footer={!isOpenRequest(open) ? undefined : dropping

@@ -47,6 +47,8 @@ import { PrintTemplates } from "./PrintTemplates";
 import { PaperHost } from "./suite/Paper";
 import { FieldApp } from "./FieldApp";
 import { GuestPortalClosed } from "./GuestPortalClosed";
+import { GuestPortal } from "./GuestPortal";
+import { stayForLink, tokenFromHash } from "./mock/guestLinks";
 import { GuestRequests } from "./GuestRequestsScreen";
 import { Sidebar } from "./suite/Sidebar";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
@@ -339,6 +341,13 @@ export default function App() {
   return <><SaveProblemStrip /><AppRoutes /></>;
 }
 
+/** A guest's private link (#guest/<token>) opens their own stay; any other guest address shows the closed page. */
+function GuestAccess() {
+  const [token] = useState(() => tokenFromHash(window.location.hash));
+  const [stay, setStay] = useState(() => stayForLink(token));
+  return stay ? <GuestPortal stay={stay} onEnded={() => setStay(null)} /> : <GuestPortalClosed ended={!!token} />;
+}
+
 function AppRoutes() {
   const [authState, setAuthState] = useState<AuthState>(/^#(guest|portal)/.test(window.location.hash) ? "guest-access" : "login");
   const [loggedRole, setLoggedRole] = useState<Role>("MGT");
@@ -384,7 +393,7 @@ function AppRoutes() {
   if (authState === "field-app") return <FieldApp onExit={() => setAuthState("login")} />;
   // shortcut: the mock owner portal has no per-hotel view yet, so the chosen hotel is not passed on; wire it when the portal reads real data.
   if (authState === "choose-hotel" && account) return <ChooseHotelScreen account={account} onContinue={() => setAuthState("org-portal")} onSignOut={handleLogout} />;
-  if (authState === "guest-access") return <GuestPortalClosed />;
+  if (authState === "guest-access") return <GuestAccess />;
   if (authState === "admin-console") return <>{lock}<AdminConsole onLogout={handleLogout} /></>;
   if (authState === "org-portal") return <>{lock}<OrgPortal onLogout={handleLogout} /></>;
   if (authState === "force-change-password") return <ForceChangePasswordScreen username={account?.username ?? ""} temporaryPassword={account?.password ?? ""} onComplete={password => { setAccount(current => current && { ...current, password }); setAuthState("hms"); }} />;
