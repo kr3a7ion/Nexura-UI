@@ -4,7 +4,7 @@
 import { requestApproval, setApproverPeople } from "./approvals";
 import { money } from "./setup";
 import { checkClaim, commitClaim, checkConfirm, issueConfirmed, clearClaim, claimFor, takenFor, type Line } from "./stores";
-import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
+import { BUSINESS_DATE, EMPTY_HOTEL, sample } from "../constants";
 import { dayNo, dayNoAt } from "./day";
 import { notify, type Level } from "./notify";
 import { pendingFor } from "./handover";
@@ -159,10 +159,10 @@ export const fmtWhen = (d: Date) => `${d.toLocaleDateString("en-GB", { day: "num
 export const GUEST_ROOMS = "Guest rooms"; // any job on a room; a rule on the exact place beats it
 export type SlaRule = { id: string; priority: WOPriority; trade?: string; place?: string; respondMin?: number; resolveMin?: number;
   escalateTo?: StaffRole; note?: string; removed?: boolean; by: string; at: Date };
-const SLA_RULES: SlaRule[] = [
+const SLA_RULES: SlaRule[] = sample([
   { id: "SR-1", priority: "P3", place: "Generator house", respondMin: 60, resolveMin: 8 * 60, escalateTo: "Supervisor", note: "A slow fix here leaves the building with no standby power.", by: "Adaeze Okonkwo", at: at(-30, 9) },
   { id: "SR-2", priority: "P2", trade: "Plumbing", place: GUEST_ROOMS, resolveMin: 6 * 60, note: "A guest room with no water cannot be sold.", by: "Adaeze Okonkwo", at: at(-30, 9) },
-];
+]);
 let ruleSeq = SLA_RULES.length;
 export const slaRules = () => SLA_RULES.filter(r => !r.removed);
 export const slaRule = (id?: string) => SLA_RULES.find(r => r.id === id); // removed rules still answer for the jobs that took them
@@ -205,7 +205,7 @@ export const ruleFor = (priority: WOPriority, trade: string, location: string, r
 // a completed or verified job keeps the room out until it is closed.
 export const isOutOfOrder = (room: string) => LIST.some(w => w.room === room && w.outOfOrder && w.status !== "Closed" && w.status !== "Cancelled");
 
-let next = 95;
+let next = EMPTY_HOTEL ? 1 : 95;
 export const addWorkOrder = (w: Pick<WorkOrder, "title" | "location" | "cat" | "priority" | "reportedBy" | "desc"> & { room?: string; outOfOrder?: boolean; guestImpact?: boolean; asset?: string; ppm?: string; dueAt?: string }) => {
   const created = wo({ id: `WO-${String(next++).padStart(4, "0")}`, status: "Raised", tech: null, reportedAt: now(),
     guestImpact: false, outOfOrder: false, ...w });
@@ -233,7 +233,7 @@ const REPORTS: FaultReport[] = [
   { id: "RQ-0010", title: "Wardrobe door hinge broken", location: "Room 102", room: "102", desc: "Door hangs loose.", reportedBy: "Fatima Musa", dept: "Housekeeping", at: at(-1, 15, 0), guestCannotUse: false, danger: false, status: "Made into a job", jobId: "WO-0087", decidedBy: "Emeka Obi" },
 ];
 if (EMPTY_HOTEL) { LIST.length = 0; REPORTS.length = 0; }
-let nextReport = 13;
+let nextReport = EMPTY_HOTEL ? 1 : 13;
 export const faultReports = () => REPORTS;
 export const reportsBy = (name: string) => REPORTS.filter(r => r.reportedBy === name);
 export const reportFault = (r: Pick<FaultReport, "title" | "location" | "room" | "desc" | "reportedBy" | "dept" | "guestCannotUse" | "danger">) => {

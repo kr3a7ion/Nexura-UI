@@ -1,14 +1,14 @@
 // Purchasing on the shared item list (PRD D5): the store house's suppliers and purchase orders. An order is for items
 // on the one item list; receiving it receives every line into the store house at the order's prices. An order over the
 // supervisor's limit waits for approval first, as every other purchase does.
-import { SUPPLIERS_DATA } from "../constants";
+import { SUPPLIERS_DATA, EMPTY_HOTEL, sample } from "../constants";
 import { item, receive, registerItemUse, storeHouseStaff } from "./stores";
 import { requestApproval, type Approval } from "./approvals";
 import { money } from "./setup";
 import { now } from "./maintenance";
 
 export type Supplier = { id: string; name: string; contact: string; phone: string; cat: string; terms: string };
-const SUPPLIERS: Supplier[] = SUPPLIERS_DATA.map(s => ({ id: s.id, name: s.company, contact: s.contact, phone: s.phone, cat: s.cat, terms: s.terms }));
+const SUPPLIERS: Supplier[] = sample(SUPPLIERS_DATA.map(s => ({ id: s.id, name: s.company, contact: s.contact, phone: s.phone, cat: s.cat, terms: s.terms })));
 export const suppliers = () => SUPPLIERS;
 
 export function addSupplier(by: string, role: string, s: Omit<Supplier, "id">): Supplier | string {
@@ -27,7 +27,7 @@ export type PurchaseOrder = { id: string; supplier: string; lines: POLine[]; tot
 type Stored = Omit<PurchaseOrder, "status"> & { state: "Waiting" | "Ordered" | "Received"; approval?: Approval };
 
 const LIST: Stored[] = [];
-let seq = 43;
+let seq = EMPTY_HOTEL ? 1 : 43;
 // A declined approval leaves the order declined; the approvals queue keeps who declined it and why.
 const status = (p: Stored): POStatus => p.state === "Waiting" ? (p.approval?.status === "Declined" ? "Declined" : "Waiting for approval") : p.state;
 const view = (p: Stored): PurchaseOrder => { const { state: _s, approval: _a, ...rest } = p; return { ...rest, status: status(p) }; };

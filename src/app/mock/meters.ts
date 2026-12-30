@@ -1,7 +1,7 @@
 // Utility meters, as FacilityFlow stores them (routes/safety.ts, 0008; it has no screen for them). Shown on Power & Diesel.
 // A reading never goes backwards; a meter that rolled over or was replaced is recorded as such and starts again;
 // more than three times the recent average is flagged.
-import { BUSINESS_DATE } from "../constants";
+import { BUSINESS_DATE, sample, EMPTY_HOTEL } from "../constants";
 import { notify } from "./notify";
 import { now } from "./maintenance";
 
@@ -10,11 +10,11 @@ export type Meter = { id: string; kind: typeof METER_KINDS[number]; serial: stri
 export type MeterReading = { id: string; meterId: string; at: Date; reading: number; consumption?: number; by: string; estimated?: boolean;
   reset?: "Rolled over" | "Replaced"; flagged?: boolean; note?: string };
 
-const METERS: Meter[] = [
+const METERS: Meter[] = sample([
   { id: "MTR-1", kind: "Electricity", serial: "EKEDC 45091238", place: "Main switch room", multiplier: 40, unit: "kWh" },
   { id: "MTR-2", kind: "Water", serial: "WB-77812", place: "Water tank house", multiplier: 1, unit: "m³" },
   { id: "MTR-3", kind: "Gas", serial: "GS-2031", place: "Restaurant kitchen", multiplier: 1, unit: "kg" },
-];
+]);
 let mtrSeq = METERS.length, rdSeq = 0;
 const READINGS: MeterReading[] = [];
 // Six months of first-of-the-month readings, oldest first, so the newest reading is READINGS' last for each meter.
@@ -26,9 +26,11 @@ const seedMonthly = (meterId: string, start: number, steps: number[], by: string
     READINGS.push({ id: `RD-${++rdSeq}`, meterId, at: new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth() - steps.length + 1 + k, 1, 9), reading: r, consumption: prev == null ? undefined : step * m.multiplier, by });
   });
 };
-seedMonthly("MTR-1", 81200, [0, 1510, 1480, 1630, 1550, 1590], "Emeka Obi");
-seedMonthly("MTR-2", 4410, [0, 362, 348, 371, 355, 366], "Chidi Ike");
-seedMonthly("MTR-3", 1200, [0, 410, 395, 420, 405, 398], "Chidi Ike");
+if (!EMPTY_HOTEL) {
+  seedMonthly("MTR-1", 81200, [0, 1510, 1480, 1630, 1550, 1590], "Emeka Obi");
+  seedMonthly("MTR-2", 4410, [0, 362, 348, 371, 355, 366], "Chidi Ike");
+  seedMonthly("MTR-3", 1200, [0, 410, 395, 420, 405, 398], "Chidi Ike");
+}
 
 export const meters = () => METERS;
 // Newest first by entry order: readings are only ever added, never back-dated, and two in one minute must not tie.

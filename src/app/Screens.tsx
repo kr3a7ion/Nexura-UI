@@ -1,6 +1,6 @@
 // Barrel — re-exports all screens by domain file
 export { Badge, EmptyState, ScreenLoading, ScreenError, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, ReservationGrid, NewReservation, CheckOut, InHouseGuests, FolioScreen } from "./UIKit";
-export { DashboardMgmt, DashboardRole } from "./DashboardScreens";
+export { DashboardMgmt } from "./DashboardScreens";
 export { HKBoard, TableManagement, StockDashboard, RoomTypeManagement, RateCalendar, AvailabilityBoard } from "./OperationsScreens";
 export { CheckInWizard, PlaceholderScreen, ArrivalsScreen, DeparturesScreen, GuestMessaging, LostFound, DNDLog } from "./FrontDeskScreens";
 export { ShiftScheduler, ReservationSearch, RoomAssignmentBoard, ComplaintManagement, ComplaintDashboard } from "./AdminScreens";

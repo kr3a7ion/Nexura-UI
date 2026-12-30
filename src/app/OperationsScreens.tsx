@@ -32,7 +32,7 @@ import {
   ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
   INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
-  INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
+  INV_CONS, STAFF_RPT, RATE_PLANS, sample, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel, display } from "./constants";
 
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, Av } from "./UIKit";
@@ -48,7 +48,8 @@ import { Initials, NUM, StatusPill } from "./suite/glass";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
 import { BOARD, BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
 import { inHouseGuests, gridBookings, reservations, bookedOn } from "./mock/frontOffice";
-import { ROOM_TYPES, replaceRoomTypes } from "./mock/property";
+import { ROOM_TYPES, addRoom, planRate, replaceRoomTypes, roomPrice } from "./mock/property";
+import { removeRoom } from "./mock/hotel";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
 import { ReportFaultDialog } from "./FaultScreens";
 
@@ -548,14 +549,24 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
     return m;
   };
   const [roomAssign, setRoomAssign] = useState<Record<string,string>>(initAssign);
+  const [roomNo, setRoomNo] = useState("");
+  const [removing, setRemoving] = useState<string | null>(null);
+  /** After a room is added or taken off, the counts and the picker read the hotel's list again. */
+  const roomsChanged = (title: string) => {
+    setRoomTypesState(prev => withCounts(prev)); setRoomAssign(prev => { const now = initAssign(); return Object.fromEntries(Object.keys(now).map(id => [id, prev[id] ?? now[id]])); });
+    add({ type: "success", title });
+  };
+  const saveRoom = (type: string) => {
+    const id = roomNo.trim().toUpperCase(), why = addRoom(roomNo, type);
+    if (why) { add({ type: "error", title: why }); return; }
+    setRoomNo(""); roomsChanged(`Room ${id} added to ${type}`);
+  };
+  const dropRoom = () => {
+    const id = removing!, why = removeRoom(id); setRemoving(null);
+    if (why) add({ type: "error", title: why }); else roomsChanged(`Room ${id} removed`);
+  };
 
   const PRESETS = ["Room Service","Daily Housekeeping","Parking","Airport Shuttle","Pool Access","Gym Access","Spa Access","Business Centre","Laundry Service","Pet Friendly","Connecting Rooms","Sea View","City View","Butler Service","Kitchenette"];
-
-  const ANALYTICS: Record<string,{ revenue:number; nights:number; adr:number; revpar:number; occ:number[]; dRev:number; dOcc:number }> = {
-    STD: { revenue:1890000, nights:54, adr:35000, revpar:21000, occ:[60,65,55,70,68,72,64], dRev:+8,  dOcc:+5  },
-    DLX: { revenue:1760000, nights:32, adr:55000, revpar:35200, occ:[50,62,45,58,70,65,55], dRev:+12, dOcc:+7  },
-    STE: { revenue:1330000, nights:14, adr:95000, revpar:47500, occ:[35,50,40,55,60,50,45], dRev:-3,  dOcc:-2  },
-  };
 
   const tC = (code: string) => code==="STE" ? ORANGE : code==="DLX" ? TEAL : BRAND_COLOR.solid;
 
@@ -625,7 +636,6 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
   const field = (id: string, label: string, value: string, set: (v: string) => void, opts?: { type?: string; hint?: string; error?: string; required?: boolean }) =>
     <Field label={label} htmlFor={id} hint={opts?.hint} error={opts?.error} required={opts?.required}>
       <input id={id} type={opts?.type ?? "text"} value={value} onChange={e => set(e.target.value)} className={controlClass} style={controlStyle(!!opts?.error)} /></Field>;
-  const a7 = (code: string) => ANALYTICS[code];
 
   return (
     <div>
@@ -647,8 +657,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
           footer={<><MainButton full onClick={() => openEdit(open)}>Edit details</MainButton>
             <PlainButton onClick={() => setShowManage(true)}>Choose rooms</PlainButton>
             <PlainButton danger onClick={() => setConfirmDelete({ code: open.code, name: open.name })}>Delete</PlainButton></>}>
-          <Facts rows={[["Rate a night", `₦${open.base.toLocaleString()}`], ["Beds", open.beds], ["Size", open.size], ["Sleeps", `Up to ${open.maxOcc}`], ["Rooms", `${open.count} (${open.available} free now)`],
-            ...(a7(open.code) ? [["Last 7 days", `₦${a7(open.code).revenue.toLocaleString()} from ${a7(open.code).nights} nights`] as [string, string], ["Average rate paid", `₦${a7(open.code).adr.toLocaleString()}`] as [string, string]] : [])]} />
+          <Facts rows={[["Rate a night", `₦${open.base.toLocaleString()}`], ["Beds", open.beds], ["Size", open.size], ["Sleeps", `Up to ${open.maxOcc}`], ["Rooms", `${open.count} (${open.available} free now)`]]} />
           {open.description && <p className="m-0 mt-4 text-[13px]" style={{ color: INK.secondary }}>{open.description}</p>}
           <h3 className="m-0 mb-2 mt-5 text-[13px] font-bold" style={{ color: INK.primary }}>Amenities</h3>
           <div className="flex flex-wrap gap-1.5">
@@ -678,6 +687,10 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
               setShowManage(false); add({ type: "success", title: "Rooms saved", body: `${assignedRooms(open).length} rooms are ${open.name}` }); }}>Save rooms</MainButton>
             <PlainButton onClick={() => { setRoomAssign(initAssign()); setShowManage(false); }}>Cancel</PlainButton></>}>
           <p className="m-0 mb-3 text-[13px]" style={{ color: INK.secondary }}>Tap a room to put it in {open.name}. A room in another type moves here.</p>
+          <div className="mb-4 flex items-end gap-2">
+            <div className="min-w-0 flex-1">{field("rt-room", "New room number", roomNo, setRoomNo, { hint: "The floor comes from the number: 204 is on floor 2." })}</div>
+            <div className="pb-[22px]"><PlainButton disabled={!roomNo.trim()} onClick={() => saveRoom(open.name)}><Plus size={15} />Add room</PlainButton></div>
+          </div>
           <div className="grid grid-cols-4 gap-2">{ROOMS.map(r => {
             const mine = roomAssign[r.id] === open.code, other = roomTypes.find(t => t.code === roomAssign[r.id] && t.code !== open.code);
             return <button key={r.id} type="button" aria-pressed={mine} onClick={() => setRoomAssign(prev => ({ ...prev, [r.id]: mine ? "" : open.code }))}
@@ -686,8 +699,15 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
               <span className="block truncate text-[11px]" style={{ color: INK.caption }}>{mine ? "This type" : other ? other.code : "None"}</span>
             </button>;
           })}</div>
+          <h3 className="m-0 mb-1 mt-6 text-[13px] font-bold" style={{ color: INK.primary }}>Take a room off the hotel's list</h3>
+          <p className="m-0 mb-2 text-[13px]" style={{ color: INK.secondary }}>For a room that is no longer sold. It must be empty, with no bookings and no open work order.</p>
+          <select aria-label="Room to remove" value="" onChange={e => setRemoving(e.target.value)} className={controlClass} style={controlStyle()}>
+            <option value="">Choose a room</option>{ROOMS.filter(r => r.type === open.name).map(r => <option key={r.id}>{r.id}</option>)}
+          </select>
         </Drawer>
       )}
+      {removing && <Dialog danger title={`Remove room ${removing}?`} sub="It leaves the grid, the housekeeping board and the locks. Past bills keep its number." onClose={() => setRemoving(null)}
+        footer={<><PlainButton onClick={() => setRemoving(null)}>Keep it</PlainButton><PlainButton danger onClick={dropRoom}>Remove room</PlainButton></>}>{null}</Dialog>}
 
       {showEdit && open && (
         <Drawer eyebrow={open.code} title={`Edit ${open.name}`} onClose={() => setShowEdit(false)}
@@ -743,7 +763,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const [offset,        setOffset]        = useState(0);
   const [dayOffset,     setDayOffset]     = useState(0); // the phone's one night
   const [viewDays,      setViewDays]      = useState<7|14>(7);
-  const [planName,      setPlanName]      = useState("Standard Rate");
+  const [planName,      setPlanName]      = useState(RATE_PLANS[0]?.name ?? "");
   const [selectedCells, setSelectedCells] = useState<string[]>([]);
   const [bulkRate,      setBulkRate]      = useState("");
   const [minStay,       setMinStay]       = useState("No restriction");
@@ -756,17 +776,17 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   /* The next 30 nights, for the overview strip under the grid */
   const overviewDays = Array.from({ length: 30 }, (_, i) => dayAt(i));
   // Room types, counts and price ratios come from the property setup.
-  const TYPES = [...ROOM_TYPES].sort((a, b) => a.order - b.order).map((t, _i, all) => ({
-    code: t.code, name: t.name, total: ROOMS.filter(r => r.type === t.name).length, mult: t.base / (all[0]?.base || 1) }));
+  const TYPES = [...ROOM_TYPES].sort((a, b) => a.order - b.order).map(t => ({
+    code: t.code, name: t.name, total: ROOMS.filter(r => r.type === t.name).length }));
 
   const freeOn = (code: string, d: Date) => {
     const t = TYPES.find(x => x.code === code)!;
     return Math.max(0, t.total - bookedOn(t.name, new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12)));
   };
-  const getBase     = () => RATE_PLANS.find(p=>p.name===planName)?.base ?? ([...ROOM_TYPES].sort((a, b) => a.order - b.order)[0]?.base ?? 0);
-  const getPlanRate = (mult: number) => Math.round(getBase() * mult);
+  const plan = RATE_PLANS.find(p => p.name === planName);
+  const planRateOf = (name: string) => plan ? planRate(plan, name) : roomPrice(name);
   const cKey        = (code: string, d: Date) => `${code}|${isoDay(d)}`;
-  const rateOn      = (code: string, mult: number, d: Date) => cellRates[cKey(code, d)] ?? getPlanRate(mult);
+  const rateOn      = (t: { code: string; name: string }, d: Date) => cellRates[cKey(t.code, d)] ?? planRateOf(t.name);
 
   const toggleCell = (code: string, d: Date) => {
     const k = cKey(code, d);
@@ -793,7 +813,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
     selectedCells.forEach(k => {
       const [code] = k.split("|");
       const t = TYPES.find(t=>t.code===code)!;
-      updates[k] = Math.max(1000, Math.round((cellRates[k] ?? getPlanRate(t.mult)) * (1+pct/100)));
+      updates[k] = Math.max(1000, Math.round((cellRates[k] ?? planRateOf(t.name)) * (1+pct/100)));
     });
     setCellRates(prev => ({...prev,...updates}));
     add({type:"success",title:`Prices ${pct>0?"raised":"lowered"} ${Math.abs(pct)}%`,body:`${selectedCells.length} night${selectedCells.length!==1?"s":""}`});
@@ -821,7 +841,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const cell = (rt: (typeof TYPES)[number], d: Date, big: boolean) => {
     const free = freeOn(rt.code, d), k = cKey(rt.code, d);
     const isSel = selectedCells.includes(k), isStop = stopSell.includes(k), custom = k in cellRates;
-    const rate = rateOn(rt.code, rt.mult, d), tone = freeTone(free, rt.total);
+    const rate = rateOn(rt, d), tone = freeTone(free, rt.total);
     return (
       <button type="button" onClick={() => toggleCell(rt.code, d)} aria-pressed={isSel}
         aria-label={`${rt.name}, ${shortDate(d)}: ${isStop ? "closed, pick to open" : `₦${rate.toLocaleString()}, ${free} of ${rt.total} free${custom ? ", changed" : ""}`}`}
@@ -891,7 +911,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
                 <div key={rt.code} className="flex" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
                   <div className="sticky left-0 z-10 flex flex-shrink-0 flex-col justify-center bg-white px-4" style={{ width: LABEL_W, minHeight: ROW_H, borderRight: `1px solid ${SURFACE.line}` }}>
                     <span className="text-[14px] font-bold" style={{ color: INK.primary }}>{rt.name}</span>
-                    <span className="text-[12px]" style={{ color: INK.secondary, ...NUM }}>₦{getPlanRate(rt.mult).toLocaleString()} on this plan</span>
+                    <span className="text-[12px]" style={{ color: INK.secondary, ...NUM }}>₦{planRateOf(rt.name).toLocaleString()} on this plan</span>
                     <span className="text-[12px]" style={{ color: INK.caption }}>{rt.total} rooms</span>
                   </div>
                   {days.map((d,i)=><div key={i} className="flex-1" style={{ minWidth: DW, minHeight: ROW_H, borderRight: `1px solid ${SURFACE.line}` }}>{cell(rt, d, viewDays === 7)}</div>)}
@@ -980,11 +1000,11 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
   const [drill,       setDrill]       = useState<{ code: string; day: number } | null>(null);
   const [stopSells,   setStopSells]   = useState<string[]>([]);
   const [showGroup,   setShowGroup]   = useState(false);
-  const [groupBlocks, setGroupBlocks] = useState<GroupBlock[]>([
+  const [groupBlocks, setGroupBlocks] = useState<GroupBlock[]>(() => sample([
     { type:"STD", start:3, end:5,  rooms:5, name:"Dangote Group" },
     { type:"DLX", start:3, end:5,  rooms:4, name:"Dangote Group" },
     { type:"STD", start:9, end:11, rooms:3, name:"Adeyemi Wedding" },
-  ]);
+  ]));
   const [grpForm, setGrpForm] = useState({ name:"", type:"STD", rooms:"2", checkin:"", checkout:"" });
   const [grpError, setGrpError] = useState<string | null>(null);
 

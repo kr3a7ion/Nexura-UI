@@ -27,7 +27,7 @@ import { approvalFor, approvalsForStay } from "./mock/approvals";
 import { accounts, askRefund, billCompany } from "./mock/finance";
 import { CHARGES, endedStays, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, leavesToday, gridBookings, unassignedArrivals, type GridBooking, reservations, stayDates, unassignedFuture } from "./mock/frontOffice";
 import { UI, Dialog, downloadCsv, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row, useIsPhone } from "./ui";
-import { ROOM_TYPES, roomPrice, roomTypeNames } from "./mock/property";
+import { ROOM_TYPES, planRate, plansFor, roomPrice, roomTypeNames } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
 import { activeKeysFor, keysFor, stopAllKeys } from "./mock/access";
 import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, LATE_CHECKOUT_EXTRA } from "./mock/hotel";
@@ -463,10 +463,12 @@ export function ReservationGrid({ add, nav, staffName = "Front desk" }: { add: (
 
 export function NewReservation({ add, nav, initialGuestName = "", staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; initialGuestName?: string; staffName: string }) {
   // Opened from a free night on the grid: "101|2026-06-25" means that room from that date.
-  const fromGrid = /^(\d+)\|(\d{4}-\d{2}-\d{2})$/.exec(initialGuestName);
+  const fromGrid = /^([^|]+)\|(\d{4}-\d{2}-\d{2})$/.exec(initialGuestName);
   const gridRoom = fromGrid ? ROOMS.find(r => r.id === fromGrid[1]) : undefined;
   const plusDays = (isoDate: string, n: number) => { const d = new Date(`${isoDate}T12:00:00`); d.setDate(d.getDate() + n); return isoDay(d); };
   const todayIso = isoDay(BUSINESS_DATE);
+  // What the form opens on: the grid's room, or the first room type, at that type's usual plan.
+  const firstRoomType = gridRoom?.type ?? roomTypeNames()[0] ?? "", firstPlan = plansFor(firstRoomType)[0];
   const [step, setStep] = useState(1);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState(false);
@@ -478,9 +480,9 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
   const [form, setForm] = useState({
     checkin: fromGrid ? fromGrid[2] : todayIso, checkout: plusDays(fromGrid ? fromGrid[2] : todayIso, 1),
     adults: "2", children: "0",
-    roomType: gridRoom?.type ?? "Deluxe", roomNumber: gridRoom?.id ?? "",
+    roomType: firstRoomType, roomNumber: gridRoom?.id ?? "",
     source: "Phone",
-    ratePlan: "Standard Rate", nightlyRate: String(roomPrice(gridRoom?.type ?? "Deluxe")),
+    ratePlan: firstPlan?.name ?? "", nightlyRate: String(firstPlan ? planRate(firstPlan, firstRoomType) : roomPrice(firstRoomType)),
     manualRateVal: "",
     guestName: fromGrid ? "" : initialGuestName, phone: "", email: "",
     nationality: "Nigerian", company: "", companyAddress: "", companyTin: "", address: "", eta: "", vip: false,
@@ -523,7 +525,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
   ));
   const baseRate = manualRate && form.manualRateVal
     ? Number(form.manualRateVal)
-    : Number(form.nightlyRate) || roomPrice(form.roomType) || 55000;
+    : Number(form.nightlyRate) || roomPrice(form.roomType);
   const extrasTotal = form.extras.reduce((s, ex) => {
     const cat = EXTRAS_CATALOG.find(e => e.name === ex);
     return s + (cat ? (cat.name === "Breakfast included" ? cat.price * nights : cat.price) : 0);
@@ -537,8 +539,6 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
 
   const STEPS = ["Stay", "Rate", "Guest", "Extras", "Deposit", "Review"];
   const STEP_SUB = ["When they arrive, how many guests and which room.", "The price per night for this stay.", "Who is staying. Search first to reuse a returning guest.", "Anything to prepare before they arrive.", "What the guest pays now to hold the room.", "Check everything, then confirm the booking."];
-  // Rate plans are priced against the Standard room; scale them to the chosen room type.
-  const planPrice = (base: number) => Math.round(roomPrice(form.roomType) * base / roomPrice(roomTypeNames()[0]) / 500) * 500;
 
   const validate = (): boolean => {
     const errs: Record<string, string> = {};
@@ -699,7 +699,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
                     return (
                       <Choice key={t} name="room-type" selected={form.roomType === t} title={t} sub={ROOM_DESC(t)}
                         badge={<span className="text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: free ? TONE.success.bg : TONE.danger.bg, color: free ? TONE.success.ink : TONE.danger.ink }}>{free ? `${free} free` : "Full"}</span>}
-                        onSelect={() => { upd("roomType", t); upd("roomNumber", ""); upd("nightlyRate", String(roomPrice(t))); upd("ratePlan", "Standard Rate"); setManualRate(false); }}
+                        onSelect={() => { upd("roomType", t); upd("roomNumber", ""); const usual = plansFor(t)[0]; upd("nightlyRate", String(usual ? planRate(usual, t) : roomPrice(t))); upd("ratePlan", usual?.name ?? ""); setManualRate(false); }}
                         aside={<><span className="block text-base font-semibold" style={{ color: INK.primary }}>{naira(roomPrice(t))}</span><span className="text-sm" style={{ color: INK.secondary }}>per night</span></>} />
                     );
                   })}
@@ -715,11 +715,11 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
 
             {step === 2 && (<>
               <div className="space-y-2.5">
-                {RATE_PLANS.filter(r => r.active && r.rooms.includes(form.roomType)).map((plan, idx) => (
+                {plansFor(form.roomType).map((plan, idx) => (
                   <Choice key={plan.id} name="rate-plan" selected={form.ratePlan === plan.name && !manualRate} title={plan.name} sub={plan.dates}
                     badge={idx === 0 ? <span className="text-xs px-2 py-0.5 rounded-md" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}>Usual rate</span> : undefined}
-                    onSelect={() => { upd("ratePlan", plan.name); upd("nightlyRate", String(planPrice(plan.base))); setManualRate(false); }}
-                    aside={<><span className="block text-base font-semibold" style={{ color: INK.primary }}>{naira(planPrice(plan.base))}</span><span className="text-sm" style={{ color: INK.secondary }}>per night</span></>} />
+                    onSelect={() => { upd("ratePlan", plan.name); upd("nightlyRate", String(planRate(plan, form.roomType))); setManualRate(false); }}
+                    aside={<><span className="block text-base font-semibold" style={{ color: INK.primary }}>{naira(planRate(plan, form.roomType))}</span><span className="text-sm" style={{ color: INK.secondary }}>per night</span></>} />
                 ))}
               </div>
               <div className="px-4" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: UI.radius.control + 2 }}>

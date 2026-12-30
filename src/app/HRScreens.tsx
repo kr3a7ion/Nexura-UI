@@ -5,6 +5,7 @@ import { MainButton, PageHead, PlainButton } from "./suite/kit";
 import { DataTable, Drawer, FilterBar } from "./suite/layouts";
 import { StatusPill } from "./suite/glass";
 import { keysHeldBy } from "./mock/staffKeys";
+import { SHIFTS, shiftHours } from "./mock/teams";
 import { originOfStaffKey } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
 import { fmtWhen } from "./mock/maintenance";
@@ -196,7 +197,7 @@ function PersonDialog({ title, depts, initial, editing, onClose, onSave }: { tit
         {input("email", "Email (optional)", "name@hotel.ng", "email")}
         <Field label="Employment" htmlFor="p-emp"><select id="p-emp" value={v.empType} onChange={set("empType")} className={`${controlClass} h-10`} style={controlStyle()}>{["Full-time", "Part-time", "Contract"].map(x => <option key={x}>{x}</option>)}</select></Field>
         {!editing && input("hireDate", "Start date", "YYYY-MM-DD")}
-        {input("shift", "Shift", "Morning 07:00–15:00")}
+        {input("shift", "Shift", `${SHIFTS[0].name} ${shiftHours(SHIFTS[0])}`)}
       </div>
     </Dialog>
   );

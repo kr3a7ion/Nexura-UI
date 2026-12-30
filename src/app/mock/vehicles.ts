@@ -1,7 +1,7 @@
 // Fleet's vehicles and drivers (PRD E5). A vehicle's state comes from the trips and from Maintenance: an open job
 // on the vehicle puts it in the workshop. Drivers are HR's Fleet drivers, and "in" is HR's attendance.
 // shortcut: plates, papers and licences are the demo's; the hotel server keeps the real register.
-import { EMPTY_HOTEL } from "../constants";
+import { EMPTY_HOTEL, sample } from "../constants";
 import { isInToday } from "./attendance";
 import { businessDay } from "./day";
 import { trips, type Trip } from "./fleet";
@@ -19,12 +19,12 @@ const VEHICLES: Vehicle[] = EMPTY_HOTEL ? [] : [
   { id: "ABJ-003V", plate: "ABJ 789 ZC", make: "Toyota", model: "Land Cruiser", type: "SUV", seats: 7, odometer: 31380, papers: { licence: "2027-05-10", insurance: "2026-07-02", roadworthiness: "2027-04-01" } },
   { id: "ABJ-004V", plate: "ABJ 321 WD", make: "Mercedes", model: "Sprinter", type: "Bus", seats: 18, odometer: 120317, papers: { licence: "2026-06-01", insurance: "2027-02-01", roadworthiness: "2026-12-15" } },
 ];
-const LICENCES: Record<string, { no: string; expires: string }> = {
+const LICENCES: Record<string, { no: string; expires: string }> = sample({
   "Uche Obi": { no: "FCT/DL/2019/04821", expires: "2026-11-23" },
   "Emeka Eze": { no: "FCT/DL/2020/07114", expires: "2027-06-13" },
   "Blessing Okafor": { no: "FCT/DL/2022/11540", expires: "2027-10-29" },
   "Sani Abdullahi": { no: "FCT/DL/2021/03390", expires: "2026-04-02" },
-};
+});
 
 export const vehicles = () => VEHICLES;
 export const vehicle = (id?: string) => VEHICLES.find(v => v.id === id);

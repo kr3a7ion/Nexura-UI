@@ -29,6 +29,7 @@ const L = (v: number) => `${Math.round(v).toLocaleString()} L`;
 
 export function PowerDiesel({ add, staffName }: { add: Add; staffName: string }) {
   const [dialog, setDialog] = useState<Kind>(null);
+  const withTank = (kind: Kind) => tanks().length ? setDialog(kind) : add({ type: "error", title: "Add the fuel tanks in Maintenance setup first" });
   const [why, setWhy] = useState<Record<string, string>>({});
   const [, redraw] = useState(0);
   const t = now();
@@ -44,8 +45,8 @@ export function PowerDiesel({ add, staffName }: { add: Add; staffName: string })
     <div>
       <PageHeader title="Power & Diesel" sub="Mains and generators as they change, where the diesel came from and went, and the utility meters. Deliveries need two signatures."
         actions={<div className="flex flex-wrap justify-end gap-2">
-          <PlainButton onClick={() => setDialog("dip")}>Log a dip</PlainButton><PlainButton onClick={() => setDialog("issue")}>Issue fuel</PlainButton>
-          <PlainButton onClick={() => setDialog("run")}>Log a generator run</PlainButton><MainButton onClick={() => setDialog("delivery")}>Record a delivery</MainButton>
+          <PlainButton onClick={() => withTank("dip")}>Log a dip</PlainButton><PlainButton onClick={() => withTank("issue")}>Issue fuel</PlainButton>
+          <PlainButton onClick={() => setDialog("run")}>Log a generator run</PlainButton><MainButton onClick={() => withTank("delivery")}>Record a delivery</MainButton>
         </div>} />
       <PlantNow add={add} staffName={staffName} />
       <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

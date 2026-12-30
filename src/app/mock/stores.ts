@@ -8,7 +8,7 @@
 // list, and only then is it ISSUED out of the store at average cost onto the job's cost. Sent back, nothing is issued and
 // what was taken stays held. A job cannot be cancelled while it still holds anything.
 // Seeds use the business date: mock/maintenance.ts imports this file and calls it only at run time.
-import { BUSINESS_DATE } from "../constants";
+import { BUSINESS_DATE, sample, EMPTY_HOTEL } from "../constants";
 import { notify } from "./notify";
 import { now, workOrder, updateWorkOrder } from "./maintenance";
 import { leadsOf } from "./staff";
@@ -32,7 +32,7 @@ export type MoveKind = "Receive" | "Issue" | "Adjust" | "Transfer in" | "Transfe
 export type Movement = { id: string; at: Date; sku: string; store: StoreName; kind: MoveKind; qty: number; unitCost: number; balance: number; job?: string; by: string; reason?: string; supplier?: string };
 export type Line = { sku: string; qty: number };
 
-const ITEMS: Item[] = [
+const ITEMS: Item[] = sample([
   { sku: "STK-0052", name: "Shower cartridge", cat: "Plumbing", shelf: "Rack A, shelf 1", unit: "pcs", avgCost: 12500, min: { "Maintenance store": 2 } },
   { sku: "STK-0018", name: "Silicone sealant", cat: "Plumbing", shelf: "Rack A, shelf 2", unit: "tube", avgCost: 3500, min: { "Maintenance store": 4 } },
   { sku: "STK-0044", name: "R-410A refrigerant (1 kg)", cat: "HVAC", shelf: "Gas cage", unit: "kg", avgCost: 8500, min: { "Maintenance store": 2 } },
@@ -54,7 +54,7 @@ const ITEMS: Item[] = [
   { sku: "LAU-001", name: "Laundry detergent 20 kg", cat: "Chemicals", shelf: "Chemical cage", unit: "bag", avgCost: 41000, min: { "Laundry": 2 } },
   { sku: "FOS-001", name: "Registration card pad", cat: "Stationery", shelf: "Back office drawer", unit: "pad", avgCost: 2500, min: { "Front Office supplies": 4 } },
   { sku: "FOS-002", name: "Blank key card", cat: "Key cards", shelf: "Back office safe", unit: "pcs", avgCost: 900, min: { "Store house": 100, "Front Office supplies": 40 } },
-];
+]);
 const LEDGER: Movement[] = [];
 let seq = 0;
 const at = (day: number, h: number) => new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + day, h);
@@ -64,17 +64,19 @@ const write = (m: Omit<Movement, "id" | "balance">) => {
   LEDGER.push(row); return row;
 };
 // Opening stock a month ago, and what earlier jobs used.
-([["STK-0052", 4], ["STK-0018", 10], ["STK-0044", 6], ["STK-0041", 8], ["STK-0063", 12], ["STK-0071", 15], ["STK-0072", 6], ["STK-0080", 30]] as const)
-  .forEach(([sku, qty]) => write({ at: at(-30, 9), sku, store: "Maintenance store", kind: "Receive", qty, unitCost: ITEMS.find(i => i.sku === sku)!.avgCost, by: "Yusuf Garba", reason: "Opening stock" }));
-([["Store house", "STK-0080", 60], ["Store house", "CLN-001", 18], ["Store house", "AMN-001", 900], ["Store house", "AMN-002", 650], ["Store house", "MNB-001", 480],
-  ["Store house", "FOS-002", 400], ["Housekeeping supplies", "CLN-001", 5], ["Housekeeping supplies", "AMN-001", 140], ["Housekeeping supplies", "AMN-002", 90],
-  ["Linen", "LIN-001", 120], ["Linen", "LIN-002", 150], ["Minibar", "MNB-001", 48], ["Bar", "MNB-001", 120], ["Bar", "BAR-001", 96], ["Kitchen", "KIT-001", 3], ["Kitchen", "KIT-002", 2],
-  ["Laundry", "LAU-001", 3], ["Front Office supplies", "FOS-001", 6], ["Front Office supplies", "FOS-002", 35]] as const)
-  .forEach(([store, sku, qty]) => write({ at: at(-30, 9), sku, store, kind: "Receive", qty, unitCost: ITEMS.find(i => i.sku === sku)!.avgCost, by: "Halima Bako", reason: "Opening stock" }));
-write({ at: at(-2, 12), sku: "STK-0063", store: "Maintenance store", kind: "Issue", qty: -2, unitCost: 1800, job: "WO-0087", by: "Emeka Obi" });
+if (!EMPTY_HOTEL) {
+  ([["STK-0052", 4], ["STK-0018", 10], ["STK-0044", 6], ["STK-0041", 8], ["STK-0063", 12], ["STK-0071", 15], ["STK-0072", 6], ["STK-0080", 30]] as const)
+    .forEach(([sku, qty]) => write({ at: at(-30, 9), sku, store: "Maintenance store", kind: "Receive", qty, unitCost: ITEMS.find(i => i.sku === sku)!.avgCost, by: "Yusuf Garba", reason: "Opening stock" }));
+  ([["Store house", "STK-0080", 60], ["Store house", "CLN-001", 18], ["Store house", "AMN-001", 900], ["Store house", "AMN-002", 650], ["Store house", "MNB-001", 480],
+    ["Store house", "FOS-002", 400], ["Housekeeping supplies", "CLN-001", 5], ["Housekeeping supplies", "AMN-001", 140], ["Housekeeping supplies", "AMN-002", 90],
+    ["Linen", "LIN-001", 120], ["Linen", "LIN-002", 150], ["Minibar", "MNB-001", 48], ["Bar", "MNB-001", 120], ["Bar", "BAR-001", 96], ["Kitchen", "KIT-001", 3], ["Kitchen", "KIT-002", 2],
+    ["Laundry", "LAU-001", 3], ["Front Office supplies", "FOS-001", 6], ["Front Office supplies", "FOS-002", 35]] as const)
+    .forEach(([store, sku, qty]) => write({ at: at(-30, 9), sku, store, kind: "Receive", qty, unitCost: ITEMS.find(i => i.sku === sku)!.avgCost, by: "Halima Bako", reason: "Opening stock" }));
+  write({ at: at(-2, 12), sku: "STK-0063", store: "Maintenance store", kind: "Issue", qty: -2, unitCost: 1800, job: "WO-0087", by: "Emeka Obi" });
+}
 
 // Held: taken off the shelf for a job, not yet issued. Claim: what the technician said they used, waiting for the supervisor.
-const HELD: Record<string, Record<string, number>> = { "WO-0094": { "STK-0052": 1, "STK-0018": 1 }, "WO-0091": { "STK-0044": 1, "STK-0041": 1 } };
+const HELD: Record<string, Record<string, number>> = sample({ "WO-0094": { "STK-0052": 1, "STK-0018": 1 }, "WO-0091": { "STK-0044": 1, "STK-0041": 1 } });
 const CLAIM: Record<string, Line[]> = {};
 
 export const items = () => ITEMS.filter(i => !i.retired);

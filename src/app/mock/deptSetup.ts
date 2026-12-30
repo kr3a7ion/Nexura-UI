@@ -12,7 +12,7 @@ import {
 } from "./restaurant-posHome";
 import { bookingPolicy, setBookingPolicy, type BookingPolicy } from "./bookingPolicy";
 import { staffRecord } from "./staff";
-import { SHIFTS, teamOf, type TeamDept } from "./teams";
+import { SHIFTS, shiftHours, teamOf, type TeamDept } from "./teams";
 
 export type Value = number | string | boolean | string[];
 export type Setting = {
@@ -65,7 +65,7 @@ const coverSection = (dept: TeamDept): Section => ({
   title: "Shift cover",
   sub: "The fewest people each shift needs. The Roster shows a shift in amber when it has fewer. 0 means the shift does not run.",
   settings: SHIFTS.map((s) => ({
-    ...num(`cover.${s.name}`, `${s.name} ${s.start}–${s.end}`, "people", 0, 20),
+    ...num(`cover.${s.name}`, `${s.name} ${shiftHours(s)}`, "people", 0, 20),
     get: () => teamOf(dept).cover[s.name],
     set: (v: Value) => {
       teamOf(dept).cover[s.name] = v as number;

@@ -14,11 +14,12 @@ import { BoardCard, BoardColumn, ElapsedBadge, fmtSpan, useTicker, BoardGrid } f
 import { STAYS } from "./mock/frontOffice";
 import { now } from "./mock/maintenance";
 import { LATE_MINUTES, MOOD_WORD, billMood, floorCards, kitchenLine, restaurantToday, type BillMood } from "./mock/restaurant-posHome";
-import { available } from "./mock/stores";
+import { available, items, onHand, type StoreName } from "./mock/stores";
 import { planInRoom } from "./mock/guestServices";
 import { originOfOutOfStock } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
 import {
+  addMenuItem, addTable,
   addLine, canChangeMenu, chargeToRoom, eightySixed, outOfStock, closedOrders, compBill, compLine, kitchenTickets, menu, menuItem, moveTicket, openOrder, openOrders, order, orderOnTable, orderTotals,
   payOrder, sendToKitchen, setLineQty, setMenuItem, voidLine, waitingApproval, where, tables, type MenuItem, type Order, type OrderLine, type PayMethod, type Ticket,
 } from "./mock/restaurant";
@@ -325,6 +326,8 @@ export function MenuSetup({ add, staffName, role }: { add: Add; staffName: strin
   const [openId, setOpenId] = useState<string>();
   const [price, setPrice] = useState("");
   const canEdit = canChangeMenu(staffName, role);
+  const [adding, setAdding] = useState<null | "dish" | "table">(null);
+  const added = (r: string | null, ok: string) => { add(r ? { type: "error", title: r } : { type: "success", title: ok }); if (!r) setAdding(null); };
   const all = menu();
   const chips = ["All", ...new Set(all.map(m => m.cat))].map(c => ({ id: c, label: c, count: c === "All" ? all.length : all.filter(m => m.cat === c).length }));
   const rows = all.filter(m => (cat === "All" || m.cat === cat) && m.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -337,10 +340,12 @@ export function MenuSetup({ add, staffName, role }: { add: Add; staffName: strin
   const onTill = (m: MenuItem) => { const out = m.available && outOfStock(m);
     return !m.available ? <StatusPill status="outOfOrder" label="Switched off" /> : out ? <StatusPill status="dirty" label="Out of stock" /> : <StatusPill status="ready" label="On the till" />; };
   return <div>
-    <PageHead title="Menu" sub={canEdit ? "What the till sells. Tap a dish to change its price or switch it off. Drinks sold as they are come off their store." : "What the till sells. Only the restaurant's supervisors and managers change prices or switch dishes off."} />
+    <PageHead title="Menu" sub={canEdit ? "What the till sells. Tap a dish to change its price or switch it off. Drinks sold as they are come off their store." : "What the till sells. Only the restaurant's supervisors and managers change prices or switch dishes off."}
+      actions={canEdit ? <span className="flex flex-wrap gap-2"><PlainButton onClick={() => setAdding("table")}>Add a table</PlainButton><MainButton onClick={() => setAdding("dish")}><Plus size={16} />Add a dish</MainButton></span> : undefined} />
     <FilterBar query={q} onQuery={setQ} placeholder="Search dishes" chips={chips} chip={cat} onChip={setCat} />
     <DataTable rows={rows} rowKey={m => m.id} rowLabel={m => m.name} onRow={m => { setOpenId(m.id); setPrice(String(m.price)); }}
-      empty={{ title: "No dishes match", body: "Try another word or category." }}
+      empty={all.length ? { title: "No dishes match", body: "Try another word or category." }
+        : { title: "The menu is empty", body: "Add the first dish or drink and the till can sell it.", action: canEdit ? <MainButton onClick={() => setAdding("dish")}><Plus size={16} />Add a dish</MainButton> : undefined }}
       columns={[
         { label: "Dish", cell: m => <b style={{ color: INK.primary }}>{m.name}</b> },
         { label: "Category", cell: m => m.cat, phoneHide: true },
@@ -348,6 +353,8 @@ export function MenuSetup({ add, staffName, role }: { add: Add; staffName: strin
         { label: "On the till", cell: onTill },
         { label: "Comes off", cell: m => m.stock ? `${m.stock.store} store` : m.needs ? `Needs ${m.needs.store} stock` : "Nothing", phoneHide: true },
       ]} />
+    {adding === "dish" && <DishDialog onClose={() => setAdding(null)} onSave={x => added(addMenuItem(staffName, role, x), `${x.name.trim()} is on the menu`)} />}
+    {adding === "table" && <TableDialog onClose={() => setAdding(null)} onSave={(id, seats) => added(addTable(staffName, role, id, seats), `Table ${id.trim().toUpperCase()} added`)} />}
     {open && <Drawer eyebrow={open.cat} title={open.name} onClose={() => setOpenId(undefined)}
       footer={canEdit ? <PlainButton full danger={open.available} onClick={() => save({ available: !open.available }, `${open.name} ${open.available ? "switched off" : "back on the till"}`)}>
         {open.available ? "Switch off on the till" : "Switch on on the till"}</PlainButton> : undefined}>
@@ -363,6 +370,44 @@ export function MenuSetup({ add, staffName, role }: { add: Add; staffName: strin
       </div> : <p className="m-0 mt-5 text-[13px]" style={{ color: INK.caption }}>Only the restaurant's supervisors and managers change prices or switch dishes off.</p>}
     </Drawer>}
   </div>;
+}
+
+const textInput = (id: string, value: string, set: (v: string) => void, digits = false) =>
+  <input id={id} value={value} inputMode={digits ? "numeric" : undefined} onChange={e => set(digits ? e.target.value.replace(/\D/g, "") : e.target.value)} className={controlClass} style={controlStyle()} />;
+
+function DishDialog({ onClose, onSave }: { onClose: () => void; onSave: (x: { name: string; cat: string; price: number; stock?: { store: StoreName; sku: string } }) => void }) {
+  const [f, setF] = useState({ name: "", cat: "", price: "", stock: "" });
+  const set = (k: keyof typeof f) => (v: string) => setF(p => ({ ...p, [k]: v }));
+  const cats = [...new Set(["Starters", "Mains", "Drinks", "Desserts", ...menu().map(m => m.cat)])];
+  const save = () => { const [store, sku] = f.stock.split("|"); onSave({ name: f.name, cat: f.cat, price: Number(f.price), stock: sku ? { store: store as StoreName, sku } : undefined }); };
+  return <Dialog title="Add a dish or drink" sub="It goes on the till straight away." onClose={onClose}
+    footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={save}>Add to the menu</MainButton></>}>
+    <Field label="Name" htmlFor="nd-name" required>{textInput("nd-name", f.name, set("name"))}</Field>
+    <div className="grid grid-cols-2 gap-4">
+      <Field label="Category" htmlFor="nd-cat" required hint="Pick one or type a new one.">
+        <input id="nd-cat" list="nd-cats" value={f.cat} onChange={e => set("cat")(e.target.value)} className={controlClass} style={controlStyle()} />
+        <datalist id="nd-cats">{cats.map(c => <option key={c} value={c} />)}</datalist>
+      </Field>
+      <Field label="Price (₦)" htmlFor="nd-price" required hint={`Before ${vatLabel()}.`}>{textInput("nd-price", f.price, set("price"), true)}</Field>
+    </div>
+    <Field label="Comes off a store" htmlFor="nd-stock" hint="For something sold as it is, such as a bottle of water.">
+      <select id="nd-stock" value={f.stock} onChange={e => set("stock")(e.target.value)} className={controlClass} style={controlStyle()}>
+        <option value="">Nothing (made in the kitchen)</option>
+        {(["Bar", "Kitchen"] as StoreName[]).flatMap(s => items().filter(i => s in i.min || onHand(s, i.sku) > 0).map(i => <option key={`${s}${i.sku}`} value={`${s}|${i.sku}`}>{i.name}, {s} store</option>))}
+      </select>
+    </Field>
+  </Dialog>;
+}
+
+function TableDialog({ onClose, onSave }: { onClose: () => void; onSave: (id: string, seats: number) => void }) {
+  const [id, setId] = useState(""), [seats, setSeats] = useState("4");
+  return <Dialog title="Add a table" sub="It takes the next free place on the till's floor plan." onClose={onClose}
+    footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={() => onSave(id, Number(seats))}>Add the table</MainButton></>}>
+    <div className="grid grid-cols-2 gap-4">
+      <Field label="Table number" htmlFor="nt-id" required>{textInput("nt-id", id, setId)}</Field>
+      <Field label="Seats" htmlFor="nt-seats" required>{textInput("nt-seats", seats, setSeats, true)}</Field>
+    </div>
+  </Dialog>;
 }
 
 const BOOKING_TONE: Record<BookingStatus, Status> = { Booked: "checkedIn", Seated: "ready", Completed: "outOfOrder", "No-show": "vip", Cancelled: "outOfOrder" };

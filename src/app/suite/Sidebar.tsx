@@ -1,7 +1,7 @@
 // The suite's sidebar (design guide, PRD B2): a dark rail that anchors the light canvas. Every department the role
 // may open is listed; the open one shows its screens. The active item is a gradient pill.
 import { ChevronLeft, ChevronRight, LayoutGrid, LogOut } from "lucide-react";
-import { PROPERTY_PROFILE, display, type Role } from "../constants";
+import { EMPTY_HOTEL, PROPERTY_PROFILE, display, type Role } from "../constants";
 import { Mark } from "../AuthFrame";
 import { BRAND_COLOR, INK, SURFACE } from "../tokens";
 import { BRAND } from "../brand/Brand";
@@ -106,9 +106,9 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
               <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-[13px] font-semibold" style={{ color: INK.onDark }}>{staffName}</span><span className="block truncate text-xs" style={{ color: SOFT, fontFamily: "Inter, sans-serif" }}>{roleLabels[role]}</span></span>
               <button onClick={onLogout} title="Sign out" aria-label="Sign out" className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-[#1E2142]" style={{ color: SOFT }}><LogOut size={15} /></button>
             </div>
-            <select aria-label="Switch role (demo)" value={role} onChange={event => onSwitchRole(event.target.value as Role)} className="mt-2 w-full cursor-pointer rounded-lg border px-2 py-1.5 text-xs outline-none" style={{ borderColor: "rgba(255, 255, 255, 0.14)", color: INK.onDark, backgroundColor: SURFACE.sidebarHover, fontFamily: "Inter, sans-serif" }}>
+            {!EMPTY_HOTEL && <select aria-label="Switch role (demo)" value={role} onChange={event => onSwitchRole(event.target.value as Role)} className="mt-2 w-full cursor-pointer rounded-lg border px-2 py-1.5 text-xs outline-none" style={{ borderColor: "rgba(255, 255, 255, 0.14)", color: INK.onDark, backgroundColor: SURFACE.sidebarHover, fontFamily: "Inter, sans-serif" }}>
               {(Object.keys(roleLabels) as Role[]).map(item => <option key={item} value={item}>Demo role: {roleLabels[item]}</option>)}
-            </select>
+            </select>}
           </>}
       </div>
 

@@ -95,7 +95,7 @@ export function PlantNow({ add, staffName }: { add: Add; staffName: string }) {
         <div className="flex justify-between gap-2" style={{ color: INK.primary }}><span>{s.name}</span><span>{s.reading ? `${s.reading.kw} kW${s.reading.imbalancePct != null ? `, ${s.reading.imbalancePct}% imbalance` : ""}` : ""}</span></div>
         <div style={{ color: s.flag === "Act" ? TONE.danger.ink : s.flag === "Watch" ? TONE.warning.ink : INK.secondary }}>{s.why}{s.reading ? `. ${s.reading.amps.join(" / ")} A, ${fmtWhen(s.reading.at)}` : ""}{s.breakerPct != null && s.breakerPct > 80 ? `. ${s.breakerPct}% of its breaker` : ""}.</div>
       </div>)}
-      <div className="mt-3"><PlainButton onClick={() => setClamping(true)}>Take a clamp reading</PlainButton></div>
+      <div className="mt-3"><PlainButton onClick={() => supplies().length ? setClamping(true) : add({ type: "error", title: "Add the building's supplies in Maintenance setup first" })}>Take a clamp reading</PlainButton></div>
     </DetailCard>
 
     {sw && <SwitchDialog s={sw} onClose={() => setSw(null)} onSave={(when, note) => {

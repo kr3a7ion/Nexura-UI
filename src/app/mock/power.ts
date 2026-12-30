@@ -2,7 +2,7 @@
 // two people, fuel issued to the sets, generator runs judged against the expected burn, and a reconciliation that
 // says where the diesel went. Tanks, sets, tolerance and tariff come from Maintenance Setup (mock/setup.ts).
 // Seeds call nothing from other mock files: mock/handover.ts reads this file while maintenance is still loading.
-import { BUSINESS_DATE } from "../constants";
+import { BUSINESS_DATE, sample } from "../constants";
 import { tanks, genset, money, type Tank, type GensetProfile } from "./setup";
 import { notify } from "./notify";
 import { holdersOf } from "./roster";
@@ -36,32 +36,32 @@ export type SavedReconciliation = Reconciliation & { id: string; savedBy: string
 
 // June so far: the bulk tank fed the generator's day tank three times, one delivery came in short, and the
 // bulk tank is down about 350 L more than the book explains. The day tank balances: what went in was burned.
-const DIPS: Dip[] = [
+const DIPS: Dip[] = sample([
   { id: "DP-1", tankId: "TK-1", at: at(-23, 7), litres: 4020, mm: 690, by: "Emeka Obi" },
   { id: "DP-2", tankId: "TK-2", at: at(-23, 7), litres: 620, by: "Emeka Obi" },
   { id: "DP-3", tankId: "TK-1", at: at(0, 7), litres: 6620, mm: 1016, by: "Emeka Obi" },
   { id: "DP-4", tankId: "TK-2", at: at(0, 7), litres: 410, by: "Emeka Obi" },
-];
-const DELIVERIES: Delivery[] = [
+]);
+const DELIVERIES: Delivery[] = sample([
   { id: "FD-0001", tankId: "TK-1", at: at(-14, 10), vendor: "Emadeb Energy", waybill: "EMD-55821", invoicedL: 5000, dipBeforeL: 3420, dipAfterL: 8200,
     receivedL: 4780, varianceL: -220, variancePct: -4.4, flagged: true, unitPrice: 1180, receivedBy: "Emeka Obi", witnessedBy: "Yusuf Garba" },
-];
-const ISSUES: Issue[] = [
+]);
+const ISSUES: Issue[] = sample([
   { id: "FI-6", tankId: "TK-2", at: at(-1, 23), litres: 792, toAssetId: "AST-004", by: "Emeka Obi" },
   { id: "FI-5", tankId: "TK-1", at: at(-4, 8), litres: 600, toTankId: "TK-2", by: "Emeka Obi" },
   { id: "FI-4", tankId: "TK-2", at: at(-3, 23), litres: 780, toAssetId: "AST-004", by: "Chidi Ike" },
   { id: "FI-3", tankId: "TK-2", at: at(-6, 23), litres: 468, toAssetId: "AST-004", by: "Emeka Obi" },
   { id: "FI-2", tankId: "TK-1", at: at(-12, 8), litres: 630, toTankId: "TK-2", by: "Chidi Ike" },
   { id: "FI-1", tankId: "TK-1", at: at(-20, 8), litres: 600, toTankId: "TK-2", by: "Emeka Obi" },
-];
-const RUNS: Run[] = [
+]);
+const RUNS: Run[] = sample([
   { id: "GR-3", assetId: "AST-004", at: at(-1, 20), reason: "Power cut", hoursStart: 3400, hoursEnd: 3412, runHours: 12, avgLoadKw: 200, fuelUsedL: 792, actualLph: 66, expectedLph: 58, deviationPct: 13.79, kwh: 2400, by: "Emeka Obi" },
   { id: "GR-2", assetId: "AST-004", at: at(-3, 18), reason: "Power cut", hoursStart: 3388, hoursEnd: 3400, runHours: 12, avgLoadKw: 200, fuelUsedL: 780, actualLph: 65, expectedLph: 58, deviationPct: 12.07, kwh: 2400, by: "Chidi Ike" },
   { id: "GR-1", assetId: "AST-004", at: at(-6, 19), reason: "Power cut", hoursStart: 3380, hoursEnd: 3388, runHours: 8, avgLoadKw: 200, fuelUsedL: 468, actualLph: 58.5, expectedLph: 58, deviationPct: 0.86, kwh: 1600, by: "Emeka Obi" },
-];
-const STREAK: Record<string, number> = { "AST-004": 2 }; // two high-burn runs in a row so far
+]);
+const STREAK: Record<string, number> = sample({ "AST-004": 2 }); // two high-burn runs in a row so far
 const SAVED: SavedReconciliation[] = [];
-const LEVEL: Record<string, number> = { "TK-1": 6620, "TK-2": 410 };
+const LEVEL: Record<string, number> = sample({ "TK-1": 6620, "TK-2": 410 });
 let seq = 10;
 const nextId = (p: string) => `${p}-${String(++seq).padStart(4, "0")}`;
 

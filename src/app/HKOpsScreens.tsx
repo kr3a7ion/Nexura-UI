@@ -30,12 +30,13 @@ import {
   ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
   INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
-  INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
+  INV_CONS, STAFF_RPT, sample, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA,
 stampNow, ORANGE_INK, TEAL_INK, WARNING_INK, fmtDate, BUSINESS_DATE } from "./constants";
 import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE, STATUS } from "./tokens";
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
 import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, hkAttendants, attendantsToday, assignRoom, whyNotAssign } from "./mock/housekeeping";
+import { SHIFTS as HOTEL_SHIFTS, shiftHours } from "./mock/teams";
 import { STAYS } from "./mock/frontOffice";
 import { ReportFaultDialog } from "./FaultScreens";
 // HK-04 Inspection Log
@@ -67,7 +68,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
   return (
     <div>
       <PageHeader title="Inspection Log" sub={`A room passes with ${PASS_MARK} of ${CHECKLIST.length} checks; anything less goes back to the attendant.`}
-        actions={<BtnP label="Inspect a room" icon={Plus} onClick={() => open(waiting[0]?.id ?? hkRooms()[0].id)} />} />
+        actions={hkRooms().length > 0 && <BtnP label="Inspect a room" icon={Plus} onClick={() => open(waiting[0]?.id ?? hkRooms()[0].id)} />} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Waiting for inspection" value={String(waiting.length)} sub="Clean, not yet checked" icon={ClipboardList} accent={BRAND_COLOR.solid} />
         <StatCard label="Inspected today" value={String(today.length)} sub={`${today.filter(passed).length} passed`} icon={CheckCircle2} accent={SUCCESS} />
@@ -186,7 +187,7 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
   const [issueItem, setIssueItem] = useState("");
   const [issueQty, setIssueQty] = useState("1");
   const [issueAtt, setIssueAtt] = useState(attendantsToday()[0] ?? "");
-  const ITEMS = [
+  const ITEMS = sample([
     { name: "Bath Towels", cat: "Linen", floor: "All", current: 45, par: 80, reorder: 30, unit: "pcs", soiled: 8, lost: 1 },
     { name: "Hand Towels", cat: "Linen", floor: "All", current: 60, par: 80, reorder: 30, unit: "pcs", soiled: 5, lost: 0 },
     { name: "Bed Sheets (Queen)", cat: "Linen", floor: "All", current: 62, par: 100, reorder: 40, unit: "sets", soiled: 12, lost: 0 },
@@ -196,7 +197,7 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
     { name: "Mop Heads", cat: "Supplies", floor: "2", current: 8, par: 20, reorder: 8, unit: "pcs", soiled: 0, lost: 0 },
     { name: "Toiletry Sets", cat: "Amenities", floor: "All", current: 140, par: 200, reorder: 60, unit: "sets", soiled: 0, lost: 0 },
     { name: "Toilet Rolls (pack)", cat: "Amenities", floor: "All", current: 88, par: 120, reorder: 40, unit: "packs", soiled: 0, lost: 0 },
-  ];
+  ]);
   const statusOf = (item: typeof ITEMS[0]) => item.current < item.reorder ? "Critical" : item.current < item.par * 0.6 ? "Low" : "Ok";
   const sc = (s: string) => s === "Critical" ? { bg: TONE.danger.bg, text: TONE.danger.ink, bar: ERROR } : s === "Low" ? { bg: TONE.warning.bg, text: TONE.warning.ink, bar: WARNING } : { bg: TONE.success.bg, text: TONE.success.ink, bar: SUCCESS };
   const filtered = floorFilter === "All" ? ITEMS : ITEMS.filter(i => i.floor === floorFilter || i.floor === "All");
@@ -284,7 +285,7 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
   // Same rooms and attendants as the board.
   const board = hkRooms();
   const ROOMS = board.map(r => r.id);
-  const SHIFTS = ["Morning (07:00–15:00)", "Evening (15:00–23:00)", "Night (23:00–07:00)"];
+  const SHIFTS = HOTEL_SHIFTS.map(s => `${s.name} (${shiftHours(s)})`);
   const [shift, setShift] = useState(SHIFTS[0]);
   // A room held by someone who is not in shows as free here, so it can be given to someone who is.
   const [assignments, setAssignments] = useState<Record<string, string>>(Object.fromEntries(board.map(r => [r.id, r.attendant && ATTENDANTS.includes(r.attendant) ? r.attendant : ""])));

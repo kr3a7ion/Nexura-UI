@@ -3,7 +3,7 @@
 // what it said at the time. A blank box means the gauge could not be read safely, so it is never judged.
 // Entries are never changed: a wrong one is followed by a new one explained in its remarks.
 // Seeds use the business date: mock/handover.ts reads this file while mock/maintenance.ts is still loading.
-import { BUSINESS_DATE } from "../constants";
+import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import { genset, gensets, type GensetProfile } from "./setup";
 import { asset } from "./ppm";
 import { notify } from "./notify";
@@ -67,12 +67,12 @@ export const shiftAt = (d: Date): { name: string; start: Date; end: Date } => {
 const at = (day: number, h: number, m = 0) => new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + day, h, m);
 const seed = (id: string, d: Date, shift: string, r: Reading, by: string): LogEntry => ({ ...r, id, assetId: "AST-004", at: d, shift, by, findings: assess(r, genset("AST-004")) });
 // Last night's cut: two rounds on the running set, the second running warm.
-const LOG: LogEntry[] = [
+const LOG: LogEntry[] = EMPTY_HOTEL ? [] : [
   seed("GL-3", at(0, 4, 30), "Night", { state: "Running", hoursMeter: 3408, dayTankL: 610, coolantC: 91, oilBar: 3.4, batteryV: 27.6, volts: [402, 398, 405], hz: 50.1, loadKw: 205 }, "Emeka Obi"),
   seed("GL-2", at(-1, 23, 40), "Night", { state: "Running", hoursMeter: 3404, dayTankL: 860, coolantC: 84, oilBar: 3.6, batteryV: 27.8, volts: [404, 401, 406], hz: 50, loadKw: 198 }, "Emeka Obi"),
   seed("GL-1", at(-1, 16, 10), "Afternoon", { state: "Stopped", hoursMeter: 3400, dayTankL: 820, batteryV: 25.9, remarks: "Walk-round, no leaks." }, "Chidi Ike"),
 ];
-let seq = 3;
+let seq = LOG.length;
 export const gensetLog = () => LOG;
 
 export const logGenset = (assetId: string, r: Reading, by: string): LogEntry | string => {

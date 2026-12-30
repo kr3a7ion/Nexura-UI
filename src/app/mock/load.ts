@@ -1,7 +1,7 @@
 // Clamp readings and building load, as FacilityFlow keeps it (services/load.ts, 0009): amps on three phases turned into
 // kW, the phases' imbalance, and which set to start for the load the building is drawing. Supplies come from
 // Maintenance Setup. Seeds use the business date, like the other plant files.
-import { BUSINESS_DATE } from "../constants";
+import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import { supplies, isIncomer, gensets, genset } from "./setup";
 import { asset } from "./ppm";
 import { notify } from "./notify";
@@ -33,12 +33,12 @@ const seed = (id: string, supplyId: string, d: Date, p: Phases, by: string): Cla
   return { ...compute(p, s.phases, s.volts, s.pf, s.ctRatio), id, supplyId, at: d, volts: s.volts, pf: s.pf, by };
 };
 // This morning's round on mains, and last night's reading on the set during the cut (now too old to count).
-const CLAMPS: Clamp[] = [
+const CLAMPS: Clamp[] = EMPTY_HOTEL ? [] : [
   seed("CR-3", "PS-3", at(0, 7, 40), { l1: 118, l2: 96, l3: 84 }, "Emeka Obi"),
   seed("CR-2", "PS-1", at(0, 7, 30), { l1: 412, l2: 388, l3: 356 }, "Emeka Obi"),
   seed("CR-1", "PS-2", at(-1, 21, 0), { l1: 372, l2: 351, l3: 344 }, "Emeka Obi"),
 ];
-let seq = 3;
+let seq = CLAMPS.length;
 export const clamps = () => CLAMPS;
 
 export const recordClamp = (supplyId: string, p: Phases & { volts?: number; pf?: number; note?: string }, by: string): (Clamp & { flag: "OK" | "Watch" | "Act" | null; overBreaker: boolean }) | string => {

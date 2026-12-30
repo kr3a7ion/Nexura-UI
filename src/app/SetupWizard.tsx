@@ -5,8 +5,9 @@ import { AuthChrome, NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import { Field, controlClass, controlStyle } from "./ui";
 import { BORDER, ERROR, MUTED, PRIMARY, TEAL, TEAL_INK, TEXT, display } from "./constants";
 import { CORE_DEPARTMENTS, DEPARTMENTS } from "./suite/departments";
-import { finishSetup, saveDepartments, saveOwner, saveProperty, saveRooms } from "./mock/hotelSetup";
+import { finishSetup, ownerRecoveryCode, saveDepartments, saveOwner, saveProperty, saveRooms } from "./mock/hotelSetup";
 import { createAccount } from "./mock/accounts";
+import { RecoveryCode } from "./AuthScreens";
 
 const STEPS = ["Owner", "Property", "Rooms", "Departments", "Staff"] as const;
 const ROLES = [["MGT", "Hotel manager"], ["FD", "Front desk"], ["RSV", "Reservations"], ["HK", "Housekeeping"], ["MX", "Maintenance"], ["RT", "Restaurant"], ["FIN", "Finance"], ["STH", "Store house"], ["SEC", "Security"], ["IT", "IT"]] as const;
@@ -26,11 +27,12 @@ type StaffRow = { name: string; username: string; role: string };
 export function SetupWizard({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(1);
   const [error, setError] = useState("");
+  const [code, setCode] = useState(""); // the owner's recovery code, once setup has finished
   const [owner, setOwner] = useState({ name: "", username: "", password: "" });
   const [property, setProperty] = useState({ name: "", address: "", businessDate: today(), legalName: "", tin: "", phone: "", email: "", bankName: "", bankAccountName: "", bankAccountNo: "" });
   const [types, setTypes] = useState<TypeRow[]>([{ name: "Standard", base: "", rooms: "" }]);
   const [depts, setDepts] = useState<string[]>(DEPARTMENTS.filter(d => d.id === "front-office" || d.id === "housekeeping").map(d => d.id));
-  const [shifts, setShifts] = useState([{ name: "Morning", start: "07:00", end: "15:00" }, { name: "Evening", start: "15:00", end: "23:00" }, { name: "Night", start: "23:00", end: "07:00" }]);
+  const [shifts, setShifts] = useState([{ name: "Morning", start: "07:00", end: "15:00" }, { name: "Afternoon", start: "15:00", end: "23:00" }, { name: "Night", start: "23:00", end: "07:00" }]);
   const [staff, setStaff] = useState<StaffRow>({ name: "", username: "", role: "FD" });
   const [made, setMade] = useState<{ name: string; username: string; temporaryPassword: string }[]>([]);
 
@@ -45,7 +47,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
     const reason = save();
     if (reason) { setError(`${reason}.`); return; }
     setError("");
-    if (step === 5) onDone(); else setStep(step + 1);
+    if (step === 5) setCode(ownerRecoveryCode()); else setStep(step + 1);
   };
   const addStaff = () => {
     const result = createAccount({ name: owner.name, role: "MGT" }, staff);
@@ -55,6 +57,16 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
     setStaff({ name: "", username: "", role: staff.role });
   };
 
+  if (code) return (
+    <AuthChrome kind="staff" label="New hotel setup">
+      <section aria-label="Recovery code" className="mx-auto max-w-[560px] px-6 pb-16 pt-10">
+        <h1 className="m-0 text-[30px] font-bold leading-tight" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.02em" }}>{property.name.trim()} is ready</h1>
+        <p className="mb-5 mt-2 text-sm" style={{ color: NEXURA_INK }}>Write down your recovery code and keep it somewhere safe. If you forget your password, it is how you, the owner, get back in. It is shown only now.</p>
+        <RecoveryCode code={code} />
+        <button type="button" onClick={onDone} className="mt-6 h-11 rounded-[10px] px-6 text-sm font-semibold text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}>I have saved it, go to sign in</button>
+      </section>
+    </AuthChrome>
+  );
   return (
     <AuthChrome kind="staff" label="New hotel setup">
       <div className="flex flex-wrap items-start gap-x-14 gap-y-8 px-6 pb-16 pt-6 sm:px-14 sm:pt-9">
@@ -153,9 +165,9 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
                       const set = (patch: Partial<typeof s>) => setShifts(shifts.map((r, j) => j === i ? { ...r, ...patch } : r));
                       return (
                         <div key={i} className="grid grid-cols-[1fr_120px_120px] gap-2">
-                          <input aria-label={`Shift ${i + 1} name`} value={s.name} onChange={e => set({ name: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()} />
-                          <input aria-label={`Shift ${i + 1} starts`} type="time" value={s.start} onChange={e => set({ start: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()} />
-                          <input aria-label={`Shift ${i + 1} ends`} type="time" value={s.end} onChange={e => set({ end: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()} />
+                          <span className="self-center text-sm" style={{ color: TEXT }}>{s.name}</span>
+                          <input aria-label={`${s.name} shift starts`} type="time" value={s.start} onChange={e => set({ start: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()} />
+                          <input aria-label={`${s.name} shift ends`} type="time" value={s.end} onChange={e => set({ end: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()} />
                         </div>
                       );
                     })}

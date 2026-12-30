@@ -9,7 +9,7 @@ import { endBooking } from "./cancellation";
 import { updateRoom, hkStatus, hkRooms } from "./housekeeping";
 import { notify } from "./notify";
 import { ROOMS } from "./property";
-import { workOrder, moveWorkOrder, isOutOfOrder } from "./maintenance";
+import { workOrder, workOrders, isOpen, moveWorkOrder, isOutOfOrder } from "./maintenance";
 import { issueStayKeys, cancelStayKeys, rekeyStay, type KeyChoice } from "./access";
 import { roomState } from "./rooms";
 import { recordGuest, visitNumber } from "./guests";
@@ -166,3 +166,14 @@ export const assignRoom = (id: string, room: string) => {
 /** The room is released, and the no-show fee in the hotel's terms is kept from what the guest paid (mock/cancellation.ts). */
 export const markNoShow = (arrivalId: string, reason: string, by = "Front desk") => endBooking(arrivalId, "No Show", reason, by);
 const attendantOf = (room: string) => hkRooms().find(r => r.id === room)?.attendant ?? "";
+
+/** Takes a room off the hotel's list. Refused while anyone is in it, has booked it, or Maintenance has a job on it. */
+export const removeRoom = (id: string): string | null => {
+  const i = ROOMS.findIndex(r => r.id === id); if (i < 0) return `There is no room ${id}.`;
+  const held = gridBookings().find(b => b.room === id && day(b.checkout) >= day(BUSINESS_DATE));
+  if (held) return `Room ${id} is booked for ${held.guest}. Move them to another room first.`;
+  const job = workOrders().find(w => w.room === id && isOpen(w));
+  if (job) return `Room ${id} has an open work order, ${job.id}. Close it first.`;
+  ROOMS.splice(i, 1);
+  return null;
+};

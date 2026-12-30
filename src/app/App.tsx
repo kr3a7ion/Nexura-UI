@@ -94,7 +94,7 @@ import {
   // Primitives used in the shell
   EmptyState, ScreenLoading, ScreenError, ToastC, LiveClock,
   // All screen components
-  DashboardMgmt, DashboardRole,
+  DashboardMgmt,
   ReservationGrid, NewReservation, ReservationSearch, ReservationDetail,
   GroupBookings, Waitlist, RateManagement, CancellationRefund,
   RoomTypeManagement, RateCalendar, AvailabilityBoard,
@@ -152,11 +152,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if ((screen as string) === "dept-properties-settings") return <SettingsHome add={add} nav={nav as (s: Screen, l: string, p?: string) => void} staffName={staffName} role={role} />;
   if ((screen as string) === "dept-it-system") return <ITHome add={add} nav={nav as (s: Screen, l: string, p?: string) => void} staffName={staffName} role={role} />;
   if ((screen as string) === "dept-fleet") return <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-white" />}><FleetHome nav={nav} add={add} staffName={staffName} role={role} /></Suspense>;
-  // Dashboard — MGT sees full hotel overview; every other role sees their own focused view
-  if (screen === "dashboard-mgmt" || screen === "dashboard-role") {
-    if (role === "MGT") return <DashboardMgmt add={add} nav={nav} />;
-    return <DashboardRole role={role} nav={nav} />;
-  }
+  if (screen === "dashboard-mgmt") return <DashboardMgmt add={add} nav={nav} />;
   // Reservations
   if (screen === "reservation-grid") return <ReservationGrid add={add} nav={nav} staffName={staffName} />;
   if (screen === "new-reservation") return <NewReservation add={add} nav={nav} initialGuestName={navParam} staffName={staffName} />;

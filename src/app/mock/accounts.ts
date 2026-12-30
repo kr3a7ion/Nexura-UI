@@ -9,11 +9,18 @@ const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 const ACCOUNTS: LoginAccount[] = LOGIN_ACCOUNTS.map(a => ({ ...a }));
 const FAILS = new Map<string, { fails: number; until: number }>();
 const RESERVED = new Set<string>();
+/** The owner's one-time recovery code, by username. Made at first-run setup; a new one replaces it each time it is used. */
+const RECOVERY = new Map<string, string>();
 
 const norm = (username: string) => username.trim().toLowerCase();
 const find = (username: string) => ACCOUNTS.find(a => a.username === norm(username));
 
 export const accountsAll = () => ACCOUNTS;
+
+const countFail = (key: string, now: number) => {
+  const fails = (FAILS.get(key)?.fails ?? 0) + 1;
+  FAILS.set(key, fails >= MAX_ATTEMPTS ? { fails: 0, until: now + LOCK_MS } : { fails, until: 0 });
+};
 
 export type SignInResult = { ok: true; account: LoginAccount; mustChange: boolean } | { ok: false; reason: string };
 
@@ -23,8 +30,7 @@ export function signIn(username: string, password: string, kind: LoginKind, now 
   if (state && state.until > now) return { ok: false, reason: "This username is locked for 15 minutes" };
   const account = find(key);
   if (!account || account.password !== password) {
-    const fails = (state?.fails ?? 0) + 1;
-    FAILS.set(key, fails >= MAX_ATTEMPTS ? { fails: 0, until: now + LOCK_MS } : { fails, until: 0 });
+    countFail(key, now);
     return { ok: false, reason: "Wrong username or password" };
   }
   if (account.closed) return { ok: false, reason: "This account is closed" };
@@ -61,10 +67,8 @@ export function changePassword(username: string, current: string, next: string):
 export const accountStatus = (username: string): "Waiting for first sign-in" | "Active" | "Closed" =>
   find(username)?.closed ? "Closed" : find(username)?.mustChange ? "Waiting for first sign-in" : "Active";
 
-const temporaryPassword = () => {
-  const bytes = crypto.getRandomValues(new Uint8Array(10));
-  return Array.from(bytes, b => ALPHABET[b % ALPHABET.length]).join("");
-};
+const randomText = (length: number) => Array.from(crypto.getRandomValues(new Uint8Array(length)), b => ALPHABET[b % ALPHABET.length]).join("");
+const temporaryPassword = () => randomText(10);
 
 const ROLES: Record<string, [roleName: string, dept: string]> = {
   MGT: ["Hotel Manager", "Management"], FD: ["Front Desk", "Front Desk"], RSV: ["Reservations", "Front Desk"], HK: ["Housekeeping", "Housekeeping"],
@@ -87,9 +91,11 @@ export const isManagerLogin = (username: string, password: string) => {
   return !!a && a.role === "MGT" && a.password === password && !a.mustChange && !a.closed;
 };
 
+const canManageAccounts = (by: { name: string; role: string }) =>
+  staffRecord(by.name)?.status !== "Left" && (by.role === "MGT" || by.role === "IT" || staffRecord(by.name)?.dept === "HR");
+
 export function createAccount(by: { name: string; role: string }, input: { name: string; username: string; role: string }): { reason: string } | { username: string; temporaryPassword: string } {
-  const allowed = staffRecord(by.name)?.status !== "Left" && (by.role === "MGT" || by.role === "IT" || staffRecord(by.name)?.dept === "HR");
-  if (!allowed) return { reason: "Only HR, IT or a manager can create accounts" };
+  if (!canManageAccounts(by)) return { reason: "Only HR, IT or a manager can create accounts" };
   const username = norm(input.username);
   if (!input.name.trim() || !username) return { reason: "Enter a name and username" };
   const role = ROLES[input.role];
@@ -101,6 +107,33 @@ export function createAccount(by: { name: string; role: string }, input: { name:
   ACCOUNTS.push({ username, password, name, role: input.role, roleName: role[0], destination: "hms", branches: 1, kind: "staff", mustChange: true });
   hireStaff({ name, role: role[0], dept: role[1], level: input.role === "MGT" ? "Manager" : "Staff" });
   return { username, temporaryPassword: password };
+}
+
+/** Someone forgot their password: HR, IT or a manager gives them a new temporary one, which they replace at sign-in. */
+export function resetPassword(by: { name: string; role: string }, username: string): { reason: string } | { username: string; temporaryPassword: string } {
+  if (!canManageAccounts(by)) return { reason: "Only HR, IT or a manager can reset passwords" };
+  const a = find(username);
+  if (!a || a.kind !== "staff") return { reason: "There is no staff account with that username" };
+  if (a.closed) return { reason: "That account is closed" };
+  if (a.name === by.name) return { reason: "Someone else resets your password" };
+  if ((a.role === "MGT" || a.role === "IT") && by.role !== "MGT") return { reason: "Only a manager can reset a manager's or IT's password" };
+  Object.assign(a, { password: temporaryPassword(), mustChange: true });
+  FAILS.delete(a.username);
+  return { username: a.username, temporaryPassword: a.password };
+}
+
+const newRecoveryCode = (username: string) => { const code = randomText(12).toUpperCase().match(/.{4}/g)!.join("-"); RECOVERY.set(norm(username), code); return code; };
+export const hasRecoveryCode = () => RECOVERY.size > 0;
+/** The owner forgot their password and no other manager can reset it: the code from setup lets them choose a new one.
+ *  Wrong codes count towards the same 15-minute lock as wrong passwords. */
+export function recoverAccount(username: string, code: string, password: string, now = Date.now()): { reason: string } | { newCode: string } {
+  const key = norm(username), a = find(key);
+  if (lockedUntil(key, now)) return { reason: "This username is locked for 15 minutes" };
+  if (password.length < 8 || !/\d/.test(password)) return { reason: "Use at least 8 characters, with a number" };
+  if (!a || a.closed || !RECOVERY.has(key) || RECOVERY.get(key) !== code.trim().toUpperCase()) { countFail(key, now); return { reason: "Wrong username or recovery code" }; }
+  Object.assign(a, { password, mustChange: false });
+  FAILS.delete(key);
+  return { newCode: newRecoveryCode(key) };
 }
 
 /** A person's staff sign-in, if they have one. */
@@ -131,15 +164,15 @@ export function setAccountRole(by: { name: string; role: string }, username: str
   return null;
 }
 
-/** Owner account made by first-run setup; the owner chose the password, so no change is forced. */
-export function addOwnerAccount(input: { name: string; username: string; password: string }): string | null {
+/** Owner account made by first-run setup; the owner chose the password, so no change is forced. Returns their recovery code. */
+export function addOwnerAccount(input: { name: string; username: string; password: string }): { reason: string } | { recoveryCode: string } {
   const username = norm(input.username);
-  if (find(username)) return "That username is taken";
+  if (find(username)) return { reason: "That username is taken" };
   RESERVED.delete(username);
   ACCOUNTS.push({ username, password: input.password, name: input.name.trim(), role: "MGT", roleName: "Hotel Manager", destination: "hms", branches: 1, kind: "staff" });
   hireStaff({ name: input.name.trim(), role: "Hotel Manager", dept: "Management", level: "Manager" });
-  return null;
+  return { recoveryCode: newRecoveryCode(username) };
 }
 
 /** Clears every account (first-run setup on a fresh server). */
-export const clearAccounts = () => { ACCOUNTS.length = 0; FAILS.clear(); RESERVED.clear(); clearStaff(); };
+export const clearAccounts = () => { ACCOUNTS.length = 0; FAILS.clear(); RESERVED.clear(); RECOVERY.clear(); clearStaff(); };

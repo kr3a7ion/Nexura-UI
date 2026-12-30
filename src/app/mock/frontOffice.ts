@@ -102,7 +102,7 @@ export const CHARGES: Record<string, ChargeRow[]> = EMPTY ? {} : {
   ],
 };
 
-for (const st of moreStays) {
+if (!EMPTY) for (const st of moreStays) {
   const unit = roomPrice(st.type), amount = unit * st.nights;
   CHARGES[st.id] = [{ date: st.checkin, cat: "Room", desc: `${st.type} Room ${st.room} × ${st.nights} night${st.nights === 1 ? "" : "s"}`, qty: st.nights, unit, amount, by: "System", tax: vatOf(amount), reversed: false }];
 }
@@ -359,6 +359,8 @@ export const movePaidOff = (stayId: string, amount: number) => {
   if (!s || !(amount > 0)) return false;
   s.paid -= amount; MOVED_OFF[stayId] = (MOVED_OFF[stayId] ?? 0) + amount; return true;
 };
+/** What the guest paid for this stay in all, whoever ends up owing the rest. */
+export const paidByGuest = (s: Stay) => s.paid + (MOVED_OFF[s.id] ?? 0);
 /** Every payment on a booking or stay, oldest first. */
 export const paymentsFor = (id: string): (Omit<Payment, "day"> & { day?: number })[] => {
   const s = STAYS.find(x => x.id === id) ?? ENDED.find(x => x.id === id), recorded = PAYMENTS.filter(p => p.stayId === id);

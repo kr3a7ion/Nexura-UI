@@ -43,7 +43,10 @@ import { Dialog, Field, controlClass, controlStyle } from "./ui";
 import { Badge, EmptyState, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
 import { Av } from "./AdminScreens";
 import { DateInput, TextOrDate } from "./DateInput";
-import { roomPrice, roomTypeNames } from "./mock/property";
+import { planRate, roomPrice, roomTypeNames } from "./mock/property";
+import { GROUPS, type FolioLine, type Group, type RoomingGuest } from "./mock/groups";
+import { WAITLIST, type WLEntry } from "./mock/waitlist";
+import { useKept } from "./suite/useKept";
 import { hkRooms } from "./mock/housekeeping";
 import { reservations } from "./mock/frontOffice";
 import { downloadCsv } from "./ui";
@@ -311,72 +314,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
   const upd = (k: string, v: string | number) => setForm(p => ({ ...p, [k]: v }));
 
   // ── Types & Mock Data ──────────────────────────────────────────────────────
-  type RoomingGuest = { id: number; name: string; room: string; type: string; status: "Checked In" | "Assigned" | "Pending" };
-  type FolioLine    = { id: number; description: string; amount: number; date: string; category: "room"|"fnb"|"extra"|"payment" };
-  type Group = {
-    id: string; name: string; type: string; organizer: string; phone: string; email: string;
-    checkin: string; checkout: string; nights: number;
-    rooms: Record<string, number>;
-    ratePlan: string; cutoffDate: string; notes: string; cancelPolicy?: string;
-    depositPct: number; depositPaid: number; estValue: number;
-    status: string; contractSent: boolean; contractSigned: boolean;
-    rooming: RoomingGuest[]; folio: FolioLine[];
-  };
-
-  const [groups, setGroups] = useState<Group[]>([
-    {
-      id: "GRP-001", name: "Dangote Group Executive Retreat", type: "Corporate",
-      organizer: "Mrs. Toyin Ahmed", phone: "+234 802 000 0001", email: "toyin@dangote.com",
-      checkin: "2026-08-04", checkout: "2026-08-06", nights: 2,
-      rooms: { Standard: 4, Deluxe: 6, Suite: 2 }, ratePlan: "Corporate Rate", cutoffDate: "2026-08-01", notes: "VIP group — priority handling for all requests.",
-      depositPct: 30, depositPaid: 756000, estValue: 2520000,
-      status: "Confirmed", contractSent: true, contractSigned: true,
-      rooming: [
-        { id: 1, name: "Alhaji A. Dangote",  room: "Suite 501",  type: "Suite",  status: "Checked In" },
-        { id: 2, name: "Mrs. Toyin Ahmed",   room: "Suite 502",  type: "Suite",  status: "Assigned"   },
-        { id: 3, name: "Emeka Obi",          room: "Deluxe 301", type: "Deluxe", status: "Assigned"   },
-        { id: 4, name: "Kemi Afolabi",       room: "Deluxe 302", type: "Deluxe", status: "Assigned"   },
-        { id: 5, name: "Bode Adewale",       room: "Deluxe 303", type: "Deluxe", status: "Pending"    },
-      ],
-      folio: [
-        { id: 1, description: "Room charges — 12 rooms × 2 nights", amount: 2520000, date: "2026-08-06", category: "room"    },
-        { id: 2, description: "Conference hall hire",                amount: 150000,  date: "2026-08-04", category: "extra"   },
-        { id: 3, description: "Airport transfer × 4",               amount: 80000,   date: "2026-08-04", category: "extra"   },
-        { id: 4, description: "Deposit received",                    amount: -756000, date: "2026-07-15", category: "payment" },
-      ],
-    },
-    {
-      id: "GRP-002", name: "Adeyemi Wedding Party", type: "Wedding",
-      organizer: "Mr. Bolu Adeyemi", phone: "+234 803 555 2233", email: "bolu@adeyemi.ng",
-      checkin: "2026-08-10", checkout: "2026-08-12", nights: 2,
-      rooms: { Standard: 4, Deluxe: 3, Suite: 1 }, ratePlan: "Group Rate", cutoffDate: "2026-08-05", notes: "Bridal suite must be ready by 14:00 check-in.",
-      depositPct: 50, depositPaid: 460000, estValue: 920000,
-      status: "Confirmed", contractSent: false, contractSigned: false,
-      rooming: [
-        { id: 1, name: "Mr. Bolu Adeyemi",   room: "Suite 501",  type: "Suite",  status: "Assigned" },
-        { id: 2, name: "Mrs. Ngozi Adeyemi", room: "Deluxe 301", type: "Deluxe", status: "Assigned" },
-        { id: 3, name: "Tunde Bakare",       room: "Deluxe 302", type: "Deluxe", status: "Pending"  },
-      ],
-      folio: [
-        { id: 1, description: "Room charges — 8 rooms × 2 nights", amount: 920000,  date: "2026-08-12", category: "room"    },
-        { id: 2, description: "Wedding setup & décor",              amount: 75000,   date: "2026-08-10", category: "extra"   },
-        { id: 3, description: "Welcome cocktail reception",         amount: 45000,   date: "2026-08-10", category: "fnb"     },
-        { id: 4, description: "Deposit received",                   amount: -460000, date: "2026-07-20", category: "payment" },
-      ],
-    },
-    {
-      id: "GRP-003", name: "CBN Policy Summit Delegation", type: "Government",
-      organizer: "Alhaji M. Sanusi", phone: "+234 809 100 4400", email: "msanusi@cbn.gov.ng",
-      checkin: "2026-08-20", checkout: "2026-08-22", nights: 2,
-      rooms: { Standard: 6, Deluxe: 4, Suite: 2 }, ratePlan: "Negotiated", cutoffDate: "2026-08-15", notes: "",
-      depositPct: 25, depositPaid: 0, estValue: 1730000,
-      status: "Tentative", contractSent: false, contractSigned: false,
-      rooming: [],
-      folio: [
-        { id: 1, description: "Room charges — 12 rooms × 2 nights", amount: 1730000, date: "2026-08-22", category: "room" },
-      ],
-    },
-  ]);
+  const [groups, setGroups] = useKept(GROUPS);
 
   // ── Helpers ────────────────────────────────────────────────────────────────
   const totalBlocked = (g: Group) => blockTotal(g.rooms);
@@ -1286,21 +1224,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const ROOM_TYPES  = roomTypeNames();
   const SOURCES     = ["Walk-in", "Phone", "Online", "Referral"];
 
-  type WLEntry = {
-    id: string; guest: string; phone: string; email: string;
-    type: string; dates: string; waitDays: number; priority: number;
-    source: string; notes: string;
-    contacted: boolean; contactedAt: string | null;
-    availMatch: boolean;
-  };
-
-  const [entries, setEntries] = useState<WLEntry[]>([
-    { id:"WL-018", guest:"Amara Nwosu",   phone:"+234 802 111 2233", email:"amara@nwosu.ng",   type:"Suite",    dates:"6–9 May", waitDays:2, priority:1, source:"Phone",    notes:"VIP — CEO of Nwosu Group. Prefers high floor.",              contacted:false, contactedAt:null,          availMatch:true  },
-    { id:"WL-017", guest:"Kunle Badmus",  phone:"+234 803 445 6677", email:"kunle@badmus.com",  type:"Deluxe",   dates:"5–7 May", waitDays:3, priority:2, source:"Walk-in",  notes:"Travelling with spouse. Needs connecting rooms if possible.", contacted:true,  contactedAt:"Today 09:14", availMatch:false },
-    { id:"WL-016", guest:"Sade Oladipo",  phone:"+234 809 900 1122", email:"sade@gmail.com",    type:"Standard", dates:"5 May",    waitDays:1, priority:3, source:"Online",   notes:"",                                                           contacted:false, contactedAt:null,          availMatch:false },
-    { id:"WL-015", guest:"Emeka Obi",   phone:"+234 706 334 5566", email:"emeka@nwosu.ng",    type:"Deluxe",   dates:"14–16 May",   waitDays:5, priority:4, source:"Referral", notes:"Referred by GRP-001.",                                       contacted:true,  contactedAt:"Yesterday",   availMatch:false },
-    { id:"WL-014", guest:"Funke Abosede", phone:"+234 812 667 8899", email:"funke@abosede.ng",  type:"Standard", dates:"13–15 May",   waitDays:6, priority:5, source:"Phone",    notes:"Requested ground-floor room.",                               contacted:false, contactedAt:null,          availMatch:false },
-  ]);
+  const [entries, setEntries] = useKept(WAITLIST);
 
   const [dismissed,     setDismissed]     = useState<string[]>([]);
   const [filterType,    setFilterType]    = useState("All");
@@ -1463,7 +1387,6 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
 export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   // A plan's base is the price of the cheapest room type; other types keep the same ratio as their own prices.
   const ROOM_CATEGORIES = roomTypeNames();
-  const ROOM_TYPE_MULTIPLIERS: Record<string, number> = Object.fromEntries(ROOM_CATEGORIES.map(t => [t, roomPrice(t) / (roomPrice(ROOM_CATEGORIES[0]) || 1)]));
 
   const [plans, setPlansState] = useState(RATE_PLANS.map(r => ({ ...r })));
   // Saved back to the shared list so New Reservation offers the same plans and prices.
@@ -1519,7 +1442,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
   const q = query.trim().toLowerCase();
   const shown = plans.filter(r => (filter === "All" || (filter === "On") === r.active) && (!q || r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)));
   const naira = (n: number) => `₦${n.toLocaleString()}`;
-  const typeRate = (base: number, rt: string) => Math.round(base * ROOM_TYPE_MULTIPLIERS[rt]);
+  const typeRate = (base: number, rt: string) => planRate({ base }, rt);
   const closePlan = () => { setSelectedPlan(null); setShowDeleteConfirm(false); };
 
   // The on/off switch, shared by the table and the plan drawer.

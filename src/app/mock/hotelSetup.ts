@@ -1,6 +1,8 @@
 import { accountExists, addOwnerAccount, clearAccounts, releaseUsername, reserveUsername } from "./accounts";
 import { setDepartmentsOn } from "../suite/departments";
-import { ROOMS, ROOM_TYPES, replaceRoomTypes } from "./property";
+import { RATE_PLANS, ROOMS, ROOM_TYPES, floorOf, replaceRoomTypes } from "./property";
+import { setHotelShifts } from "./teams";
+import { replacePatterns } from "./roster";
 import { BUSINESS_DATE, PROPERTY_PROFILE } from "../constants";
 
 // First-run setup of a new hotel server (PRD C3). The demo hotel counts as set up.
@@ -16,9 +18,12 @@ type Draft = { owner?: Owner; property?: Property; types?: TypeInput[]; departme
 
 let setUp = true;
 let draft: Draft = {};
+let recoveryCode = "";
 
 export type SetupStep = 1 | 2 | 3 | 4 | 5;
 export const isSetUp = () => setUp;
+/** Shown once, at the end of setup: how the owner gets back in if they forget their password. */
+export const ownerRecoveryCode = () => recoveryCode;
 export const setupDraft = (): Readonly<Draft> => draft;
 
 /** Clears the demo hotel so setup shows, as on a new server. Only reachable through #fresh. */
@@ -28,6 +33,7 @@ export function startFresh() {
   clearAccounts();
   ROOMS.length = 0;
   ROOM_TYPES.length = 0;
+  RATE_PLANS.length = 0;
 }
 
 export function saveOwner(input: Owner): string | null {
@@ -97,10 +103,14 @@ export function finishSetup(): string | null {
   BUSINESS_DATE.setTime(new Date(`${property.businessDate}T00:00:00`).getTime());
   const codes = new Set<string>();
   replaceRoomTypes(types.map((t, i) => ({ code: codeFor(t.name, codes), name: t.name, base: t.base, maxOcc: 2, beds: "", size: "", amenities: [], description: "", order: i + 1 })));
-  // The floor is the room number without its last two digits: 101 → 1, 1001 → 10; anything else is the ground floor.
-  ROOMS.splice(0, ROOMS.length, ...types.flatMap(t => t.rooms.map(id => ({ id, type: t.name, floor: Number(id.slice(0, -2)) || 0 }))));
+  ROOMS.splice(0, ROOMS.length, ...types.flatMap(t => t.rooms.map(id => ({ id, type: t.name, floor: floorOf(id) }))));
+  // One plan to sell on from the first day: every type at its own price. Rate Management adds the others.
+  RATE_PLANS.splice(0, RATE_PLANS.length, { id: "RP-001", name: "Standard Rate", rooms: types.map(t => t.name), base: types[0].base, active: true, dates: "Year-round" });
+  if (draft.shifts?.length) { setHotelShifts(draft.shifts); replacePatterns(draft.shifts); }
   setDepartmentsOn(departments);
-  addOwnerAccount(owner);
+  const made = addOwnerAccount(owner);
+  if ("reason" in made) return made.reason;
+  recoveryCode = made.recoveryCode;
   setUp = true;
   return null;
 }

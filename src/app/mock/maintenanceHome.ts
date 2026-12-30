@@ -1,3 +1,4 @@
+import { sample } from "../constants";
 import { tanks } from "./setup";
 import { levelOf, issues, runs } from "./power";
 import { now, fmtWhen } from "./maintenance";
@@ -13,10 +14,10 @@ export type MaintenanceException = {
 };
 
 // Fixed exceptions are demo text; the diesel one is worked out from the diesel book.
-const FIXED: MaintenanceException[] = [
+const FIXED: MaintenanceException[] = sample([
   { id: "MX-01", title: "Overdue preventive maintenance", detail: "The central air conditioning service was due on 12 Jun.", severity: "Critical", screen: "preventive-schedule", screenLabel: "Planned Work" },
   { id: "MX-04", title: "Repeat fault on same asset", detail: "The room 316 air conditioner has failed three times in 60 days.", severity: "Warning", screen: "asset-register", screenLabel: "Asset Register" },
-];
+]);
 export const maintenanceExceptions = (): MaintenanceException[] => [
   ...tanks().filter(t => levelOf(t.id) < t.minimum).map(t => ({ id: `MX-${t.id}`, title: `${t.name} below its minimum`, detail: `${Math.round(levelOf(t.id)).toLocaleString()} L against a minimum of ${t.minimum.toLocaleString()} L. Order diesel.`, severity: "Critical" as const, screen: "generator-diesel" as const, screenLabel: "Power & Diesel" })),
   // Free stock at or below the reorder level: what the store can still give out, not what the books say.
@@ -27,7 +28,8 @@ export const maintenanceExceptions = (): MaintenanceException[] => [
 /** The power card, from the diesel book: today's run hours, the bulk tank, days of reserve at this month's rate, the last power cut. */
 export const maintenancePower = () => {
   const t = now(), dayStart = new Date(t.getFullYear(), t.getMonth(), t.getDate()), monthStart = new Date(t.getFullYear(), t.getMonth(), 1);
-  const bulk = tanks()[0];
+  const bulk = tanks().find(k => k.kind === "Bulk") ?? tanks()[0];
+  if (!bulk) return { runtimeToday: "0 hours", dieselPct: "No tank yet", dieselRemaining: "No tank yet", reserveDays: "Add tanks in Maintenance Setup", lastGridOutage: "None recorded" };
   const used = issues().filter(i => i.tankId === bulk.id && i.at >= monthStart).reduce((n, i) => n + i.litres, 0);
   const perDay = used / Math.max(1, (t.getTime() - monthStart.getTime()) / 86400000);
   const cut = runs().find(r => r.reason === "Power cut");

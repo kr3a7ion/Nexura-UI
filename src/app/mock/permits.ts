@@ -3,7 +3,7 @@
 import { now, workOrder } from "./maintenance";
 import { notify } from "./notify";
 import { holdersOf } from "./roster";
-import { BUSINESS_DATE } from "../constants";
+import { BUSINESS_DATE, sample } from "../constants";
 
 export const PERMIT_TYPES = { hotWork: "Hot work", electrical: "Electrical isolation", height: "Working at height", confined: "Confined space", excavation: "Excavation" } as const;
 export type PermitType = keyof typeof PERMIT_TYPES;
@@ -21,11 +21,11 @@ export type Permit = { id: string; type: PermitType; woId?: string; requestedBy:
 
 // Seeds use the business date directly: mock/maintenance.ts imports this file, so it is not loaded yet here.
 const h = (hours: number) => new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate(), 10, 15 + hours * 60);
-const LIST: Permit[] = [
+const LIST: Permit[] = sample([
   { id: "PTW-0001", type: "electrical", woId: "WO-0092", requestedBy: "Emeka Obi", issuedBy: "Yusuf Garba", validFrom: h(-2), validTo: h(6), status: "Issued",
     precautions: PRECAUTIONS.electrical, points: [{ id: "i1", desc: "Room 309 sub-board, breaker 4", lockTag: "LT-12", isolatedAt: h(-1.5), isolatedBy: "Yusuf Garba" }] },
-];
-let next = 2;
+]);
+let next = LIST.length + 1;
 export const permits = () => LIST;
 export const permit = (id: string) => LIST.find(p => p.id === id);
 export const permitsFor = (woId: string) => LIST.filter(p => p.woId === woId);

@@ -3,7 +3,7 @@
 import { notify } from "./notify";
 import { applyLeave, clearLeave, parseDay, dayKey, addDays } from "./roster";
 import { staffRecord } from "./staff";
-import { BUSINESS_DATE } from "../constants";
+import { BUSINESS_DATE, sample } from "../constants";
 
 export const LEAVE_TYPES = ["Annual", "Sick", "Casual", "Maternity", "Paternity", "Compassionate", "Study", "Unpaid"] as const;
 export type LeaveType = typeof LEAVE_TYPES[number];
@@ -18,11 +18,11 @@ export const days = (l: Pick<Leave, "from" | "to">) => Math.round((parseDay(l.to
 export const reasonFor = (t: LeaveType) => t === "Sick" ? "Sick leave" : `${t} leave`;
 
 const T = dayKey(BUSINESS_DATE);
-const LIST: Leave[] = [
+const LIST: Leave[] = sample([
   { id: "LV-0001", staff: "Ngozi Okonkwo", type: "Annual", from: addDays(T, -2), to: addDays(T, 5), reason: "Family travel", status: "Approved", requestedBy: "Ngozi Okonkwo", source: "Housekeeping", decidedBy: "Adaeze Okonkwo" },
   { id: "LV-0002", staff: "Chidi Ike", type: "Annual", from: addDays(T, 9), to: addDays(T, 13), reason: "Brother's wedding in Enugu", status: "Approved", requestedBy: "Chidi Ike", source: "Maintenance", decidedBy: "Adaeze Okonkwo" },
   { id: "LV-0003", staff: "John Abubakar", type: "Annual", from: addDays(T, 11), to: addDays(T, 17), reason: "Family vacation", status: "Requested", requestedBy: "John Abubakar", source: "Front Office" },
-];
+]);
 LIST.filter(l => l.status === "Approved").forEach(l => applyLeave(l.staff, l.from, l.to, reasonFor(l.type), l.decidedBy!));
 let next = LIST.length + 1;
 export const leaves = () => LIST;

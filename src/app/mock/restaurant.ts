@@ -3,7 +3,7 @@
 // Voids above the desk limit and every comp wait for approval. Items sold as they are (drinks, bottled water) come off
 // their store when the bill closes, and an open bill holds them so two bills never promise the same bottle.
 import { vatOf, withVat } from "./tax";
-import { MENU_ITEMS, TABLE_LAYOUT } from "../constants";
+import { MENU_ITEMS, TABLE_LAYOUT, sample } from "../constants";
 import { STAYS, DESK_LIMIT, postCharge } from "./frontOffice";
 import { item, onHand, registerItemUse, sellFromStore, setBillHolds, available, type StoreName } from "./stores";
 import { requestApproval, type Approval } from "./approvals";
@@ -23,17 +23,17 @@ export type Order = {
   compBill?: { reason: string; approval: Approval; done: boolean };
 };
 
-const LINKS: Record<string, MenuItem["stock"]> = { "Bottled Water": { store: "Bar", sku: "MNB-001", qty: 1 } };
+const LINKS: Record<string, MenuItem["stock"]> = sample({ "Bottled Water": { store: "Bar", sku: "MNB-001", qty: 1 } });
 // H9 (guide v2.1, 4): each cooked dish's key ingredient in the Kitchen store. Only checked, not taken off per plate:
 // the kitchen draws ingredients from the store in bulk. When the store has none left, the dish is "86'd" on the till.
-const NEEDS: Record<string, MenuItem["stock"]> = {
+const NEEDS: Record<string, MenuItem["stock"]> = sample({
   "Spring Rolls (6pc)": { store: "Kitchen", sku: "KIT-003", qty: 1 },
-};
-const MENU: MenuItem[] = [
+});
+const MENU: MenuItem[] = sample([
   ...MENU_ITEMS.map(m => ({ id: `M${String(m.id).padStart(2, "0")}`, name: m.name, cat: m.cat, price: m.price, available: m.avail, stock: LINKS[m.name], needs: NEEDS[m.name] })),
   { id: "M13", name: "Lager beer", cat: "Drinks", price: 1800, available: true, stock: { store: "Bar", sku: "BAR-001", qty: 1 } },
-];
-const TABLES: Table[] = TABLE_LAYOUT.map(t => ({ id: t.id, seats: t.seats, x: t.col, y: t.row }));
+]);
+const TABLES: Table[] = sample(TABLE_LAYOUT.map(t => ({ id: t.id, seats: t.seats, x: t.col, y: t.row })));
 const ORDERS: Order[] = [];
 export const orderById = (id: string) => ORDERS.find(o => o.id === id);
 let seq = 0;
@@ -72,6 +72,30 @@ export function setMenuItem(by: string, role: string, id: string, patch: Partial
   const m = menuItem(id); if (!m) return "There is no such item";
   if (patch.price != null && !(Number.isInteger(patch.price) && patch.price > 0)) return "Set a price above zero";
   Object.assign(m, patch); return null;
+}
+
+/** Adds a dish or drink to the menu. Something sold as it is (a bottle, a can) comes off its store. */
+export function addMenuItem(by: string, role: string, x: { name: string; cat: string; price: number; stock?: { store: StoreName; sku: string } }): string | null {
+  if (!isLead(by, role)) return "Only the restaurant's supervisors and managers change the menu";
+  const name = x.name.trim(), cat = x.cat.trim();
+  if (!name) return "Name the dish or drink";
+  if (MENU.some(m => m.name.toLowerCase() === name.toLowerCase())) return `${name} is already on the menu`;
+  if (!cat) return "Choose or type a category";
+  if (!(Number.isInteger(x.price) && x.price > 0)) return "Set a price above zero";
+  const last = Math.max(0, ...MENU.map(m => Number(m.id.slice(1))));
+  MENU.push({ id: `M${String(last + 1).padStart(2, "0")}`, name, cat, price: x.price, available: true, stock: x.stock && { ...x.stock, qty: 1 } });
+  return null;
+}
+
+/** Adds a table to the floor, in the first free place of the four-across plan. */
+export function addTable(by: string, role: string, id: string, seats: number): string | null {
+  if (!isLead(by, role)) return "Only the restaurant's supervisors and managers change the tables";
+  const name = id.trim().toUpperCase();
+  if (!name) return "Give the table a number";
+  if (TABLES.some(t => t.id === name)) return `Table ${name} is already on the floor`;
+  if (!(Number.isInteger(seats) && seats > 0)) return "Enter how many it seats";
+  // The plan keeps a gap between tables: columns 1, 3, 5, 7 and the same for rows.
+  for (let y = 1; ; y += 2) for (let x = 1; x <= 7; x += 2) if (!TABLES.some(t => t.x === x && t.y === y)) { TABLES.push({ id: name, seats, x, y }); return null; }
 }
 
 export function openOrder(by: string, at: { table: string; covers: number } | { room: string }): Order | string {

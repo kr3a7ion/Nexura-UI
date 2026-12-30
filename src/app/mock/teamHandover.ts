@@ -16,7 +16,7 @@ import { closedOrders, openOrders, orderTotals, where } from "./restaurant";
 import { atWork, staffRecord } from "./staff";
 import { staffKeys, type StaffKey } from "./staffKeys";
 import { isOut, vehicles, vehicleState } from "./vehicles";
-import { teamOf, type ShiftName, type TeamDept } from "./teams";
+import { shiftRunningAt, teamOf, type ShiftName, type TeamDept } from "./teams";
 import { onShift, teamPeople, today } from "./teamRoster";
 
 /** Something the next shift inherits. `alert` items are ones that must not be missed (a key not back, an alarm). */
@@ -294,14 +294,7 @@ const inTeam = (dept: TeamDept, name: string) =>
   teamPeople(dept).some((p) => p.name === name);
 const SHIFT_ORDER: ShiftName[] = ["Morning", "Afternoon", "Night"];
 /** The shift a handover closes: the one running at that time. */
-export const shiftAt = (d: Date): ShiftName => {
-  const h = d.getHours();
-  return h >= 7 && h < 15
-    ? "Morning"
-    : h >= 15 && h < 23
-      ? "Afternoon"
-      : "Night";
-};
+export const shiftAt = shiftRunningAt;
 /** Who can take over: someone else in the department who is at work, those rostered on the next shift first. */
 export const takersFor = (dept: TeamDept, from: string) => {
   const next = SHIFT_ORDER[(SHIFT_ORDER.indexOf(shiftAt(now())) + 1) % 3],

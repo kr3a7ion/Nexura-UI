@@ -492,7 +492,8 @@ export function PurchaseOrdersScreen({
   const [openId, setOpenId] = useState<string>();
   const [raising, setRaising] = useState(false);
   const can = storeHouseStaff(staffName, role);
-  useShortcuts({ n: () => can && setRaising(true) });
+  const raise = () => items().length ? setRaising(true) : add({ type: "error", title: "Add the items you buy in Stores first" });
+  useShortcuts({ n: () => can && raise() });
   const all = purchaseOrders();
   const rows = all.filter(
     (p) =>
@@ -520,7 +521,7 @@ export function PurchaseOrdersScreen({
         sub={`What the store house buys. Orders over ${naira(money().supervisorLimit)} wait for a manager's approval. Receiving an order puts every line into the store house.`}
         actions={
           can ? (
-            <MainButton onClick={() => setRaising(true)}>
+            <MainButton onClick={raise}>
               <Plus size={16} />
               New purchase order
             </MainButton>
