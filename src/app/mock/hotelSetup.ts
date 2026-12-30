@@ -6,7 +6,10 @@ import { BUSINESS_DATE, PROPERTY_PROFILE } from "../constants";
 // First-run setup of a new hotel server (PRD C3). The demo hotel counts as set up.
 // shortcut: held in browser memory; the hotel server stores it once backend work starts.
 type Owner = { name: string; username: string; password: string };
-type Property = { name: string; address: string; currency: "NGN"; businessDate: string };
+type Property = { name: string; address: string; currency: "NGN"; businessDate: string }
+  & Partial<Pick<typeof PROPERTY_PROFILE, "legalName" | "tin" | "phone" | "email" | "bankName" | "bankAccountName" | "bankAccountNo">>;
+/** Details printed on bills. Not needed to open the hotel; whatever is left empty is left off the paper. */
+const BILL_DETAILS = ["legalName", "tin", "phone", "email", "bankName", "bankAccountName", "bankAccountNo"] as const;
 type TypeInput = { name: string; base: number; rooms: string[] };
 type Shift = { name: string; start: string; end: string };
 type Draft = { owner?: Owner; property?: Property; types?: TypeInput[]; departments?: string[]; shifts?: Shift[] };
@@ -42,6 +45,8 @@ export function saveProperty(input: Property): string | null {
   const [y, m, d] = input.businessDate.split("-").map(Number);
   const date = new Date(y, m - 1, d);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.businessDate) || date.getMonth() !== m - 1 || date.getDate() !== d) return "Enter the business date as YYYY-MM-DD";
+  const accountNo = input.bankAccountNo?.trim();
+  if (accountNo && !/^\d{10}$/.test(accountNo)) return "Enter the 10-digit bank account number, or leave it empty";
   draft.property = { ...input, name: input.name.trim(), address: input.address.trim() };
   return null;
 }
@@ -88,6 +93,7 @@ export function finishSetup(): string | null {
   PROPERTY_PROFILE.name = property.name;
   PROPERTY_PROFILE.address = property.address;
   PROPERTY_PROFILE.city = property.address.split(",").pop()!.trim();
+  for (const k of BILL_DETAILS) PROPERTY_PROFILE[k] = property[k]?.trim() ?? ""; // never the demo hotel's
   BUSINESS_DATE.setTime(new Date(`${property.businessDate}T00:00:00`).getTime());
   const codes = new Set<string>();
   replaceRoomTypes(types.map((t, i) => ({ code: codeFor(t.name, codes), name: t.name, base: t.base, maxOcc: 2, beds: "", size: "", amenities: [], description: "", order: i + 1 })));

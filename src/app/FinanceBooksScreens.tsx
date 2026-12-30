@@ -28,6 +28,7 @@ import {
   type BillMethod,
   type BillStatus,
 } from "./mock/payables";
+import { openPaper } from "./suite/Paper";
 import { item } from "./mock/stores";
 
 type Add = (t: Omit<Toast, "id">) => void;
@@ -76,7 +77,7 @@ export function InvoiceReceipts() {
     rec = receipts();
   const rows = all.filter(
     (i) =>
-      inChip(chip, i.status, i.kind) && has(q, i.id, i.billTo, i.ref, i.detail),
+      inChip(chip, i.status, i.kind) && has(q, i.id, i.billTo, i.guest, i.ref, i.detail),
   );
   const recRows = rec.filter((r) =>
     has(q, r.id, r.invoice, r.from, r.method, r.ref),
@@ -203,6 +204,7 @@ export function InvoiceReceipts() {
             rows={recRows}
             rowKey={(r) => r.id}
             rowLabel={(r) => `${r.id}, ${r.from}, ${naira(r.amount)}`}
+            onRow={(r) => openPaper("receipt", r.id)}
             empty={{
               title: "No receipts",
               body: "Payments taken at the desk or on an account show here.",
@@ -229,6 +231,11 @@ export function InvoiceReceipts() {
           eyebrow={`${open.id} · ${open.kind === "Company" ? "Company account" : open.ref}`}
           title={open.billTo}
           onClose={() => setOpenId(undefined)}
+          footer={
+            <MainButton onClick={() => { setOpenId(undefined); openPaper("bill", open.booking ?? open.ref); }}>
+              Print or email
+            </MainButton>
+          }
         >
           <Facts
             rows={[

@@ -27,7 +27,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(1);
   const [error, setError] = useState("");
   const [owner, setOwner] = useState({ name: "", username: "", password: "" });
-  const [property, setProperty] = useState({ name: "", address: "", businessDate: today() });
+  const [property, setProperty] = useState({ name: "", address: "", businessDate: today(), legalName: "", tin: "", phone: "", email: "", bankName: "", bankAccountName: "", bankAccountNo: "" });
   const [types, setTypes] = useState<TypeRow[]>([{ name: "Standard", base: "", rooms: "" }]);
   const [depts, setDepts] = useState<string[]>(DEPARTMENTS.filter(d => d.id === "front-office" || d.id === "housekeeping").map(d => d.id));
   const [shifts, setShifts] = useState([{ name: "Morning", start: "07:00", end: "15:00" }, { name: "Evening", start: "15:00", end: "23:00" }, { name: "Night", start: "23:00", end: "07:00" }]);
@@ -101,6 +101,14 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
                   <Field label="Currency" htmlFor="property-currency"><input id="property-currency" aria-label="Currency" value="Naira (₦)" readOnly className={`${controlClass} h-11`} style={controlStyle()} /></Field>
                   <Input id="property-date" label="Business date" type="date" value={property.businessDate} onChange={v => setProperty({ ...property, businessDate: v })} />
                 </div>
+                <fieldset className="m-0 space-y-4 border-0 p-0">
+                  <legend className="mb-1 p-0 text-[14px] font-semibold" style={{ color: TEXT }}>For bills and receipts</legend>
+                  <p className="m-0 text-[13px]" style={{ color: MUTED }}>Printed on every bill. Leave out what you don't have yet; you can add it later in Hotel details.</p>
+                  <div className="grid grid-cols-2 gap-4">
+                    {([["legalName", "Registered company name"], ["tin", "Tax number (TIN)"], ["phone", "Phone"], ["email", "Email"], ["bankName", "Bank"], ["bankAccountNo", "Account number"], ["bankAccountName", "Account name"]] as const).map(([k, label]) =>
+                      <Input key={k} id={`property-${k}`} label={label} value={property[k]} onChange={v => setProperty({ ...property, [k]: v })} />)}
+                  </div>
+                </fieldset>
               </>}
 
               {step === 3 && <>

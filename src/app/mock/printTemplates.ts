@@ -19,57 +19,6 @@ export const HOTEL_PRINT_DETAILS = {
   get phone() { return PROPERTY_PROFILE.phone; },
   get email() { return PROPERTY_PROFILE.email; },
   get tin() { return PROPERTY_PROFILE.tin; },
-  bank: "Access Bank · Nexura Hospitality Services Ltd · 0123456789",
-};
-
-export const FOLIO_INVOICE = {
-  invoiceNo: "INV-2026-0841",
-  date: "25 Jun 2026",
-  guest: "Chukwuemeka Okafor",
-  company: "Okafor & Balogun Chambers",
-  address: "24 Bourdillon Road, Ikoyi, Lagos",
-  reservation: "BK-2860",
-  room: "301 · Suite",
-  stay: "24–25 Jun 2026",
-  lines: [
-    { date: "24 Jun", description: "Suite accommodation", quantity: 1, unit: 91125, amount: 91125 },
-    { date: "24 Jun", description: "Room service dinner", quantity: 1, unit: 18500, amount: 18500 },
-    { date: "25 Jun", description: "Airport transfer", quantity: 1, unit: 25000, amount: 25000 },
-  ],
-  subtotal: 134625,
-  vat: 10097,
-  tourismLevy: 2693,
-  total: 147415,
-  payments: 100000,
-  balance: 47415,
-  terms: "Balance due at check-out. Quote the invoice number on all bank transfers.",
-};
-
-export const PAYMENT_RECEIPT = {
-  receiptNo: "RCT-2026-1098",
-  date: "24 Jun 2026",
-  time: "16:42",
-  guest: "Chukwuemeka Okafor",
-  room: "301",
-  amount: 100000,
-  method: "POS / Card",
-  reference: "GTB-POS-884201",
-  cashier: "Chioma Nwosu",
-};
-
-export const REGISTRATION_CARD = {
-  guest: "Chukwuemeka Okafor",
-  phone: "+234 803 555 2041",
-  email: "chukwuemeka.okafor@email.ng",
-  nationality: "Nigerian",
-  address: "24 Bourdillon Road, Ikoyi, Lagos",
-  idType: "International Passport",
-  idNumber: "A09843211",
-  room: "301 · Suite",
-  stay: "24 Jun 2026, 14:00 — 25 Jun 2026, 12:00",
-  rate: 91125,
-  vehicle: "LAG 482 GK",
-  terms: "I accept responsibility for all charges incurred during this stay and agree to the hotel’s check-out, non-smoking, privacy and property-damage policies.",
 };
 
 export const KITCHEN_TICKET = {

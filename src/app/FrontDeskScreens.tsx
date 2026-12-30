@@ -20,7 +20,7 @@ import {
   INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, stampNow, display } from "./constants";
 import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "./tokens";
-import { DataTable, Drawer, Facts, FilterBar, FormFooter, MainButton, PlainButton } from "./suite/layouts";
+import { DataTable, DetailCard, Drawer, Facts, FilterBar, FormFooter, MainButton, PlainButton } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
 import { GuestCell, bookingTone } from "./suite/guest";
 
@@ -29,11 +29,13 @@ import { GuestCell, bookingTone } from "./suite/guest";
 
 import { Badge, EmptyState, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
 import { TextOrDate } from "./DateInput";
-import { ARRIVALS as FO_ARRIVALS, departures, STAYS, setLateCheckout, checkedInToday, noShowsToday, addArrivalNote, balanceOf, bookingBalance, nightlyRate as rateOfStay, openBooking, postCharge, type ArrivalNote } from "./mock/frontOffice";
+import { ARRIVALS as FO_ARRIVALS, departures, STAYS, setLateCheckout, checkedInToday, noShowsToday, addArrivalNote, balanceOf, bookingBalance, nightlyRate as rateOfStay, openBooking, postCharge, setBookingDetails, type ArrivalNote } from "./mock/frontOffice";
 import { isManagerLogin } from "./mock/accounts";
 import { FOUND_ITEMS, logFoundItem, hkRooms } from "./mock/housekeeping";
 import { UI, controlClass, controlStyle, SectionTitle, Stepper, Row, Dialog, Field } from "./ui";
 import { roomPrice } from "./mock/property";
+import { lastReceipt } from "./mock/papers";
+import { openPaper, printWith } from "./suite/Paper";
 import { notify } from "./mock/notify";
 import { activeKeysFor, newPasscode } from "./mock/access";
 import { paymentAtCheckIn, quote } from "./mock/quickCheckIn";
@@ -114,6 +116,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
   const [pinGen, setPinGen] = useState(false);
   const [pinCode, setPinCode] = useState("");
   const [pinRevealed, setPinRevealed] = useState(true);
+  const [doneId, setDoneId] = useState(""); // the guest just checked in, until the next one starts
 
   const STEPS = ["Choose the reservation", "Check identity", "Assign a room", "Registration card", "Take payment", "Room key", "Receipt and documents"];
   const STEP_SHORT = ["Reservation", "Identity", "Room", "Registration", "Payment", "Access", "Receipt"];
@@ -172,7 +175,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
     true;
   const nextRequirement =
     step === 1 ? "Select a reservation to continue" :
-    step === 2 ? !idNum.trim() ? "Enter the guest's ID number" : idExpires && !idExp ? "Add the ID expiry date" : !idDatesValid ? "Expiry date must be after the issue date" : !idCaptured ? "Capture or upload the ID document" : "" :
+    step === 2 ? !idNum.trim() ? "Enter the guest's ID number" : idExpires && !idExp ? "Add the ID expiry date" : !idDatesValid ? "Expiry date must be after the issue date" : !idCaptured ? "Confirm you have seen the original ID" : "" :
     step === 3 ? "Select an available room" :
     step === 4 ? !termsAccepted ? "Confirm acceptance of the hotel terms" : !signatureCaptured ? "Capture the guest's signature" : "" :
     step === 5 ? payMethod === "Cash" && cashNum < due ? `Collect the ₦${due.toLocaleString()} deposit` : payMethod === "Corporate Account" && !purchaseOrder.trim() ? "Enter the corporate purchase order number" : "Enter the transaction reference" :
@@ -187,6 +190,23 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
 
   // ── Micro-components ────────────────────────────────────────────────────
 
+
+  const arrived = STAYS.find(x => x.id === doneId);
+  if (arrived) return (
+    <div>
+      <PageHeader title="Guest Check-In" sub="Checked in. Hand over the key and the papers." />
+      <DetailCard label="Checked in">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}><CircleCheck size={26} /></span>
+        <h2 className="m-0 mt-4 text-[20px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{arrived.guest} is in room {arrived.room}</h2>
+        <div className="mt-4 max-w-md"><Facts rows={[["Booking", arrived.id], ["Leaves", `${arrived.checkout}, by ${PROPERTY_PROFILE.checkOutTime}`], ["Paid so far", `₦${arrived.paid.toLocaleString()}`], ["Balance", `₦${balanceOf(arrived).toLocaleString()}`]]} /></div>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <MainButton onClick={() => setDoneId("")}>Next guest</MainButton>
+          <PlainButton onClick={() => openPaper("registration", arrived.id)}><FileText size={15} />Registration card</PlainButton>
+          {lastReceipt(arrived.id) && <PlainButton onClick={() => openPaper("receipt", lastReceipt(arrived.id)!)}><FileText size={15} />Receipt</PlainButton>}
+        </div>
+      </DetailCard>
+    </div>
+  );
 
   return (
     <div>
@@ -263,20 +283,12 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   {!idDatesValid && <p className="text-xs mt-2 font-semibold" style={{ color: ERROR }}>Expiry date must be after the issue date.</p>}
                 </section>
                 <section>
-                  <SecLabel>Document capture</SecLabel>
-                  <div className="rounded-xl p-6 text-center" style={{ border: `1.5px dashed ${idCaptured ? SUCCESS : CK_DSH}`, backgroundColor: "white" }}>
-                    {idCaptured ? <CircleCheck size={24} className="mx-auto mb-2" style={{ color: SUCCESS }} /> : <FileText size={24} className="mx-auto mb-2" style={{ color: SUBTLE }} />}
-                    <p className="text-sm font-medium mb-1" style={{ color: TEXT }}>{idCaptured ? "ID document captured" : "Upload or scan ID document"}</p>
-                    <p className="text-xs mb-3" style={{ color: CK_MUT }}>{idCaptured ? "passport-front.jpg · 1.8 MB" : "JPG, PNG or PDF · Max 5 MB"}</p>
-                    <button onClick={() => { setIdCaptured(true); add({ type: "success", title: "ID document captured", body: "Image quality verified" }); }}
-                      className="px-4 text-sm font-medium bg-white"
-                      style={{ height: 40, borderRadius: 10, color: TEXT, border: `1px solid ${TONE.neutral.line}` }}>
-                      {idCaptured ? "Replace document" : "Choose a file or scan"}
-                    </button>
-                  </div>
-                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs mt-3" style={{ backgroundColor: idCaptured ? TONE.success.bg : `${BRAND_COLOR.solid}08`, color: idCaptured ? SUCCESS : BRAND_COLOR.solid, border: `1px solid ${idCaptured ? `${SUCCESS}30` : `${BRAND_COLOR.solid}22`}` }}>
-                    {idCaptured ? <CircleCheck size={12} /> : <CircleAlert size={12} />}{idCaptured ? "Document verified and attached to the guest profile." : "Document capture required. Reservation cannot proceed without verified ID."}
-                  </div>
+                  <SecLabel>Document check</SecLabel>
+                  <label className="flex cursor-pointer items-start gap-3 rounded-xl px-4 py-3" style={{ border: `1px solid ${idCaptured ? SUCCESS : CK_DSH}` }}>
+                    <input type="checkbox" checked={idCaptured} onChange={e => setIdCaptured(e.target.checked)} className="mt-0.5 h-4 w-4 flex-none" style={{ accentColor: BRAND_COLOR.solid }} />
+                    <span><span className="block text-sm font-medium" style={{ color: TEXT }}>I have seen the original document and it matches the guest</span>
+                      <span className="block text-xs" style={{ color: CK_MUT }}>The type, number and expiry date are saved with the booking. No copy of the document is stored.</span></span>
+                  </label>
                 </section>
               </>)}
 
@@ -479,7 +491,6 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                           <div className="flex items-center gap-2"><CircleAlert size={11} style={{ color: ERROR }} /><span className="text-xs font-semibold" style={{ color: ERROR }}>Cannot be retrieved after this screen. Show to guest now.</span></div>
                           <div className="flex gap-2">
                             <BtnO label="Copy" icon={ClipboardList} onClick={() => { try { navigator.clipboard.writeText(pinCode); } catch(e){} add({ type: "info", title: "PIN copied to clipboard" }); }} />
-                            <BtnO label="Print slip" icon={FileText} onClick={() => add({ type: "info", title: "PIN slip sent to printer" })} />
                             <button onClick={() => setPinRevealed(v => !v)} className="text-xs px-3 py-1.5 rounded-lg border font-semibold" style={{ color: CK_MUT, borderColor: CK_DSH }}>
                               {pinRevealed ? "Mask PIN" : "Reveal PIN"}
                             </button>
@@ -504,16 +515,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   <p className="text-2xl font-bold mb-1" style={{ color: TEXT }}>{selData.guest}</p>
                   <p className="text-sm mb-1" style={{ color: CK_MUT }}>Room {selRoom ?? selData.room} · {selData.type} · {selData.nights} nights</p>
                   <p className="text-sm mb-6 font-semibold" style={{ color: SUCCESS }}>Finish check-in to open the bill and start the keys.</p>
-                  <div className="grid grid-cols-2 gap-3 max-w-xs mx-auto mb-6">
-                    {([["Print Registration Card", FileText], ["Print Receipt", Download], ["Email Confirmation", Mail], ["Guest Portal QR", Globe]] as [string, typeof FileText][]).map(([l, Ic]) => (
-                      <button key={l} onClick={() => add({ type: "success", title: l })}
-                        className="flex flex-col items-center gap-2 p-4 rounded-xl transition-all hover:shadow-md"
-                        style={{ border: `1.5px dashed ${CK_DSH}`, backgroundColor: "white" }}>
-                        <Ic size={20} style={{ color: BRAND_COLOR.solid }} />
-                        <span className="text-xs font-semibold text-center" style={{ color: TEXT }}>{l}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <p className="text-sm" style={{ color: CK_MUT }}>The registration card and receipt are ready to print as soon as you finish.</p>
                 </div>
               )}
 
@@ -531,10 +533,11 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               ) : (
                 <MainButton onClick={() => {
                   const room = selRoom ?? selData?.room;
+                  if (selData) setBookingDetails(selData.id, { idType, idNumber: idNum.trim(), idExpiry: idExpires ? idExp : "", nationality });
                   const stay = selData && room ? checkIn(selData.id, room, nightlyRate, paymentAtCheckIn(due, payMethod, payMethod === "Cash" ? undefined : payRef), staffName, { cards: credType === "pin" ? 0 : cardCount, passcode: credType !== "card", code: pinCode }) : null;
                   if (!stay) { add({ type: "error", title: `Room ${room} already has a guest`, body: "Go back and choose another room." }); return; }
                   const ks = activeKeysFor(stay.id), code = ks.find(k => k.kind === "Passcode")?.code, cards = ks.filter(k => k.kind === "Card").length;
-                  add({ type: "success", title: "Check-in complete", body: `${stay.guest}, room ${stay.room}. ${cards ? `${cards} card${cards > 1 ? "s" : ""} encoded` : "No card"}${code ? `; door passcode ${code}` : ""}, valid until check-out.` }); doReset(); }}>Finish check-in</MainButton>
+                  add({ type: "success", title: "Check-in complete", body: `${stay.guest}, room ${stay.room}. ${cards ? `${cards} card${cards > 1 ? "s" : ""} encoded` : "No card"}${code ? `; door passcode ${code}` : ""}, valid until check-out.` }); setDoneId(stay.id); doReset(); }}>Finish check-in</MainButton>
               )}
           </FormFooter>
         </div>
@@ -698,9 +701,9 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
   };
 
   return (
-    <div>
+    <div data-print-area>
       <PageHeader title="Arrivals" sub={`Guests booked to arrive today, ${fmtDate(BUSINESS_DATE)}. Check-in from ${PROPERTY_PROFILE.checkInTime}.`}
-        actions={<><PlainButton onClick={() => window.print()}><FileText size={15} />Print manifest</PlainButton><MainButton onClick={() => nav?.("check-in", "Check-In")}><Key size={15} />Check in a guest</MainButton></>} />
+        actions={<><PlainButton onClick={() => printWith("printing-area")}><FileText size={15} />Print manifest</PlainButton><MainButton onClick={() => nav?.("check-in", "Check-In")}><Key size={15} />Check in a guest</MainButton></>} />
 
       <FilterBar query={arSearch} onQuery={setArSearch} placeholder="Search guest or booking number"
         chips={TABS.map(([t, f]) => ({ id: t, label: t, count: arrivals.filter(f).length }))} chip={arTab} onChip={setArTab}>
@@ -875,9 +878,9 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
   const chargeTotal = withVat((parseInt(chargeAmount) || 0));
 
   return (
-    <div>
+    <div data-print-area>
       <PageHeader title="Departures" sub={`Guests due to leave today, ${fmtDate(BUSINESS_DATE)}. Check-out by ${PROPERTY_PROFILE.checkOutTime}.`}
-        actions={<><PlainButton onClick={() => add({ type: "info", title: "Departure list sent to printer" })}><FileText size={15} />Print list</PlainButton>
+        actions={<><PlainButton onClick={() => printWith("printing-area")}><FileText size={15} />Print list</PlainButton>
           <MainButton onClick={() => setShowBulkConfirm(true)}><LogOut size={15} />Express check-out{selectedEligible.length ? ` (${selectedEligible.length})` : ""}</MainButton></>} />
 
       <FilterBar query={depSearch} onQuery={setDepSearch} placeholder="Search guest, room or booking"

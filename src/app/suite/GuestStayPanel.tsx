@@ -1,9 +1,11 @@
 // The right side of In-house guests (design guide Screen 2, PRD B4.2): the selected guest, their stay overview and
 // room, how far through the stay they are, and the bill in brief with its next steps.
 import { vatLabel } from "../mock/tax";
-import { CalendarDays, CreditCard, DoorOpen, KeyRound, MessageSquare, Phone, Receipt, UserRound } from "lucide-react";
+import { CalendarDays, CreditCard, DoorOpen, KeyRound, Phone, Receipt, UserRound } from "lucide-react";
 import { display, PROPERTY_PROFILE } from "../constants";
 import { STAYS, folioSummary, stayProgress } from "../mock/frontOffice";
+import { guestOfBooking } from "../mock/guests";
+import { ContactLinks } from "./ContactLinks";
 import { ROOMS } from "../mock/property";
 import { activeKeysFor } from "../mock/access";
 import { BRAND_COLOR, INK, STATUS, SURFACE } from "../tokens";
@@ -15,7 +17,7 @@ const ICON = { size: 16, strokeWidth: 1.75 } as const;
 
 export type PanelActions = {
   folio?: () => void; checkOut?: () => void; profile?: () => void;
-  message: () => void; charge: () => void; extend: () => void; move: () => void; fault: () => void; revoke: () => void;
+  charge: () => void; extend: () => void; move: () => void; fault: () => void; revoke: () => void;
 };
 
 export function GuestStayPanel({ stayId, actions }: { stayId: string; actions: PanelActions }) {
@@ -48,7 +50,7 @@ export function GuestStayPanel({ stayId, actions }: { stayId: string; actions: P
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <PlainButton onClick={actions.message} className="inline-flex items-center gap-1.5"><MessageSquare {...ICON} />Message</PlainButton>
+            <ContactLinks phone={s.details?.phone || s.phone} email={s.details?.email || guestOfBooking(s.id)?.email} />
             {actions.profile && <PlainButton onClick={actions.profile} className="inline-flex items-center gap-1.5"><UserRound {...ICON} />Profile</PlainButton>}
           </div>
         </div>

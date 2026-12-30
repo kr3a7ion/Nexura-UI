@@ -28,7 +28,7 @@ export type Screen =
   | "settings-roles" | "settings-told" | "settings-deadlines" | "settings-approvers"
   | "user-management" | "it-locks" | "system-health" | "device-management" | "backup-restore" | "audit-log" | "schema-update" | "error-log"
   | "hotel-config" | "settings-sync" | "my-preferences" | "door-lock-settings" | "print-settings"
-  | "reservation-detail" | "guest-profile-detail" | "staff-profile-detail" | "leave-management"
+  | "reservation-detail" | "staff-profile-detail" | "leave-management"
   | "complaint-management" | "complaint-dashboard"
   | "dispatch-board" | "new-trip" | "driver-roster" | "fleet-costing" | "driver-access-log"
   | "vehicle-register" | "fleet-trips" | "fuel-log" | "generator-diesel"
@@ -67,6 +67,10 @@ export const PROPERTY_PROFILE = {
   address: "Plot 14, Wuse 2, Abuja",
   phone: "+234 803 123 4567",
   email: "info@grandpalms.ng",
+  // Where guests and companies pay by transfer; printed on bills that still have a balance.
+  bankName: "Access Bank",
+  bankAccountName: "Grand Palms Hospitality Ltd",
+  bankAccountNo: "0123456789",
   quietHours: "22:00–07:00",
   checkInTime: "14:00",
   checkOutTime: "11:00",

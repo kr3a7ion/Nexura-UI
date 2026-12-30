@@ -8,6 +8,7 @@ import {
   discountParts,
   endedStays,
   paymentsFor,
+  reservations,
   type ChargeRow,
   type Stay,
 } from "./frontOffice";
@@ -30,7 +31,11 @@ export type Invoice = {
   id: string;
   kind: "Guest" | "Company";
   ref: string;
-  billTo: string;
+  /** Who pays: the company named on the booking, else the guest. */ billTo: string;
+  /** The payer's address and tax number, when known. */ address?: string;
+  tin?: string;
+  booking?: string;
+  guest?: string;
   detail: string;
   lines: InvoiceLine[];
   subtotal: number;
@@ -60,6 +65,14 @@ const live = (r: ChargeRow) => !r.reversed && !r.movedTo;
 const invNo = (ref: string) =>
   ref.startsWith("FO-") ? `INV-${ref.slice(3)}` : `INV-${ref}`;
 
+/** The invoice for one booking, in house or checked out. */
+export function invoiceOf(booking: string): Invoice | undefined {
+  const s = STAYS.find((x) => x.id === booking);
+  if (s) return guestInvoice(s, true);
+  const e = endedStays().find((x) => x.id === booking);
+  return e && guestInvoice(e, false);
+}
+
 function guestInvoice(s: Stay, inHouse: boolean): Invoice {
   const rows = (CHARGES[s.id] ?? []).filter((r) => live(r) && r.cat !== "Discount");
   const subtotal = rows.reduce((n, r) => n + r.amount, 0),
@@ -72,7 +85,11 @@ function guestInvoice(s: Stay, inHouse: boolean): Invoice {
     id: invNo(s.folio),
     kind: "Guest",
     ref: s.folio,
-    billTo: s.guest,
+    billTo: s.details?.company || s.guest,
+    address: (s.details?.company ? s.details.companyAddress : s.details?.address) || undefined,
+    tin: s.details?.companyTin || undefined,
+    booking: s.id,
+    guest: s.guest,
     detail: `Room ${s.room}, ${s.checkin} to ${s.checkout}`,
     lines: rows.map((r) => ({
       date: r.date,
@@ -138,6 +155,8 @@ export function invoices(): Invoice[] {
 export type Receipt = {
   id: string;
   invoice: string;
+  booking?: string;
+  room?: string;
   from: string;
   method: string;
   ref?: string;
@@ -146,40 +165,29 @@ export type Receipt = {
   by: string;
 };
 
-/** Every amount received against an invoice, newest invoice first. Refunds are credit notes, not receipts. */
+/** Receipts for one booking, from its first deposit on. The number is the booking's own and never changes. */
+export const receiptsFor = (booking: string, all = reservations()): Receipt[] => {
+  const s = [...STAYS, ...endedStays()].find((x) => x.id === booking), who = s ?? all.find((x) => x.id === booking);
+  if (!who) return [];
+  return paymentsFor(booking)
+    .map((p, i) => ({ p, id: `RCT-${booking.slice(3)}-${i + 1}` }))
+    .filter(({ p }) => p.amount > 0)
+    .map(({ p, id }) => ({ id, invoice: s ? invNo(s.folio) : "", booking, room: who.room, from: who.guest, method: p.method, ref: p.ref, amount: p.amount, at: p.at, by: p.by }));
+};
+
+/** Every amount received: against each stay, each booking not yet checked in, and each company account. Refunds are credit notes. */
 export function receipts(): Receipt[] {
-  const out: Omit<Receipt, "id">[] = [];
-  for (const s of [...STAYS, ...endedStays()])
-    for (const p of paymentsFor(s.id))
-      if (p.amount > 0)
-        out.push({
-          invoice: invNo(s.folio),
-          from: s.guest,
-          method: p.method,
-          ref: p.ref,
-          amount: p.amount,
-          at: p.at,
-          by: p.by,
-        });
-  for (const a of accounts())
-    // Guest money moved with the lines is already listed under the guest's own invoice.
-    for (const r of accountReceipts(a.id).filter(r => !r.fromGuest))
-      out.push({
-        invoice: invNo(a.id),
-        from: a.name,
-        method: r.method,
-        ref: r.ref,
-        amount: r.amount,
-        at: r.at.toLocaleDateString("en-GB", {
-          day: "numeric",
-          month: "short",
-        }),
-        by: r.by,
-      });
-  return out.map((r, i) => ({
-    ...r,
-    id: `RCT-${String(i + 1).padStart(4, "0")}`,
-  }));
+  const all = reservations(); // every booking, whatever became of it
+  return [
+    ...all.flatMap((b) => receiptsFor(b.id, all)),
+    ...accounts().flatMap((a) =>
+      accountReceipts(a.id)
+        .map((r, i) => ({ r, id: `RCT-${a.id}-${i + 1}` }))
+        // Guest money moved with the lines is already listed under the guest's own invoice.
+        .filter(({ r }) => !r.fromGuest)
+        .map(({ r, id }) => ({ id, invoice: invNo(a.id), from: a.name, method: r.method, ref: r.ref, amount: r.amount, at: r.at.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), by: r.by })),
+    ),
+  ];
 }
 
 export type CreditKind = "Void" | "Write-off" | "Refund";

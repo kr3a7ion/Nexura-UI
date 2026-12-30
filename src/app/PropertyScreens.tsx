@@ -46,6 +46,9 @@ import { DateInput, TextOrDate } from "./DateInput";
 import { roomPrice, roomTypeNames } from "./mock/property";
 import { hkRooms } from "./mock/housekeeping";
 import { reservations } from "./mock/frontOffice";
+import { downloadCsv } from "./ui";
+import { lastReceipt } from "./mock/papers";
+import { openPaper } from "./suite/Paper";
 import { walkIn } from "./mock/hotel";
 import { bookingPolicy } from "./mock/bookingPolicy";
 import { requestApproval } from "./mock/approvals";
@@ -105,7 +108,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
     if (form.paymentMethod !== "Cash" && deposit > 0 && !form.paymentRef.trim()) { add({ type: "error", title: "Payment reference required", body: `Enter the ${form.paymentMethod} transaction reference.` }); return; }
     if (asksOverride && !overrideReason.trim()) { add({ type: "error", title: "Say why the rate should change", body: "The approver sees this reason." }); return; }
     const stay = walkIn({ guest: guestName, room: selRoom.id, type: selRoom.type, nights, rate: effectiveRate ?? selRoom.rate, source: "Walk-in",
-      details: { phone: form.phone.trim(), email: form.email.trim(), nationality: form.nationality, idType: form.idType, idNumber: form.idNumber.trim(), adults: Number(form.adults), children: Number(form.children), requests: form.specialRequests.trim() },
+      details: { phone: form.phone.trim(), email: form.email.trim(), nationality: form.nationality, idType: form.idType, idNumber: form.idNumber.trim(), address: form.address.trim(), adults: Number(form.adults), children: Number(form.children), requests: form.specialRequests.trim() },
     }, deposit > 0 ? { amount: deposit, method: form.paymentMethod, ref: form.paymentRef } : null, staffName);
     if (!stay) { add({ type: "error", title: `Room ${selRoom.id} is not free for those nights`, body: "Choose another room or fewer nights." }); return; }
     const id = stay.id;
@@ -141,7 +144,8 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
         <div className="mt-6 flex flex-wrap gap-2">
           <MainButton onClick={reset}><Plus size={15} />Next walk-in</MainButton>
           <PlainButton onClick={() => nav?.("room-access", "Room Access Management", selRoom?.id)}><Lock size={15} />Give room access</PlainButton>
-          <PlainButton onClick={() => add({ type: "success", title: "Deposit receipt sent to printer", body: `${bookingId} · ${guestName}` })}><FileText size={15} />Print receipt</PlainButton>
+          {lastReceipt(bookingId) && <PlainButton onClick={() => openPaper("receipt", lastReceipt(bookingId)!)}><FileText size={15} />Receipt</PlainButton>}
+          <PlainButton onClick={() => openPaper("registration", bookingId)}><FileText size={15} />Registration card</PlainButton>
         </div>
       </section>
     </div>
@@ -1042,7 +1046,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                   <div>
                     <div className="flex items-center justify-between px-5 py-3 sticky top-0 z-10" style={{ backgroundColor: TONE.neutral.bg, borderBottom: `1px solid ${PASS_BORDER}` }}>
                       <p className="text-xs font-bold uppercase tracking-widest" style={{ color: PASS_MUTED }}>{g.rooming.length} of {total} slots assigned</p>
-                      <button onClick={() => add({ type: "info", title: "Rooming list exported" })} className="flex items-center gap-1 text-xs font-bold" style={{ color: TEAL_INK }}>
+                      <button onClick={() => downloadCsv(`rooming-list-${g.id}.csv`, [Object.keys(g.rooming[0] ?? {}), ...g.rooming.map(r => Object.values(r).map(v => String(v ?? "")))])} className="flex items-center gap-1 text-xs font-bold" style={{ color: TEAL_INK }}>
                         <Download size={11} />CSV
                       </button>
                     </div>
@@ -1194,9 +1198,6 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                       </div>
                     )}
                     <div className="px-5 py-4 flex gap-2">
-                      <button onClick={() => add({ type: "info", title: `Invoice sent — ${g.id}` })} className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white" style={MAIN_FILL}>
-                        Send Invoice
-                      </button>
                       <button onClick={() => setPaymentInput({ show: !paymentInput.show || paymentInput.groupId !== g.id, amount: "", groupId: g.id })} className="flex-1 py-2.5 rounded-xl text-xs font-bold" style={{ border: `1.5px solid ${paymentInput.show && paymentInput.groupId === g.id ? SUCCESS : PASS_BORDER}`, color: paymentInput.show && paymentInput.groupId === g.id ? SUCCESS : PASS_MUTED, backgroundColor: "white" }}>
                         Record Payment
                       </button>
@@ -1258,9 +1259,9 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
 
                     <div className="flex gap-2">
                       {!g.contractSent && (
-                        <button onClick={() => { setGroups(prev => prev.map(x => x.id === g.id ? { ...x, contractSent: true } : x)); add({ type: "success", title: "Contract sent", body: g.email }); }}
+                        <button onClick={() => { setGroups(prev => prev.map(x => x.id === g.id ? { ...x, contractSent: true } : x)); add({ type: "success", title: "Contract marked as sent" }); }}
                           className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: TEAL_INK }}>
-                          <Send size={13} />Send Contract
+                          <Send size={13} />Mark contract as sent
                         </button>
                       )}
                       {g.contractSent && !g.contractSigned && (
@@ -1269,18 +1270,6 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                           <CheckCircle2 size={13} />Mark as Signed
                         </button>
                       )}
-                      {g.contractSent && (
-                        <button onClick={() => { setGroups(prev => prev.map(x => x.id === g.id ? { ...x, contractSent: true } : x)); add({ type: "info", title: "Contract resent", body: g.email }); }}
-                          className="px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
-                          style={{ border: `1.5px solid ${PASS_BORDER}`, color: PASS_MUTED, backgroundColor: "white" }}>
-                          <RefreshCw size={13} />Resend
-                        </button>
-                      )}
-                      <button onClick={() => add({ type: "info", title: `Contract PDF — ${g.id}` })}
-                        className="px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5"
-                        style={{ border: `1.5px solid ${PASS_BORDER}`, color: PASS_MUTED, backgroundColor: "white" }}>
-                        <Download size={13} />PDF
-                      </button>
                     </div>
                   </div>
                 )}
@@ -1349,7 +1338,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
 
   const doContact = (e: WLEntry) => {
     setEntries(prev => prev.map(x => x.id === e.id ? { ...x, contacted:true, contactedAt:"Just now" } : x));
-    add({ type:"info", title:`Contacted ${e.guest}`, body:"SMS + email sent" });
+    add({ type:"info", title:`${e.guest} marked as contacted` });
   };
 
   const doRemove = (e: WLEntry) => {
@@ -1434,7 +1423,7 @@ export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
       {open && (
         <Drawer eyebrow={`Waitlist · priority ${open.priority}`} title={open.guest} onClose={() => setOpenId(null)}
           footer={<><MainButton full onClick={() => { setOpenId(null); setShowPromoteId(open.id); }}>Make a reservation</MainButton>
-            <PlainButton onClick={() => doContact(open)}>{open.contacted ? "Contact again" : "Contact"}</PlainButton>
+            <PlainButton onClick={() => doContact(open)}>{open.contacted ? "Mark as contacted again" : "Mark as contacted"}</PlainButton>
             <PlainButton onClick={() => startEdit(open)}>Edit</PlainButton>
             <PlainButton danger onClick={() => { doRemove(open); setOpenId(null); }}>Remove</PlainButton></>}>
           <Facts rows={[["Room type", open.type], ["Dates", open.dates || "Any"], ["Waiting", `${open.waitDays} days`], ["Phone", open.phone], ["Email", open.email || "None"], ["Came by", open.source], ["Contacted", open.contacted ? open.contactedAt ?? "Yes" : "Not yet"]]} />

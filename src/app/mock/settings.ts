@@ -98,16 +98,17 @@ export const setApprovers = (by: Editor, dept: string, roles: Role[], people: st
 };
 
 // ── Hotel details
-export type HotelDetails = Pick<typeof PROPERTY_PROFILE, "name" | "legalName" | "tin" | "address" | "city" | "phone" | "email" | "checkInTime" | "checkOutTime" | "quietHours">;
+export type HotelDetails = Pick<typeof PROPERTY_PROFILE, "name" | "legalName" | "tin" | "address" | "city" | "phone" | "email" | "bankName" | "bankAccountName" | "bankAccountNo" | "checkInTime" | "checkOutTime" | "quietHours">;
 const DETAIL_NAMES: Record<keyof HotelDetails, string> = {
   name: "Hotel name", legalName: "Legal name", tin: "Tax number (TIN)", address: "Address", city: "City", phone: "Phone", email: "Email",
+  bankName: "Bank", bankAccountName: "Bank account name", bankAccountNo: "Bank account number",
   checkInTime: "Check-in time", checkOutTime: "Check-out time", quietHours: "Quiet hours",
 };
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** The hotel's details as set now. */
 export const hotelDetails = (): HotelDetails => {
   const p = PROPERTY_PROFILE;
-  return { name: p.name, legalName: p.legalName, tin: p.tin, address: p.address, city: p.city, phone: p.phone, email: p.email, checkInTime: p.checkInTime, checkOutTime: p.checkOutTime, quietHours: p.quietHours };
+  return { name: p.name, legalName: p.legalName, tin: p.tin, address: p.address, city: p.city, phone: p.phone, email: p.email, bankName: p.bankName, bankAccountName: p.bankAccountName, bankAccountNo: p.bankAccountNo, checkInTime: p.checkInTime, checkOutTime: p.checkOutTime, quietHours: p.quietHours };
 };
 /** Change the hotel's details. The name shows in the sidebar, on registration cards and printouts; the times on
  *  arrivals, stays and check-out. Each field that changes gets its own line in the change log. */
@@ -116,6 +117,7 @@ export const setHotelDetails = (by: Editor, input: HotelDetails): string | null 
   const d = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, String(v).trim()])) as HotelDetails;
   if (!d.name || !d.address || !d.city) return "Enter the hotel's name, address and city.";
   if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return "Enter the email as name@example.com, or leave it empty.";
+  if (d.bankAccountNo && !/^\d{10}$/.test(d.bankAccountNo)) return "Enter the 10-digit bank account number, or leave it empty.";
   if (!TIME.test(d.checkInTime) || !TIME.test(d.checkOutTime)) return "Enter check-in and check-out as times, such as 14:00.";
   const [from, to] = d.quietHours.split("–");
   if (!TIME.test(from ?? "") || !TIME.test(to ?? "")) return "Enter quiet hours as two times, such as 22:00 to 07:00.";

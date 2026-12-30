@@ -44,6 +44,7 @@ import type { LoginAccount } from "./mock/staffLogin";
 import AdminConsole from "./PlatformAdminConsole";
 import OrgPortal from "./OrgPortalScreens";
 import { PrintTemplates } from "./PrintTemplates";
+import { PaperHost } from "./suite/Paper";
 import { FieldApp } from "./FieldApp";
 import { GuestPortal } from "./GuestPortal";
 import { Sidebar } from "./suite/Sidebar";
@@ -97,7 +98,7 @@ import {
   ReservationGrid, NewReservation, ReservationSearch, ReservationDetail,
   GroupBookings, Waitlist, RateManagement, CancellationRefund,
   RoomTypeManagement, RateCalendar, AvailabilityBoard,
-  CheckInWizard, CheckOut, InHouseGuests, GuestProfiles, GuestProfileDetail,
+  CheckInWizard, CheckOut, InHouseGuests, GuestProfiles,
   ArrivalsScreen, DeparturesScreen, FolioScreen, WalkInReg, RoomAssignmentBoard,
   HKBoard, HKMyTasks, InspectionLog, LinenSupplies, HousekeepingSchedule,
   LostFound, DNDLog,
@@ -172,8 +173,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "check-in") return <CheckInWizard add={add} initialReservationId={navParam} staffName={staffName} />;
   if (screen === "check-out") return <CheckOut add={add} initialReservationId={navParam} staffName={staffName} />;
   if (screen === "in-house-guests") return <InHouseGuests add={add} nav={nav} staffName={staffName} />;
-  if (screen === "guest-profiles") return <GuestProfiles add={add} nav={nav} />;
-  if (screen === "guest-profile-detail") return <GuestProfileDetail add={add} nav={nav} guestId={navParam} />;
+  if (screen === "guest-profiles") return <GuestProfiles add={add} nav={nav} staffName={staffName} initialId={navParam} />;
   if (screen === "folio") return <FolioScreen add={add} nav={nav} stayId={navParam} staffName={staffName} />;
   if (screen === "finance-folio") return <FinanceFolios add={add} staffName={staffName} role={role} />;
   if (screen === "arrivals") return <ArrivalsScreen add={add} nav={nav} staffName={staffName} />;
@@ -688,6 +688,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
           <button onClick={() => markRead(n.id, staffName)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white" style={{ backgroundColor: ERROR }}>I'm on it</button>
         </div>))}</div>}
 
+      <PaperHost />
       <ToastC toasts={toasts} dismiss={dismiss} />
       {showSessionExpired && <SessionExpiredModal offline={offline} onStay={() => { setShowSessionExpired(false); add({ type: "success", title: "Session extended", body: "Token refreshed — 12 hours remaining" }); }} onSignOut={() => { setShowSessionExpired(false); onLogout(); }} />}
       {showPermsChanged && <PermissionsChangedDialog onReLogin={() => { setShowPermsChanged(false); onLogout(); }} />}

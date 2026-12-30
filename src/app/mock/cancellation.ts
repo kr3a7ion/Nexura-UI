@@ -5,7 +5,7 @@ import { PROPERTY_PROFILE } from "../constants";
 import { requestApproval } from "./approvals";
 import { bookingPolicy } from "./bookingPolicy";
 import { businessDay, dayNo } from "./day";
-import { closeBooking, openBooking, postFee, refundClosedBooking, waiveFee, type OpenBooking } from "./frontOffice";
+import { closeBooking, openBooking, postFee, refundClosedBooking, waiveFee, type BookingDetails, type OpenBooking } from "./frontOffice";
 import { now } from "./maintenance";
 import { notify } from "./notify";
 
@@ -29,7 +29,7 @@ export const endQuote = (b: OpenBooking, kind: EndKind): EndQuote => {
   return { hoursAhead, fee, kept, refund: b.paid - kept, paid: b.paid };
 };
 
-export type EndedBooking = EndQuote & { id: string; guest: string; kind: EndKind; reason: string; by: string; date: Date; day: number; waiverAsked: boolean };
+export type EndedBooking = EndQuote & { id: string; guest: string; kind: EndKind; reason: string; by: string; date: Date; day: number; waiverAsked: boolean; details: BookingDetails };
 const LIST: EndedBooking[] = [];
 /** Bookings cancelled or not turned up, newest first. */
 export const endedBookings = (): readonly EndedBooking[] => LIST;
@@ -47,9 +47,13 @@ export function endBooking(id: string, kind: EndKind, reason: string, by: string
   if (q.refund > 0) requestApproval({ kind: "Refund", dept: "Front Office", ref: `${id}/refund`, title, detail: `${naira(q.refund)} back to the guest after ${kind === "Cancelled" ? "a cancellation" : "a no-show"}`,
     reason: reason.trim(), requestedBy: by, apply: approver => refundClosedBooking(id, q.refund, approver, `${what} refund`) });
   const waiverAsked = opts.waive !== undefined && q.kept > 0;
+  const record: EndedBooking = { ...q, id, guest: b.guest, kind, reason: reason.trim(), by, date: businessDay(), day: dayNo(), waiverAsked, details: b.details };
   if (waiverAsked) requestApproval({ kind: "Write-off", dept: "Front Office", ref: `${id}/fee`, title, detail: `Waive the ${naira(q.kept)} ${what.toLowerCase()} fee and refund it`,
-    reason: opts.waive!.trim(), requestedBy: by, apply: approver => waiveFee(id, approver) && refundClosedBooking(id, q.kept, approver, "Fee waived") });
-  const record: EndedBooking = { ...q, id, guest: b.guest, kind, reason: reason.trim(), by, date: businessDay(), day: dayNo(), waiverAsked };
+    reason: opts.waive!.trim(), requestedBy: by, apply: approver => {
+      if (!waiveFee(id, approver) || !refundClosedBooking(id, q.kept, approver, "Fee waived")) return false;
+      record.kept = 0; record.refund = q.paid; // the history shows what the hotel ended up keeping
+      return true;
+    } });
   LIST.unshift(record);
   const released = `${b.room ? `, room ${b.room} released` : ""}`;
   if (kind === "Cancelled") notify("booking.cancelled", { title: `Cancelled: ${b.guest}`, body: `${id}${released}. ${reason.trim()}`, by });
