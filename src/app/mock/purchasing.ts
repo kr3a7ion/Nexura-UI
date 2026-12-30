@@ -53,7 +53,8 @@ export function raisePO(by: string, role: string, supplier: string, lines: POLin
 
 registerItemUse(sku => { const p = LIST.find(x => x.state !== "Received" && status(x) !== "Declined" && x.lines.some(l => l.sku === sku)); return p ? `on ${p.id}` : null; });
 
-export function receivePO(id: string, by: string, role: string): string | null {
+/** `at` is when the delivery came in; the demo uses it to place past deliveries. */
+export function receivePO(id: string, by: string, role: string, at: Date = now()): string | null {
   const p = LIST.find(x => x.id === id);
   if (!p) return "There is no such order";
   if (!storeHouseStaff(by, role)) return "Only the store house receives orders";
@@ -63,6 +64,6 @@ export function receivePO(id: string, by: string, role: string): string | null {
   if (s === "Declined") return "This order was declined";
   if (p.lines.some(l => !item(l.sku))) return "An item on this order is no longer in the store; cancel the order";
   for (const l of p.lines) { const r = receive("Store house", l.sku, l.qty, l.unitCost, by, p.id); if (typeof r === "string") return r; r.supplier = p.supplier; }
-  Object.assign(p, { state: "Received", receivedBy: by, receivedAt: now() });
+  Object.assign(p, { state: "Received", receivedBy: by, receivedAt: at });
   return null;
 }

@@ -297,6 +297,8 @@ export function PaymentsToday() {
   );
   const byMethod = (m: string) =>
     all.filter((p) => p.method === m).reduce((n, p) => n + p.amount, 0);
+  const others = [...new Set(all.map((p) => p.method))].filter((m) => m !== "Cash" && m !== "Card").sort();
+  const otherTotal = others.reduce((n, m) => n + byMethod(m), 0);
   return (
     <div>
       <PageHead
@@ -322,10 +324,11 @@ export function PaymentsToday() {
           note="Match the terminal"
           tone="checkedIn"
         />
+        {/* Everything that isn't cash or card (transfers, cheques, refunds), so the four figures add up to the total. */}
         <Figure
-          label="Transfer"
-          value={naira(byMethod("Transfer"))}
-          note="Match the bank"
+          label="Transfer and other"
+          value={naira(otherTotal)}
+          note={others.length ? others.map((m) => `${m} ${naira(byMethod(m))}`).join(" · ") : "Match the bank"}
           tone="group"
         />
       </div>
