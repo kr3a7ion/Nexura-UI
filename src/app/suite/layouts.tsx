@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { display } from "../constants";
 import { BRAND_COLOR, CARD_SHADOW, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "../tokens";
-import { useIsPhone } from "../ui";
+import { useIsPhone, useShortcuts } from "../ui";
 import { NUM } from "./glass";
 
 // ─── List ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -30,6 +30,9 @@ export function FilterBar<T extends string>({
   onChip?: (id: T) => void;
   children?: React.ReactNode;
 }) {
+  // "/" focuses the list's search, as on every List screen (PRD B3).
+  const searchRef = useRef<HTMLInputElement>(null);
+  useShortcuts(onQuery ? { "/": () => searchRef.current?.focus() } : {});
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2.5">
       {onQuery && <label className="relative flex h-10 w-full min-w-0 items-center sm:w-[280px]">
@@ -40,6 +43,7 @@ export function FilterBar<T extends string>({
           style={{ color: INK.caption }}
         />
         <input
+          ref={searchRef}
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           placeholder={placeholder}
