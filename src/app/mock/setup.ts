@@ -2,6 +2,9 @@
 // is judged by and the plant it runs. Demo values; Properties & Settings will show the same for the whole property.
 // Seeds use no other mock file: mock/maintenance.ts imports this one.
 
+import { keep } from "../saved";
+import { sample } from "../constants";
+
 export type MoneySettings = { fuelTolerancePct: number; gridTariff: number; supervisorLimit: number; labourRate: number };
 const MONEY: MoneySettings = { fuelTolerancePct: 3, gridTariff: 225, supervisorLimit: 50000, labourRate: 5000 };
 export const money = () => MONEY;
@@ -9,31 +12,31 @@ export const money = () => MONEY;
 export type GensetProfile = { assetId: string; kva: number; burnAt: { 25: number; 50: number; 75: number; 100: number }; serviceHours: number;
   highBurnPct: number; coolantMin: number; coolantMax: number; oilMin: number; batteryMin: number; nominalVolts: number; nominalHz: number; dayTankMin?: number };
 // Limits are editable per set: a 60 Hz plant or an air-cooled set would otherwise be told it is in trouble every day.
-const GENSETS: GensetProfile[] = [
+const GENSETS: GensetProfile[] = sample([
   { assetId: "AST-004", kva: 500, burnAt: { 25: 35, 50: 58, 75: 82, 100: 108 }, serviceHours: 250, highBurnPct: 10,
     coolantMin: 70, coolantMax: 95, oilMin: 2, batteryMin: 24, nominalVolts: 400, nominalHz: 50, dayTankMin: 200 },
-];
+]);
 export const gensets = () => GENSETS;
 export const genset = (assetId: string) => GENSETS.find(g => g.assetId === assetId);
 
 export type TankKind = "Bulk" | "Day tank" | "Drum";
 export type Tank = { id: string; name: string; kind: TankKind; capacity: number; minimum: number; chart?: [number, number][] };
-const TANKS: Tank[] = [
+const TANKS: Tank[] = sample([
   { id: "TK-1", name: "Bulk tank", kind: "Bulk", capacity: 10000, minimum: 3000,
     chart: [[0, 0], [200, 680], [400, 1850], [600, 3300], [800, 4900], [1000, 6500], [1200, 8000], [1400, 9250], [1600, 10000]] },
   { id: "TK-2", name: "Generator day tank", kind: "Day tank", capacity: 1000, minimum: 200 },
-];
+]);
 export const tanks = () => TANKS;
 
 export type SupplyKind = "Utility" | "Generator" | "Feeder";
 export type Supply = { id: string; name: string; kind: SupplyKind; gensetAssetId?: string; phases: 1 | 3; volts: number; pf: number; ctRatio: number; breakerAmps?: number };
 // Only an incomer counts toward the building total; a feeder summed with the incomer that feeds it counts twice.
 export const isIncomer = (s: Supply) => s.kind !== "Feeder";
-const SUPPLIES: Supply[] = [
+const SUPPLIES: Supply[] = sample([
   { id: "PS-1", name: "Utility incomer", kind: "Utility", phases: 3, volts: 415, pf: 0.8, ctRatio: 1, breakerAmps: 800 },
   { id: "PS-2", name: "Main generator output", kind: "Generator", gensetAssetId: "AST-004", phases: 3, volts: 415, pf: 0.8, ctRatio: 1, breakerAmps: 800 },
   { id: "PS-3", name: "Kitchen feeder", kind: "Feeder", phases: 3, volts: 415, pf: 0.8, ctRatio: 1, breakerAmps: 160 },
-];
+]);
 export const supplies = () => SUPPLIES;
 
 const positive = (n: number) => Number.isFinite(n) && n > 0;
@@ -90,3 +93,5 @@ export const addSupply = (s: Omit<Supply, "id">): string | null => {
   SUPPLIES.push({ ...s, name: s.name.trim(), id: nextId("PS", SUPPLIES) });
   return null;
 };
+
+keep("setup", { MONEY, GENSETS, TANKS, SUPPLIES });

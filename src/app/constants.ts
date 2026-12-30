@@ -1,24 +1,25 @@
 // Shared types, design tokens, color maps, helpers, and all data.
 // Imported by Screens.tsx and App.tsx. No circular dependencies.
+import { keep, savedNewHotel } from "./saved";
 import {
   BedDouble, Wrench, DollarSign, AlertTriangle, Star, Lock,
   MessageSquare, UtensilsCrossed,
 } from "lucide-react";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
-export type Role = "MGT" | "FD" | "HK" | "MX" | "FIN" | "RT" | "RSV" | "IT" | "DRV" | "FLT" | "SEC" | "STH";
+export type Role = "MGT" | "FD" | "HK" | "MX" | "FIN" | "RT" | "RSV" | "IT" | "DRV" | "FLT" | "SEC" | "STH" | "HR";
 export type ToastType = "success" | "error" | "info" | "warning";
 export interface Toast { id: string; type: ToastType; title: string; body?: string; }
 export type AddToast = (t: Omit<Toast, "id">) => void;
 export type Screen =
-  | "dashboard-mgmt" | "dashboard-role"
+  | "dashboard-mgmt"
   | "reservation-grid" | "new-reservation" | "reservation-search" | "waitlist" | "rate-management" | "group-bookings" | "cancellation"
   | "room-types" | "rate-calendar" | "availability-board"
   | "check-in" | "check-out" | "in-house-guests" | "arrivals" | "departures" | "guest-profiles" | "room-assignment" | "walk-in" | "folio" | "key-card" | "room-access" | "key-card-log" | "pin-management" | "department-levels" | "door-history" | "staff-keys" | "vehicle-requests"
   | "hk-board" | "hk-tasks" | "hk-schedule" | "hk-inspection" | "lost-found" | "linen-supplies" | "dnd-log"
   | "work-orders" | "fault-reports" | "mx-roster" | "mx-handover" | "mx-permits" | "mx-safety" | "mx-stores" | "inv-stores" | "store-requests" | "my-store-requests" | "city-ledger" | "mx-setup" | "asset-register" | "preventive-schedule" | "vendor-contacts" | "work-order-detail"
   | "pos-terminal" | "kitchen-display" | "table-management" | "menu-management" | "dining-reservations" | "room-service" | "room-charges" | "cash-drawer"
-  | "internal-chat" | "inbox" | "guest-messaging" | "announcements"
+  | "internal-chat" | "inbox" | "guest-requests" | "announcements"
   | "night-audit" | "tax-config" | "refund-processing" | "folio-void"
   | "finance-folio" | "invoices" | "credit-notes" | "daily-summary" | "accounts-payable" | "revenue-reports" | "accounting-export"
   | "stock-dashboard" | "products" | "suppliers" | "stock-transactions" | "purchase-orders"
@@ -115,8 +116,11 @@ export const actBg = (t: string) => ({ checkin: "#F0FDF4", checkout: "#F8FAFC", 
 export const uid = () => Math.random().toString(36).slice(2);
 // Design review: add ?state=loading|error|empty|offline to the address to see a screen in that state.
 export const DEMO_STATE = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("state");
-// A hotel with no guests, jobs or notices yet: ?state=empty, or #fresh (a new hotel server, before first-run setup).
-export const EMPTY_HOTEL = DEMO_STATE === "empty" || (typeof window !== "undefined" && window.location.hash === "#fresh");
+// A hotel with no guests, jobs or notices yet: ?state=empty, or #fresh (a new hotel server, before first-run setup), or a new hotel saved in this browser.
+export const EMPTY_HOTEL = DEMO_STATE === "empty" || (typeof window !== "undefined" && window.location.hash === "#fresh") || savedNewHotel();
+
+/** Demo records for the sample hotel only: a new hotel starts with an empty list (or an empty lookup) instead. */
+export const sample = <T extends object>(records: T): T => EMPTY_HOTEL ? (Array.isArray(records) ? [] : {}) as T : records;
 
 // Mock "today" for every screen until the hotel server supplies the business date.
 export const BUSINESS_DATE = new Date(2026, 5, 24);
@@ -167,7 +171,7 @@ export const recentAct = [
   { id: "BK-2844", guest: "Chukwuemeka Obi", room: "421", action: "Checked In", time: "08:44", type: "checkin", av: "CO" },
 ];
 // The hotel's rooms. Where each room stands is worked out in mock/rooms.ts.
-export { ROOMS } from "./mock/property";
+export { RATE_PLANS, ROOMS } from "./mock/property";
 export const STAFF = [
   { id: "EMP-001", name: "Grace Mensah", role: "Hotel Manager", dept: "Management", phone: "+234 801 234 5678", status: "Active", lastLogin: "Today 07:04", av: "GM" },
   { id: "EMP-002", name: "John Abubakar", role: "Front Desk", dept: "Front Desk", phone: "+234 802 345 6789", status: "Active", lastLogin: "Today 07:15", av: "JA" },
@@ -351,13 +355,6 @@ export const STAFF_RPT = [
   { dept: "Maintenance", hours: 270, attend: 88, staff: 2 }, { dept: "Finance", hours: 156, attend: 100, staff: 1 },
   { dept: "Restaurant", hours: 390, attend: 94, staff: 3 },
 ];
-export const RATE_PLANS = [
-  { id: "RP-001", name: "Standard Rate", rooms: ["Standard", "Deluxe", "Executive", "Suite"], base: 35000, active: true, dates: "Year-round" },
-  { id: "RP-002", name: "Corporate Rate", rooms: ["Standard", "Deluxe"], base: 28000, active: true, dates: "Year-round" },
-  { id: "RP-003", name: "Weekend Special", rooms: ["Standard", "Deluxe", "Executive", "Suite"], base: 42000, active: true, dates: "Fri–Sun" },
-  { id: "RP-004", name: "Group Rate (10+)", rooms: ["Standard", "Deluxe"], base: 25000, active: true, dates: "Year-round" },
-  { id: "RP-005", name: "Christmas Promo", rooms: ["Suite"], base: 110000, active: false, dates: "Dec 20 – Jan 5" },
-];
 export const WAITLIST_DATA = [
   { id: "WL-018", guest: "Amara Nwosu", type: "Suite", dates: "26–29 Jun", waiting: "2 days", priority: 1 },
   { id: "WL-017", guest: "Kunle Badmus", type: "Deluxe", dates: "25–27 Jun", waiting: "3 days", priority: 2 },
@@ -458,3 +455,5 @@ export const ShiftProposalStore = {
     }
   },
 };
+
+keep("hotel", { BUSINESS_DATE, PROPERTY_PROFILE, _shiftProposals, get _nextProposalId() { return _nextProposalId; }, set _nextProposalId(v) { _nextProposalId = v; } });

@@ -5,6 +5,7 @@
 // H9 (out of stock, "86'd") lives with the menu in mock/restaurant.ts, because the till's own add-to-bill check needs it.
 // Each is read from the record that owns it: the booking or the trip. Kept by booking id, which a stay keeps.
 // shortcut: kept in memory like the rest of the demo; the hotel server stores them with the booking.
+import { keep } from "../saved";
 import { EMPTY_HOTEL, type Role } from "../constants";
 import { ARRIVALS, CHARGES, STAYS, gridBookings, postCharge, postLateCharge } from "./frontOffice";
 import { notify } from "./notify";
@@ -228,3 +229,5 @@ export const postWaitingTrips = (booking: string) =>
 export const tripOfCharge = (desc: string) => trip(desc.split(",")[0].trim());
 export const transportOnFolio = (booking: string) =>
   (CHARGES[booking] ?? []).filter((c) => c.cat === "Transport" && !c.reversed);
+
+keep("guestServices", { PLANS });

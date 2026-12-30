@@ -3,7 +3,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { PRIMARY, TEAL, ERROR, SUCCESS, BORDER, TEXT, MUTED, SUBTLE } from "./constants";
 import { AuthFrame, NEXURA_DEEP, greeting } from "./AuthFrame";
 import { type LoginAccount, type LoginKind } from "./mock/staffLogin";
-import { changePassword, lockedUntil, signIn, triesLeft } from "./mock/accounts";
+import { changePassword, hasRecoveryCode, lockedUntil, recoverAccount, signIn, triesLeft } from "./mock/accounts";
 
 function AuthLayout({ kind, title, sub, children, extra, align }: { kind: LoginKind; title: string; sub: string; children: ReactNode; extra?: ReactNode; align?: "left" | "right" }) {
   return <AuthFrame kind={kind} title={title} sub={sub} status={extra} align={align}>{children}</AuthFrame>;
@@ -35,6 +35,7 @@ export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (acco
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [, redraw] = useState(0);
   const until = lockedUntil(username);
   const locked = until > 0;
@@ -58,6 +59,7 @@ export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (acco
     window.setTimeout(() => onLogin(result.account, result.mustChange), 500);
   };
 
+  if (recovering) return <RecoverScreen onBack={() => setRecovering(false)} />;
   return (
     <AuthLayout kind={kind} align="right" title={kind === "staff" ? `${greeting()}. Sign in.` : "Owner sign-in"} sub={kind === "staff" ? "Use the username and password your manager gave you." : "For hotel owners and Nexura platform admins."}>
       <form onSubmit={submit} noValidate className="space-y-[18px]">
@@ -72,11 +74,55 @@ export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (acco
           ? <ErrorText>Too many wrong tries. This username is locked for 15 minutes. Try again at {clock(until)}, or {helper}.</ErrorText>
           : error && <ErrorText>{error}</ErrorText>}
         <SubmitButton disabled={locked || busy}>{busy ? "Signing in…" : "Sign in"}</SubmitButton>
-        <Note>Forgot your password? {kind === "staff" ? "Ask your manager." : "Contact Nexura support."}</Note>
+        <Note>Forgot your password? {kind === "staff" ? "Ask your manager, HR or IT to reset it." : "Contact Nexura support."}
+          {kind === "staff" && hasRecoveryCode() && <> Own this hotel? <button type="button" onClick={() => setRecovering(true)} className="font-medium underline underline-offset-4" style={{ color: "#1D4ED8" }}>Use your recovery code</button>.</>}</Note>
       </form>
     </AuthLayout>
   );
 }
+
+/** The owner's way back in when no other manager can reset their password: the code shown at the end of setup. */
+function RecoverScreen({ onBack }: { onBack: () => void }) {
+  const [f, setF] = useState({ username: "", code: "", password: "" });
+  const [error, setError] = useState("");
+  const [newCode, setNewCode] = useState("");
+  const set = (k: keyof typeof f) => (v: string) => { setF(p => ({ ...p, [k]: v })); setError(""); };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const result = recoverAccount(f.username, f.code, f.password);
+    if ("reason" in result) setError(`${result.reason}.`); else setNewCode(result.newCode);
+  };
+  const text = (id: string, label: string, key: "username" | "code") => (
+    <div>
+      <label htmlFor={id} className="mb-2 block text-[13px] font-medium" style={{ color: TEXT }}>{label}</label>
+      <input id={id} value={f[key]} onChange={e => set(key)(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} className="h-12 w-full rounded-[10px] border border-[#E2E8F0] bg-white px-3.5 text-[15px] outline-none focus:border-[#2D5BFF] focus:ring-1 focus:ring-[#2D5BFF]" style={{ color: TEXT }} />
+    </div>
+  );
+  if (newCode) return (
+    <AuthLayout kind="staff" align="right" title="Your password is changed" sub="The old recovery code no longer works. Keep this new one somewhere safe.">
+      <div className="space-y-[18px]">
+        <RecoveryCode code={newCode} />
+        <button type="button" onClick={onBack} className="h-12 rounded-[10px] px-8 text-[15px] font-semibold text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}>I have saved it, go to sign in</button>
+      </div>
+    </AuthLayout>
+  );
+  return (
+    <AuthLayout kind="staff" align="right" title="Use your recovery code" sub="The code shown when this hotel was set up. Choose a new password with it.">
+      <form onSubmit={submit} noValidate className="space-y-[18px]">
+        {text("recover-username", "Username", "username")}
+        {text("recover-code", "Recovery code", "code")}
+        <PasswordField id="recover-password" label="New password" value={f.password} onChange={set("password")} autoComplete="new-password" />
+        {error && <ErrorText>{error}</ErrorText>}
+        <SubmitButton>Change password</SubmitButton>
+        <Note><button type="button" onClick={onBack} className="font-medium underline underline-offset-4" style={{ color: "#1D4ED8" }}>Back to sign in</button></Note>
+      </form>
+    </AuthLayout>
+  );
+}
+
+export const RecoveryCode = ({ code }: { code: string }) => (
+  <p data-testid="recovery-code" className="m-0 rounded-[10px] border bg-white px-4 py-4 text-center text-[20px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, color: TEXT }}>{code}</p>
+);
 
 export function ForceChangePasswordScreen({ kind = "staff", username, temporaryPassword, onComplete }: { kind?: LoginKind; username: string; temporaryPassword: string; onComplete: (password: string) => void }) {
   const [password, setPassword] = useState("");

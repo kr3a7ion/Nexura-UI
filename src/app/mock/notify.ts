@@ -1,6 +1,7 @@
 // The bell. Every department calls notify() when something happens that someone else must know;
 // the table below decides who hears it and how loudly, so changing who is told never touches a screen.
 // shortcut: notices live in this browser tab until reload; the hotel server stores them and pushes them to every device.
+import { keep } from "../saved";
 import { EMPTY_HOTEL, type Role } from "../constants";
 
 // Urgent: banner across the top until someone says they are on it, plus a sound.
@@ -20,6 +21,7 @@ export const ROUTES = {
   "booking.made":          { level: "Normal", roles: ["RSV", "FD"] },
   "guest.checkedIn":       { level: "Low",    roles: ["HK"] },
   "guest.checkedOut":      { level: "Normal", roles: ["HK"] },
+  "guest.request":         { level: "Normal", roles: [] },
   "guest.moved":           { level: "Normal", roles: ["HK", "FD"] },
   "arrival.rushRoom":      { level: "High",   roles: ["HK"] },
   "arrival.noShow":        { level: "Low",    roles: ["RSV"] },
@@ -98,6 +100,7 @@ export const EVENT_NAMES: Record<NoticeEvent, { name: string; dept: string; peop
   "booking.made": { name: "A booking is made", dept: "Front Office" },
   "guest.checkedIn": { name: "A guest checks in", dept: "Front Office" },
   "guest.checkedOut": { name: "A guest checks out", dept: "Front Office" },
+  "guest.request": { name: "A guest asks for something", dept: "Front Office" },
   "guest.moved": { name: "A guest moves room", dept: "Front Office" },
   "arrival.rushRoom": { name: "An arrival needs a room fast", dept: "Front Office" },
   "arrival.noShow": { name: "An arrival doesn't come", dept: "Front Office" },
@@ -224,3 +227,5 @@ LIST = [
   { id: nextId++, event: "report.ready", level: "Low", title: "End-of-day summary ready", body: "Yesterday's revenue report is in Reports.", roles: ["FIN"], people: [], by: "System", at: ago(60), readBy: [] },
 ];
 if (EMPTY_HOTEL) LIST = [];
+
+keep("notify", { get TABLE() { return TABLE; }, set TABLE(v) { TABLE = v; }, get LIST() { return LIST; }, set LIST(v) { LIST = v; }, get nextId() { return nextId; }, set nextId(v) { nextId = v; } });

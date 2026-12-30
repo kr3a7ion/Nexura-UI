@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { CheckCircle2, RotateCcw, Upload } from "lucide-react";
 import { type Toast, mono, PRIMARY, SUCCESS, ERROR, BORDER, TEXT, MUTED, SUBTLE } from "./constants";
-import { PageHeader, BtnP } from "./UIKit";
+import { PageHeader, BtnP, EmptyState } from "./UIKit";
+import { EMPTY_HOTEL } from "./constants";
+import { server } from "./mock/system";
 
 function TH({ cols }: { cols: string[] }) {
   return (
@@ -30,7 +32,13 @@ const UPDATE_HISTORY = [
   { version: "v2.12.0", date: "11 Apr 2026", ring: "Beta",   result: "rolled-back", note: "Rolled back — printer regression" },
 ];
 
-export function SchemaUpdateStatus({ add }: { add: (t: Omit<Toast, "id">) => void }) {
+/** A new server came with the current version: no history, and nothing waiting to install. */
+export function SchemaUpdateStatus(p: Parameters<typeof SchemaHistory>[0]) {
+  return EMPTY_HOTEL
+    ? <div><PageHeader title="Schema & App Update Status" /><div className="rounded-2xl border bg-white" style={{ borderColor: BORDER }}><EmptyState icon={CheckCircle2} message={`This server is on version ${server().version}. No updates have been installed since it was set up.`} /></div></div>
+    : <SchemaHistory {...p} />;
+}
+function SchemaHistory({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
 

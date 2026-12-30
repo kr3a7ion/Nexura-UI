@@ -1,6 +1,7 @@
 // Role access: what Properties & Settings has changed about which departments and screens each role opens.
 // suite/departments.ts holds the starting access and reads these changes, so the sidebar and the router move together (PRD A6).
 // shortcut: kept in memory; the hotel server stores the changes and every device reads them at its next screen change.
+import { keep } from "../saved";
 import type { Role } from "../constants";
 
 type Changes = { given: Set<string>; taken: Set<string>; hidden: Set<string> };
@@ -16,7 +17,7 @@ const of = (role: Role) => {
 /** Plain names for each role, used on the settings screens. */
 export const ROLE_NAMES: Record<Role, string> = {
   MGT: "Managers", FD: "Front desk", RSV: "Reservations", HK: "Housekeeping", MX: "Maintenance", RT: "Restaurant",
-  FIN: "Finance", STH: "Store house", SEC: "Security", IT: "IT", FLT: "Fleet", DRV: "Drivers",
+  FIN: "Finance", STH: "Store house", SEC: "Security", IT: "IT", FLT: "Fleet", DRV: "Drivers", HR: "HR",
 };
 export const ALL_ROLES = Object.keys(ROLE_NAMES) as Role[];
 
@@ -44,3 +45,5 @@ export const recordScreen = (role: Role, screen: string, on: boolean) => {
 export const accessVersion = () => version;
 /** Back to the starting access (tests). */
 export const resetRoleAccess = () => { CHANGES.clear(); version++; };
+
+keep("roleAccess", { CHANGES });

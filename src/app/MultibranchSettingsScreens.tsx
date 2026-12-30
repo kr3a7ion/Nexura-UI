@@ -19,7 +19,8 @@ import {
 import {
   type Toast, mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR,
   BORDER, TEXT, MUTED, SUBTLE, WARNING_INK } from "./constants";
-import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
+import { StatCard, PageHeader, BtnP, BtnO, EmptyState } from "./UIKit";
+import { EMPTY_HOTEL } from "./constants";
 import { TextOrDate } from "./DateInput";
 
 // ─── Shared helpers ───────────────────────────────────────────────────────────
@@ -112,9 +113,17 @@ const KPI_TREND = [
 
 const BRANCH_COLORS: Record<string, string> = { ABJ: PRIMARY, LOS: TEAL, PHC: ORANGE, KAN: SUCCESS };
 
+/** A hotel on its own, or not joined to its group yet: these screens say so rather than show figures. */
+const NoHeadOffice = ({ title, message }: { title: string; message: string }) => (
+  <div><PageHeader title={title} /><div className="rounded-2xl border bg-white" style={{ borderColor: BORDER }}><EmptyState icon={WifiOff} message={message} /></div></div>
+);
+
 // ─── 1. BranchOverview ───────────────────────────────────────────────────────
 
-export function BranchOverview({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string) => void }) {
+export function BranchOverview(p: Parameters<typeof BranchOverviewConnected>[0]) {
+  return EMPTY_HOTEL ? <NoHeadOffice title="Branch Overview" message="This hotel has no other branches yet. They show here once a head office adds them." /> : <BranchOverviewConnected {...p} />;
+}
+function BranchOverviewConnected({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string) => void }) {
   const totalRooms  = BRANCHES.reduce((s, b) => s + b.rooms, 0);
   const avgOcc      = Math.round(BRANCHES.reduce((s, b) => s + b.occ, 0) / BRANCHES.length);
   const totalRev    = BRANCHES.reduce((s, b) => s + b.rev, 0);
@@ -224,7 +233,10 @@ const CMP_DATA: Record<string, Record<string, number>> = {
   KAN: { occ:72, adr:41000, revpar:29520, rev:1850000, alos:2.1, staff:22, complaints:3, wos:12 },
 };
 
-export function BranchComparison({ add }: { add: (t: Omit<Toast, "id">) => void }) {
+export function BranchComparison(p: Parameters<typeof BranchComparisonConnected>[0]) {
+  return EMPTY_HOTEL ? <NoHeadOffice title="Branch Comparison" message="There is nothing to compare yet: this hotel has no other branches." /> : <BranchComparisonConnected {...p} />;
+}
+function BranchComparisonConnected({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const ranked = [...BRANCHES].sort((a, b) => b.occ - a.occ);
 
   return (
@@ -323,7 +335,10 @@ export function BranchComparison({ add }: { add: (t: Omit<Toast, "id">) => void 
 
 // ─── 3. CentralSyncStatus ────────────────────────────────────────────────────
 
-export function CentralSyncStatus({ add }: { add: (t: Omit<Toast, "id">) => void }) {
+export function CentralSyncStatus(p: Parameters<typeof CentralSyncStatusConnected>[0]) {
+  return EMPTY_HOTEL ? <NoHeadOffice title="Central Sync Status" message="Not connected to a head office. Everything is kept on this hotel’s own server." /> : <CentralSyncStatusConnected {...p} />;
+}
+function CentralSyncStatusConnected({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const [syncing, setSyncing] = useState<string | null>(null);
 
   const triggerSync = (id: string) => {
@@ -414,7 +429,10 @@ export function CentralSyncStatus({ add }: { add: (t: Omit<Toast, "id">) => void
 
 // ─── 5. SyncSettings ─────────────────────────────────────────────────────────
 
-export function SyncSettings({ add }: { add: (t: Omit<Toast, "id">) => void }) {
+export function SyncSettings(p: Parameters<typeof SyncSettingsConnected>[0]) {
+  return EMPTY_HOTEL ? <NoHeadOffice title="Sync Settings" message="Not connected to a head office. Nexura support gives the hotel its branch ID and sync key when it joins one." /> : <SyncSettingsConnected {...p} />;
+}
+function SyncSettingsConnected({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const [url, setUrl] = useState("https://api.nexura.ng/sync/v2");
   const [showKey, setShowKey] = useState(false);
   const [rotating, setRotating] = useState(false);

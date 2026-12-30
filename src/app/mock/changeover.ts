@@ -3,7 +3,8 @@
 // set hear it now, not when the run is written up. Availability (the asset's status) and running are kept apart:
 // a set can be in service and stopped, which is most of the time.
 // Seeds use the business date: mock/handover.ts reads this file while mock/maintenance.ts is still loading.
-import { BUSINESS_DATE } from "../constants";
+import { keep } from "../saved";
+import { BUSINESS_DATE, sample } from "../constants";
 import { gensets } from "./setup";
 import { asset } from "./ppm";
 import { notify } from "./notify";
@@ -15,15 +16,15 @@ export type Outage = { id: string; start: Date; end?: Date; by: string };
 
 const at = (day: number, h: number, m = 0) => new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + day, h, m);
 // Last night's cut, the one the 12-hour run in the diesel book was for.
-const OUTAGES: Outage[] = [{ id: "PO-2", start: at(-1, 19, 55), end: at(0, 8, 5), by: "Emeka Obi" }, { id: "PO-1", start: at(-3, 17, 50), end: at(-2, 6, 0), by: "Chidi Ike" }];
+const OUTAGES: Outage[] = sample([{ id: "PO-2", start: at(-1, 19, 55), end: at(0, 8, 5), by: "Emeka Obi" }, { id: "PO-1", start: at(-3, 17, 50), end: at(-2, 6, 0), by: "Chidi Ike" }]);
 const RUNNING: Record<string, Date | undefined> = {};
-const LOG: SwitchLine[] = [
+const LOG: SwitchLine[] = sample([
   { id: "SW-4", at: at(0, 8, 10), event: "Set stopped", assetId: "AST-004", ranMinutes: 730, by: "Emeka Obi" },
   { id: "SW-3", at: at(0, 8, 5), event: "Mains restored", by: "Emeka Obi" },
   { id: "SW-2", at: at(-1, 20, 0), event: "Set started", assetId: "AST-004", by: "Emeka Obi" },
   { id: "SW-1", at: at(-1, 19, 55), event: "Mains failed", by: "Emeka Obi" },
-];
-let seq = 4;
+]);
+let seq = LOG.length;
 
 const mins = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 60000));
 export const span = (m: number) => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
@@ -91,3 +92,5 @@ export const recordSwitch = (event: SwitchEvent, input: { assetId?: string; at?:
   notify(ev, { title, body: note && event !== "Set faulty" ? `${body} "${note}"` : body, link });
   return line;
 };
+
+keep("changeover", { OUTAGES, RUNNING, LOG, get seq() { return seq; }, set seq(v) { seq = v; } });

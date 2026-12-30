@@ -1,6 +1,7 @@
 // Accounts payable (PRD E2): what the hotel owes its suppliers. A bill appears when the store house receives a purchase
 // order, so Finance never types it in: the supplier, the lines and the total come from the order, and the due date from
 // the supplier's terms ("Net 30" is due 30 days after receiving, "COD" on the day). Finance pays it in one or more parts.
+import { keep } from "../saved";
 import { isFinance } from "./finance";
 import {
   purchaseOrders,
@@ -154,3 +155,5 @@ export const seedDemoPayables = () => {
       },
     ];
 };
+
+keep("payables", { PAID });

@@ -28,6 +28,8 @@ import {
 import { approvalsOf, type Approval } from "./mock/approvals";
 import { businessDay } from "./mock/day";
 import {
+  addAccount,
+  isFinance,
   accountBalance,
   accountLines,
   accountReceipts,
@@ -405,7 +407,7 @@ export function CityLedger({
   const [, redraw] = useState(0);
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string>();
-  const [dialog, setDialog] = useState<null | "pay" | "move">(null);
+  const [dialog, setDialog] = useState<null | "pay" | "move" | "new">(null);
   const all = accounts();
   const rows = all.filter((a) =>
     `${a.name} ${a.contact}`.toLowerCase().includes(q.trim().toLowerCase()),
@@ -426,12 +428,19 @@ export function CityLedger({
       <PageHead
         title="City ledger"
         sub="Companies the hotel bills later. A guest's balance moves to their company before they check out; the company pays the account."
+        actions={
+          isFinance(staffName, role) && (
+            <MainButton onClick={() => setDialog("new")}>
+              Open an account
+            </MainButton>
+          )
+        }
       />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Figure
           label="Owed by companies"
           value={naira(owed)}
-          note={`${all.length} accounts`}
+          note={`${all.length} ${all.length === 1 ? "account" : "accounts"}`}
           tone="group"
         />
         <Figure
@@ -546,6 +555,17 @@ export function CityLedger({
           )}
         </Drawer>
       )}
+      {dialog === "new" && (
+        <AccountDialog
+          onClose={() => setDialog(null)}
+          onSave={(x) =>
+            done(
+              addAccount(staffName, role, x),
+              `Account opened for ${x.name.trim()}`,
+            )
+          }
+        />
+      )}
       {open && dialog === "pay" && (
         <ReceiveDialog
           owed={accountBalance(open.id)}
@@ -570,6 +590,75 @@ export function CityLedger({
         />
       )}
     </div>
+  );
+}
+
+/** A new company account: who it is, who gets the bill, and how much they may owe. */
+function AccountDialog({
+  onClose,
+  onSave,
+}: {
+  onClose: () => void;
+  onSave: (x: { name: string; contact: string; creditLimit: number }) => void;
+}) {
+  const [f, setF] = useState({ name: "", contact: "", limit: "" });
+  const input = (id: string, key: keyof typeof f, digits = false) => (
+    <input
+      id={id}
+      inputMode={digits ? "numeric" : undefined}
+      value={f[key]}
+      onChange={(e) =>
+        setF({
+          ...f,
+          [key]: digits ? e.target.value.replace(/\D/g, "") : e.target.value,
+        })
+      }
+      className={controlClass}
+      style={controlStyle()}
+    />
+  );
+  return (
+    <Dialog
+      title="Open a company account"
+      sub="The hotel can then bill this company after its guests leave."
+      onClose={onClose}
+      footer={
+        <>
+          <PlainButton onClick={onClose}>Cancel</PlainButton>
+          <MainButton
+            onClick={() =>
+              onSave({
+                name: f.name,
+                contact: f.contact,
+                creditLimit: Number(f.limit),
+              })
+            }
+          >
+            Open the account
+          </MainButton>
+        </>
+      }
+    >
+      <Field label="Company" htmlFor="ca-name" required>
+        {input("ca-name", "name")}
+      </Field>
+      <Field
+        label="Who gets the bill"
+        htmlFor="ca-contact"
+        hint="A name and a phone number."
+        required
+      >
+        {input("ca-contact", "contact")}
+      </Field>
+      <Field
+        label="Credit limit (₦)"
+        htmlFor="ca-limit"
+        hint="The most they may owe before new bills are refused."
+        required
+      >
+        {input("ca-limit", "limit", true)}
+      </Field>
+    </Dialog>
   );
 }
 

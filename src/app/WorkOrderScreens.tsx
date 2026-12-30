@@ -349,7 +349,7 @@ export function WorkOrderDetail({ add, nav, id, staffName }: { add: Add; nav?: N
   })();
   const waitingNote = w.status === "Assigned" && !canAccept ? `Waiting for ${assignee(w)} to accept.`
     : w.status === "Completed" && w.completedBy === me ? "You completed this job, so someone else must verify it."
-    : w.status === "Completed" && !canVerify(me) ? "Waiting for a Maintenance supervisor to verify it and confirm the materials." : null;
+    : w.status === "Completed" && !canVerify(me) ? "Waiting for a Maintenance supervisor or a manager to verify it and confirm the materials." : null;
 
   return (
     <div>

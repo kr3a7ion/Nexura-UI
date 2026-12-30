@@ -2,8 +2,9 @@
 // per person that is drafted, published, then marked present or absent on the day.
 // The roster answers one question for the job board: who is on the floor right now.
 // Availability only: no clock-in, late minutes, overtime or leave (HR feeds attendance in Phase 3).
-import { BUSINESS_DATE } from "../constants";
-import { staffAll, isEmployed } from "./staff";
+import { keep } from "../saved";
+import { BUSINESS_DATE, sample } from "../constants";
+import { staffAll, staffRecord, isEmployed } from "./staff";
 
 export type StaffRole = "Technician" | "Team lead" | "Supervisor" | "Head of department";
 export type Staff = { name: string; trade: string; role: StaffRole; team?: string };
@@ -25,20 +26,20 @@ export const weekOf = (from: string) => Array.from({ length: 7 }, (_, i) => addD
 /** Today's key, "2026-06-24". A function, because the night audit moves the business date on. */
 export const today = () => dayKey(BUSINESS_DATE);
 
-const TEAMS: Team[] = [
+const TEAMS: Team[] = sample([
   { name: "Electrical and HVAC", trade: "Electrical", lead: "Bola Adewale", supervisor: "Yusuf Garba" },
   { name: "Plumbing and building", trade: "Plumbing", lead: "Bola Adewale", supervisor: "Yusuf Garba" },
-];
+]);
 // People come from HR (mock/staff.ts). Maintenance keeps only what it adds: trade, team and maintenance role.
 // Anyone in HR's Maintenance department is on the roster; someone outside it is, once Maintenance gives them a role.
-const PROFILE: Record<string, Omit<Staff, "name">> = {
+const PROFILE: Record<string, Omit<Staff, "name">> = sample({
   "Adaeze Okonkwo": { trade: "Management", role: "Head of department" },
   "Bola Adewale": { trade: "Electrical", role: "Team lead", team: "Electrical and HVAC" },
   "Chidi Ike": { trade: "Plumbing", role: "Technician", team: "Plumbing and building" },
   "Emeka Obi": { trade: "Electrical", role: "Technician", team: "Electrical and HVAC" },
   "Musa Danladi": { trade: "HVAC", role: "Technician", team: "Electrical and HVAC" },
   "Yusuf Garba": { trade: "Mechanical", role: "Supervisor" },
-};
+});
 /** Maintenance's people as HR has them now: someone who left drops out, a new hire in Maintenance appears. */
 const STAFF = () => staffAll().filter(s => isEmployed(s.name) && (s.dept === "Maintenance" || PROFILE[s.name]))
   .map(s => ({ name: s.name, ...(PROFILE[s.name] ?? { trade: "General", role: "Technician" as StaffRole }) }));
@@ -65,14 +66,14 @@ export const rosterDay = (s: string, d: string) => DAYS.get(key(s, d));
 export const daysBetween = (from: string, to: string) => [...DAYS.values()].filter(x => x.date >= from && x.date <= to);
 
 // This week is published. Days before today were marked present; today Musa is off sick; next week is empty, to fill.
-const SEED: Record<string, (string | null)[]> = { // Monday to Sunday
+const SEED: Record<string, (string | null)[]> = sample({ // Monday to Sunday
   "Adaeze Okonkwo": ["SP-1", "SP-1", "SP-1", "SP-1", "SP-1", null, null],
   "Bola Adewale":   ["SP-1", "SP-1", "SP-1", "SP-1", null, null, "SP-1"],
   "Chidi Ike":      ["SP-1", "SP-1", "SP-1", null, null, "SP-1", "SP-1"],
   "Emeka Obi":      [null, "SP-1", "SP-1", "SP-1", "SP-1", "SP-1", null],
   "Musa Danladi":   ["SP-2", "SP-2", "SP-2", "SP-2", null, null, "SP-2"],
   "Yusuf Garba":    ["SP-1", "SP-1", "SP-1", "SP-1", "SP-1", null, null],
-};
+});
 weekOf(weekStart(today())).forEach((date, i) => {
   for (const [name, row] of Object.entries(SEED)) {
     const shift = row[i];
@@ -156,6 +157,9 @@ export const addPattern = (p: Omit<ShiftPattern, "id">): string | null => {
   return null;
 };
 
+/** The hotel's own shifts, from first-run setup, in place of the starting three. */
+export const replacePatterns = (own: Omit<ShiftPattern, "id">[]) => { PATTERNS.splice(0, PATTERNS.length, ...own.map((p, i) => ({ name: p.name.trim(), start: p.start, end: p.end, id: `SP-${i + 1}` }))); };
+
 /** HR's approved leave lands on the roster: every day in the range is absent with HR's reason, published, and cannot be repainted. */
 export const applyLeave = (s: string, from: string, to: string, reason: string, by: string) => {
   for (let d = from; d <= to; d = addDays(d, 1)) {
@@ -178,5 +182,9 @@ export const canSetUp = (name: string, role: string) => role === "MGT" || ["Head
  *  never changes them: nobody sets their own authority. Managers and the head of department only. */
 export const canSetAuthority = (name: string, role: string) => role === "MGT" || staff(name)?.role === "Head of department";
 
-/** Signing off a job (and confirming its materials) is a Maintenance supervisor's or the head of department's call. */
-export const canVerify = (name: string) => ["Supervisor", "Head of department"].includes(staff(name)?.role ?? "");
+const isManager = (name: string) => { const s = staffRecord(name); return s?.dept === "Management" && s.level === "Manager" && s.status === "Active"; };
+/** Signing off a job (and confirming its materials) is a Maintenance supervisor's or the head of department's call. A hotel
+ *  manager can too, so a hotel without a supervisor yet can still close its jobs. */
+export const canVerify = (name: string) => isManager(name) || ["Supervisor", "Head of department"].includes(staff(name)?.role ?? "");
+
+keep("roster", { TEAMS, PROFILE, PATTERNS, DAYS, SEED });

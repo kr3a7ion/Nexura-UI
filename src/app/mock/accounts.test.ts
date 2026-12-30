@@ -69,7 +69,7 @@ describe("staff accounts", () => {
 
 describe("review fixes", () => {
   it("only a manager makes manager or IT accounts, and the role must exist", () => {
-    expect(createAccount({ name: "Tunde Afolabi", role: "IT" }, { name: "New Boss", username: "new.boss", role: "MGT" })).toEqual({ reason: "Only a manager can create manager or IT accounts" });
+    expect(createAccount({ name: "Tunde Afolabi", role: "IT" }, { name: "New Boss", username: "new.boss", role: "MGT" })).toEqual({ reason: "Only a manager can create manager, IT or HR accounts" });
     expect(createAccount(MANAGER, { name: "Odd Role", username: "odd.role", role: "XYZ" })).toEqual({ reason: "Choose a role" });
   });
 

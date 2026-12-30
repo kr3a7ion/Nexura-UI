@@ -1,10 +1,11 @@
 // Shift handover, as FacilityFlow keeps it (shift_handovers, pages/Handover.tsx): the system fills in what it
 // already knows, the outgoing shift writes only what it cannot know, and the incoming shift acknowledges.
+import { keep } from "../saved";
 import { workOrders, isOpen, now, type WOPriority, type WOStatus } from "./maintenance";
 import { assets } from "./ppm";
 import { rosterDay, patternName, dayKey } from "./roster";
 import { notify } from "./notify";
-import { BUSINESS_DATE } from "../constants";
+import { BUSINESS_DATE, sample } from "../constants";
 import { livePermits, PERMIT_TYPES } from "./permits";
 import { tankLine } from "./power";
 import { tanks } from "./setup";
@@ -41,15 +42,15 @@ export const draft = (): { plant: PlantLine[]; carried: CarriedJob[]; permits: s
 
 // Seeds use the business date directly: mock/maintenance.ts imports this file, so it is not loaded yet here.
 const yesterday = new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() - 1);
-const LIST: Handover[] = [
+const LIST: Handover[] = sample([
   { id: "HO-0001", at: new Date(yesterday.setHours(15, 5, 0, 0)), from: "Chidi Ike", to: "Musa Danladi", shift: "Morning", permits: [],
     plant: [{ id: "AST-004", name: "Main generator 500 kVA", status: "Operational", meter: "3,398 hours" }],
     carried: [{ id: "WO-0091", title: "Air conditioner not cooling", priority: "P2", status: "On hold", holdReason: "Waiting for parts", with: "Emeka Obi" },
       { id: "WO-0093", title: "Ceiling stain under room 315", priority: "P3", status: "Assigned", with: "Chidi Ike" }],
     notes: "Room 316 AC waiting for refrigerant from stores; guest moved to 318. Generator ran 40 minutes at 13:10 during the outage, no alarms.",
     keys: "Plant room key with security", status: "Acknowledged", acknowledgedBy: "Musa Danladi", acknowledgedAt: new Date(new Date(yesterday).setHours(15, 20, 0, 0)) },
-];
-let next = 2;
+]);
+let next = LIST.length + 1;
 export const handovers = () => LIST;
 
 /** A handover not yet acknowledged by the person it was handed to: they cannot be given work until they read it. */
@@ -76,3 +77,5 @@ export const acknowledgeHandover = (id: string, by: string): string | null => {
   notify("handover.acknowledged", { title: `${by} acknowledged your handover`, body: `${h.id}, ${h.shift} shift.`, people: [h.from], link: { screen: "mx-handover", label: "Shift Handover" } });
   return null;
 };
+
+keep("handover", { LIST, get next() { return next; }, set next(v) { next = v; } });

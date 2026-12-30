@@ -1,6 +1,7 @@
 // Front Office made-up data. Every Front Office screen reads guests, charges and
 // arrivals from here, so one guest shows the same booking, room, stay and balance
 // everywhere. When the hotel server is wired, this file is the one that changes.
+import { keep } from "../saved";
 import { bookingPolicy } from "./bookingPolicy";
 import { vatOf, vatRate, withVat } from "./tax";
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
@@ -18,7 +19,7 @@ export type Stay = {
   paid: number;                       // deposits and payments so far
   method: "Cash" | "Card" | "Transfer";
   checkoutTime: string; lateCheckout: boolean;
-  dnd: boolean; requests: number; complaints: number;
+  dnd: boolean; /** Do not disturb lifts itself then. */ dndUntil?: Date; requests: number; complaints: number;
   notes?: ArrivalNote[];              // notes and the request typed on the booking, kept through the stay
   lastActivity: string; creditLimit: boolean; unposted: boolean;
   details?: BookingDetails;           // what the guest gave when booking
@@ -102,7 +103,7 @@ export const CHARGES: Record<string, ChargeRow[]> = EMPTY ? {} : {
   ],
 };
 
-for (const st of moreStays) {
+if (!EMPTY) for (const st of moreStays) {
   const unit = roomPrice(st.type), amount = unit * st.nights;
   CHARGES[st.id] = [{ date: st.checkin, cat: "Room", desc: `${st.type} Room ${st.room} × ${st.nights} night${st.nights === 1 ? "" : "s"}`, qty: st.nights, unit, amount, by: "System", tax: vatOf(amount), reversed: false }];
 }
@@ -359,6 +360,8 @@ export const movePaidOff = (stayId: string, amount: number) => {
   if (!s || !(amount > 0)) return false;
   s.paid -= amount; MOVED_OFF[stayId] = (MOVED_OFF[stayId] ?? 0) + amount; return true;
 };
+/** What the guest paid for this stay in all, whoever ends up owing the rest. */
+export const paidByGuest = (s: Stay) => s.paid + (MOVED_OFF[s.id] ?? 0);
 /** Every payment on a booking or stay, oldest first. */
 export const paymentsFor = (id: string): (Omit<Payment, "day"> & { day?: number })[] => {
   const s = STAYS.find(x => x.id === id) ?? ENDED.find(x => x.id === id), recorded = PAYMENTS.filter(p => p.stayId === id);
@@ -479,3 +482,5 @@ export const roomNightsToday = (): (Earned & { stayId: string })[] => {
 export const bookRoomNights = () => {
   for (const r of roomNightsToday()) { const had = EARNED[r.stayId] ?? { amount: 0, tax: 0 }; EARNED[r.stayId] = { amount: had.amount + r.amount, tax: had.tax + r.tax }; }
 };
+
+keep("frontOffice", { STAYS, ARRIVALS, LATER, CHARGES, DEPARTED, NO_SHOWS, CANCELLED, PAYMENTS, MOVED_OFF, ENDED, EARNED });

@@ -1,6 +1,7 @@
 // The hotel's devices (PRD E7): terminals, tablets, phones, printers and the key encoder. Each is given to a person on
 // HR's staff list or kept at a place (a department). IT sees when each last reported and on which app version.
 // shortcut: devices report to the hotel server; here the demo seeds their last report and a screen can send one.
+import { keep } from "../saved";
 import { EMPTY_HOTEL } from "../constants";
 import { now } from "./maintenance";
 import { notify } from "./notify";
@@ -80,3 +81,5 @@ export const retireDevice = (id: string, by: By): string | null => {
 };
 /** What a device sends when it reports in. */
 export const heartbeat = (id: string, version?: string) => { const d = device(id); if (d && d.status === "In use") Object.assign(d, { lastSeen: now(), version: version ?? d.version }); };
+
+keep("devices", { DEVICES });

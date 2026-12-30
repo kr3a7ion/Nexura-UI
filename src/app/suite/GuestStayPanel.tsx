@@ -6,6 +6,7 @@ import { display, PROPERTY_PROFILE } from "../constants";
 import { STAYS, folioSummary, stayProgress } from "../mock/frontOffice";
 import { guestOfBooking } from "../mock/guests";
 import { ContactLinks } from "./ContactLinks";
+import { fmtWhen } from "../mock/maintenance";
 import { ROOMS } from "../mock/property";
 import { activeKeysFor } from "../mock/access";
 import { BRAND_COLOR, INK, STATUS, SURFACE } from "../tokens";
@@ -17,7 +18,7 @@ const ICON = { size: 16, strokeWidth: 1.75 } as const;
 
 export type PanelActions = {
   folio?: () => void; checkOut?: () => void; profile?: () => void;
-  charge: () => void; extend: () => void; move: () => void; fault: () => void; revoke: () => void;
+  request: () => void; dnd: () => void; charge: () => void; extend: () => void; move: () => void; fault: () => void; revoke: () => void;
 };
 
 export function GuestStayPanel({ stayId, actions }: { stayId: string; actions: PanelActions }) {
@@ -61,7 +62,7 @@ export function GuestStayPanel({ stayId, actions }: { stayId: string; actions: P
           <p className="m-0 leading-8" style={{ color: INK.primary, ...NUM }}><span className="text-[28px] font-extrabold" style={{ fontFamily: display, letterSpacing: "-0.02em" }}>{progress.total}</span> <span className="text-[13px]" style={{ color: INK.secondary }}>night{progress.total === 1 ? "" : "s"} · {naira(bill.charges)} so far</span></p>
           <p className="m-0 mt-1 text-[13px]" style={{ color: INK.secondary, ...NUM }}>{s.checkin} to {s.checkout} · check-out {s.checkoutTime}{s.lateCheckout ? " (late)" : ""}</p>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {s.dnd && <StatusPill status="outOfOrder" label="Do not disturb" />}
+            {s.dnd && <StatusPill status="outOfOrder" label={`Do not disturb${s.dndUntil ? ` until ${fmtWhen(s.dndUntil)}` : ""}`} />}
             {s.requests > 0 && <StatusPill status="checkedIn" label={`${s.requests} request${s.requests === 1 ? "" : "s"} open`} />}
             {s.complaints > 0 && <StatusPill status="vip" label={`${s.complaints} complaint${s.complaints === 1 ? "" : "s"}`} />}
             {s.creditLimit && <StatusPill status="dirty" label="Over credit limit" />}
@@ -71,6 +72,8 @@ export function GuestStayPanel({ stayId, actions }: { stayId: string; actions: P
           <p className="m-0 leading-8" style={{ color: INK.primary, ...NUM }}><span className="text-[28px] font-extrabold" style={{ fontFamily: display, letterSpacing: "-0.02em" }}>{s.room}</span> <span className="text-[13px]" style={{ color: INK.secondary }}>{s.type} · Floor {room?.floor ?? "?"}</span></p>
           <p className="m-0 mt-1 inline-flex items-center gap-1.5 text-[13px]" style={{ color: keys ? INK.secondary : STATUS.vip.ink }}><KeyRound size={14} strokeWidth={1.75} />{keys ? `${keys} key${keys === 1 ? "" : "s"} working` : "No working keys"}</p>
           <div className="mt-3 flex flex-wrap gap-2">
+            <PlainButton onClick={actions.request}>Guest request</PlainButton>
+            <PlainButton onClick={actions.dnd}>{s.dnd ? "Lift do not disturb" : "Do not disturb"}</PlainButton>
             <PlainButton onClick={actions.move}>Move room</PlainButton>
             <PlainButton onClick={actions.extend}>Extend stay</PlainButton>
             <PlainButton onClick={actions.fault}>Report a fault</PlainButton>

@@ -30,12 +30,13 @@ import {
   ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
   INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
   USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
-  INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
+  INV_CONS, STAFF_RPT, sample, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
   DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA,
 stampNow, ORANGE_INK, TEAL_INK, WARNING_INK, fmtDate, BUSINESS_DATE } from "./constants";
 import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE, STATUS } from "./tokens";
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
-import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, hkAttendants, attendantsToday, assignRoom, whyNotAssign } from "./mock/housekeeping";
+import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, whyNotInspect, hkAttendants, attendantsToday, assignRoom, whyNotAssign } from "./mock/housekeeping";
+import { SHIFTS as HOTEL_SHIFTS, shiftHours } from "./mock/teams";
 import { STAYS } from "./mock/frontOffice";
 import { ReportFaultDialog } from "./FaultScreens";
 // HK-04 Inspection Log
@@ -45,10 +46,11 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
   const waiting = hkRooms().filter(r => r.hkSt === "Clean");
   // Opened from the board's Inspect button with a room number.
   const [room, setRoom] = useState<string | null>(navParam && /^\d+$/.test(navParam) ? navParam : null);
-  const [failed, setFailed] = useState<number[]>([]);
+  const [right, setRight] = useState<number[]>([]); // nothing is ticked until someone has looked at it
+  const failed = CHECKLIST.map((_, i) => i).filter(i => !right.includes(i));
   const [notes, setNotes] = useState("");
-  const open = (r: string) => { setRoom(r); setFailed([]); setNotes(""); };
-  const score = CHECKLIST.length - failed.length;
+  const open = (r: string) => { setRoom(r); setRight([]); setNotes(""); };
+  const score = right.length, barred = room ? whyNotInspect(room, staffName) : null;
   const submit = () => {
     if (!room) return;
     const attendant = hkRooms().find(r => r.id === room)?.attendant ?? "Unassigned";
@@ -67,7 +69,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
   return (
     <div>
       <PageHeader title="Inspection Log" sub={`A room passes with ${PASS_MARK} of ${CHECKLIST.length} checks; anything less goes back to the attendant.`}
-        actions={<BtnP label="Inspect a room" icon={Plus} onClick={() => open(waiting[0]?.id ?? hkRooms()[0].id)} />} />
+        actions={hkRooms().length > 0 && <BtnP label="Inspect a room" icon={Plus} onClick={() => open(waiting[0]?.id ?? hkRooms()[0].id)} />} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Waiting for inspection" value={String(waiting.length)} sub="Clean, not yet checked" icon={ClipboardList} accent={BRAND_COLOR.solid} />
         <StatCard label="Inspected today" value={String(today.length)} sub={`${today.filter(passed).length} passed`} icon={CheckCircle2} accent={SUCCESS} />
@@ -155,12 +157,12 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
                 {hkRooms().map(r => <option key={r.id} value={r.id}>{r.id}{r.hkSt === "Clean" ? " (waiting)" : ""}</option>)}
               </select>
             </label>
-            <p className="text-sm mb-2" style={{ color: MUTED }}>Untick anything that is not right.</p>
+            <p className="text-sm mb-2" style={{ color: MUTED }}>Tick each thing you have checked and found right.</p>
             <ul className="space-y-1">
               {CHECKLIST.map((item, i) => (
                 <li key={item}>
-                  <label className="flex items-center gap-3 h-10 px-2 rounded-lg hover:bg-slate-50 text-sm" style={{ color: failed.includes(i) ? ERROR : TEXT }}>
-                    <input type="checkbox" className="w-4 h-4" checked={!failed.includes(i)} onChange={() => setFailed(f => f.includes(i) ? f.filter(x => x !== i) : [...f, i])} />
+                  <label className="flex items-center gap-3 h-10 px-2 rounded-lg hover:bg-slate-50 text-sm" style={{ color: TEXT }}>
+                    <input type="checkbox" className="w-4 h-4" checked={right.includes(i)} onChange={() => setRight(f => f.includes(i) ? f.filter(x => x !== i) : [...f, i])} />
                     {item}
                   </label>
                 </li>
@@ -169,8 +171,8 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
             <label htmlFor="ins-notes" className="text-sm font-medium block mt-4 mb-1.5" style={{ color: TEXT }}>Notes for the attendant</label>
             <textarea id="ins-notes" value={notes} onChange={e => setNotes(e.target.value)} rows={2} className="w-full px-3 py-2 rounded-xl border text-sm outline-none resize-none" style={{ borderColor: BORDER }} />
             <div className="mt-4 flex items-center justify-between gap-3">
-              <span className="text-sm" style={{ color: score >= PASS_MARK ? TEXT : ERROR }}>{score} of {CHECKLIST.length} · {score >= PASS_MARK ? "passes" : "goes back to the attendant"}</span>
-              <div className="flex gap-2"><BtnO label="Cancel" onClick={() => setRoom(null)} /><button onClick={submit} className="h-10 px-4 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: SURFACE.sidebar }}>{score >= PASS_MARK ? "Pass room" : "Send back"}</button></div>
+              <span className="text-sm" style={{ color: barred ? ERROR : TEXT }}>{barred ?? `${score} of ${CHECKLIST.length} right. ${PASS_MARK} pass the room.`}</span>
+              <div className="flex gap-2"><BtnO label="Cancel" onClick={() => setRoom(null)} /><button onClick={submit} disabled={!!barred} className="h-10 px-4 disabled:opacity-40 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: SURFACE.sidebar }}>{score >= PASS_MARK ? "Pass room" : "Send back"}</button></div>
             </div>
           </div>
         </>
@@ -186,7 +188,7 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
   const [issueItem, setIssueItem] = useState("");
   const [issueQty, setIssueQty] = useState("1");
   const [issueAtt, setIssueAtt] = useState(attendantsToday()[0] ?? "");
-  const ITEMS = [
+  const ITEMS = sample([
     { name: "Bath Towels", cat: "Linen", floor: "All", current: 45, par: 80, reorder: 30, unit: "pcs", soiled: 8, lost: 1 },
     { name: "Hand Towels", cat: "Linen", floor: "All", current: 60, par: 80, reorder: 30, unit: "pcs", soiled: 5, lost: 0 },
     { name: "Bed Sheets (Queen)", cat: "Linen", floor: "All", current: 62, par: 100, reorder: 40, unit: "sets", soiled: 12, lost: 0 },
@@ -196,7 +198,7 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
     { name: "Mop Heads", cat: "Supplies", floor: "2", current: 8, par: 20, reorder: 8, unit: "pcs", soiled: 0, lost: 0 },
     { name: "Toiletry Sets", cat: "Amenities", floor: "All", current: 140, par: 200, reorder: 60, unit: "sets", soiled: 0, lost: 0 },
     { name: "Toilet Rolls (pack)", cat: "Amenities", floor: "All", current: 88, par: 120, reorder: 40, unit: "packs", soiled: 0, lost: 0 },
-  ];
+  ]);
   const statusOf = (item: typeof ITEMS[0]) => item.current < item.reorder ? "Critical" : item.current < item.par * 0.6 ? "Low" : "Ok";
   const sc = (s: string) => s === "Critical" ? { bg: TONE.danger.bg, text: TONE.danger.ink, bar: ERROR } : s === "Low" ? { bg: TONE.warning.bg, text: TONE.warning.ink, bar: WARNING } : { bg: TONE.success.bg, text: TONE.success.ink, bar: SUCCESS };
   const filtered = floorFilter === "All" ? ITEMS : ITEMS.filter(i => i.floor === floorFilter || i.floor === "All");
@@ -284,7 +286,7 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
   // Same rooms and attendants as the board.
   const board = hkRooms();
   const ROOMS = board.map(r => r.id);
-  const SHIFTS = ["Morning (07:00–15:00)", "Evening (15:00–23:00)", "Night (23:00–07:00)"];
+  const SHIFTS = HOTEL_SHIFTS.map(s => `${s.name} (${shiftHours(s)})`);
   const [shift, setShift] = useState(SHIFTS[0]);
   // A room held by someone who is not in shows as free here, so it can be given to someone who is.
   const [assignments, setAssignments] = useState<Record<string, string>>(Object.fromEntries(board.map(r => [r.id, r.attendant && ATTENDANTS.includes(r.attendant) ? r.attendant : ""])));

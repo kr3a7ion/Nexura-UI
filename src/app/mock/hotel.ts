@@ -2,17 +2,19 @@
 // so a screen never has to keep two departments in step by itself.
 // PR C adds the bell: each action will also tell the people who need to know.
 import { BUSINESS_DATE } from "../constants";
-import { CHARGES, DESK_LIMIT, voidCharge } from "./frontOffice";
-import { requestApproval } from "./approvals";
+import { CHARGES, DESK_LIMIT, addDiscount, discountOf, setRoomRate, voidCharge, type ChargeRow } from "./frontOffice";
+import { approvable, requestApproval } from "./approvals";
 import { ARRIVALS, STAYS, gridBookings, bookedOn, nextBookingId, initials, addFutureBooking, addArrival, arrivalToStay, endStay, setBookingRoom, setLateCheckout, stayDates, addNights, setStayRoom, takePayment, type BookingDetails, type BookingExtra } from "./frontOffice";
 import { endBooking } from "./cancellation";
 import { updateRoom, hkStatus, hkRooms } from "./housekeeping";
 import { notify } from "./notify";
 import { ROOMS } from "./property";
-import { workOrder, moveWorkOrder, isOutOfOrder } from "./maintenance";
+import { workOrder, workOrders, isOpen, moveWorkOrder, isOutOfOrder } from "./maintenance";
 import { issueStayKeys, cancelStayKeys, rekeyStay, type KeyChoice } from "./access";
 import { roomState } from "./rooms";
 import { recordGuest, visitNumber } from "./guests";
+import { closedOrders, menuItem, type OrderLine } from "./restaurant";
+import { vatOf, withVat } from "./tax";
 import { postWaitingTrips } from "./guestServices";
 
 const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -119,6 +121,46 @@ export const moveStay = (stayId: string, room: string, by: string, reason: strin
   return null;
 };
 
+/** Changes the desk asks a manager for: a large discount, a different room rate, a large void. */
+export const discountChange = approvable("stay.discount", (approver, stayId: string, amount: number, reason: string) => addDiscount(stayId, amount, approver, reason));
+export const rateChange = approvable("stay.rate", (_, stayId: string, rate: number) => setRoomRate(stayId, rate));
+const voidChange = approvable("stay.void", (_, stayId: string, line: number, by: string, reason: string) => voidCharge(stayId, line, by, reason));
+
+/** Discounts on one stay add up, so a large one is not split into small ones under the limit. */
+export const deskMayDiscount = (stayId: string, amount: number) => discountOf(stayId) + amount <= DESK_LIMIT;
+
+// One item of a food order charged to the room. The bill shows the order as one line, so the line is reversed and the rest
+// of the order posted again in its place, on the same day.
+const foodOrder = (stayId: string, c?: ChargeRow) => c?.cat === "Restaurant" && !c.reversed && !c.movedTo ? closedOrders().find(o => o.stayId === stayId && c.desc.startsWith(`${o.id},`)) : undefined;
+const counted = (l: OrderLine) => l.state !== "Voided" && l.state !== "Comped";
+/** The items behind a food charge that can still come off one by one; none when the line is for a single item. */
+export const itemsOnCharge = (stayId: string, line: number) => {
+  const items = foodOrder(stayId, CHARGES[stayId]?.[line])?.lines.filter(counted) ?? [];
+  return items.length < 2 ? [] : items.map(l => ({ n: l.n, label: `${l.qty} × ${menuItem(l.itemId)?.name ?? "item"}`, total: withVat(l.qty * l.price) }));
+};
+const takeOffItem = (stayId: string, orderId: string, n: number, by: string, reason: string) => {
+  const line = (CHARGES[stayId] ?? []).findIndex(c => foodOrder(stayId, c)?.id === orderId), c = CHARGES[stayId]?.[line];
+  const o = foodOrder(stayId, c), l = o?.lines.find(x => x.n === n);
+  if (!c || !o || !l || !counted(l) || !voidCharge(stayId, line, by, reason)) return false;
+  Object.assign(l, { state: "Voided", reason });
+  const rest = c.amount - l.qty * l.price, tax = vatOf(rest);
+  if (rest > 0) CHARGES[stayId].push({ ...c, unit: rest, amount: rest, tax, reversed: false, voidedBy: undefined, voidReason: undefined });
+  Object.assign(o, { amount: rest + tax, vat: tax });
+  return true;
+};
+const itemChange = approvable("stay.void-item", (_, stayId: string, orderId: string, n: number, by: string, reason: string) => takeOffItem(stayId, orderId, n, by, reason));
+/** Takes one item off a food charge, under the same limit as a void. Items taken off one order add up. */
+export const voidItemOrAsk = (stayId: string, line: number, n: number, by: string, reason: string): "Voided" | "Asked" | string => {
+  const s = STAYS.find(x => x.id === stayId), o = foodOrder(stayId, CHARGES[stayId]?.[line]), l = o?.lines.find(x => x.n === n);
+  if (!s || !o || !l || !counted(l)) return "That item can no longer be taken off.";
+  if (reason.trim().length < 3) return "Say why the item is taken off.";
+  const total = withVat(l.qty * l.price), before = o.lines.filter(x => x.state === "Voided").reduce((t, x) => t + withVat(x.qty * x.price), 0);
+  if (before + total <= DESK_LIMIT) return takeOffItem(stayId, o.id, n, by, reason) ? "Voided" : "That item can no longer be taken off.";
+  requestApproval({ kind: "Void", dept: "Front Office", ref: `${stayId}/${o.id}/${n}`, title: `${s.guest}, room ${s.room}`, detail: `₦${total.toLocaleString()} off: ${l.qty} × ${menuItem(l.itemId)?.name}`,
+    reason: reason.trim(), requestedBy: by, change: itemChange(stayId, o.id, n, by, reason.trim()) });
+  return "Asked";
+};
+
 /** A void up to DESK_LIMIT is done at the desk; a bigger one waits for a manager (approvals "Void").
  *  Returns "Voided", "Asked", or why it can't be done. */
 export const voidOrAsk = (stayId: string, line: number, by: string, reason: string): "Voided" | "Asked" | string => {
@@ -128,7 +170,7 @@ export const voidOrAsk = (stayId: string, line: number, by: string, reason: stri
   const total = c.amount + c.tax;
   if (total <= DESK_LIMIT) return voidCharge(stayId, line, by, reason) ? "Voided" : "That line can no longer be voided.";
   requestApproval({ kind: "Void", dept: "Front Office", ref: `${stayId}/${line}`, title: `${s.guest}, room ${s.room}`, detail: `₦${total.toLocaleString()} off: ${c.desc}`,
-    reason, requestedBy: by, apply: () => voidCharge(stayId, line, by, reason) });
+    reason, requestedBy: by, change: voidChange(stayId, line, by, reason) });
   return "Asked";
 };
 
@@ -166,3 +208,14 @@ export const assignRoom = (id: string, room: string) => {
 /** The room is released, and the no-show fee in the hotel's terms is kept from what the guest paid (mock/cancellation.ts). */
 export const markNoShow = (arrivalId: string, reason: string, by = "Front desk") => endBooking(arrivalId, "No Show", reason, by);
 const attendantOf = (room: string) => hkRooms().find(r => r.id === room)?.attendant ?? "";
+
+/** Takes a room off the hotel's list. Refused while anyone is in it, has booked it, or Maintenance has a job on it. */
+export const removeRoom = (id: string): string | null => {
+  const i = ROOMS.findIndex(r => r.id === id); if (i < 0) return `There is no room ${id}.`;
+  const held = gridBookings().find(b => b.room === id && day(b.checkout) >= day(BUSINESS_DATE));
+  if (held) return `Room ${id} is booked for ${held.guest}. Move them to another room first.`;
+  const job = workOrders().find(w => w.room === id && isOpen(w));
+  if (job) return `Room ${id} has an open work order, ${job.id}. Close it first.`;
+  ROOMS.splice(i, 1);
+  return null;
+};

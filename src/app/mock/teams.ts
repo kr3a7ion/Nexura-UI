@@ -1,6 +1,7 @@
 // The departments that run shifts (guide v2.1, section 5): each gets the same three screens, Roster, Shift Handover
 // and Setup, built once and driven by this table. Maintenance had all three first (mx-roster, mx-handover, mx-setup)
 // and keeps its own, richer versions; the seven below share one build.
+import { keep } from "../saved";
 import type { Screen } from "../constants";
 
 export type TeamDept =
@@ -17,6 +18,16 @@ export const SHIFTS: { name: ShiftName; start: string; end: string }[] = [
   { name: "Afternoon", start: "15:00", end: "23:00" },
   { name: "Night", start: "23:00", end: "07:00" },
 ];
+/** The hotel's own hours, from first-run setup, in the order of the day: morning, afternoon, night. */
+export const setHotelShifts = (own: { start: string; end: string }[]) =>
+  SHIFTS.forEach((s, i) => { if (own[i]) Object.assign(s, { start: own[i].start, end: own[i].end }); });
+export const shiftHours = (s: { start: string; end: string }) => `${s.start}–${s.end}`;
+const mins = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+/** The shift running at a time of day. One that ends before it starts runs past midnight. */
+export const shiftRunningAt = (d: Date): ShiftName => {
+  const m = d.getHours() * 60 + d.getMinutes();
+  return SHIFTS.find((s) => { const a = mins(s.start), b = mins(s.end); return a < b ? m >= a && m < b : m >= a || m < b; })?.name ?? "Night";
+};
 
 export type Team = {
   id: TeamDept;
@@ -95,3 +106,5 @@ export const teamScreen = (
       if (t[kind] === screen) return { team: t, kind };
   return null;
 };
+
+keep("teams", { SHIFTS });

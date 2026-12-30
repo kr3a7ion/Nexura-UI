@@ -1,13 +1,15 @@
 // Assets and planned (preventive) maintenance, as FacilityFlow runs it (services/ppm.ts, 0005_ppm.sql):
 // schedules raise P4 jobs ahead of their due date, checklists turn "serviced it" into a record of what was
 // checked, and the next due date counts from the due date, never the completion date.
+import { keep } from "../saved";
+import { sample } from "../constants";
 import { now, addWorkOrder, workOrders, isOpen, type WorkOrder, type WOPriority } from "./maintenance";
 import { notify } from "./notify";
 import { dayKey, parseDay, addDays } from "./roster";
 
 export type Asset = { id: string; name: string; cat: string; location: string; criticality: "Critical" | "High" | "Medium" | "Low";
   purchased: string; cost: number; warranty: string; supplier: string; status: "Operational" | "Degraded" | "Offline"; meter?: { value: number; unit: "hours" | "km" } };
-const ASSETS: Asset[] = [
+const ASSETS: Asset[] = sample([
   { id: "AST-001", name: "Central air conditioning unit", cat: "HVAC", location: "Roof", criticality: "Critical", purchased: "Jan 2021", cost: 2850000, warranty: "Jan 2025", supplier: "Airecon Nigeria", status: "Operational" },
   { id: "AST-002", name: "Restaurant refrigerator", cat: "Kitchen", location: "Restaurant kitchen", criticality: "High", purchased: "Mar 2022", cost: 980000, warranty: "Mar 2026", supplier: "CoolTech Ltd", status: "Operational" },
   { id: "AST-003", name: "Lift 1", cat: "Infrastructure", location: "Main building", criticality: "Critical", purchased: "Sep 2019", cost: 12500000, warranty: "Sep 2025", supplier: "Otis Nigeria", status: "Operational" },
@@ -15,8 +17,20 @@ const ASSETS: Asset[] = [
   { id: "AST-006", name: "Commercial washing machine", cat: "Laundry", location: "Laundry room", criticality: "High", purchased: "Aug 2021", cost: 1450000, warranty: "Aug 2025", supplier: "CleanPro", status: "Degraded" },
   { id: "AST-007", name: "Pool circulation pump", cat: "Pool", location: "Pool area", criticality: "Medium", purchased: "Nov 2022", cost: 620000, warranty: "Nov 2026", supplier: "AquaTech", status: "Operational" },
   { id: "AST-008", name: "CCTV system, 32 channels", cat: "IT", location: "Security room", criticality: "High", purchased: "Jan 2022", cost: 1800000, warranty: "Jan 2026", supplier: "SecureVision", status: "Operational" },
-];
+]);
+export const CRITICALITY: Asset["criticality"][] = ["Critical", "High", "Medium", "Low"];
 export const assets = () => ASSETS;
+/** Puts a machine on the register, in working order. */
+export const addAsset = (x: Omit<Asset, "id" | "status">): string | null => {
+  const name = x.name.trim(), location = x.location.trim();
+  if (!name) return "Name the asset.";
+  if (!location) return "Say where it is.";
+  if (!(x.cost >= 0)) return "Enter what it cost, or leave it blank.";
+  if (x.meter && !(x.meter.value >= 0)) return "Enter what its meter reads now.";
+  const last = Math.max(0, ...ASSETS.map(a => Number(a.id.slice(4))));
+  ASSETS.push({ ...x, name, location, supplier: x.supplier.trim() || "Not recorded", purchased: x.purchased || "Not recorded", warranty: x.warranty || "Not recorded", id: `AST-${String(last + 1).padStart(3, "0")}`, status: "Operational" });
+  return null;
+};
 export const asset = (id?: string) => ASSETS.find(a => a.id === id);
 export const assetJobs = (id: string) => workOrders().filter(w => w.asset === id);
 export const logMeter = (id: string, value: number): string | null => {
@@ -27,7 +41,7 @@ export const logMeter = (id: string, value: number): string | null => {
 
 export type ChecklistItem = { id: string; task: string; expected?: string; reading?: boolean; critical?: boolean };
 export type Checklist = { id: string; name: string; items: ChecklistItem[] };
-const CHECKLISTS: Checklist[] = [
+const CHECKLISTS: Checklist[] = sample([
   { id: "CL-1", name: "Generator 250-hour service", items: [
     { id: "g1", task: "Engine oil and oil filter changed", critical: true },
     { id: "g2", task: "Fuel filter and water separator", critical: true },
@@ -47,7 +61,7 @@ const CHECKLISTS: Checklist[] = [
     { id: "w2", task: "Door seal and lock", critical: true },
     { id: "w3", task: "Hoses and connections, no leaks", critical: true },
   ] },
-];
+]);
 export const checklists = () => CHECKLISTS;
 export const addChecklist = (name: string, items: Omit<ChecklistItem, "id">[]): string | null => {
   if (!name.trim()) return "Name the checklist.";
@@ -62,14 +76,14 @@ export const CALENDAR_UNITS: Unit[] = ["day", "week", "month", "year"];
 export type Schedule = { id: string; name: string; assetId: string; every: number; unit: Unit; leadDays: number; checklist?: string;
   priority: WOPriority; estMins: number; nextDue?: string; nextMeter?: number; lastDone?: string };
 const metered = (u: Unit) => u === "hours" || u === "km";
-const SCHEDULES: Schedule[] = [
+const SCHEDULES: Schedule[] = sample([
   { id: "PM-001", name: "Full service", assetId: "AST-001", every: 3, unit: "month", leadDays: 7, checklist: "CL-2", priority: "P4", estMins: 120, nextDue: "2026-06-12", lastDone: "2026-03-12" },
   { id: "PM-002", name: "250-hour service", assetId: "AST-004", every: 250, unit: "hours", leadDays: 0, checklist: "CL-1", priority: "P4", estMins: 90, nextMeter: 3400, lastDone: "2026-05-15" },
   { id: "PM-003", name: "Brake and safety inspection", assetId: "AST-003", every: 3, unit: "month", leadDays: 14, priority: "P3", estMins: 240, nextDue: "2026-09-01", lastDone: "2026-06-01" },
   { id: "PM-004", name: "Condenser coil clean", assetId: "AST-002", every: 3, unit: "month", leadDays: 7, priority: "P4", estMins: 60, nextDue: "2026-08-10", lastDone: "2026-05-10" },
   { id: "PM-005", name: "Drum and seal service", assetId: "AST-006", every: 1, unit: "month", leadDays: 3, checklist: "CL-3", priority: "P4", estMins: 45, nextDue: "2026-05-20", lastDone: "2026-04-20" },
   { id: "PM-006", name: "Backwash and balance", assetId: "AST-007", every: 1, unit: "month", leadDays: 14, priority: "P4", estMins: 60, nextDue: "2026-07-05", lastDone: "2026-06-05" },
-];
+]);
 export const schedules = () => SCHEDULES;
 export const schedule = (id?: string) => SCHEDULES.find(s => s.id === id);
 export const everyLabel = (s: Pick<Schedule, "every" | "unit">) => metered(s.unit) ? `Every ${s.every.toLocaleString()} ${s.unit}` : `Every ${s.every === 1 ? "" : `${s.every} `}${s.unit}${s.every === 1 ? "" : "s"}`;
@@ -162,3 +176,5 @@ export const compliance = (days = 90) => {
   const judged = onTime + late + overdue;
   return { raised: jobs.length, onTime, late, open, overdue, judged, pct: judged ? Math.round(onTime / judged * 1000) / 10 : null };
 };
+
+keep("ppm", { ASSETS, CHECKLISTS, SCHEDULES });

@@ -1,3 +1,4 @@
+import { keep } from "../saved";
 import type { ElementType } from "react";
 import { Banknote, Bed, Building2, Car, ChartColumn, Key, MessageSquare, Package, Settings, Shield, Users, UtensilsCrossed, Wrench } from "lucide-react";
 import type { Role, Screen } from "../constants";
@@ -48,7 +49,7 @@ export const DEPARTMENTS: Department[] = [
     screens: [
       group("Overview", [["Management Overview", "dashboard-mgmt"]]),
       group("Reservations", [["Reservation Grid", "reservation-grid"], ["New Reservation", "new-reservation"], ["Group Bookings", "group-bookings"], ["Waitlist", "waitlist"], ["Rate Management", "rate-management"], ["Reservation Lookup", "reservation-search"], ["Cancellation & Refund", "cancellation"], ["Room Types", "room-types"], ["Rate Calendar", "rate-calendar"], ["Availability Board", "availability-board"]]),
-      group("Guest Journey", [["Check-In", "check-in"], ["Check-Out", "check-out"], ["In-House Guests", "in-house-guests"], ["Arrivals List", "arrivals"], ["Departures List", "departures"], ["Guest Profiles", "guest-profiles"], ["Room Assignment", "room-assignment"], ["Walk-In Registration", "walk-in"], ["Folio Management", "folio"], ["Fault Reports", "fault-reports"]]),
+      group("Guest Journey", [["Check-In", "check-in"], ["Check-Out", "check-out"], ["In-House Guests", "in-house-guests"], ["Guest Requests", "guest-requests"], ["Arrivals List", "arrivals"], ["Departures List", "departures"], ["Guest Profiles", "guest-profiles"], ["Room Assignment", "room-assignment"], ["Walk-In Registration", "walk-in"], ["Folio Management", "folio"], ["Fault Reports", "fault-reports"]]),
       group("Shifts", [["Roster", "fo-roster"], ["Shift Handover", "fo-handover"]]), group("Configuration", [["Front Office Setup", "fo-setup"]]),
     ],
   },
@@ -66,7 +67,7 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "housekeeping", name: "Housekeeping", icon: Bed, accent: "#7C3AED",
     roles: ["MGT", "HK"], home: "dept-housekeeping",
-    screens: [group("Rooms", [["Housekeeping Board", "hk-board"], ["My Tasks", "hk-tasks"], ["Schedule", "hk-schedule"], ["Inspection Log", "hk-inspection"], ["Fault Reports", "fault-reports"], ["Store requests", "my-store-requests"]]), group("Logs & Supplies", [["Lost & Found", "lost-found"], ["Linen & Supplies", "linen-supplies"], ["Do Not Disturb Log", "dnd-log"]]), group("Shifts", [["Roster", "hk-roster"], ["Shift Handover", "hk-handover"]]), group("Configuration", [["Housekeeping Setup", "hk-setup"]])],
+    screens: [group("Rooms", [["Housekeeping Board", "hk-board"], ["My Tasks", "hk-tasks"], ["Guest Requests", "guest-requests"], ["Schedule", "hk-schedule"], ["Inspection Log", "hk-inspection"], ["Fault Reports", "fault-reports"], ["Store requests", "my-store-requests"]]), group("Logs & Supplies", [["Lost & Found", "lost-found"], ["Linen & Supplies", "linen-supplies"], ["Do Not Disturb Log", "dnd-log"]]), group("Shifts", [["Roster", "hk-roster"], ["Shift Handover", "hk-handover"]]), group("Configuration", [["Housekeeping Setup", "hk-setup"]])],
   },
   {
     id: "maintenance", name: "Maintenance", icon: Wrench, accent: "#EA580C",
@@ -98,14 +99,14 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "hr", name: "HR & Staff", icon: Users, accent: "#BE185D",
     // Shift scheduler and Payroll stay off the menu until they run on the data (plan, decision 1). Role access lives in Properties & Settings.
-    roles: ["MGT"], home: "dept-hr",
+    roles: ["MGT", "HR"], home: "dept-hr",
     screens: [group("People", [["Staff", "staff-directory"], ["Attendance", "attendance"], ["Staff accounts", "user-management"], ["Leave", "leave-management"], ["Department team", "department-levels"], ["Store requests", "my-store-requests"]])],
   },
   {
     id: "communications", name: "Communications", icon: MessageSquare, accent: "#2563EB",
     // Not a department: the way every department talks to the others and to guest relations. Nobody runs it, so it has
-    // no store, roster or setup. Guest messaging and Complaints stay off the menu until they run on the data (plan, decision 1).
-    roles: ["MGT", "FD", "HK", "MX", "FIN", "RT", "RSV", "IT", "DRV", "FLT", "SEC", "STH"], home: "dept-communications", shared: true,
+    // no store, roster or setup. Complaints stay off the menu until they run on the data (plan, decision 1).
+    roles: ["MGT", "FD", "HK", "MX", "FIN", "RT", "RSV", "IT", "DRV", "FLT", "SEC", "STH", "HR"], home: "dept-communications", shared: true,
     screens: [group("Talk", [["Inbox", "inbox"], ["Announcements", "announcements"]])],
   },
   {
@@ -133,6 +134,10 @@ export const DEPARTMENTS: Department[] = [
 
 // Departments every hotel runs; setup chooses the rest.
 export const CORE_DEPARTMENTS: DepartmentId[] = ["communications", "hr", "reports", "it-system", "properties-settings"];
+/** The department a sign-in role works in, when it is one the hotel can leave off; undefined for managers and IT, who
+ *  only help out in those, and for HR. */
+export const departmentOfRole = (role: string) => ["MGT", "IT"].includes(role) ? undefined
+  : DEPARTMENTS.find(d => !CORE_DEPARTMENTS.includes(d.id) && d.roles.includes(role as Role));
 let chosen: Set<string> | null = null;
 /** Set by first-run setup. Until then (the demo hotel) every department is on. */
 export const setDepartmentsOn = (ids: string[]) => { chosen = new Set([...ids, ...CORE_DEPARTMENTS]); };
@@ -143,7 +148,7 @@ const ANYONE = new Set(["my-store-requests", "department-levels", "vehicle-reque
 /** Can this role reach the screen through one of its departments? A screen no department lists is open to all (PRD A6). */
 /** Screens taken off a department's menu until they run on the data: still that department's, never open to all. */
 const PARKED: Record<string, DepartmentId> = {
-  "guest-messaging": "communications", "complaint-management": "communications", "complaint-dashboard": "communications", "internal-chat": "communications",
+  "complaint-management": "communications", "complaint-dashboard": "communications", "internal-chat": "communications",
   "shift-scheduler": "hr", "payroll": "hr",
   "system-health": "it-system",
   "driver-roster": "fleet", "driver-access-log": "fleet", "fleet-costing": "fleet",
@@ -169,3 +174,5 @@ export const departmentsForRole = (role: Role): Department[] =>
     ...d,
     screens: d.screens.map(g => ({ ...g, items: g.items.filter(i => !isScreenHidden(role, i.screen)) })).filter(g => g.items.length > 0),
   });
+
+keep("departments", { get chosen() { return chosen; }, set chosen(v) { chosen = v; } });

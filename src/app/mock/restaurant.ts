@@ -2,11 +2,12 @@
 // as tickets; the bill closes by payment or by a charge to a guest's room, which lands on their folio as one line.
 // Voids above the desk limit and every comp wait for approval. Items sold as they are (drinks, bottled water) come off
 // their store when the bill closes, and an open bill holds them so two bills never promise the same bottle.
+import { keep } from "../saved";
 import { vatOf, withVat } from "./tax";
-import { MENU_ITEMS, TABLE_LAYOUT } from "../constants";
+import { MENU_ITEMS, TABLE_LAYOUT, sample } from "../constants";
 import { STAYS, DESK_LIMIT, postCharge } from "./frontOffice";
 import { item, onHand, registerItemUse, sellFromStore, setBillHolds, available, type StoreName } from "./stores";
-import { requestApproval, type Approval } from "./approvals";
+import { approvable, requestApproval, type Approval } from "./approvals";
 import { leadsOf } from "./staff";
 import { notify } from "./notify";
 import { now } from "./maintenance";
@@ -23,17 +24,17 @@ export type Order = {
   compBill?: { reason: string; approval: Approval; done: boolean };
 };
 
-const LINKS: Record<string, MenuItem["stock"]> = { "Bottled Water": { store: "Bar", sku: "MNB-001", qty: 1 } };
+const LINKS: Record<string, MenuItem["stock"]> = sample({ "Bottled Water": { store: "Bar", sku: "MNB-001", qty: 1 } });
 // H9 (guide v2.1, 4): each cooked dish's key ingredient in the Kitchen store. Only checked, not taken off per plate:
 // the kitchen draws ingredients from the store in bulk. When the store has none left, the dish is "86'd" on the till.
-const NEEDS: Record<string, MenuItem["stock"]> = {
+const NEEDS: Record<string, MenuItem["stock"]> = sample({
   "Spring Rolls (6pc)": { store: "Kitchen", sku: "KIT-003", qty: 1 },
-};
-const MENU: MenuItem[] = [
+});
+const MENU: MenuItem[] = sample([
   ...MENU_ITEMS.map(m => ({ id: `M${String(m.id).padStart(2, "0")}`, name: m.name, cat: m.cat, price: m.price, available: m.avail, stock: LINKS[m.name], needs: NEEDS[m.name] })),
   { id: "M13", name: "Lager beer", cat: "Drinks", price: 1800, available: true, stock: { store: "Bar", sku: "BAR-001", qty: 1 } },
-];
-const TABLES: Table[] = TABLE_LAYOUT.map(t => ({ id: t.id, seats: t.seats, x: t.col, y: t.row }));
+]);
+const TABLES: Table[] = sample(TABLE_LAYOUT.map(t => ({ id: t.id, seats: t.seats, x: t.col, y: t.row })));
 const ORDERS: Order[] = [];
 export const orderById = (id: string) => ORDERS.find(o => o.id === id);
 let seq = 0;
@@ -72,6 +73,30 @@ export function setMenuItem(by: string, role: string, id: string, patch: Partial
   const m = menuItem(id); if (!m) return "There is no such item";
   if (patch.price != null && !(Number.isInteger(patch.price) && patch.price > 0)) return "Set a price above zero";
   Object.assign(m, patch); return null;
+}
+
+/** Adds a dish or drink to the menu. Something sold as it is (a bottle, a can) comes off its store. */
+export function addMenuItem(by: string, role: string, x: { name: string; cat: string; price: number; stock?: { store: StoreName; sku: string } }): string | null {
+  if (!isLead(by, role)) return "Only the restaurant's supervisors and managers change the menu";
+  const name = x.name.trim(), cat = x.cat.trim();
+  if (!name) return "Name the dish or drink";
+  if (MENU.some(m => m.name.toLowerCase() === name.toLowerCase())) return `${name} is already on the menu`;
+  if (!cat) return "Choose or type a category";
+  if (!(Number.isInteger(x.price) && x.price > 0)) return "Set a price above zero";
+  const last = Math.max(0, ...MENU.map(m => Number(m.id.slice(1))));
+  MENU.push({ id: `M${String(last + 1).padStart(2, "0")}`, name, cat, price: x.price, available: true, stock: x.stock && { ...x.stock, qty: 1 } });
+  return null;
+}
+
+/** Adds a table to the floor, in the first free place of the four-across plan. */
+export function addTable(by: string, role: string, id: string, seats: number): string | null {
+  if (!isLead(by, role)) return "Only the restaurant's supervisors and managers change the tables";
+  const name = id.trim().toUpperCase();
+  if (!name) return "Give the table a number";
+  if (TABLES.some(t => t.id === name)) return `Table ${name} is already on the floor`;
+  if (!(Number.isInteger(seats) && seats > 0)) return "Enter how many it seats";
+  // The plan keeps a gap between tables: columns 1, 3, 5, 7 and the same for rows.
+  for (let y = 1; ; y += 2) for (let x = 1; x <= 7; x += 2) if (!TABLES.some(t => t.x === x && t.y === y)) { TABLES.push({ id: name, seats, x, y }); return null; }
 }
 
 export function openOrder(by: string, at: { table: string; covers: number } | { room: string }): Order | string {
@@ -156,6 +181,18 @@ const sentLine = (orderId: string, n: number, reason: string, why: string): { o:
   return { o, l };
 };
 
+// What an approver's yes does to an open bill.
+const endLine = (state: "Voided" | "Comped") => (_: string, orderId: string, n: number, reason: string) => {
+  const o = openOne(orderId), l = typeof o === "string" ? undefined : lineOf(o, n);
+  if (!l || l.state === "Voided" || l.state === "Comped") return false;
+  Object.assign(l, { state, reason }); return true;
+};
+const voidIt = approvable("restaurant.void", endLine("Voided")), compIt = approvable("restaurant.comp", endLine("Comped"));
+const compAll = approvable("restaurant.comp-bill", (_, orderId: string) => {
+  const o = order(orderId); if (o?.status !== "Open" || !o.compBill) return false;
+  o.compBill.done = true; return true;
+});
+
 export function voidLine(orderId: string, n: number, by: string, reason: string): "Voided" | "Asked" | string {
   const r = sentLine(orderId, n, reason, "Say why the item is voided"); if (typeof r === "string") return r;
   const { o, l } = r, name = menuItem(l.itemId)!.name;
@@ -163,7 +200,7 @@ export function voidLine(orderId: string, n: number, by: string, reason: string)
   const voided = o.lines.filter(x => x.state === "Voided").reduce((t, x) => t + lineValue(x), 0);
   if (voided + lineValue(l) <= DESK_LIMIT) { Object.assign(l, { state: "Voided", reason: reason.trim() }); return "Voided"; }
   l.pending = requestApproval({ kind: "Void", dept: "Restaurant & POS", ref: `${o.id}/${n}`, title: `${l.qty} × ${name}, ${where(o)}`, detail: `₦${lineValue(l).toLocaleString()} off the bill`,
-    reason: reason.trim(), requestedBy: by, apply: () => { if (o.status !== "Open") return false; Object.assign(l, { state: "Voided", reason: reason.trim() }); return true; } });
+    reason: reason.trim(), requestedBy: by, change: voidIt(o.id, n, reason.trim()) });
   return "Asked";
 }
 
@@ -171,7 +208,7 @@ export function compLine(orderId: string, n: number, by: string, reason: string)
   const r = sentLine(orderId, n, reason, "Say why it is given free"); if (typeof r === "string") return r;
   const { o, l } = r, name = menuItem(l.itemId)!.name;
   l.pending = requestApproval({ kind: "Comp", dept: "Restaurant & POS", ref: `${o.id}/${n}`, title: `${l.qty} × ${name} free, ${where(o)}`, detail: `₦${lineValue(l).toLocaleString()} given away`,
-    reason: reason.trim(), requestedBy: by, apply: () => { if (o.status !== "Open") return false; Object.assign(l, { state: "Comped", reason: reason.trim() }); return true; } });
+    reason: reason.trim(), requestedBy: by, change: compIt(o.id, n, reason.trim()) });
   return "Asked";
 }
 
@@ -181,7 +218,7 @@ export function compBill(orderId: string, by: string, reason: string): "Asked" |
   if (reason.trim().length < 3) return "Say why it is given free";
   const c = { reason: reason.trim(), done: false } as NonNullable<Order["compBill"]>;
   c.approval = requestApproval({ kind: "Comp", dept: "Restaurant & POS", ref: `${o.id}/bill`, title: `Whole bill free, ${where(o)}`, detail: `₦${orderTotals(o.id).total.toLocaleString()} given away`,
-    reason: c.reason, requestedBy: by, apply: () => { if (o.status !== "Open") return false; c.done = true; return true; } });
+    reason: c.reason, requestedBy: by, change: compAll(o.id) });
   o.compBill = c; return "Asked";
 }
 
@@ -269,3 +306,5 @@ export const seedDemoBills = () => {
   const room = STAYS[0]?.room;
   if (room) seat({ room }, [["Chocolate Cake", 1], ["Bottled Water", 2]], "sent", 9);
 };
+
+keep("restaurant", { MENU, LINKS, NEEDS, TABLES, ORDERS, get seq() { return seq; }, set seq(v) { seq = v; } });

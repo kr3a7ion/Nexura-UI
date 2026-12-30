@@ -1,14 +1,15 @@
 // Purchasing on the shared item list (PRD D5): the store house's suppliers and purchase orders. An order is for items
 // on the one item list; receiving it receives every line into the store house at the order's prices. An order over the
 // supervisor's limit waits for approval first, as every other purchase does.
-import { SUPPLIERS_DATA } from "../constants";
+import { keep } from "../saved";
+import { SUPPLIERS_DATA, EMPTY_HOTEL, sample } from "../constants";
 import { item, receive, registerItemUse, storeHouseStaff } from "./stores";
-import { requestApproval, type Approval } from "./approvals";
+import { approvable, requestApproval, type Approval } from "./approvals";
 import { money } from "./setup";
 import { now } from "./maintenance";
 
 export type Supplier = { id: string; name: string; contact: string; phone: string; cat: string; terms: string };
-const SUPPLIERS: Supplier[] = SUPPLIERS_DATA.map(s => ({ id: s.id, name: s.company, contact: s.contact, phone: s.phone, cat: s.cat, terms: s.terms }));
+const SUPPLIERS: Supplier[] = sample(SUPPLIERS_DATA.map(s => ({ id: s.id, name: s.company, contact: s.contact, phone: s.phone, cat: s.cat, terms: s.terms })));
 export const suppliers = () => SUPPLIERS;
 
 export function addSupplier(by: string, role: string, s: Omit<Supplier, "id">): Supplier | string {
@@ -27,11 +28,13 @@ export type PurchaseOrder = { id: string; supplier: string; lines: POLine[]; tot
 type Stored = Omit<PurchaseOrder, "status"> & { state: "Waiting" | "Ordered" | "Received"; approval?: Approval };
 
 const LIST: Stored[] = [];
-let seq = 43;
+let seq = EMPTY_HOTEL ? 1 : 43;
 // A declined approval leaves the order declined; the approvals queue keeps who declined it and why.
 const status = (p: Stored): POStatus => p.state === "Waiting" ? (p.approval?.status === "Declined" ? "Declined" : "Waiting for approval") : p.state;
 const view = (p: Stored): PurchaseOrder => { const { state: _s, approval: _a, ...rest } = p; return { ...rest, status: status(p) }; };
 export const purchaseOrders = (): PurchaseOrder[] => LIST.slice().reverse().map(view);
+
+const orderIt = approvable("store.order", (_, id: string) => { const p = LIST.find(x => x.id === id); if (p?.state !== "Waiting") return false; p.state = "Ordered"; return true; });
 
 export function raisePO(by: string, role: string, supplier: string, lines: POLine[]): PurchaseOrder | string {
   if (!storeHouseStaff(by, role)) return "Only the store house raises purchase orders";
@@ -45,7 +48,7 @@ export function raisePO(by: string, role: string, supplier: string, lines: POLin
   if (total > limit) {
     p.state = "Waiting";
     p.approval = requestApproval({ kind: "Purchase", dept: "Store House", ref: p.id, title: `${p.id} from ${supplier}`, detail: `₦${total.toLocaleString()} for ${lines.length} ${lines.length === 1 ? "item" : "items"}`,
-      reason: `Over the limit of ₦${limit.toLocaleString()}`, requestedBy: by, apply: () => { if (p.state !== "Waiting") return false; p.state = "Ordered"; return true; } });
+      reason: `Over the limit of ₦${limit.toLocaleString()}`, requestedBy: by, change: orderIt(p.id) });
   }
   LIST.push(p);
   return view(p);
@@ -67,3 +70,5 @@ export function receivePO(id: string, by: string, role: string, at: Date = now()
   Object.assign(p, { state: "Received", receivedBy: by, receivedAt: at });
   return null;
 }
+
+keep("purchasing", { SUPPLIERS, LIST, get seq() { return seq; }, set seq(v) { seq = v; } });

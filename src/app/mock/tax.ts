@@ -1,6 +1,7 @@
 // Tax settings (PRD E2): the one place the VAT rate lives. Every bill line (rooms, extras, the restaurant, quick
 // check-in) takes its VAT from `vatOf`, so changing the rate here changes every new line at once. Lines already on a
 // bill keep the VAT they were charged with: a rate change is never applied backwards.
+import { keep } from "../saved";
 import { PROPERTY_PROFILE } from "../constants";
 
 export type TaxSettings = {
@@ -36,3 +37,5 @@ export function setTaxSettings(role: string, patch: Partial<TaxSettings>): strin
 export const vatLabel = () => `VAT ${TAX.vatPct}%`;
 /** An amount with its VAT added. */
 export const withVat = (amount: number) => amount + vatOf(amount);
+
+keep("tax", { TAX });

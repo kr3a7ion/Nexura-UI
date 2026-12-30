@@ -1,4 +1,5 @@
 // Fuel (PRD E5): each fill with litres, price and the odometer, so cost per km comes from real trips.
+import { keep } from "../saved";
 import { EMPTY_HOTEL } from "../constants";
 import { toCsv } from "./csv";
 import { businessDay } from "./day";
@@ -38,3 +39,5 @@ export const fuelCsv = (list: Fill[] = FILLS) => toCsv([
 
 // The demo's camry filled up yesterday evening.
 if (!EMPTY_HOTEL) FILLS.push({ id: nextId++, vehicle: "ABJ-001E", litres: 45, pricePerLitre: 1080, total: 48600, odometer: 47963, station: "NNPC Wuse", by: "Kunle Bello", day: dayKey(businessDay()), at: Date.now() - 15 * 3600000 });
+
+keep("fuel", { get FILLS() { return FILLS; }, set FILLS(v) { FILLS = v; }, get nextId() { return nextId; }, set nextId(v) { nextId = v; } });

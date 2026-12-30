@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { departmentsForRole, roleReaches } from "../suite/departments";
-import { approverPeople, decide, requestApproval, waitingFor } from "./approvals";
+import { approverPeople, decide, approvable, requestApproval, waitingFor } from "./approvals";
 import { addWorkOrder, PRIORITIES, setTarget } from "./maintenance";
 import { noticesFor, notify, resetRoutes, route, ROUTES, setCurrentUser } from "./notify";
 import { activity } from "./activity";
@@ -103,9 +103,9 @@ describe("deadlines", () => {
 describe("approvers", () => {
   test("a named Housekeeping supervisor approves the next request, but not their own", () => {
     setApprovers(GM, "Housekeeping", [], ["Fatima Musa"]);
-    const a = requestApproval({ kind: "Comp", dept: "Housekeeping", ref: "HK-T1", title: "T", detail: "", reason: "R", requestedBy: "Chioma Nwosu", apply: () => true });
+    const a = requestApproval({ kind: "Comp", dept: "Housekeeping", ref: "HK-T1", title: "T", detail: "", reason: "R", requestedBy: "Chioma Nwosu", change: approvable("test.1", () => true)() });
     expect(waitingFor("HK", "Fatima Musa").some(x => x.id === a.id)).toBe(true);
-    const own = requestApproval({ kind: "Comp", dept: "Housekeeping", ref: "HK-T2", title: "T", detail: "", reason: "R", requestedBy: "Fatima Musa", apply: () => true });
+    const own = requestApproval({ kind: "Comp", dept: "Housekeeping", ref: "HK-T2", title: "T", detail: "", reason: "R", requestedBy: "Fatima Musa", change: approvable("test.2", () => true)() });
     expect(decide(own.id, true, "Fatima Musa", "HK")).toMatch(/someone else/i);
     expect(settingsLog()[0]).toMatchObject({ area: "Approvers", what: "Housekeeping" });
     setApprovers(GM, "Housekeeping", [], []);

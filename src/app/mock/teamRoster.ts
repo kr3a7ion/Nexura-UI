@@ -4,6 +4,7 @@
 // needs is "short" and shows amber.
 // shortcut: the week's pattern is worked out from each person's usual shift on their HR record, with two rest days;
 // only the changes a supervisor makes are stored. The hotel server keeps every day once it exists.
+import { keep } from "../saved";
 import { businessDay } from "./day";
 import { leaves, reasonFor } from "./leave";
 import { addDays, dayKey, parseDay, weekStart } from "./roster";
@@ -185,3 +186,5 @@ export const setShift = (
 
 /** For tests: forget every change. */
 export const resetRoster = () => CHANGES.clear();
+
+keep("teamRoster", { CHANGES });

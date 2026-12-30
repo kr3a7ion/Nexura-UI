@@ -1,55 +1,40 @@
 import { useOpens } from "./opens";
 import { businessDay } from "../mock/day";
 import { useState } from "react";
-import { ArrowRight, Check, Globe, LayoutGrid, Pin, Shield, Smartphone } from "lucide-react";
+import { ArrowRight, Check, LayoutGrid, Pin, Shield, Smartphone } from "lucide-react";
 import type { Role, Screen } from "../constants";
 import { BUSINESS_DATE, propertyLabel } from "../constants";
 import { BG, BORDER, ERROR, MUTED, PRIMARY, SUBTLE, SUCCESS, TEXT, WARNING, display } from "../constants";
 import { Badge, EmptyState, PageHeader, StatCard } from "../UIKit";
 import { DEPARTMENT_HOME } from "../mock/departmentHome";
-import { settingsLog } from "../mock/settings";
-import { homeToday } from "../mock/suiteHome";
-import { ARRIVALS } from "../mock/frontOffice";
-import { ROOMS } from "../mock/property";
-import { roomState } from "../mock/rooms";
-import { workOrders, isOpen, isUrgent } from "../mock/maintenance";
+import { departmentLine, homeToday } from "../mock/suiteHome";
 import type { Department, DepartmentId } from "./departments";
+import { firstSteps, hideFirstSteps } from "../mock/firstSteps";
 import { ApprovalsCard } from "./ApprovalsCard";
-import { itAttention } from "../mock/itHome";
 
-const META: Record<DepartmentId, { description: string; live: string }> = {
-  "front-office": { description: "Reservations, arrivals and every guest stay.", live: "12 arrivals" },
-  "access-security": { description: "Room access, key cards and lock activity.", live: "42 locks online" },
-  housekeeping: { description: "Room readiness, inspections and linen.", live: "8 rooms ready" },
-  maintenance: { description: "Work orders, assets and preventive care.", live: "2 urgent" },
-  "restaurant-pos": { description: "Tables, kitchen, POS and room service.", live: "3 open tables" },
-  finance: { description: "Folios, audit, payments and accounting.", live: "Night audit due" },
-  inventory: { description: "Stock, suppliers and purchase orders.", live: "5 low-stock items" },
-  hr: { description: "People, shifts, attendance and payroll.", live: "4 on leave" },
-  communications: { description: "Staff chat, guest messages and handovers.", live: "5 unread" },
-  fleet: { description: "Dispatch, drivers, vehicles and fuel.", live: "3 trips active" },
-  reports: { description: "Hotel performance and operating insights.", live: "6 live reports" },
-  "it-system": { description: "Devices, users, backups and system health.", live: "All systems healthy" },
-  "properties-settings": { description: "Role access, who is told, deadlines and approvers.", live: "" },
-};
-
-// The wired departments count from their own data; the others keep their placeholder until their walk-through.
-const live = (id: DepartmentId) => {
-  if (id === "front-office") { const n = ARRIVALS.length; return `${n} arrival${n === 1 ? "" : "s"} to come`; }
-  if (id === "housekeeping") { const n = ROOMS.filter(r => roomState(r.id) === "Ready").length; return `${n} room${n === 1 ? "" : "s"} ready`; }
-  if (id === "it-system") { const items = itAttention(), u = items.filter(i => i.level === "Urgent").length; return !items.length ? "Nothing needs IT" : u ? `${u} urgent, ${items.length - u} to look at` : `${items.length} to look at`; }
-  if (id === "properties-settings") { const c = settingsLog()[0]; return c ? `Last change: ${c.what}` : "No rule changed yet"; }
-  if (id === "maintenance") { const n = workOrders().filter(w => isOpen(w) && isUrgent(w)).length; return n ? `${n} P1 or P2` : "Nothing urgent"; }
-  return META[id].live;
+const META: Record<DepartmentId, { description: string }> = {
+  "front-office": { description: "Reservations, arrivals and every guest stay." },
+  "access-security": { description: "Room access, key cards and lock activity." },
+  housekeeping: { description: "Room readiness, inspections and linen." },
+  maintenance: { description: "Work orders, assets and preventive care." },
+  "restaurant-pos": { description: "Tables, kitchen, POS and room service." },
+  finance: { description: "Folios, audit, payments and accounting." },
+  inventory: { description: "Stock, suppliers and purchase orders." },
+  hr: { description: "People, shifts, attendance and payroll." },
+  communications: { description: "Staff chat, guest messages and handovers." },
+  fleet: { description: "Dispatch, drivers, vehicles and fuel." },
+  reports: { description: "Hotel performance and operating insights." },
+  "it-system": { description: "Devices, users, backups and system health." },
+  "properties-settings": { description: "Role access, who is told, deadlines and approvers." },
 };
 
 const ROLE_LABELS: Record<Role, string> = {
   MGT: "Hotel Manager", FD: "Front Desk", HK: "Housekeeping", MX: "Maintenance",
   FIN: "Finance", RT: "Restaurant", RSV: "Reservations", IT: "IT Administrator",
-  DRV: "Driver", FLT: "Fleet Supervisor", SEC: "Security", STH: "Store House",
+  DRV: "Driver", FLT: "Fleet Supervisor", SEC: "Security", STH: "Store House", HR: "HR",
 };
 
-type PortalId = "field-app" | "guest-access" | "org-portal" | "admin-console";
+type PortalId = "field-app" | "org-portal" | "admin-console";
 
 export function SuiteHome({
   staffName, role, departments, offline, pinned, onTogglePin, onOpenDepartment,
@@ -70,7 +55,7 @@ export function SuiteHome({
   const now = new Date();
   const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 17 ? "Good afternoon" : "Good evening";
   const today = businessDay().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-  const { stats, alerts } = homeToday()[role];
+  const { stats, alerts } = homeToday(role, staffName);
   // Pinned departments come first, so a separate "Pinned" list is not needed.
   // Communications is a shared tool, not a department: it has its own place in the sidebar, not a card here.
   const ordered = departments.filter(d => !d.shared).sort((a, b) => Number(pinned.includes(b.id)) - Number(pinned.includes(a.id)));
@@ -86,7 +71,6 @@ export function SuiteHome({
 
   const portals = [
     { id: "field-app" as const, label: "Field App", sub: "Tasks on a phone", icon: Smartphone, show: true },
-    { id: "guest-access" as const, label: "Guest Portal", sub: "What guests see", icon: Globe, show: true },
     { id: "org-portal" as const, label: "Owner Portal", sub: "All branches", icon: LayoutGrid, show: role === "MGT" },
     { id: "admin-console" as const, label: "Admin Console", sub: "Platform controls", icon: Shield, show: role === "MGT" || role === "IT" },
   ].filter(portal => portal.show);
@@ -105,6 +89,8 @@ export function SuiteHome({
           </div>
         }
       />
+
+      {role === "MGT" && <FirstStepsCard departments={departments.map(d => d.id)} onOpenScreen={onOpenScreen} />}
 
       <section aria-label="Today" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(item => (
@@ -149,7 +135,7 @@ export function SuiteHome({
               <div key={department.id} className="relative flex min-h-[72px] items-center rounded-2xl border bg-white transition hover:shadow-md" style={{ borderColor: BORDER }}>
                 <button onClick={() => onOpenDepartment(department)} title={META[department.id].description} className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-2xl p-3.5 pr-12 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2D5BFF]">
                   <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${department.accent}14`, color: department.accent }}><Icon size={21} /></span>
-                  <span className="min-w-0"><span className="block truncate text-sm font-bold" style={{ color: TEXT }}>{department.name}</span><span className="block truncate text-xs" style={{ color: MUTED }}>{live(department.id)}</span></span>
+                  <span className="min-w-0"><span className="block truncate text-sm font-bold" style={{ color: TEXT }}>{department.name}</span><span className="block truncate text-xs" style={{ color: MUTED }}>{departmentLine(department.id, staffName, role)}</span></span>
                 </button>
                 <button onClick={() => togglePin(department)} aria-label={isPinned ? `Unpin ${department.name}` : `Pin ${department.name}`} aria-pressed={isPinned} className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-lg transition hover:bg-slate-100" style={{ color: isPinned ? department.accent : SUBTLE }}><Pin size={15} fill={isPinned ? "currentColor" : "none"} /></button>
               </div>
@@ -199,5 +185,36 @@ export function DepartmentHome({ department, nav }: { department: Department; na
         </section>
       ))}
     </div>
+  );
+}
+
+/** A new hotel's short list of what to do after setup. */
+function FirstStepsCard({ departments, onOpenScreen }: { departments: DepartmentId[]; onOpenScreen: (screen: Screen, label: string) => void }) {
+  const [, redraw] = useState(0);
+  const steps = firstSteps(departments);
+  if (!steps.length) return null;
+  const done = steps.filter(s => s.done).length;
+  return (
+    <section aria-label="Getting started" className="mb-6 rounded-2xl border bg-white p-5" style={{ borderColor: BORDER }}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="m-0 text-base font-bold" style={{ color: TEXT, fontFamily: display }}>Get your hotel ready</h2>
+          <p className="m-0 mt-0.5 text-[13px]" style={{ color: MUTED }}>{done} of {steps.length} done. Each one ticks itself once it is in place.</p>
+        </div>
+        <button onClick={() => { hideFirstSteps(); redraw(n => n + 1); }} className="h-9 rounded-[10px] border px-3 text-[13px] font-semibold" style={{ borderColor: BORDER, color: TEXT }}>Hide this list</button>
+      </div>
+      <ul className="m-0 mt-4 grid list-none gap-2 p-0 lg:grid-cols-2">
+        {steps.map(s => (
+          <li key={s.title} className="flex">
+            <button onClick={() => onOpenScreen(s.screen, s.label)} className="flex min-h-[56px] w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left transition hover:shadow-sm" style={{ borderColor: BORDER }}>
+              <span aria-hidden="true" className="flex h-6 w-6 flex-none items-center justify-center rounded-full border" style={s.done ? { backgroundColor: SUCCESS, borderColor: SUCCESS, color: "#FFFFFF" } : { borderColor: SUBTLE }}>{s.done && <Check size={13} />}</span>
+              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold" style={{ color: s.done ? MUTED : TEXT }}>{s.title}{s.done && <span className="sr-only"> (done)</span>}</span>
+                {!s.done && <span className="block text-xs" style={{ color: MUTED }}>{s.why}</span>}</span>
+              {!s.done && <ArrowRight size={15} className="flex-none" style={{ color: MUTED }} aria-hidden="true" />}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

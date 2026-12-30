@@ -3,6 +3,7 @@
 // shortcut: in-memory only; the hotel server replaces these functions when Housekeeping is wired.
 // Who is leaving, staying or arriving comes from mock/frontOffice.ts,
 // so a room never says "stayover" on one screen and "departure" on another.
+import { keep } from "../saved";
 import { staffAll } from "./staff";
 import { isInToday } from "./attendance";
 import { STAYS, ARRIVALS, leavesToday } from "./frontOffice";
@@ -89,6 +90,8 @@ export const INSPECTIONS: Inspection[] = [
   { id: "INS-037", room: "501", attendant: "Fatima Musa", inspector: "David Okafor", ts: "Yesterday 11:00", failed: [],           notes: "Suite passed fully." },
 ];
 export const passed = (i: Inspection) => CHECKLIST.length - i.failed.length >= PASS_MARK;
+/** Nobody passes their own cleaning. Returns why this person can't inspect the room, or null. */
+export const whyNotInspect = (room: string, by: string) => SEEN[room]?.attendant === by ? `You cleaned room ${room}, so a supervisor, a manager or another attendant inspects it.` : null;
 export const addInspection = (i: Omit<Inspection, "id">) => {
   const next = { ...i, id: `INS-${String(Number(INSPECTIONS[0]?.id.slice(4) ?? 0) + 1).padStart(3, "0")}` };
   INSPECTIONS.unshift(next);
@@ -137,3 +140,5 @@ export const boardMove = (id: string, to: HKStatus): null | "inspect" | string =
   updateRoom(id, { hkSt: to, ...(to === "Clean" ? { awaitingInspection: true } : {}) });
   return null;
 };
+
+keep("housekeeping", { SEEN, CHECKLIST, INSPECTIONS, FOUND_ITEMS });

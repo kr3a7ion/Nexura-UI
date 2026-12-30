@@ -26,7 +26,7 @@ describe("security and the store house reach their inbox", () => {
     }
   });
   it("screens off the menu stay with their department, not open to all", () => {
-    expect(roleReaches("SEC", "guest-messaging")).toBe(true); // SEC is in Communications now
+    expect(roleReaches("SEC", "complaint-management")).toBe(true); // SEC is in Communications now
     expect(roleReaches("STH", "payroll")).toBe(false);
     expect(roleReaches("FD", "shift-scheduler")).toBe(false);
     expect(roleReaches("HK", "internal-chat")).toBe(true);

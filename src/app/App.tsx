@@ -46,12 +46,13 @@ import OrgPortal from "./OrgPortalScreens";
 import { PrintTemplates } from "./PrintTemplates";
 import { PaperHost } from "./suite/Paper";
 import { FieldApp } from "./FieldApp";
-import { GuestPortal } from "./GuestPortal";
+import { GuestPortalClosed } from "./GuestPortalClosed";
+import { GuestRequests } from "./GuestRequestsScreen";
 import { Sidebar } from "./suite/Sidebar";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import { BRAND_COLOR, CARD_SHADOW, INK, MAIN_FILL, STATUS, SURFACE } from "./tokens";
 import { changeMark, changesSince, liveCounts, mainActionFor, netState, urgentFor } from "./suite/live";
-import { NetPill, OfflineStrip, ServerDownStrip, UrgentBanner } from "./suite/NetStatus";
+import { NetPill, OfflineStrip, SaveProblemStrip, ServerDownStrip, UrgentBanner } from "./suite/NetStatus";
 import FrontOfficeHome from "./suite/home/front-officeHome";
 import AccessSecurityHome from "./suite/home/access-securityHome";
 import HousekeepingHome from "./suite/home/housekeepingHome";
@@ -63,7 +64,9 @@ import HrHome from "./suite/home/hrHome";
 const CommunicationsHome = lazy(() => import("./suite/home/communicationsHome"));
 const FleetHome = lazy(() => import("./suite/home/fleetHome"));
 import { SuiteHome, DepartmentHome } from "./suite/SuiteHome";
-import { escalate } from "./mock/maintenance";
+import { escalate, resumeClock } from "./mock/maintenance";
+import { backToSample, openSaved, startSaving } from "./saved";
+import { liftDueDnd } from "./mock/roomSignals";
 import { generateDue } from "./mock/ppm";
 import { PowerStrip, seesPowerStrip } from "./PlantScreens";
 import { canSetUp } from "./mock/roster";
@@ -94,7 +97,7 @@ import {
   // Primitives used in the shell
   EmptyState, ScreenLoading, ScreenError, ToastC, LiveClock,
   // All screen components
-  DashboardMgmt, DashboardRole,
+  DashboardMgmt,
   ReservationGrid, NewReservation, ReservationSearch, ReservationDetail,
   GroupBookings, Waitlist, RateManagement, CancellationRefund,
   RoomTypeManagement, RateCalendar, AvailabilityBoard,
@@ -104,7 +107,6 @@ import {
   LostFound, DNDLog,
   WorkOrders, WorkOrderDetail, MaintenanceRoster, MaintenanceHandover, Permits, MaintenanceSetup, AssetRegister, PlannedWork, VendorContacts,
   TableManagement,
-  GuestMessaging,
   InvoiceReceipts, AccountsPayable, RevenueReports, TaxConfiguration, AccountingExport, CreditNotes,
   ComplaintManagement, ComplaintDashboard,
   StockDashboard, StockTransactions,
@@ -152,11 +154,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if ((screen as string) === "dept-properties-settings") return <SettingsHome add={add} nav={nav as (s: Screen, l: string, p?: string) => void} staffName={staffName} role={role} />;
   if ((screen as string) === "dept-it-system") return <ITHome add={add} nav={nav as (s: Screen, l: string, p?: string) => void} staffName={staffName} role={role} />;
   if ((screen as string) === "dept-fleet") return <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-white" />}><FleetHome nav={nav} add={add} staffName={staffName} role={role} /></Suspense>;
-  // Dashboard — MGT sees full hotel overview; every other role sees their own focused view
-  if (screen === "dashboard-mgmt" || screen === "dashboard-role") {
-    if (role === "MGT") return <DashboardMgmt add={add} nav={nav} />;
-    return <DashboardRole role={role} nav={nav} />;
-  }
+  if (screen === "dashboard-mgmt") return <DashboardMgmt add={add} nav={nav} />;
   // Reservations
   if (screen === "reservation-grid") return <ReservationGrid add={add} nav={nav} staffName={staffName} />;
   if (screen === "new-reservation") return <NewReservation add={add} nav={nav} initialGuestName={navParam} staffName={staffName} />;
@@ -226,7 +224,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "cash-drawer") return <TakingsToday />;
   // Communications
   if (screen === "inbox") return <InboxScreen add={add} staffName={staffName} role={role} nav={nav as (s: string, l: string, p?: string) => void} param={navParam} />;
-  if (screen === "guest-messaging") return <GuestMessaging add={add} />;
+  if (screen === "guest-requests") return <GuestRequests add={add} staffName={staffName} role={role} />;
   if (screen === "announcements") return <AnnouncementsScreen add={add} staffName={staffName} role={role} />;
   if (screen === "complaint-management") return <ComplaintManagement add={add} />;
   if (screen === "complaint-dashboard") return <ComplaintDashboard />;
@@ -305,8 +303,8 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
 const IDLE_LOCK_MS = 15 * 60 * 1000;
 
 // A bug in one screen must not blank the whole suite: keep the shell and offer a way out.
-class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () => void; screen: string; who: string }, { failed: boolean }> {
-  state = { failed: false };
+class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () => void; screen: string; who: string }, { failed: boolean; startOver?: boolean }> {
+  state = { failed: false, startOver: false };
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error: unknown) { console.error("Screen failed to render", error); recordError(this.props.screen, error instanceof Error ? error.message : String(error), this.props.who); }
   render() {
@@ -316,6 +314,10 @@ class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () =>
         <h1 className="text-lg font-bold" style={{ color: TEXT }}>This screen could not open</h1>
         <p className="mt-2 text-sm" style={{ color: MUTED }}>Nothing was lost. Go back to Suite Home and try again. If it keeps happening, tell your IT administrator which screen it was.</p>
         <button onClick={this.props.onHome} className="mt-5 h-11 rounded-[10px] px-5 text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Back to Suite home</button>
+        {/* Records saved by an older version can be what breaks a screen, so there is a way out. */}
+        {this.state.startOver
+          ? <p className="mt-4 text-sm" style={{ color: MUTED }}>This deletes every record saved in this browser. <button onClick={backToSample} className="font-semibold underline" style={{ color: "#B91C1C" }}>Delete and open the sample hotel</button></p>
+          : <button onClick={() => this.setState({ startOver: true })} className="mt-4 block w-full text-sm font-semibold underline" style={{ color: MUTED }}>It keeps happening: start over</button>}
       </div>
     );
   }
@@ -323,12 +325,21 @@ class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () =>
 
 // ─── App Root — manages auth layer routing ────────────────────────────────────
 // Demo: a couple of tables with bills going (not on a new hotel).
-if (!EMPTY_HOTEL) { seedDemoBills(); seedDemoDining(); seedDemoPayables(); }
+// A hotel saved in this browser is put back instead, just as it was left.
+const savedAt = openSaved();
+if (savedAt !== null) resumeClock(savedAt);
+else if (!EMPTY_HOTEL) { seedDemoBills(); seedDemoDining(); seedDemoPayables(); }
 
-// A new hotel server shows first-run setup. #fresh clears the demo hotel so setup can be tried.
-if (window.location.hash === "#fresh") { startFresh(); window.history.replaceState(null, "", window.location.pathname); }
+// A new hotel server shows first-run setup. #fresh starts a new hotel so setup can be tried; #sample goes back to the sample hotel.
+if (window.location.hash === "#fresh") startFresh();
+if (["#fresh", "#sample"].includes(window.location.hash)) window.history.replaceState(null, "", window.location.pathname);
+if (!DEMO_STATE) startSaving(EMPTY_HOTEL);
 
 export default function App() {
+  return <><SaveProblemStrip /><AppRoutes /></>;
+}
+
+function AppRoutes() {
   const [authState, setAuthState] = useState<AuthState>(window.location.hash.startsWith("#guest-access") ? "guest-access" : "login");
   const [loggedRole, setLoggedRole] = useState<Role>("MGT");
   const [staffName, setStaffName]   = useState("Adaeze Okonkwo");
@@ -373,7 +384,7 @@ export default function App() {
   if (authState === "field-app") return <FieldApp onExit={() => setAuthState("login")} />;
   // shortcut: the mock owner portal has no per-hotel view yet, so the chosen hotel is not passed on; wire it when the portal reads real data.
   if (authState === "choose-hotel" && account) return <ChooseHotelScreen account={account} onContinue={() => setAuthState("org-portal")} onSignOut={handleLogout} />;
-  if (authState === "guest-access") return <GuestPortal qrLanding={window.location.hash.includes("/qr")} onExit={() => { window.location.hash = ""; setAuthState("login"); }} />;
+  if (authState === "guest-access") return <GuestPortalClosed />;
   if (authState === "admin-console") return <>{lock}<AdminConsole onLogout={handleLogout} /></>;
   if (authState === "org-portal") return <>{lock}<OrgPortal onLogout={handleLogout} /></>;
   if (authState === "force-change-password") return <ForceChangePasswordScreen username={account?.username ?? ""} temporaryPassword={account?.password ?? ""} onComplete={password => { setAccount(current => current && { ...current, password }); setAuthState("hms"); }} />;
@@ -438,7 +449,7 @@ function PermissionsChangedDialog({ onReLogin }: { onReLogin: () => void }) {
 
 // ─── Department suite shell ───────────────────────────────────────────────────
 type SuiteScreen = Screen | "suite-home" | Department["home"];
-type SuitePortal = "field-app" | "guest-access" | "org-portal" | "admin-console";
+type SuitePortal = "field-app" | "org-portal" | "admin-console";
 
 // Which department a person reports from, shown on their fault reports.
 const DEPT_OF: Partial<Record<Role, string>> = { HK: "Housekeeping", FD: "Front Office", RSV: "Front Office", MX: "Maintenance", RT: "Restaurant", MGT: "Management", SEC: "Security", STH: "Store house" };
@@ -584,7 +595,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   // Late jobs chase themselves: check every minute on the demo clock.
   // Planned jobs coming due are raised on the same check, as FacilityFlow's host sweep does.
   // Marked as left while signed in: the session ends at the next minute's check.
-  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
+  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); liftDueDnd(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
   const notices = noticesFor(staffName, role);
   // The bell counts the whole inbox: notices and chat messages (PRD E4).
   const unread = inboxUnread(staffName, role);
@@ -604,7 +615,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   });
   const openItem = (i: InboxItem) => { if (i.kind === "notice") return openNotice(i.notice); markItemRead(i, staffName); setNotifOpen(false); nav("inbox", "Inbox", `${i.thread.id}~${Date.now()}`); };
   const openNotice = (n: Notice) => { markRead(n.id, staffName); setNotifOpen(false); if (n.link) nav(n.link.screen as SuiteScreen, n.link.label, n.link.param ?? ""); };
-  const roleLabels: Record<Role, string> = { MGT: "Manager", FLT: "Fleet Supervisor", FD: "Front Desk", HK: "Housekeeping", MX: "Maintenance", FIN: "Finance", RT: "Restaurant", RSV: "Reservations", IT: "IT Admin", DRV: "Driver", SEC: "Security", STH: "Store House" };
+  const roleLabels: Record<Role, string> = { MGT: "Manager", FLT: "Fleet Supervisor", FD: "Front Desk", HK: "Housekeeping", MX: "Maintenance", FIN: "Finance", RT: "Restaurant", RSV: "Reservations", IT: "IT Admin", DRV: "Driver", SEC: "Security", STH: "Store House", HR: "HR" };
   const mainAction = mainActionFor(role, opens);
 
   return (

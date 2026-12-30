@@ -1,10 +1,11 @@
 // Maintenance work orders: one list read by Work Orders, the detail screen, the department home,
 // Suite Home and the manager dashboard. Housekeeping's "Report a fault" adds to it.
 // shortcut: held in memory until the hotel server exists; changes last until the page reloads.
-import { requestApproval, setApproverPeople } from "./approvals";
+import { keep } from "../saved";
+import { approvable, requestApproval, setApproverPeople } from "./approvals";
 import { money } from "./setup";
 import { checkClaim, commitClaim, checkConfirm, issueConfirmed, clearClaim, claimFor, takenFor, type Line } from "./stores";
-import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
+import { BUSINESS_DATE, EMPTY_HOTEL, sample } from "../constants";
 import { dayNo, dayNoAt } from "./day";
 import { notify, type Level } from "./notify";
 import { pendingFor } from "./handover";
@@ -64,10 +65,14 @@ export const priorityLabel = (p: WOPriority) => `${p} · ${PRIORITIES[p].name}`;
 export const HOLD_REASONS = ["Waiting for parts", "Waiting for access", "Waiting for a vendor", "Waiting for approval"];
 // The demo clock starts mid-morning on the business date and runs in real time, so holds and deadlines move.
 // shortcut: a browser clock; the hotel server's clock replaces it.
-const LOADED = Date.now();
+let loaded = Date.now();
+const CLOSED: { from: number; to: number }[] = []; // while no browser had the hotel open, its clock stood still
+/** The hotel was put back from a save made at this real-clock moment. */
+export const resumeClock = (savedAt: number) => { const to = Date.now(); if (to > savedAt) CLOSED.push({ from: savedAt, to }); };
+const ran = (ms: number) => ms - loaded - CLOSED.reduce((t, c) => t + Math.max(0, Math.min(ms, c.to) - c.from), 0);
 /** A real-clock moment (Date.now()) on the demo clock, so notices sort with door and key events. */
 export const demoTime = (ms: number) =>
-  new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() - (dayNo() - dayNoAt(ms)), 10, 15, 0, ms - LOADED);
+  new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() - (dayNo() - dayNoAt(ms)), 10, 15, 0, ran(ms));
 export const now = () => demoTime(Date.now());
 
 const at = (dayOffset: number, h: number, m = 0) => new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + dayOffset, h, m);
@@ -159,10 +164,10 @@ export const fmtWhen = (d: Date) => `${d.toLocaleDateString("en-GB", { day: "num
 export const GUEST_ROOMS = "Guest rooms"; // any job on a room; a rule on the exact place beats it
 export type SlaRule = { id: string; priority: WOPriority; trade?: string; place?: string; respondMin?: number; resolveMin?: number;
   escalateTo?: StaffRole; note?: string; removed?: boolean; by: string; at: Date };
-const SLA_RULES: SlaRule[] = [
+const SLA_RULES: SlaRule[] = sample([
   { id: "SR-1", priority: "P3", place: "Generator house", respondMin: 60, resolveMin: 8 * 60, escalateTo: "Supervisor", note: "A slow fix here leaves the building with no standby power.", by: "Adaeze Okonkwo", at: at(-30, 9) },
   { id: "SR-2", priority: "P2", trade: "Plumbing", place: GUEST_ROOMS, resolveMin: 6 * 60, note: "A guest room with no water cannot be sold.", by: "Adaeze Okonkwo", at: at(-30, 9) },
-];
+]);
 let ruleSeq = SLA_RULES.length;
 export const slaRules = () => SLA_RULES.filter(r => !r.removed);
 export const slaRule = (id?: string) => SLA_RULES.find(r => r.id === id); // removed rules still answer for the jobs that took them
@@ -205,7 +210,7 @@ export const ruleFor = (priority: WOPriority, trade: string, location: string, r
 // a completed or verified job keeps the room out until it is closed.
 export const isOutOfOrder = (room: string) => LIST.some(w => w.room === room && w.outOfOrder && w.status !== "Closed" && w.status !== "Cancelled");
 
-let next = 95;
+let next = EMPTY_HOTEL ? 1 : 95;
 export const addWorkOrder = (w: Pick<WorkOrder, "title" | "location" | "cat" | "priority" | "reportedBy" | "desc"> & { room?: string; outOfOrder?: boolean; guestImpact?: boolean; asset?: string; ppm?: string; dueAt?: string }) => {
   const created = wo({ id: `WO-${String(next++).padStart(4, "0")}`, status: "Raised", tech: null, reportedAt: now(),
     guestImpact: false, outOfOrder: false, ...w });
@@ -233,7 +238,7 @@ const REPORTS: FaultReport[] = [
   { id: "RQ-0010", title: "Wardrobe door hinge broken", location: "Room 102", room: "102", desc: "Door hangs loose.", reportedBy: "Fatima Musa", dept: "Housekeeping", at: at(-1, 15, 0), guestCannotUse: false, danger: false, status: "Made into a job", jobId: "WO-0087", decidedBy: "Emeka Obi" },
 ];
 if (EMPTY_HOTEL) { LIST.length = 0; REPORTS.length = 0; }
-let nextReport = 13;
+let nextReport = EMPTY_HOTEL ? 1 : 13;
 export const faultReports = () => REPORTS;
 export const reportsBy = (name: string) => REPORTS.filter(r => r.reportedBy === name);
 export const reportFault = (r: Pick<FaultReport, "title" | "location" | "room" | "desc" | "reportedBy" | "dept" | "guestCannotUse" | "danger">) => {
@@ -274,6 +279,8 @@ export const updateWorkOrder = (id: string, patch: Partial<WorkOrder>, log?: { e
 // Purchases above the supervisor's limit are the head of department's call (managers can approve every department's).
 setApproverPeople("Maintenance", () => holdersOf("Head of department"), "Head of department");
 export type Purchase = { item: string; qty: number; unit: number; supplier: string; receipt?: string };
+const addPart = (id: string, line: WorkOrder["parts"][number], note: string, by: string) => { const w = workOrder(id); if (!w) return false; updateWorkOrder(id, { parts: [...w.parts, line] }, { event: "Purchase added", by, note }); return true; };
+const buyPart = approvable("job.purchase", (_, id: string, line: WorkOrder["parts"][number], note: string, by: string) => addPart(id, line, note, by));
 export const recordPurchase = (id: string, p: Purchase, by: string): "Added" | "Waiting for approval" | string => {
   const w = workOrder(id); if (!w) return "There is no such work order.";
   if (["Closed", "Cancelled"].includes(w.status)) return "This job is finished; record the purchase before it is closed.";
@@ -281,11 +288,11 @@ export const recordPurchase = (id: string, p: Purchase, by: string): "Added" | "
   if (!item || !supplier) return "Say what was bought and from whom.";
   if (!(p.qty > 0) || !(p.unit > 0)) return "Enter how many and what each cost.";
   const total = p.qty * p.unit, line = { item, qty: p.qty, unit: p.unit, ref: `Bought from ${supplier}${p.receipt?.trim() ? `, receipt ${p.receipt.trim()}` : ""}` };
-  const add = () => { const now_ = workOrder(id)!; updateWorkOrder(id, { parts: [...now_.parts, line] }, { event: "Purchase added", by, note: `${p.qty} × ${item} from ${supplier}, ₦${total.toLocaleString()}` }); return true; };
-  if (total <= money().supervisorLimit) { add(); return "Added"; }
+  const note = `${p.qty} × ${item} from ${supplier}, ₦${total.toLocaleString()}`;
+  if (total <= money().supervisorLimit) { addPart(id, line, note, by); return "Added"; }
   requestApproval({ kind: "Purchase", dept: "Maintenance", ref: `${id}:${item}:${now().getTime()}`, title: `${id}: ${item}`, detail: `₦${total.toLocaleString()} from ${supplier}`,
-    reason: `Over the supervisor's limit of ₦${money().supervisorLimit.toLocaleString()}`, requestedBy: by, apply: add });
-  updateWorkOrder(id, {}, { event: "Purchase waiting for approval", by, note: `${p.qty} × ${item} from ${supplier}, ₦${total.toLocaleString()}` });
+    reason: `Over the supervisor's limit of ₦${money().supervisorLimit.toLocaleString()}`, requestedBy: by, change: buyPart(id, line, note, by) });
+  updateWorkOrder(id, {}, { event: "Purchase waiting for approval", by, note });
   return "Waiting for approval";
 };
 
@@ -322,7 +329,7 @@ export const moveWorkOrder = (id: string, to: WOStatus, m: Move): string | null 
   const missing = to === "Completed" ? missingCritical(w) : [];
   if (missing.length) return `${missing.length} critical step${missing.length === 1 ? "" : "s"} on the checklist ${missing.length === 1 ? "has" : "have"} not been recorded: ${missing.slice(0, 3).map(i => i.task).join("; ")}${missing.length > 3 ? `; and ${missing.length - 3} more` : ""}.`;
   if (to === "Verified" && m.by === w.completedBy) return "You completed this job, so someone else must verify it.";
-  if (to === "Verified" && !canVerify(m.by)) return "Only a Maintenance supervisor or the head of department verifies a job.";
+  if (to === "Verified" && !canVerify(m.by)) return "Only a Maintenance supervisor, the head of department or a hotel manager verifies a job.";
   if ((to === "Cancelled" || sentBack || reopened) && !note) return "Say why.";
   // Materials: what was used is stated at completion and confirmed by the verifier; only then does it leave the store.
   if (to === "Completed") { const r = checkClaim(id, m.used ?? []); if (r) return r; }
@@ -353,6 +360,9 @@ export const moveWorkOrder = (id: string, to: WOStatus, m: Move): string | null 
   if (to === "Assigned" && prevTech && prevTech !== VENDOR && prevTech !== m.tech) notify("workOrder.assigned", { title: `${w.id} is no longer yours: ${w.title}`, body: `Reassigned by ${m.by} to ${m.team ? `the ${m.team} team` : m.tech}.`, people: [prevTech], link });
   if (to === "Assigned" && m.team) { const t = team(m.team)!; notify("workOrder.assigned", { title: `${w.id} is with your team: ${w.title}`, body: `${w.location}. ${priorityLabel(w.priority)}: first to accept takes it, by ${fmtWhen(respondDue(w))}.`, people: [...new Set([...teamMembers(t.name), t.lead])], level: PRIORITIES[w.priority].level, link }); }
   if ((sentBack || reopened) && w.tech) notify("workOrder.reopened", { title: `${w.id} ${sentBack ? "sent back" : "reopened"}: ${w.title}`, body: note, people: [w.tech], link });
+  // Whoever reported the fault hears who is coming and when it is done, so they can tell the guest.
+  if (to === "Accepted" && w.reportedBy !== m.by) notify("workOrder.assigned", { title: `${assignee(w)} is coming to ${w.location}`, body: `${w.id}: ${w.title}.`, people: [w.reportedBy], link });
+  if (to === "Completed" && w.reportedBy !== m.by) notify("workOrder.verified", { title: `Fixed: ${w.title}`, body: `${w.location}. ${m.by}: ${note}`, people: [w.reportedBy], link });
   if (to === "Completed") notify("workOrder.completed", { title: `${w.id} is ready to verify: ${w.title}`, body: `Completed by ${m.by}: ${note}`, link });
   if (to === "Verified") onPlannedVerified(w);
   if (to === "Verified") notify("workOrder.verified", { title: `Signed off: ${w.title}`, body: `${w.id}, ${w.location}. Verified by ${m.by}.`, people: [w.reportedBy], link });
@@ -409,3 +419,5 @@ export const woBoardDrop = (id: string, to: WOColumn, by: string): null | { open
   if (to === "done" && from === "check") return w.status === "Verified" ? { open: `Close ${w.id} from its page.` } : { open: `${w.id} is verified by a supervisor, with the materials used.` };
   return { open: `${w.id} cannot jump there. Its page has the next step.` };
 };
+
+keep("maintenance", { LIST, SLA_RULES, REPORTS, WO_CATEGORIES, PRIORITIES, CLOSED, get ruleSeq() { return ruleSeq; }, set ruleSeq(v) { ruleSeq = v; }, get next() { return next; }, set next(v) { next = v; }, get nextReport() { return nextReport; }, set nextReport(v) { nextReport = v; }, get loaded() { return loaded; }, set loaded(v) { loaded = v; } });

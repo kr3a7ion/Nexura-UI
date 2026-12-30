@@ -3,6 +3,7 @@
 // department step but still needs Fleet's approval. Nobody signs off or approves their own request, and the person who
 // signed it off for the department is not the one who approves it for Fleet.
 // shortcut: kept in memory; the hotel server stores trips and the Android app shows them to drivers.
+import { keep } from "../saved";
 import { EMPTY_HOTEL, type Role } from "../constants";
 import { notify } from "./notify";
 import { canApprove } from "./approvals";
@@ -219,3 +220,5 @@ export const fleetDecide = (id: string, by: string, role: Role | string, ok: boo
   notify("trip.decided", { title: `Vehicle request ${t.id} approved`, body: `${by} approved it. A vehicle and driver will be assigned.`, people: [t.requestedBy ?? ""], link: { screen: "vehicle-requests", label: "Vehicle Requests" } });
   return null;
 };
+
+keep("fleet", { TRIPS, get seq() { return seq; }, set seq(v) { seq = v; } });

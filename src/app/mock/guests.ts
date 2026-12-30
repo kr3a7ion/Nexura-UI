@@ -1,8 +1,9 @@
 // Guest profiles: one per person, made the first time they book and found again by phone, ID number or name. A profile
 // keeps what the hotel knows about the person; their stays and money are read from the bookings, never copied.
 // shortcut: held in browser memory; the hotel server stores them once it exists.
+import { keep } from "../saved";
 import { EMPTY_HOTEL } from "../constants";
-import { STAYS, balanceOf, endedStays, openBookings, reservations, type BookingDetails, type Reservation } from "./frontOffice";
+import { STAYS, balanceOf, bookingBalance, endedStays, paidByGuest, openBookings, reservations, type BookingDetails, type Reservation } from "./frontOffice";
 import { businessDay } from "./day";
 
 export type GuestTier = "" | "Gold" | "Platinum";
@@ -42,8 +43,9 @@ export type GuestRecord = GuestProfile & { history: Reservation[]; stays: number
 const live = (p: GuestProfile, all: Reservation[]): GuestRecord => {
   const here = STAYS.filter(s => p.bookings.includes(s.id)), gone = endedStays().filter(s => p.bookings.includes(s.id));
   return { ...p, history: p.bookings.flatMap(id => all.find(r => r.id === id) ?? []).reverse(), stays: p.earlier.stays + gone.length + here.length,
-    lastStay: here.at(-1)?.checkin ?? gone.at(-1)?.checkout ?? p.earlier.last, spent: p.earlier.spent + [...here, ...gone].reduce((n, s) => n + s.paid, 0),
-    balance: [...here, ...gone].reduce((n, s) => n + Math.max(0, balanceOf(s)), 0), inHouse: here.length > 0 };
+    lastStay: here.at(-1)?.checkin ?? gone.at(-1)?.checkout ?? p.earlier.last, spent: p.earlier.spent + [...here, ...gone].reduce((n, s) => n + paidByGuest(s), 0),
+    balance: [...here, ...gone].reduce((n, s) => n + Math.max(0, balanceOf(s)), 0)
+      + openBookings().filter(b => p.bookings.includes(b.id) && !here.some(s => s.id === b.id)).reduce((n, b) => n + Math.max(0, bookingBalance(b)), 0), inHouse: here.length > 0 };
 };
 export const guests = (): GuestRecord[] => { const all = reservations(); return PROFILES.map(p => live(p, all)).sort((a, b) => Number(b.inHouse) - Number(a.inHouse) || a.name.localeCompare(b.name)); };
 export const guestOfBooking = (booking: string) => PROFILES.find(p => p.bookings.includes(booking));
@@ -90,3 +92,5 @@ if (!EMPTY_HOTEL) {
   for (const s of STAYS) { const p = recordGuest(s.guest, { phone: s.phone }, s.id, s.vip); if (!p.earlier.stays) p.earlier.stays = s.visits - 1; }
   for (const b of openBookings()) recordGuest(b.guest, b.details, b.id, b.vip);
 }
+
+keep("guests", { PROFILES });

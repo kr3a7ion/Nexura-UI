@@ -5,6 +5,7 @@
 //   H6 Long DND        Do not disturb on for 24 hours or more asks Security for a welfare check.
 //   H8 Out of order    a room Maintenance has closed is blocked on the tape chart, and a booking in it is a conflict.
 // shortcut: kept in memory like the rest of the demo; the hotel server stores rushes, DND times and checks.
+import { keep } from "../saved";
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import {
   ARRIVALS,
@@ -228,16 +229,29 @@ export const recordWelfareCheck = (
   return null;
 };
 
-/** The guest turns Do not disturb on or off. Turning it on starts the 24-hour clock again. */
-export const setDnd = (room: string, on: boolean) => {
+/** The guest turns Do not disturb on or off, until a time if they gave one. Turning it on starts the 24-hour clock again. */
+export const setDnd = (room: string, on: boolean, until?: Date) => {
   const s = STAYS.find((x) => x.room === room);
   if (!s) return;
   s.dnd = on;
+  s.dndUntil = on ? until : undefined;
   if (on) DND_SINCE[s.id] = now();
   else {
     delete DND_SINCE[s.id];
     TOLD.delete(s.id);
   }
+};
+
+/** The next time the clock shows this time ("14:00"): today, or tomorrow if it has passed. */
+export const nextAt = (time: string) => {
+  const [h, m] = time.split(":").map(Number), d = new Date(now());
+  d.setHours(h, m, 0, 0);
+  if (d <= now()) d.setDate(d.getDate() + 1);
+  return d;
+};
+/** Lifts Do not disturb where its time is up. Runs with the suite's minute timer. */
+export const liftDueDnd = () => {
+  for (const s of STAYS) if (s.dnd && s.dndUntil && s.dndUntil <= now()) setDnd(s.room, false);
 };
 
 // ── H8 Out of order ────────────────────────────────────────────────────────────────────────────────
@@ -319,3 +333,5 @@ export const moveOutOfClosedRoom = (c: Conflict, room: string, by: string): stri
   if (c.booking.status === "Checked in") return moveStay(c.booking.id, room, by, reason);
   return assignRoom(c.booking.id, room) ? null : `Room ${room} is not free for that booking.`;
 };
+
+keep("roomSignals", { RUSHES, DND_SINCE, CHECKS, TOLD });

@@ -1,6 +1,7 @@
 // Properties & Settings: the one place the hotel's rules are changed. Each change is checked here, made in the module
 // that owns the rule, and written to the change log with who, when, and the before and after.
 // shortcut: kept in memory; the hotel server stores the rules and the log.
+import { keep } from "../saved";
 import { PROPERTY_PROFILE, type Role } from "../constants";
 import { DEPARTMENTS, roleOpens, type DepartmentId } from "../suite/departments";
 import { approverNames, approverRoles, setApproverNames, setApproverRoles } from "./approvals";
@@ -129,3 +130,5 @@ export const setHotelDetails = (by: Editor, input: HotelDetails): string | null 
   });
   return null;
 };
+
+keep("settings", { get LOG() { return LOG; }, set LOG(v) { LOG = v; } });

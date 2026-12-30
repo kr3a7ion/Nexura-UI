@@ -3,16 +3,19 @@
 // A setting either changes a value the app already uses (shift cover on the Roster, check-in time, the kitchen's red
 // edge, the 12-point checklist) or is kept here for the screens that will use it, which the hint says.
 // Maintenance keeps its own setup (mock/setup.ts, SetupScreens.tsx).
+import { keep } from "../saved";
 import type { Screen } from "../constants";
 import { PROPERTY_PROFILE } from "../constants";
+import { lostCardFee, setLostCardFee } from "./access";
 import { CHECKLIST } from "./housekeeping";
 import {
   kitchenLateMinutes,
   setKitchenLateMinutes,
 } from "./restaurant-posHome";
 import { bookingPolicy, setBookingPolicy, type BookingPolicy } from "./bookingPolicy";
+import { laundryLineProblem, laundryLines, setLaundryLines } from "./guestRequests";
 import { staffRecord } from "./staff";
-import { SHIFTS, teamOf, type TeamDept } from "./teams";
+import { SHIFTS, shiftHours, teamOf, type TeamDept } from "./teams";
 
 export type Value = number | string | boolean | string[];
 export type Setting = {
@@ -25,6 +28,10 @@ export type Setting = {
   max?: number;
   /** For a list: exactly this many lines (the 12-point checklist), or any number from 1. */
   lines?: number;
+  /** For a list: why a line can't be kept, or null. */
+  lineProblem?: (line: string) => string | null;
+  /** For a list: it may be empty. */
+  optional?: boolean;
   /** For a link: the screen where this is set already. */
   screen?: Screen;
   linkLabel?: string;
@@ -65,7 +72,7 @@ const coverSection = (dept: TeamDept): Section => ({
   title: "Shift cover",
   sub: "The fewest people each shift needs. The Roster shows a shift in amber when it has fewer. 0 means the shift does not run.",
   settings: SHIFTS.map((s) => ({
-    ...num(`cover.${s.name}`, `${s.name} ${s.start}–${s.end}`, "people", 0, 20),
+    ...num(`cover.${s.name}`, `${s.name} ${shiftHours(s)}`, "people", 0, 20),
     get: () => teamOf(dept).cover[s.name],
     set: (v: Value) => {
       teamOf(dept).cover[s.name] = v as number;
@@ -123,6 +130,16 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
       ],
     },
     {
+      title: "Room keys",
+      settings: [
+        {
+          ...num("card.fee", "Lost card fee", "₦", 0, 100000, "Before VAT. The desk is asked to add it when it replaces a lost card. 0 means no fee."),
+          get: lostCardFee,
+          set: (v) => setLostCardFee(v as number),
+        },
+      ],
+    },
+    {
       title: "Cancellation policy",
       settings: [
         {
@@ -176,6 +193,22 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
               CHECKLIST[i] = t;
             });
           },
+        },
+      ],
+    },
+    {
+      title: "Laundry prices",
+      sub: "What a guest pays for each piece, before VAT. It goes on their bill when the laundry is done.",
+      settings: [
+        {
+          key: "laundry",
+          label: "Price list",
+          kind: "list",
+          optional: true,
+          hint: "One piece per line, ending with its price in naira: Shirt 1500.",
+          lineProblem: laundryLineProblem,
+          get: laundryLines,
+          set: (v) => setLaundryLines(v as string[]),
         },
       ],
     },
@@ -480,6 +513,9 @@ export const whyNot = (s: Setting, v: Value): string | null => {
   if (s.kind === "list") {
     const lines = (v as string[]).map((x) => x.trim());
     if (lines.some((x) => !x)) return `${s.label}: no line can be empty.`;
+    const wrong = lines.map((x) => s.lineProblem?.(x)).find(Boolean);
+    if (wrong) return wrong;
+    if (s.optional && !lines.length) return null;
     if (s.lines ? lines.length !== s.lines : !lines.length)
       return s.lines
         ? `${s.label}: keep exactly ${s.lines} items.`
@@ -514,3 +550,5 @@ export const saveSetup = (
     );
   return null;
 };
+
+keep("deptSetup", { KEPT });

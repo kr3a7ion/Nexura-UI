@@ -1,10 +1,12 @@
 // Finance on the data (PRD E2): the day's payments and revenue, the city ledger (companies the hotel bills later),
 // refunds and write-offs (always approved), and the night audit that closes the business day.
 // Folio lines are never edited: a refund is a payment the other way, a write-off a new line with no tax.
+import { keep } from "../saved";
+import { sample } from "../constants";
 import type { Screen } from "../constants";
 import { ARRIVALS, CHARGES, STAYS, allPayments, paymentsFor, bookRoomNights, bringInArrivals, reservations, roomNightsToday, balanceOf, leavesToday, moveCharges, movePaidOff, postAdjustment, refundPayment } from "./frontOffice";
 import { closedOrders, openOrders } from "./restaurant";
-import { requestApproval, waitingFor } from "./approvals";
+import { approvable, requestApproval, waitingFor } from "./approvals";
 import { staffRecord } from "./staff";
 import { notify } from "./notify";
 import { now } from "./maintenance";
@@ -19,14 +21,25 @@ const TODAY_LABEL = () => businessDay().toLocaleDateString("en-GB", { day: "nume
 
 // ── City ledger
 export type Account = { id: string; name: string; contact: string; creditLimit: number };
-const ACCOUNTS: Account[] = [
+const ACCOUNTS: Account[] = sample([
   { id: "CL-001", name: "Shell Nigeria (travel desk)", contact: "Mrs Bola Ajayi, 0803 555 0101", creditLimit: 2_000_000 },
   { id: "CL-002", name: "NNPC Abuja office", contact: "Mr Sani Garba, 0805 555 0202", creditLimit: 100_000 },
-];
+]);
 type Receipt = { accountId: string; amount: number; method: string; ref?: string; by: string; at: Date; day: number; fromGuest?: boolean };
 const RECEIPTS: Receipt[] = [];
 
 export const accounts = () => ACCOUNTS;
+/** Opens an account for a company the hotel agrees to bill later. */
+export function addAccount(by: string, role: string, x: { name: string; contact: string; creditLimit: number }): string | null {
+  if (!finance(by, role)) return "Only Finance opens a company account";
+  const name = x.name.trim(), contact = x.contact.trim();
+  if (!name) return "Enter the company's name";
+  if (ACCOUNTS.some(a => a.name.toLowerCase() === name.toLowerCase())) return `${name} already has an account`;
+  if (!contact) return "Enter who to send the bill to";
+  if (!(Number.isInteger(x.creditLimit) && x.creditLimit > 0)) return "Set a credit limit above zero";
+  ACCOUNTS.push({ id: `CL-${String(ACCOUNTS.length + 1).padStart(3, "0")}`, name, contact, creditLimit: x.creditLimit });
+  return null;
+}
 export const accountLines = (id: string) => Object.entries(CHARGES).flatMap(([stayId, rows]) => rows.filter(r => r.movedTo === id && !r.reversed).map(r => ({ stayId, ...r })));
 export const accountReceipts = (id: string) => RECEIPTS.filter(r => r.accountId === id);
 export const accountBalance = (id: string) =>
@@ -63,6 +76,9 @@ export function receiveOnAccount(by: string, role: string, accountId: string, am
 }
 
 // ── Refunds and write-offs: always approved, by someone else.
+const inHouse = (id: string) => STAYS.find(s => s.id === id);
+const refundIt = approvable("stay.refund", (approver, stayId: string, amount: number, reason: string) => { const s = inHouse(stayId); return !!s && -balanceOf(s) >= amount && refundPayment(stayId, amount, approver, reason); });
+const writeOffIt = approvable("stay.write-off", (_, stayId: string, amount: number, reason: string, by: string) => { const s = inHouse(stayId); return !!s && balanceOf(s) >= amount && postAdjustment(stayId, "Write-off", reason, amount, by); });
 export const refund = (by: string, role: string, stayId: string, amount: number, reason: string): "Asked" | string =>
   finance(by, role) ? askRefund(by, stayId, amount, reason, "Finance") : "Only Finance asks for refunds";
 /** Asks for money the guest paid over the bill to go back. The desk may ask at check-out; someone else always approves. */
@@ -73,7 +89,7 @@ export function askRefund(by: string, stayId: string, amount: number, reason: st
   if (amount > over) return `You can refund at most ${money(Math.max(over, 0))}`;
   if (reason.trim().length < 3) return "Say why";
   requestApproval({ kind: "Refund", dept, ref: `${stayId}/refund/${dept === "Finance" ? now().getTime() : "desk"}`, title: `${s.guest}, room ${s.room}`, detail: `${money(amount)} back to the guest`,
-    reason: reason.trim(), requestedBy: by, apply: approvedBy => -balanceOf(s) >= amount && STAYS.includes(s) && refundPayment(s.id, amount, approvedBy, reason.trim()) });
+    reason: reason.trim(), requestedBy: by, change: refundIt(stayId, amount, reason.trim()) });
   return "Asked";
 }
 
@@ -85,7 +101,7 @@ export function writeOff(by: string, role: string, stayId: string, amount: numbe
   if (amount > due) return `The balance is only ${money(Math.max(due, 0))}`;
   if (reason.trim().length < 3) return "Say why";
   requestApproval({ kind: "Write-off", dept: "Finance", ref: `${stayId}/writeoff/${now().getTime()}`, title: `${s.guest}, room ${s.room}`, detail: `${money(amount)} written off`,
-    reason: reason.trim(), requestedBy: by, apply: () => STAYS.includes(s) && balanceOf(s) >= amount && postAdjustment(s.id, "Write-off", reason.trim(), amount, by) });
+    reason: reason.trim(), requestedBy: by, change: writeOffIt(stayId, amount, reason.trim(), by) });
   return "Asked";
 }
 
@@ -155,3 +171,5 @@ export function runNightAudit(by: string, role: string): ClosedDay | string {
   notify("audit.closed", { title: `${closed.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} closed`, body: `Revenue ${money(Object.values(closed.totals.revenue).reduce((a, b) => a + b, 0))}, payments ${money(Object.values(closed.totals.payments).reduce((a, b) => a + b, 0))}.`, by });
   return closed;
 }
+
+keep("finance", { ACCOUNTS, RECEIPTS, DAYS });

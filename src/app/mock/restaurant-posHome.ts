@@ -1,5 +1,6 @@
 // The Restaurant & POS home reads the bills, tickets and approvals themselves (PRD B5): today's takings, the floor
 // with each table's live state, room service bills, and the kitchen line.
+import { keep } from "../saved";
 import { tables, closedOrders, kitchenTickets, openOrders, orderOnTable, orderTotals, waitingApproval, type Order } from "./restaurant";
 import { now } from "./maintenance";
 import { dayNo } from "./day";
@@ -69,3 +70,5 @@ export const kitchenLine = () => {
     late: ages.filter(m => m > LATE_MINUTES).length,
   };
 };
+
+keep("restaurant-posHome", { get LATE_MINUTES() { return LATE_MINUTES; }, set LATE_MINUTES(v) { LATE_MINUTES = v; } });

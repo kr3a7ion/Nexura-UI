@@ -2,6 +2,7 @@
 // inbox as the bell's notices (mock/inbox.ts). Each person reads a message for themselves: Chioma opening a message to
 // Front Office does not mark it read for Amina.
 // shortcut: messages live in this browser tab until reload; the hotel server stores them and pushes them to every device.
+import { keep } from "../saved";
 import { EMPTY_HOTEL, type Role } from "../constants";
 import { DEPARTMENTS, departmentsOn, type Department, type DepartmentId } from "../suite/departments";
 import { staffRecord } from "./staff";
@@ -112,3 +113,5 @@ seed(deptThread("front-office"), "Amina Yusuf", "Early arrival in 207 at 11:00. 
 seed(deptThread("maintenance"), "Emeka Obi", "The lift on block B is back in service.", 95);
 seed(directThread("Ngozi Okonkwo", "Fatima Musa"), "Ngozi Okonkwo", "Can you cover the 3rd floor linen count?", 47);
 }
+
+keep("messages", { get LIST() { return LIST; }, set LIST(v) { LIST = v; }, get nextId() { return nextId; }, set nextId(v) { nextId = v; } });

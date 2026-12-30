@@ -35,6 +35,7 @@ import {
 } from "../../mock/teamRoster";
 import {
   SHIFTS,
+  shiftHours,
   teamOf,
   type ShiftName,
   type TeamDept,
@@ -57,8 +58,7 @@ const dayName = (d: string) =>
     month: "short",
   });
 const shiftTimes = (s: ShiftName) => {
-  const x = SHIFTS.find((y) => y.name === s)!;
-  return `${x.start}–${x.end}`;
+  return shiftHours(SHIFTS.find((y) => y.name === s)!);
 };
 
 /** The soft amber pill for a short shift (guide: "Night Shift: 0 Staff Assigned"). */

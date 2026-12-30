@@ -1,5 +1,6 @@
 // Errors a screen hit (PRD E7): the screen error boundary in App.tsx records each one, so IT sees what broke and where.
 // shortcut: kept in this browser tab; the hotel server collects them from every device.
+import { keep } from "../saved";
 import { now } from "./maintenance";
 
 export type ErrorLine = { id: number; at: Date; screen: string; message: string; who?: string };
@@ -13,3 +14,5 @@ export const recordError = (screen: string, message: string, who?: string) => {
 };
 /** Newest first. */
 export const errorsLog = () => LOG;
+
+keep("errors", { LOG, get seq() { return seq; }, set seq(v) { seq = v; } });

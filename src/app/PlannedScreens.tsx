@@ -12,8 +12,9 @@ import { DataTable, DetailCard, Drawer, Facts, FilterBar, MainButton, PlainButto
 import { Figure } from "./suite/kit";
 import { NUM, StatusPill } from "./suite/glass";
 import { Select } from "./WorkOrderScreens";
-import { addWorkOrder, PRIORITIES, priorityLabel, type WOPriority, type WorkOrder } from "./mock/maintenance";
+import { addWorkOrder, PRIORITIES, WO_CATEGORIES, priorityLabel, type WOPriority, type WorkOrder } from "./mock/maintenance";
 import {
+  addAsset, CRITICALITY,
   assets, asset, assetJobs, logMeter, schedules, checklists, addChecklist, addSchedule, raiseNow, openJobFor, scheduleState, everyLabel,
   compliance, CALENDAR_UNITS, type Asset, type Schedule, type Unit, type ChecklistItem,
 } from "./mock/ppm";
@@ -43,6 +44,7 @@ export function AssetRegister({ add, nav, staffName }: { add: Add; nav?: Nav; st
   const [value, setValue] = useState("");
   const [query, setQuery] = useState("");
   const [chip, setChip] = useState<AssetChip>("all");
+  const [adding, setAdding] = useState(false);
   const [, redraw] = useState(0);
   const list = assets();
   const plansFor = (id: string) => schedules().filter(s => s.assetId === id);
@@ -79,7 +81,7 @@ export function AssetRegister({ add, nav, staffName }: { add: Add; nav?: Nav; st
   return (
     <div>
       <PageHeader title="Asset Register" sub="Everything Maintenance looks after, its planned service and its job history."
-        actions={<PlainButton onClick={exportCsv}><Download size={15} />Export</PlainButton>} />
+        actions={<><PlainButton onClick={exportCsv}><Download size={15} />Export</PlainButton><MainButton onClick={() => setAdding(true)}><Plus size={15} />Add an asset</MainButton></>} />
       <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Figure label="Assets" value={String(list.length)} tone="checkedIn" note="On the register" />
         <Figure label="Service overdue" value={String(count("overdue"))} tone={count("overdue") ? "vip" : "ready"} note="Past its date" />
@@ -94,7 +96,8 @@ export function AssetRegister({ add, nav, staffName }: { add: Add; nav?: Nav; st
           { id: "attention", label: "Degraded or offline", count: count("attention") },
         ]} />
       <DataTable rows={shown} rowKey={a => a.id} rowLabel={a => `Open ${a.name}`} onRow={a => setOpenId(a.id)}
-        empty={{ title: "No assets match", body: "Clear the search or pick another chip." }}
+        empty={list.length ? { title: "No assets match", body: "Clear the search or pick another chip." }
+          : { title: "No assets yet", body: "Add each machine Maintenance looks after, then plan its service.", action: <MainButton onClick={() => setAdding(true)}>Add an asset</MainButton> }}
         columns={[
           { label: "Asset", cell: a => <><div className="font-semibold" style={{ color: INK.primary }}>{a.name}</div><Sub>{a.id}, {a.cat}</Sub></> },
           { label: "Location", cell: a => a.location },
@@ -106,6 +109,11 @@ export function AssetRegister({ add, nav, staffName }: { add: Add; nav?: Nav; st
           { label: "Status", cell: a => <StatusPill status={ASSET_TONE[a.status]} label={a.status} /> },
         ]} />
 
+      {adding && <AssetDialog onClose={() => setAdding(false)} onSave={x => {
+        const refused = addAsset(x);
+        add(refused ? { type: "error", title: refused } : { type: "success", title: `${x.name.trim()} is on the register` });
+        if (!refused) setAdding(false);
+      }} />}
       {open && !reading && (
         <Drawer eyebrow={`${open.id} · ${open.cat}`} title={open.name} onClose={() => setOpenId(null)}
           footer={<>
@@ -178,7 +186,7 @@ export function PlannedWork({ add, nav }: { add: Add; nav?: Nav }) {
   return (
     <div>
       <PageHeader title="Planned Work" sub="Servicing that happens because a schedule said so, not because something broke."
-        actions={<><PlainButton onClick={() => setDialog("checklist")}><Plus size={15} />New checklist</PlainButton><MainButton onClick={() => setDialog("schedule")}><Plus size={15} />New schedule</MainButton></>} />
+        actions={<><PlainButton onClick={() => setDialog("checklist")}><Plus size={15} />New checklist</PlainButton><MainButton onClick={() => assets().length ? setDialog("schedule") : fail("Add the machine to the Asset Register first")}><Plus size={15} />New schedule</MainButton></>} />
       <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
         <Figure label="Compliance, 90 days" value={c.pct == null ? "Not yet" : `${c.pct}%`} tone={c.pct == null || c.pct >= 90 ? "ready" : c.pct >= 75 ? "dirty" : "vip"}
           note={c.pct == null ? "Nothing judged yet" : `${c.onTime} on time of ${c.judged}`} />
@@ -227,8 +235,34 @@ export function PlannedWork({ add, nav }: { add: Add; nav?: Nav }) {
   );
 }
 
+function AssetDialog({ onClose, onSave }: { onClose: () => void; onSave: (x: Omit<Asset, "id" | "status">) => void }) {
+  const [f, setF] = useState({ name: "", cat: WO_CATEGORIES[0], location: "", criticality: "Medium" as Asset["criticality"], supplier: "", purchased: "", warranty: "", cost: "", unit: "", meter: "" });
+  const set = (k: keyof typeof f) => (v: string) => setF(p => ({ ...p, [k]: v }));
+  const text = (id: string, k: keyof typeof f, digits = false) => <input id={id} inputMode={digits ? "numeric" : undefined} value={f[k]} onChange={e => set(k)(digits ? e.target.value.replace(/\D/g, "") : e.target.value)} className={controlClass} style={controlStyle()} />;
+  const day = (id: string, k: "purchased" | "warranty") => <DateInput id={id} value={f[k]} onChange={e => set(k)(e.target.value)} className={controlClass} style={controlStyle()} />;
+  const shown = (v: string) => v ? fmtDate(parseDay(v)) : "";
+  const save = () => onSave({ name: f.name, cat: f.cat, location: f.location, criticality: f.criticality, supplier: f.supplier, purchased: shown(f.purchased), warranty: shown(f.warranty), cost: Number(f.cost) || 0,
+    meter: f.unit ? { value: Number(f.meter || NaN), unit: f.unit as "hours" | "km" } : undefined });
+  return (
+    <Dialog title="Add an asset" sub="A machine or system Maintenance looks after." wide onClose={onClose} footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={save}>Add to the register</MainButton></>}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Name" htmlFor="as-name" required>{text("as-name", "name")}</Field>
+        <Field label="Where it is" htmlFor="as-place" required>{text("as-place", "location")}</Field>
+        <Select id="as-cat" label="Trade" value={f.cat} onChange={set("cat")} options={WO_CATEGORIES.map(c => [c, c] as [string, string])} />
+        <Select id="as-crit" label="If it stops, how bad is it" value={f.criticality} onChange={set("criticality")} options={CRITICALITY.map(c => [c, c] as [string, string])} />
+        <Field label="Supplier" htmlFor="as-supplier">{text("as-supplier", "supplier")}</Field>
+        <Field label="Cost (₦)" htmlFor="as-cost">{text("as-cost", "cost", true)}</Field>
+        <Field label="Bought on" htmlFor="as-bought">{day("as-bought", "purchased")}</Field>
+        <Field label="Warranty until" htmlFor="as-warranty">{day("as-warranty", "warranty")}</Field>
+        <Select id="as-unit" label="Meter" value={f.unit} onChange={set("unit")} options={[["", "No meter"], ["hours", "Hours run"], ["km", "Kilometres"]]} />
+        {f.unit && <Field label="It reads now" htmlFor="as-meter" required>{text("as-meter", "meter", true)}</Field>}
+      </div>
+    </Dialog>
+  );
+}
+
 function ScheduleDialog({ onClose, onDone, onError }: { onClose: () => void; onDone: (m: string) => void; onError: (m: string) => void }) {
-  const [f, setF] = useState({ name: "", assetId: assets()[0].id, every: "1", unit: "month" as Unit, leadDays: "7", priority: "P4" as WOPriority, checklist: "", estMins: "60", first: "" });
+  const [f, setF] = useState({ name: "", assetId: assets()[0]?.id ?? "", every: "1", unit: "month" as Unit, leadDays: "7", priority: "P4" as WOPriority, checklist: "", estMins: "60", first: "" });
   const set = (k: keyof typeof f) => (v: string) => setF(p => ({ ...p, [k]: v }));
   const meterUnit = asset(f.assetId)?.meter?.unit;
   const save = () => {

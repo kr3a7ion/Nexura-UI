@@ -2,6 +2,8 @@
 // knows (the open items, read from live records), the outgoing person counts the cash, float or keys and writes only
 // what the system cannot know, and the incoming person acknowledges it. Nobody acknowledges their own handover.
 // Maintenance keeps its own handover (mock/handover.ts), which also carries plant and permits.
+import { keep } from "../saved";
+import { guestRequests, isOpenRequest, requestDue, requestRoom, type RequestDept } from "./guestRequests";
 import type { Screen } from "../constants";
 import { approvalsOf, type ApprovalKind } from "./approvals";
 import { dayNo } from "./day";
@@ -9,14 +11,14 @@ import { openAlarms, locks } from "./doors";
 import { trips } from "./fleet";
 import { ARRIVALS, depositDue, allPayments, departures } from "./frontOffice";
 import { hkRooms } from "./housekeeping";
-import { now } from "./maintenance";
+import { fmtWhen, now } from "./maintenance";
 import { notify } from "./notify";
 import { requisitions } from "./requisitions";
 import { closedOrders, openOrders, orderTotals, where } from "./restaurant";
 import { atWork, staffRecord } from "./staff";
 import { staffKeys, type StaffKey } from "./staffKeys";
 import { isOut, vehicles, vehicleState } from "./vehicles";
-import { teamOf, type ShiftName, type TeamDept } from "./teams";
+import { shiftRunningAt, teamOf, type ShiftName, type TeamDept } from "./teams";
 import { onShift, teamPeople, today } from "./teamRoster";
 
 /** Something the next shift inherits. `alert` items are ones that must not be missed (a key not back, an alarm). */
@@ -90,6 +92,17 @@ const time = (d?: Date) =>
     ? d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
     : "";
 
+/** What guests asked this team for and nobody has finished. */
+const askedOf = (dept: RequestDept): OpenItem[] =>
+  guestRequests()
+    .filter((r) => r.dept === dept && isOpenRequest(r))
+    .map((r) => ({
+      id: r.id,
+      text: `Room ${requestRoom(r)}, ${r.guest}: ${r.kind.toLowerCase()}${r.note ? ` (${r.note})` : ""}, wanted ${fmtWhen(requestDue(r))}`,
+      screen: "guest-requests" as Screen,
+      label: "Guest Requests",
+    }));
+
 /** What each department carries over, and what it counts. Read fresh every time, so it is never out of date. */
 export const RULES: Record<
   TeamDept,
@@ -97,6 +110,7 @@ export const RULES: Record<
 > = {
   "front-office": {
     items: () => [
+      ...askedOf("Front Desk"),
       ...departures()
         .filter((d) => d.balance > 0)
         .map((d) => ({
@@ -126,8 +140,9 @@ export const RULES: Record<
     },
   },
   housekeeping: {
-    items: () =>
-      hkRooms().flatMap((r) => [
+    items: () => [
+      ...askedOf("Housekeeping"),
+      ...hkRooms().flatMap((r) => [
         ...(r.dnd
           ? [
               {
@@ -159,6 +174,7 @@ export const RULES: Record<
             ]
           : []),
       ]),
+    ],
   },
   "restaurant-pos": {
     items: () =>
@@ -294,14 +310,7 @@ const inTeam = (dept: TeamDept, name: string) =>
   teamPeople(dept).some((p) => p.name === name);
 const SHIFT_ORDER: ShiftName[] = ["Morning", "Afternoon", "Night"];
 /** The shift a handover closes: the one running at that time. */
-export const shiftAt = (d: Date): ShiftName => {
-  const h = d.getHours();
-  return h >= 7 && h < 15
-    ? "Morning"
-    : h >= 15 && h < 23
-      ? "Afternoon"
-      : "Night";
-};
+export const shiftAt = shiftRunningAt;
 /** Who can take over: someone else in the department who is at work, those rostered on the next shift first. */
 export const takersFor = (dept: TeamDept, from: string) => {
   const next = SHIFT_ORDER[(SHIFT_ORDER.indexOf(shiftAt(now())) + 1) % 3],
@@ -459,3 +468,5 @@ const seedDemo = () => {
     true,
   );
 };
+
+keep("teamHandover", { LIST, get seq() { return seq; }, set seq(v) { seq = v; } });

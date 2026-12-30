@@ -64,7 +64,7 @@ describe("sign-in roles", () => {
     expect(setAccountRole({ name: "Chioma Nwosu", role: "FD" }, "role.change", "HK")).toBe("Only HR or a manager can change roles.");
     expect(setAccountRole({ name: "Second Manager", role: "MGT" }, "second.manager", "FD")).toBe("Nobody changes their own role.");
     hireStaff({ name: "Hr Person", role: "HR Officer", dept: "HR" });
-    expect(setAccountRole({ name: "Hr Person", role: "FD" }, "role.change", "MGT")).toBe("Only a manager can give the manager or IT role.");
+    expect(setAccountRole({ name: "Hr Person", role: "FD" }, "role.change", "MGT")).toBe("Only a manager can give the manager, IT or HR role.");
     expect(setAccountRole({ name: "Hr Person", role: "FD" }, "role.change", "RT")).toBeNull();
     expect(setAccountRole({ name: "Second Manager", role: "MGT" }, "role.change", "XX")).toBe("Choose a role.");
   });

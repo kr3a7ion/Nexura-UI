@@ -41,6 +41,7 @@ function StoreView({ add, staffName, role, stores = [...STORES], initial }: { ad
   const [cat, setCat] = useState("All");
   const open = sku ? item(sku) : undefined;
   const [dialog, setDialog] = useState<null | "receive" | "transfer" | "adjust">(null);
+  const withItem = (kind: "receive" | "transfer" | "adjust") => items().length ? setDialog(kind) : add({ type: "error", title: "Add the first item to this store, then record its stock" });
   const [asking, setAsking] = useState<Line[] | null>(null);
   const [, redraw] = useState(0);
   // Receiving and moving stock is for supervisors and up; technicians take items for a job from the job itself.
@@ -66,8 +67,8 @@ function StoreView({ add, staffName, role, stores = [...STORES], initial }: { ad
         {canAsk && !count && <PlainButton onClick={() => setAsking([])}>Ask the store house</PlainButton>}
         {manager && <>{count ? <><PlainButton onClick={() => { cancelCount(); redraw(n => n + 1); }}>Cancel the count</PlainButton><MainButton onClick={posted}>Post the count</MainButton></>
           : <><PlainButton onClick={() => { const r = startCount(store, staffName); if (typeof r === "string") add({ type: "error", title: r }); redraw(n => n + 1); }}>Start a stock count</PlainButton>
-            {(store === "Store house" ? house : true) && <PlainButton onClick={() => setDialog("transfer")}>{store === "Store house" ? "Send to a department" : "Return to the store house"}</PlainButton>}
-            <PlainButton onClick={() => setDialog("adjust")}>Adjust a count</PlainButton><MainButton onClick={() => setDialog("receive")}>Receive stock</MainButton></>}</>}
+            {(store === "Store house" ? house : true) && <PlainButton onClick={() => withItem("transfer")}>{store === "Store house" ? "Send to a department" : "Return to the store house"}</PlainButton>}
+            <PlainButton onClick={() => withItem("adjust")}>Adjust a count</PlainButton><MainButton onClick={() => withItem("receive")}>Receive stock</MainButton></>}</>}
       </div> : undefined} />
     {stores.length > 1 && <div className="mb-3"><FilterBar chips={stores.map(s => { const low = lowStock().filter(l => l.store === s).length; return { id: s, label: low ? `${s}, ${low} low` : s }; })} chip={store} onChip={pick} /></div>}
     <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -163,11 +164,11 @@ function MoveDialog({ title, store, onClose, onSave, cost, signed, to, supplier 
 /** On the work order: what this job holds from the maintenance store, with take and return. */
 export function MaterialsCard({ job, by, canTake, add, onChange }: { job: string; by: string; canTake: boolean; add: Add; onChange: () => void }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ sku: items()[0].sku, qty: "1" });
+  const [f, setF] = useState({ sku: items()[0]?.sku ?? "", qty: "1" });
   const out = takenFor(job);
   const done = (r: string | null, ok: string) => { if (r) add({ type: "error", title: r }); else { add({ type: "success", title: ok }); setOpen(false); onChange(); } };
   return <Card title="Materials from the store" sub="Taken for this job and held. They leave the store's books when the job is verified."
-    actions={canTake && <PlainButton onClick={() => setOpen(true)}><Plus size={15} />Take from the store</PlainButton>}>
+    actions={canTake && items().length > 0 && <PlainButton onClick={() => setOpen(true)}><Plus size={15} />Take from the store</PlainButton>}>
     {out.length ? out.map(l => <div key={l.sku} className="flex items-center justify-between gap-2 py-2 text-sm" style={{ borderTop: `1px solid ${SURFACE.line}`, color: INK.primary }}>
       <span>{l.qty} × {item(l.sku)?.name}</span>
       {canTake && <PlainButton onClick={() => done(returnFromJob(job, l.sku, 1, by), "Returned to the store")}>{`Return 1 ${item(l.sku)?.name}`}</PlainButton>}
@@ -189,7 +190,7 @@ export function LinesEditor({ lines, setLines, prefix, store, qtyLabel = "Used",
       <Field label={qtyLabel} htmlFor={`${prefix}-qty-${i}`}><input id={`${prefix}-qty-${i}`} aria-label={`How many ${item(l.sku)?.name}${qtyLabel === "Used" ? " used" : ""}`} inputMode="decimal" value={l.qty || ""} onChange={e => set(i, { qty: Number(e.target.value.replace(/[^\d.]/g, "")) })} className={controlClass} style={controlStyle()} /></Field>
       <PlainButton onClick={() => setLines(lines.filter((_, k) => k !== i))}>{`Remove ${item(l.sku)?.name}`}</PlainButton>
     </div>)}
-    <PlainButton onClick={() => setLines([...lines, { sku: items()[0].sku, qty: 1 }])}><Plus size={15} />{addLabel}</PlainButton>
+    <PlainButton disabled={!items().length} onClick={() => setLines([...lines, { sku: items()[0].sku, qty: 1 }])}><Plus size={15} />{addLabel}</PlainButton>
   </div>;
 }
 

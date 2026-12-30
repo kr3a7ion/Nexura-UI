@@ -2,6 +2,7 @@
 // their own. Housekeeping gives rooms only to attendants who are in (mock/housekeeping.ts). A new business day
 // (the night audit) starts empty; earlier days stay readable by their day number.
 // shortcut: marked by hand on the web suite; a clock-in terminal or the Field app can feed it later.
+import { keep } from "../saved";
 import { businessDay, dayNo } from "./day";
 import { leaves } from "./leave";
 import { dayKey } from "./roster";
@@ -94,3 +95,5 @@ for (const r of staffAll().filter(r => r.status === "Active")) {
   if (r.name === "Sani Abdullahi") MARKS.set(key(r.name), { absent: "No call, no show", by: SEED_BY });
   else MARKS.set(key(r.name), { inAt: at(r.name === "Fatima Musa" ? s.start + 18 : s.start - 5), by: SEED_BY });
 }
+
+keep("attendance", { MARKS });
