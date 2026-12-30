@@ -41,4 +41,7 @@ export function stayForLink(token: string): Stay | null {
 /** The token at the end of the address, if this is a guest link. */
 export const tokenFromHash = (hash: string) => /^#guest\/([a-z0-9]{6,40})$/i.exec(hash)?.[1] ?? "";
 
+/** True while this link is still the stay's current one and the guest is still in the hotel. */
+export const linkStillOpen = (token: string, stayId: string) => stayForLink(token)?.id === stayId;
+
 keep("guestLinks", { LINKS });

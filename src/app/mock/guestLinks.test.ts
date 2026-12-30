@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STAYS } from "./frontOffice";
 import { checkOut } from "./hotel";
-import { issueGuestLink, linkOf, stayForLink, tokenFromHash } from "./guestLinks";
+import { issueGuestLink, linkOf, stayForLink, linkStillOpen, tokenFromHash } from "./guestLinks";
 
 const desk = { name: "Ngozi Eze", role: "FD" };
 
@@ -40,6 +40,14 @@ describe("guest portal links", () => {
     checkOut(s.id);
     expect(STAYS.some(x => x.id === s.id)).toBe(false);
     expect(stayForLink(link.token)).toBeNull();
+  });
+
+  it("an open page on the old link ends when the desk makes a new one", () => {
+    const first = issueGuestLink(desk, STAYS[0].id);
+    if (typeof first === "string") throw new Error("no link");
+    expect(linkStillOpen(first.token, STAYS[0].id)).toBe(true);
+    issueGuestLink(desk, STAYS[0].id);
+    expect(linkStillOpen(first.token, STAYS[0].id)).toBe(false);
   });
 
   it("reads the token from the address", () => {

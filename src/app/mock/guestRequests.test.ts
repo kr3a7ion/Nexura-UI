@@ -10,6 +10,17 @@ const stay = () => STAYS.find(s => s.room === "304")!;
 const ask = (x: Partial<Parameters<typeof addGuestRequest>[1]>) => addGuestRequest("Chioma Nwosu", { stayId: stay().id, kind: "Towels or toiletries", note: "", ...x });
 
 describe("guest requests", () => {
+  it("asks for the detail a stay extension or allergy can't do without, and sends them to the desk", () => {
+    expect(ask({ kind: "Extend my stay" })).toMatch(/until which day/);
+    expect(ask({ kind: "Allergy or diet note" })).toMatch(/allergy or diet/);
+    const r = ask({ kind: "Allergy or diet note", note: "No peanuts" }); if (typeof r === "string") throw new Error(r);
+    expect(r.dept).toBe("Front Desk");
+    const pay = ask({ kind: "Pay my bill", note: "Card, in my room" }); if (typeof pay === "string") throw new Error(pay);
+    expect(pay.dept).toBe("Front Desk");
+    dropRequest("Chioma Nwosu", "FD", r.id, "test");
+    dropRequest("Chioma Nwosu", "FD", pay.id, "test");
+  });
+
   it("the sample guests' counts match the list", () => {
     for (const s of STAYS) expect(openRequestsFor(s.id).length, s.room).toBe(s.requests);
   });

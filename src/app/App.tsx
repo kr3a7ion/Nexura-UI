@@ -345,7 +345,7 @@ export default function App() {
 function GuestAccess() {
   const [token] = useState(() => tokenFromHash(window.location.hash));
   const [stay, setStay] = useState(() => stayForLink(token));
-  return stay ? <GuestPortal stay={stay} onEnded={() => setStay(null)} /> : <GuestPortalClosed ended={!!token} />;
+  return stay ? <GuestPortal stay={stay} token={token} onEnded={() => setStay(null)} /> : <GuestPortalClosed ended={!!token} />;
 }
 
 function AppRoutes() {

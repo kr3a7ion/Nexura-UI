@@ -17,8 +17,8 @@ import {
 } from "lucide-react";
 import { display, sans } from "./constants";
 import {
-  STAYS,
   folioSummary,
+  paymentsFor,
   stayProgress,
   type Stay,
 } from "./mock/frontOffice";
@@ -26,14 +26,16 @@ import {
   REQUEST_KINDS,
   addGuestRequest,
   guestRequests,
+  isOpenRequest,
   laundryPrices,
   requestDue,
   type GuestRequest,
   type RequestKind,
 } from "./mock/guestRequests";
 import { hotelDetails } from "./mock/settings";
+import { linkStillOpen } from "./mock/guestLinks";
 import { StatusPill, NUM } from "./suite/glass";
-import { MainButton } from "./suite/kit";
+import { MainButton, PlainButton } from "./suite/kit";
 import {
   CARD_SHADOW,
   INK,
@@ -89,6 +91,21 @@ const ASKS: { kind: RequestKind; label: string; hint: string }[] = [
     hint: "The desk rings your room",
   },
   {
+    kind: "Extend my stay",
+    label: "Stay longer",
+    hint: "The desk checks the room is free and confirms",
+  },
+  {
+    kind: "Lost key",
+    label: "Lost my key card",
+    hint: "The desk stops the old card and makes a new one",
+  },
+  {
+    kind: "Allergy or diet note",
+    label: "Allergy or diet",
+    hint: "So the kitchen knows before you order",
+  },
+  {
     kind: "Something else",
     label: "Something else",
     hint: "Tell the front desk what you need",
@@ -114,18 +131,21 @@ function Card({
 
 export function GuestPortal({
   stay,
+  token,
   onEnded,
 }: {
   stay: Stay;
+  /** The link this page was opened with. The desk can replace it, and check-out ends it. */
+  token: string;
   onEnded: () => void;
 }) {
   const hotel = hotelDetails();
   const [tab, setTab] = useState<Tab>("home");
   const [, redraw] = useState(0);
-  // The stay can end while the page is open (the guest checks out at the desk): look again every half minute.
+  // The link can end while the page is open (check-out, or the desk made a new link): look again every half minute.
   useEffect(() => {
     const t = window.setInterval(() => {
-      if (!STAYS.some((s) => s.id === stay.id)) onEnded();
+      if (!linkStillOpen(token, stay.id)) onEnded();
       else redraw((n) => n + 1);
     }, 30_000);
     return () => window.clearInterval(t);
@@ -184,9 +204,9 @@ export function GuestPortal({
             checkOutTime={hotel.checkOutTime}
           />
         )}
-        {tab === "ask" && <Ask stay={stay} onSent={() => setTab("requests")} />}
+        {tab === "ask" && <Ask stay={stay} open={() => linkStillOpen(token, stay.id)} onEnded={onEnded} onSent={() => setTab("requests")} />}
         {tab === "requests" && <Requests list={mine} go={setTab} />}
-        {tab === "bill" && <Bill stay={stay} />}
+        {tab === "bill" && <Bill stay={stay} open={() => linkStillOpen(token, stay.id)} onEnded={onEnded} onAsked={() => setTab("requests")} />}
       </main>
       <nav
         aria-label="Guest portal"
@@ -358,7 +378,7 @@ function Home({
   );
 }
 
-function Ask({ stay, onSent }: { stay: Stay; onSent: () => void }) {
+function Ask({ stay, open, onEnded, onSent }: { stay: Stay; open: () => boolean; onEnded: () => void; onSent: () => void }) {
   const [kind, setKind] = useState<RequestKind | null>(null);
   const [note, setNote] = useState("");
   const [at, setAt] = useState("06:30");
@@ -367,6 +387,7 @@ function Ask({ stay, onSent }: { stay: Stay; onSent: () => void }) {
   const prices = laundryPrices();
   const send = () => {
     if (!kind) return;
+    if (!open()) return onEnded();
     const laundry = prices
       .map((p) => ({ item: p.item, price: p.price, qty: qty[p.item] ?? 0 }))
       .filter((l) => l.qty > 0);
@@ -683,8 +704,36 @@ function Requests({
   );
 }
 
-function Bill({ stay }: { stay: Stay }) {
+function Bill({
+  stay,
+  open,
+  onEnded,
+  onAsked,
+}: {
+  stay: Stay;
+  open: () => boolean;
+  onEnded: () => void;
+  onAsked: () => void;
+}) {
   const f = folioSummary(stay.id);
+  const paid = paymentsFor(stay.id);
+  const asked = guestRequests().some(
+    (r) => r.stayId === stay.id && r.kind === "Pay my bill" && isOpenRequest(r),
+  );
+  const [err, setErr] = useState("");
+  // Paying online needs a payment provider, which comes with the backend. Until then the guest asks and the desk
+  // brings the card machine or sends the bank details.
+  const askToPay = (how: string) => {
+    if (!open()) return onEnded();
+    const r = addGuestRequest("Guest (portal)", {
+      stayId: stay.id,
+      kind: "Pay my bill",
+      note: `${how}. ${naira(Math.max(0, f.balance))} left to pay`,
+      laundry: [],
+    });
+    if (typeof r === "string") setErr(r);
+    else onAsked();
+  };
   const rows: [string, number][] = [
     ...f.kinds.map((k) => [k.kind, k.total] as [string, number]),
     ...(f.discount ? [["Discount", -f.discount] as [string, number]] : []),
@@ -699,7 +748,7 @@ function Bill({ stay }: { stay: Stay }) {
         My bill
       </h1>
       <p className="m-0 mb-4 mt-1 text-[15px]" style={{ color: INK.secondary }}>
-        As the front desk sees it now. You settle it at the desk at check-out.
+        As the front desk sees it now. Pay any time before check-out.
       </p>
       <Card>
         <dl className="m-0">
@@ -751,6 +800,64 @@ function Bill({ stay }: { stay: Stay }) {
           </span>
         </div>
       </Card>
+      {f.balance > 0 && (
+        <Card className="mt-4">
+          <h2 className="m-0 text-[17px] font-semibold" style={{ color: INK.primary }}>
+            Pay now
+          </h2>
+          {asked ? (
+            <p className="m-0 mt-1.5 text-[15px]" style={{ color: INK.secondary }}>
+              The front desk has your request and will be in touch shortly.
+            </p>
+          ) : (
+            <>
+              <p className="m-0 mt-1.5 text-[15px]" style={{ color: INK.secondary }}>
+                Choose how you want to pay and the front desk takes it from there.
+              </p>
+              <div className="mt-3 flex flex-col gap-2">
+                <MainButton className="h-11 w-full text-[15px]" onClick={() => askToPay("Bring the card machine to my room")}>
+                  Card, in my room
+                </MainButton>
+                <PlainButton className="h-11 w-full text-[15px]" onClick={() => askToPay("Send me the bank transfer details")}>
+                  Bank transfer
+                </PlainButton>
+              </div>
+            </>
+          )}
+          {err && (
+            <p role="alert" className="m-0 mt-2 text-[14px]" style={{ color: STATUS.dirty.ink }}>
+              {err}
+            </p>
+          )}
+        </Card>
+      )}
+      {paid.length > 0 && (
+        <Card className="mt-4">
+          <h2 className="m-0 text-[17px] font-semibold" style={{ color: INK.primary }}>
+            Payments received
+          </h2>
+          <ul className="m-0 mt-2 list-none p-0">
+            {paid.map((p, i) => (
+              <li
+                key={i}
+                className="flex justify-between gap-3 border-b py-2.5 last:border-b-0"
+                style={{ borderColor: SURFACE.line }}
+              >
+                <span className="text-[15px]" style={{ color: INK.secondary }}>
+                  {p.method}
+                  {p.ref ? ` · ${p.ref}` : ""}
+                </span>
+                <span className="text-[15px] font-semibold" style={{ color: INK.primary, ...NUM }}>
+                  {naira(p.amount)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 mt-2 text-[13px]" style={{ color: INK.caption }}>
+            The front desk prints a full receipt at check-out.
+          </p>
+        </Card>
+      )}
     </div>
   );
 }
