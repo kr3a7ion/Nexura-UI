@@ -10,6 +10,7 @@ import { ROOMS } from "./mock/property";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import { LINE, MainButton, PageHead, Panel, PlainButton } from "./suite/kit";
 import { DragArea, DragCard, DropZone, Segmented } from "./ui";
+import { BRAND_COLOR, INK, STATUS, SURFACE, TONE } from "./tokens";
 import {
   DEPARTMENTS,
   departmentsOn,
@@ -52,8 +53,6 @@ type Add = (t: Omit<Toast, "id">) => void;
 type Nav = (screen: Screen, label: string, param?: string) => void;
 type Props = { add: Add; staffName: string; role: Role; nav?: Nav };
 
-const INK = "#64748B";
-const SOFT = "#F1F4FA";
 const EDITABLE_ROLES = ALL_ROLES.filter((r) => r !== "MGT");
 const hours = fmtMinutes;
 const roleList = (roles: Role[]) =>
@@ -64,9 +63,9 @@ const ReadOnly = ({ role }: { role: Role }) =>
     <p
       className="mb-4 rounded-xl border px-4 py-3 text-sm"
       style={{
-        borderColor: "#F1DFAE",
-        backgroundColor: "#FFF8E6",
-        color: "#5B4A1C",
+        borderColor: TONE.warning.line,
+        backgroundColor: TONE.warning.bg,
+        color: TONE.warning.ink,
       }}
     >
       You can see these rules. Only managers can change them.
@@ -102,7 +101,7 @@ const Switch = ({
     <span
       aria-hidden="true"
       className="relative h-5 w-[34px] rounded-full transition-colors duration-200"
-      style={{ backgroundColor: on ? "#2D5BFF" : "#D5DBEC" }}
+      style={{ backgroundColor: on ? BRAND_COLOR.solid : SURFACE.lineStrong }}
     >
       <span
         className="absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left] duration-200"
@@ -113,10 +112,10 @@ const Switch = ({
 );
 
 const LEVEL_PILL: Record<Level, React.CSSProperties> = {
-  Urgent: { backgroundColor: "#9B1C1C", color: "white" },
-  High: { backgroundColor: "#FFF4E0", color: "#8A4B00" },
-  Normal: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP },
-  Low: { backgroundColor: "#F1F4F4", color: INK },
+  Urgent: { backgroundColor: TONE.danger.ink, color: "white" },
+  High: { backgroundColor: TONE.warning.bg, color: TONE.warning.ink },
+  Normal: { backgroundColor: TONE.info.bg, color: NEXURA_DEEP },
+  Low: { backgroundColor: SURFACE.subtle, color: INK.caption },
 };
 const LevelPill = ({ level }: { level: Level }) => (
   <span
@@ -252,7 +251,7 @@ export function SettingsHome({ role, nav }: Props) {
                 <div
                   key={r.name}
                   className="grid gap-x-5 gap-y-2 border-t px-5 py-3.5 md:grid-cols-[200px_minmax(0,1fr)_auto] md:items-center"
-                  style={{ borderColor: SOFT }}
+                  style={{ borderColor: SURFACE.subtle }}
                 >
                   <div>
                     <p
@@ -261,13 +260,13 @@ export function SettingsHome({ role, nav }: Props) {
                     >
                       {r.name}
                     </p>
-                    <p className="m-0 mt-0.5 text-xs" style={{ color: INK }}>
+                    <p className="m-0 mt-0.5 text-xs" style={{ color: INK.caption }}>
                       {r.what}
                     </p>
                   </div>
                   <p
                     className="m-0 text-[13px] leading-snug"
-                    style={{ color: "#334155" }}
+                    style={{ color: INK.secondary }}
                   >
                     {r.now}
                   </p>
@@ -286,7 +285,7 @@ export function SettingsHome({ role, nav }: Props) {
         </div>
         <Panel title="Recent changes" className="xl:w-[320px] xl:shrink-0">
           {!changes.length && (
-            <p className="m-0 text-sm" style={{ color: INK }}>
+            <p className="m-0 text-sm" style={{ color: INK.caption }}>
               No rule has been changed yet. Each change shows here with who made
               it.
             </p>
@@ -296,7 +295,7 @@ export function SettingsHome({ role, nav }: Props) {
               <li
                 key={`${c.at.getTime()}-${c.what}-${i}`}
                 className="border-t py-2.5 first:border-t-0"
-                style={{ borderColor: SOFT }}
+                style={{ borderColor: SURFACE.subtle }}
               >
                 <p
                   className="m-0 text-[13px] font-semibold"
@@ -304,7 +303,7 @@ export function SettingsHome({ role, nav }: Props) {
                 >
                   {c.what}: {c.after}
                 </p>
-                <p className="m-0 mt-0.5 text-xs" style={{ color: INK }}>
+                <p className="m-0 mt-0.5 text-xs" style={{ color: INK.caption }}>
                   Was {c.before}. {c.by}, {fmtWhen(c.at)}
                 </p>
               </li>
@@ -358,7 +357,7 @@ function RoleColumn({
     >
       <div
         className="border-b px-4 pb-2.5 pt-3.5"
-        style={{ borderColor: SOFT }}
+        style={{ borderColor: SURFACE.subtle }}
       >
         <h2
           className="m-0 text-[15px] font-bold"
@@ -366,7 +365,7 @@ function RoleColumn({
         >
           {ROLE_NAMES[r]}
         </h2>
-        <p className="m-0 mt-0.5 text-xs" style={{ color: INK }}>
+        <p className="m-0 mt-0.5 text-xs" style={{ color: INK.caption }}>
           Opens {opens.length}{" "}
           {opens.length === 1 ? "department" : "departments"}
         </p>
@@ -381,8 +380,8 @@ function RoleColumn({
               key={d.id}
               className="animate-in fade-in zoom-in-95 rounded-xl border duration-200"
               style={{
-                borderColor: off ? "#E6C66A" : LINE,
-                backgroundColor: off ? "#FFFBF0" : "white",
+                borderColor: off ? TONE.warning.line : LINE,
+                backgroundColor: off ? TONE.warning.bg : "white",
               }}
             >
               <div className="flex items-center gap-2.5 px-3 py-2.5">
@@ -398,7 +397,7 @@ function RoleColumn({
                   >
                     {d.name}
                   </b>
-                  <span className="text-xs" style={{ color: INK }}>
+                  <span className="text-xs" style={{ color: INK.caption }}>
                     {off
                       ? `${all.length - off} of ${all.length} screens`
                       : `All ${all.length} screens`}{" "}
@@ -415,20 +414,20 @@ function RoleColumn({
               {open === key && (
                 <ul
                   className="m-0 list-none border-t px-3 py-1.5"
-                  style={{ borderColor: SOFT }}
+                  style={{ borderColor: SURFACE.subtle }}
                 >
                   {all.map((i) => (
                     <li
                       key={i.screen}
                       className="flex items-center justify-between gap-2 py-1.5 text-[13px]"
                       style={{
-                        color: isScreenHidden(r, i.screen) ? INK : TEXT,
+                        color: isScreenHidden(r, i.screen) ? INK.caption : TEXT,
                       }}
                     >
                       <span className="min-w-0">
                         <span className="block truncate">{i.label}</span>
                         {alsoIn(i.screen, d) && (
-                          <span className="block text-[11px]" style={{ color: INK }}>
+                          <span className="block text-[11px]" style={{ color: INK.caption }}>
                             Also in {alsoIn(i.screen, d)}: switches there too
                           </span>
                         )}
@@ -449,7 +448,7 @@ function RoleColumn({
         {can && depts.length > opens.length && (
           <div
             className="rounded-xl border-2 border-dashed px-3 py-2.5 text-center text-xs"
-            style={{ borderColor: "#B9D9D6", color: "#0B6E68" }}
+            style={{ borderColor: TONE.success.line, color: STATUS.ready.ink }}
           >
             <span className="hidden lg:inline">
               Drop a department here to give it, or
@@ -461,7 +460,7 @@ function RoleColumn({
                 e.target.value && change(r, e.target.value as DepartmentId, true)
               }
               className="mt-1 h-8 w-full rounded-lg border bg-white px-2 text-xs lg:mt-1.5"
-              style={{ borderColor: "#B9D9D6", color: "#0B6E68" }}
+              style={{ borderColor: TONE.success.line, color: STATUS.ready.ink }}
             >
               <option value="">Give a department…</option>
               {depts
@@ -546,14 +545,14 @@ export function RoleAccess({ add, staffName, role }: Props) {
         }
       />
       <ReadOnly role={role} />
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]" style={{ color: INK }}>
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]" style={{ color: INK.caption }}>
         <label className="flex items-center gap-2">
           Show
           <select
             value={only}
             onChange={(e) => setOnly(e.target.value as Role | "all")}
             className="h-9 rounded-[10px] border bg-white px-2.5 text-[13px]"
-            style={{ borderColor: "#D5DBEC", color: TEXT }}
+            style={{ borderColor: SURFACE.lineStrong, color: TEXT }}
           >
             <option value="all">All {EDITABLE_ROLES.length} roles</option>
             {EDITABLE_ROLES.map((r) => (
@@ -577,7 +576,7 @@ export function RoleAccess({ add, staffName, role }: Props) {
               title="Departments to give"
               className="hidden lg:order-2 lg:block lg:w-[230px] lg:shrink-0"
             >
-              <p className="m-0 mb-2 text-xs" style={{ color: INK }}>
+              <p className="m-0 mb-2 text-xs" style={{ color: INK.caption }}>
                 Drag one onto a role.
               </p>
               <div className="flex flex-col gap-1.5">
@@ -588,12 +587,12 @@ export function RoleAccess({ add, staffName, role }: Props) {
                     label={d.name}
                     className="flex items-center gap-2 rounded-[10px] border px-2.5 py-2 text-[13px]"
                     style={{
-                      borderColor: "#E6EAF5",
-                      backgroundColor: "#FBFDFD",
+                      borderColor: SURFACE.line,
+                      backgroundColor: SURFACE.subtle,
                       color: TEXT,
                     }}
                   >
-                    <span aria-hidden="true" style={{ color: "#8AA3A0" }}>
+                    <span aria-hidden="true" style={{ color: INK.muted }}>
                       ⋮⋮
                     </span>
                     {d.name}
@@ -691,14 +690,14 @@ export function WhoIsTold({ add, staffName, role }: Props) {
         <section aria-label="Events" className="min-w-0 flex-1">
           <label
             className="mb-3 flex items-center gap-2 text-[13px]"
-            style={{ color: INK }}
+            style={{ color: INK.caption }}
           >
             Show
             <select
               value={show}
               onChange={(e) => setShow(e.target.value)}
               className="h-9 rounded-[10px] border bg-white px-2.5 text-[13px]"
-              style={{ borderColor: "#D5DBEC", color: TEXT }}
+              style={{ borderColor: SURFACE.lineStrong, color: TEXT }}
             >
               {EVENT_DEPTS.map((d) => (
                 <option key={d}>{d}</option>
@@ -735,7 +734,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                       >
                         {EVENT_NAMES[e].name}
                       </b>
-                      <span className="text-xs" style={{ color: INK }}>
+                      <span className="text-xs" style={{ color: INK.caption }}>
                         {EVENT_NAMES[e].dept}
                       </span>
                     </span>
@@ -747,7 +746,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                         key={rr}
                         className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
                         style={{
-                          backgroundColor: "#EFF4FF",
+                          backgroundColor: TONE.info.bg,
                           color: NEXURA_DEEP,
                         }}
                       >
@@ -757,13 +756,13 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                     {EVENT_NAMES[e].people && (
                       <span
                         className="rounded-full border px-2.5 py-0.5 text-xs"
-                        style={{ borderColor: LINE, color: INK }}
+                        style={{ borderColor: LINE, color: INK.caption }}
                       >
                         The people involved
                       </span>
                     )}
                     {!x.roles.some((rr) => rr !== "MGT") && !EVENT_NAMES[e].people && (
-                      <span className="text-xs" style={{ color: INK }}>
+                      <span className="text-xs" style={{ color: INK.caption }}>
                         Managers only
                       </span>
                     )}
@@ -775,7 +774,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
         </section>
         <aside ref={editor} aria-label="Change who is told" className="flex scroll-mt-4 flex-col gap-3 lg:sticky lg:top-4 lg:w-[320px] lg:shrink-0 lg:self-start">
           <Panel title={ev.name}>
-            <p className="m-0 mb-3 text-xs" style={{ color: INK }}>
+            <p className="m-0 mb-3 text-xs" style={{ color: INK.caption }}>
               {ev.dept}.
               {ev.people ? " The people involved are always told as well." : ""}{" "}
               Managers see every notice.
@@ -796,7 +795,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
             ) : (
               <LevelPill level={level} />
             )}
-            <p className="m-0 mt-1.5 text-xs" style={{ color: INK }}>
+            <p className="m-0 mt-1.5 text-xs" style={{ color: INK.caption }}>
               {LEVEL_MEANS[level]}
               {ev.bySeverity &&
                 (level === ROUTES[picked].level
@@ -827,7 +826,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                     style={
                       on
                         ? { backgroundColor: NEXURA_DEEP, color: "white" }
-                        : { border: `1px dashed #9FB5B2`, color: NEXURA_INK }
+                        : { border: `1px dashed ${SURFACE.lineStrong}`, color: NEXURA_INK }
                     }
                   >
                     {on ? "✓ " : "+ "}
@@ -852,20 +851,20 @@ export function WhoIsTold({ add, staffName, role }: Props) {
               className="rounded-xl border px-3 py-2.5 text-[13px] leading-snug"
               style={
                 level === "Urgent"
-                  ? { borderColor: "#F3C4C4", backgroundColor: "#FDF1F1" }
+                  ? { borderColor: TONE.danger.line, backgroundColor: TONE.danger.bg }
                   : { borderColor: LINE }
               }
             >
               <span
                 className="text-[11px] font-bold uppercase tracking-wide"
-                style={{ color: level === "Urgent" ? "#A12C2C" : INK }}
+                style={{ color: level === "Urgent" ? TONE.danger.ink : INK.caption }}
               >
                 {level} · now
               </span>
               <b className="mt-1 block" style={{ color: TEXT }}>
                 {ev.name}
               </b>
-              <span style={{ color: INK }}>
+              <span style={{ color: INK.caption }}>
                 {roles.length
                   ? `${roleList(roles)} ${roles.length === 1 ? "sees" : "see"} this. ${LEVEL_MEANS[level]}`
                   : ev.people
@@ -904,7 +903,7 @@ function TimeField({
   return (
     <label
       className="flex items-center gap-1.5 text-[13px]"
-      style={{ color: INK }}
+      style={{ color: INK.caption }}
     >
       {label}
       <input
@@ -914,7 +913,7 @@ function TimeField({
         disabled={disabled}
         onChange={(e) => onValue(e.target.value)}
         className="h-9 w-16 rounded-[10px] border px-2 text-right text-[13px] disabled:bg-transparent"
-        style={{ borderColor: "#D5DBEC", color: TEXT }}
+        style={{ borderColor: SURFACE.lineStrong, color: TEXT }}
       />
       <select
         aria-label={`${label} unit`}
@@ -922,7 +921,7 @@ function TimeField({
         disabled={disabled}
         onChange={(e) => onUnit(e.target.value as Unit)}
         className="h-9 rounded-[10px] border bg-white px-1.5 text-[13px]"
-        style={{ borderColor: "#D5DBEC", color: TEXT }}
+        style={{ borderColor: SURFACE.lineStrong, color: TEXT }}
       >
         <option value="min">min</option>
         <option value="h">hours</option>
@@ -1004,7 +1003,7 @@ export function Deadlines({ add, staffName, role, nav }: Props) {
             <div
               key={p}
               className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3.5"
-              style={{ borderTop: i ? `1px solid ${SOFT}` : undefined }}
+              style={{ borderTop: i ? `1px solid ${SURFACE.subtle}` : undefined }}
             >
               <div className="w-full sm:w-44">
                 <p
@@ -1013,7 +1012,7 @@ export function Deadlines({ add, staffName, role, nav }: Props) {
                 >
                   {p} · {x.name}
                 </p>
-                <p className="m-0 mt-0.5 text-xs" style={{ color: INK }}>
+                <p className="m-0 mt-0.5 text-xs" style={{ color: INK.caption }}>
                   Told at {x.level}
                 </p>
               </div>
@@ -1046,7 +1045,7 @@ export function Deadlines({ add, staffName, role, nav }: Props) {
           );
         })}
       </div>
-      <p className="mt-3 text-[13px]" style={{ color: INK }}>
+      <p className="mt-3 text-[13px]" style={{ color: INK.caption }}>
         Narrower rules, such as a faster fix for the generator house, are kept
         with Maintenance's setup.
         {nav && (
@@ -1102,19 +1101,19 @@ export function Approvers({ add, staffName, role }: Props) {
             <div
               key={d.id}
               className="grid gap-3 px-5 py-3.5 lg:grid-cols-[180px_minmax(0,1fr)_minmax(0,1fr)] lg:items-start"
-              style={{ borderTop: i ? `1px solid ${SOFT}` : undefined }}
+              style={{ borderTop: i ? `1px solid ${SURFACE.subtle}` : undefined }}
             >
               <p className="m-0 text-sm font-semibold" style={{ color: TEXT }}>
                 {d.name}
               </p>
               <div>
-                <p className="m-0 mb-1.5 text-xs" style={{ color: INK }}>
+                <p className="m-0 mb-1.5 text-xs" style={{ color: INK.caption }}>
                   Roles that approve
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   <span
                     className="rounded-full px-2.5 py-1 text-xs font-semibold"
-                    style={{ backgroundColor: "#EFF4FF", color: NEXURA_DEEP }}
+                    style={{ backgroundColor: TONE.info.bg, color: NEXURA_DEEP }}
                   >
                     Managers
                   </span>
@@ -1156,7 +1155,7 @@ export function Approvers({ add, staffName, role }: Props) {
                         )
                       }
                       className="h-7 rounded-full border bg-white px-2 text-xs"
-                      style={{ borderColor: "#9FB5B2", color: NEXURA_INK }}
+                      style={{ borderColor: SURFACE.lineStrong, color: NEXURA_INK }}
                     >
                       <option value="">+ Role</option>
                       {EDITABLE_ROLES.filter((x) => !roles.includes(x)).map(
@@ -1171,14 +1170,14 @@ export function Approvers({ add, staffName, role }: Props) {
                 </div>
               </div>
               <div>
-                <p className="m-0 mb-1.5 text-xs" style={{ color: INK }}>
+                <p className="m-0 mb-1.5 text-xs" style={{ color: INK.caption }}>
                   People by name
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {byPost && (
                     <span
                       className="rounded-full px-2.5 py-1 text-xs"
-                      style={{ backgroundColor: "#F1F4F4", color: TEXT }}
+                      style={{ backgroundColor: SURFACE.subtle, color: TEXT }}
                       title="Set by their post, so it follows whoever holds it"
                     >
                       {byPost.label}
@@ -1186,7 +1185,7 @@ export function Approvers({ add, staffName, role }: Props) {
                     </span>
                   )}
                   {!named.length && !byPost && (
-                    <span className="text-xs" style={{ color: INK }}>
+                    <span className="text-xs" style={{ color: INK.caption }}>
                       None
                     </span>
                   )}
@@ -1223,7 +1222,7 @@ export function Approvers({ add, staffName, role }: Props) {
                           setPick({ ...pick, [d.name]: e.target.value })
                         }
                         className="h-7 rounded-full border bg-white px-2 text-xs"
-                        style={{ borderColor: "#9FB5B2", color: NEXURA_INK }}
+                        style={{ borderColor: SURFACE.lineStrong, color: NEXURA_INK }}
                       >
                         <option value="">+ Person</option>
                         {people
@@ -1289,8 +1288,8 @@ export function HotelConfiguration({ add, staffName, role, nav }: Props) {
     if (!why) setForm(hotelDetails());
   };
   const floors = [...new Set(ROOMS.map((r) => r.floor))].sort((a, b) => a - b);
-  const input = "h-10 w-full rounded-[10px] border bg-white px-3 text-sm disabled:bg-[#F4F6FC]";
-  const inputStyle = { borderColor: "#D5DBEC", color: TEXT };
+  const input = "h-10 w-full rounded-[10px] border bg-white px-3 text-sm disabled:bg-slate-50";
+  const inputStyle = { borderColor: SURFACE.lineStrong, color: TEXT };
   return (
     <div>
       <PageHead
@@ -1310,8 +1309,8 @@ export function HotelConfiguration({ add, staffName, role, nav }: Props) {
         <Panel title="The property">
           <div className="grid gap-3 sm:grid-cols-2">
             {DETAIL_FIELDS.map((f) => (
-              <label key={f.key} className={`flex flex-col gap-1 text-[13px] ${f.key === "address" ? "sm:col-span-2" : ""}`} style={{ color: INK }}>
-                <span className="font-semibold" style={{ color: TEXT }}>{f.label}{saved[f.key] !== form[f.key].trim() && <span className="ml-1.5 text-xs font-normal" style={{ color: "#8A4B00" }}>changed</span>}</span>
+              <label key={f.key} className={`flex flex-col gap-1 text-[13px] ${f.key === "address" ? "sm:col-span-2" : ""}`} style={{ color: INK.caption }}>
+                <span className="font-semibold" style={{ color: TEXT }}>{f.label}{saved[f.key] !== form[f.key].trim() && <span className="ml-1.5 text-xs font-normal" style={{ color: TONE.warning.ink }}>changed</span>}</span>
                 <input type={f.type ?? "text"} value={form[f.key]} disabled={!can} onChange={(e) => set(f.key, e.target.value)} className={input} style={inputStyle} />
                 {f.hint && <span className="text-xs">{f.hint}</span>}
               </label>
@@ -1321,17 +1320,17 @@ export function HotelConfiguration({ add, staffName, role, nav }: Props) {
         <div className="flex min-w-0 flex-col gap-4">
           <Panel title="The day's times">
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1 text-[13px]" style={{ color: INK }}>
+              <label className="flex flex-col gap-1 text-[13px]" style={{ color: INK.caption }}>
                 <span className="font-semibold" style={{ color: TEXT }}>Check-in from</span>
                 <input type="time" value={form.checkInTime} disabled={!can} onChange={(e) => set("checkInTime", e.target.value)} className={input} style={inputStyle} />
                 <span className="text-xs">Shown on the arrivals list</span>
               </label>
-              <label className="flex flex-col gap-1 text-[13px]" style={{ color: INK }}>
+              <label className="flex flex-col gap-1 text-[13px]" style={{ color: INK.caption }}>
                 <span className="font-semibold" style={{ color: TEXT }}>Check-out by</span>
                 <input type="time" value={form.checkOutTime} disabled={!can} onChange={(e) => set("checkOutTime", e.target.value)} className={input} style={inputStyle} />
                 <span className="text-xs">Shown on stays and extensions</span>
               </label>
-              <fieldset className="m-0 flex flex-col gap-1 border-0 p-0 text-[13px] sm:col-span-2" style={{ color: INK }}>
+              <fieldset className="m-0 flex flex-col gap-1 border-0 p-0 text-[13px] sm:col-span-2" style={{ color: INK.caption }}>
                 <legend className="mb-1 p-0 font-semibold" style={{ color: TEXT }}>Quiet hours</legend>
                 <div className="flex items-center gap-2">
                   <input type="time" aria-label="Quiet hours from" value={quietFrom ?? ""} disabled={!can} onChange={(e) => set("quietHours", `${e.target.value}–${quietTo ?? ""}`)} className={input} style={inputStyle} />
@@ -1343,15 +1342,15 @@ export function HotelConfiguration({ add, staffName, role, nav }: Props) {
             </div>
           </Panel>
           <Panel title="Rooms by floor" actions={nav && <PlainButton onClick={() => nav("room-types", "Room Types")}>Open room types</PlainButton>}>
-            <p className="m-0 mb-2 text-xs" style={{ color: INK }}>{ROOMS.length} rooms, from first-run setup. Room types and prices are changed on Room Types.</p>
+            <p className="m-0 mb-2 text-xs" style={{ color: INK.caption }}>{ROOMS.length} rooms, from first-run setup. Room types and prices are changed on Room Types.</p>
             <ul className="m-0 list-none p-0">
               {floors.map((fl) => {
                 const rooms = ROOMS.filter((r) => r.floor === fl);
                 const types = [...new Set(rooms.map((r) => r.type))];
                 return (
-                  <li key={fl} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t py-2 text-[13px] first:border-t-0" style={{ borderColor: SOFT }}>
+                  <li key={fl} className="flex flex-wrap items-baseline justify-between gap-x-3 border-t py-2 text-[13px] first:border-t-0" style={{ borderColor: SURFACE.subtle }}>
                     <b style={{ color: TEXT }}>{fl === 0 ? "Ground floor" : `Floor ${fl}`}</b>
-                    <span style={{ color: INK }}>{rooms.length} {rooms.length === 1 ? "room" : "rooms"}, {rooms[0].id}–{rooms[rooms.length - 1].id} · {types.join(", ")}</span>
+                    <span style={{ color: INK.caption }}>{rooms.length} {rooms.length === 1 ? "room" : "rooms"}, {rooms[0].id}–{rooms[rooms.length - 1].id} · {types.join(", ")}</span>
                   </li>
                 );
               })}

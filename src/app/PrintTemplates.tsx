@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { Bus, CookingPot, FileText, IdCard, MoonStar, Printer, Receipt } from "lucide-react";
-import {
-  PRIMARY, NAV_BG, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, BG,
-  mono, sans, display,
-} from "./constants";
-import { Badge, BtnP, EmptyState, PageHeader } from "./UIKit";
+import { mono, sans } from "./constants";
+import { EmptyState } from "./UIKit";
+import { MainButton, PageHead } from "./suite/kit";
+import { BRAND_COLOR, INK, STATUS, SURFACE } from "./tokens";
 import {
   HOTEL_PRINT_DETAILS, KITCHEN_TICKET, NIGHT_AUDIT_REPORT, PRINT_TEMPLATE_OPTIONS, TRIP_SHEET, type PrintTemplateId,
 } from "./mock/printTemplates";
@@ -65,22 +64,22 @@ export function PrintTemplates() {
   return (
     <div style={{ fontFamily: sans }}>
       <style>{`@media print { body * { visibility: hidden !important; } .print-preview-paper, .print-preview-paper * { visibility: visible !important; } .print-preview-paper { position: absolute !important; inset: 0 !important; margin: 0 !important; width: 100% !important; max-width: none !important; border: 0 !important; } .no-print { display: none !important; } @page { margin: 12mm; } }`}</style>
-      <div className="no-print"><PageHeader title="Print Preview" sub="Review operational templates before printing" actions={<BtnP label="Print" icon={Printer} onClick={() => window.print()} />} /></div>
+      <div className="no-print"><PageHead title="Print templates" sub="See each paper the hotel prints, with a real booking where there is one." actions={<MainButton onClick={() => window.print()}><Printer size={15} aria-hidden="true" />Print</MainButton>} /></div>
       <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-5">
-        <aside className="no-print bg-white rounded-xl border overflow-hidden h-fit" style={{ borderColor: BORDER }}>
-          <div className="px-4 py-3 border-b" style={{ borderColor: BORDER }}><div className="text-xs font-semibold uppercase tracking-wider" style={{ color: MUTED }}>Templates</div></div>
-          {status === "loading" && <div className="p-3 space-y-2">{[1, 2, 3, 4, 5, 6].map(item => <div key={item} className="h-16 rounded-xl animate-pulse" style={{ backgroundColor: BG }} />)}</div>}
+        <aside className="no-print bg-white rounded-xl border overflow-hidden h-fit" style={{ borderColor: SURFACE.line }}>
+          <div className="px-4 py-3 border-b" style={{ borderColor: SURFACE.line }}><div className="text-xs font-semibold uppercase tracking-wider" style={{ color: INK.secondary }}>Templates</div></div>
+          {status === "loading" && <div className="p-3 space-y-2">{[1, 2, 3, 4, 5, 6].map(item => <div key={item} className="h-16 rounded-xl animate-pulse" style={{ backgroundColor: SURFACE.canvas }} />)}</div>}
           {status === "error" && <EmptyState icon={FileText} message="Print templates could not be loaded." cta="Try again" onCta={() => setStatus("ready")} />}
           {status === "ready" && PRINT_TEMPLATE_OPTIONS.length === 0 && <EmptyState icon={FileText} message="No print templates are configured." />}
           {status === "ready" && PRINT_TEMPLATE_OPTIONS.length > 0 && <div className="p-2 space-y-1">{PRINT_TEMPLATE_OPTIONS.map(item => {
             const Icon = TEMPLATE_ICONS[item.id];
             const active = selected === item.id;
-            return <button key={item.id} onClick={() => setSelected(item.id)} className="w-full flex items-start gap-3 p-3 rounded-xl border text-left" style={{ borderColor: active ? TEXT : "transparent", backgroundColor: "white" }}><Icon size={18} style={{ color: active ? TEXT : MUTED }} /><div className="min-w-0 flex-1"><div className="text-sm font-semibold" style={{ color: TEXT }}>{item.name}</div><div className="text-xs mt-0.5" style={{ color: MUTED }}>{item.description}</div><div className="mt-1"><Badge label={item.paper} colors={{ bg: "white", text: TEXT }} /></div></div></button>;
+            return <button key={item.id} onClick={() => setSelected(item.id)} className="w-full flex items-start gap-3 p-3 rounded-xl border text-left" style={{ borderColor: active ? BRAND_COLOR.solid : "transparent", backgroundColor: active ? STATUS.checkedIn.pill : "white" }}><Icon size={18} style={{ color: active ? INK.primary : INK.secondary }} /><div className="min-w-0 flex-1"><div className="text-sm font-semibold" style={{ color: INK.primary }}>{item.name}</div><div className="text-xs mt-0.5" style={{ color: INK.secondary }}>{item.description}</div><div className="mt-1"><span className="inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold" style={{ borderColor: SURFACE.line, color: INK.secondary }}>{item.paper}</span></div></div></button>;
           })}</div>}
         </aside>
         <section className="min-w-0">
-          <div className="no-print flex items-center justify-between gap-3 mb-3"><div><div className="text-sm font-semibold" style={{ color: TEXT }}>{option.name}</div><div className="text-xs" style={{ color: MUTED }}>Paper size: {selected === "receipt" ? receiptSize : option.paper}{guestPaper ? "" : ". A sample layout, not a real record."}</div></div>{guestPaper && bookings.length > 0 && <select aria-label="Booking to show" value={booking} onChange={e => setBooking(e.target.value)} className="h-9 rounded-xl border bg-white px-3 text-xs" style={{ borderColor: BORDER, color: TEXT }}>{bookings.map(r => <option key={r.id} value={r.id}>{r.guest}, {r.id}</option>)}</select>}{selected === "receipt" && <div className="flex border rounded-xl overflow-hidden" style={{ borderColor: BORDER }}>{(["80mm", "A4"] as const).map(size => <button key={size} onClick={() => setReceiptSize(size)} className="px-3 py-2 text-xs font-semibold" style={{ backgroundColor: "white", color: receiptSize === size ? TEXT : MUTED, borderBottom: receiptSize === size ? `2px solid ${TEXT}` : "2px solid transparent" }}>{size}</button>)}</div>}</div>
-          <div className="overflow-auto rounded-xl border p-4 sm:p-8" style={{ borderColor: BORDER, backgroundColor: BG }}>
+          <div className="no-print flex items-center justify-between gap-3 mb-3"><div><div className="text-sm font-semibold" style={{ color: INK.primary }}>{option.name}</div><div className="text-xs" style={{ color: INK.secondary }}>Paper size: {selected === "receipt" ? receiptSize : option.paper}{guestPaper ? "" : ". A sample layout, not a real record."}</div></div>{guestPaper && bookings.length > 0 && <select aria-label="Booking to show" value={booking} onChange={e => setBooking(e.target.value)} className="h-9 rounded-xl border bg-white px-3 text-xs" style={{ borderColor: SURFACE.line, color: INK.primary }}>{bookings.map(r => <option key={r.id} value={r.id}>{r.guest}, {r.id}</option>)}</select>}{selected === "receipt" && <div className="flex border rounded-xl overflow-hidden" style={{ borderColor: SURFACE.line }}>{(["80mm", "A4"] as const).map(size => <button key={size} onClick={() => setReceiptSize(size)} className="px-3 py-2 text-xs font-semibold" style={{ backgroundColor: "white", color: receiptSize === size ? INK.primary : INK.secondary, borderBottom: receiptSize === size ? `2px solid ${INK.primary}` : "2px solid transparent" }}>{size}</button>)}</div>}</div>
+          <div className="overflow-auto rounded-xl border p-4 sm:p-8" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.canvas }}>
             <div className="print-preview-paper mx-auto bg-white text-black border border-black p-6 sm:p-10" style={{ width: thermal ? "80mm" : "210mm", minHeight: thermal ? "120mm" : "297mm", maxWidth: "100%", fontFamily: sans, boxShadow: "none" }}>{preview}</div>
           </div>
         </section>

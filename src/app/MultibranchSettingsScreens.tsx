@@ -1,93 +1,20 @@
-// Batch 18 — Multi-branch & Settings (8 screens)
-// BranchOverview, BranchComparison, CentralSyncStatus,
-// SyncSettings, MyPreferences, PrintSettings (Door Lock Settings moved to AccessScreens.tsx)
+// Properties & Settings: the head-office screens (branch overview, comparison and sync health) and the hotel's own
+// settings (sync timing, printers, my preferences). Door Lock Settings lives in AccessScreens.tsx.
+// The branch figures are a demo of a hotel group until head-office sync is built; the settings save for real.
 import { useState } from "react";
-import {
-  Building2, RefreshCw, Download, Globe, Wifi, WifiOff,
-  CheckCircle2, AlertTriangle, XCircle, Clock, ArrowUpRight,
-  ArrowDownRight, Settings, Lock, Key, Shield, Bell,
-  Monitor, Printer, ChevronDown, Eye, EyeOff,
-  Trash2, RotateCcw, AlertCircle, Info,
-  TrendingUp, TrendingDown, Users, DollarSign, BedDouble,
-  MapPin, Activity, Zap, Database, LayoutDashboard,
-  Calendar, Phone, Mail, FileText, CreditCard,
-} from "lucide-react";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, LineChart, Line,
-} from "recharts";
-import {
-  type Toast, mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR,
-  BORDER, TEXT, MUTED, SUBTLE, WARNING_INK } from "./constants";
-import { StatCard, PageHeader, BtnP, BtnO, EmptyState } from "./UIKit";
-import { EMPTY_HOTEL } from "./constants";
-import { TextOrDate } from "./DateInput";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Download, Eye, EyeOff, MapPin, RefreshCw, WifiOff } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { type Toast, EMPTY_HOTEL, display, mono } from "./constants";
+import { accountOf, changePassword } from "./mock/accounts";
+import { DATE_FORMATS, NOTICE_EVENTS, PRINT_TEMPLATES, PRINT_TRIGGERS, SYNC_INTERVALS, SYNC_RETRIES, TIME_FORMATS, prefsOf, printers, savePrefs, savePrinters, saveSync, syncSetup, type Prefs, type Printer as PrinterSetup, type SyncSetup } from "./mock/hotelPrefs";
+import { SettingRow, SettingsShell, Switch } from "./suite/settingsPage";
+import { DataTable, DetailCard, MainButton, PlainButton } from "./suite/layouts";
+import { Figure, PageHead } from "./suite/kit";
+import { StatusPill, NUM } from "./suite/glass";
+import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE } from "./tokens";
+import { controlClass, controlStyle, downloadCsv } from "./ui";
 
-// ─── Shared helpers ───────────────────────────────────────────────────────────
-
-function Row({ label, value, mono: useMono }: { label: string; value: React.ReactNode; mono?: boolean }) {
-  return (
-    <div className="flex justify-between items-center py-2 border-b last:border-b-0" style={{ borderColor: BORDER }}>
-      <span className="text-xs" style={{ color: MUTED }}>{label}</span>
-      <span className="text-xs font-semibold text-right" style={{ color: TEXT, fontFamily: useMono ? mono : undefined }}>{value}</span>
-    </div>
-  );
-}
-
-function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="bg-white rounded-xl border p-4" style={{ borderColor: BORDER, boxShadow: "0 1px 3px rgba(13,27,46,0.06)" }}>
-      <div className="text-sm font-semibold mb-3" style={{ color: TEXT }}>{title}</div>
-      {children}
-    </div>
-  );
-}
-
-function FieldRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-3">
-      <div className="text-xs font-medium mb-1" style={{ color: MUTED }}>{label}</div>
-      {children}
-    </div>
-  );
-}
-
-function Inp({ label, defaultValue, type = "text", placeholder }: { label?: string; defaultValue?: string; type?: string; placeholder?: string }) {
-  return (
-    <div className={label ? "mb-3" : ""}>
-      {label && <div className="text-xs font-medium mb-1" style={{ color: MUTED }}>{label}</div>}
-      <TextOrDate aria-label={label} type={type} defaultValue={defaultValue} placeholder={placeholder} className="w-full px-3 py-2 border rounded-xl text-xs outline-none" style={{ borderColor: BORDER, color: TEXT }} />
-    </div>
-  );
-}
-
-function Sel({ label, options, value, onChange }: { label?: string; options: string[]; value?: string; onChange?: (v: string) => void }) {
-  return (
-    <div className={label ? "mb-3" : ""}>
-      {label && <div className="text-xs font-medium mb-1" style={{ color: MUTED }}>{label}</div>}
-      <select aria-label={label} value={value} onChange={e => onChange?.(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs outline-none" style={{ borderColor: BORDER, color: TEXT }}>
-        {options.map(o => <option key={o}>{o}</option>)}
-      </select>
-    </div>
-  );
-}
-
-function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button aria-label="Turn on or off" role="switch" aria-checked={!!(checked)} onClick={() => onChange(!checked)} className="w-9 h-5 rounded-full transition-colors relative" style={{ backgroundColor: checked ? PRIMARY : "#CBD5E1" }}>
-      <span className="absolute top-0.5 transition-all rounded-full w-4 h-4 bg-white shadow-sm" style={{ left: checked ? "18px" : "2px" }} />
-    </button>
-  );
-}
-
-function ExportBtn({ add, label }: { add: (t: Omit<Toast, "id">) => void; label: string }) {
-  const [state, setState] = useState<"idle" | "gen" | "ready">("idle");
-  if (state === "gen") return <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs" style={{ backgroundColor: "#EFF6FF", color: PRIMARY }}><div className="w-3 h-3 border-2 rounded-full animate-spin" style={{ borderColor: `${PRIMARY}40`, borderTopColor: PRIMARY }} />Generating…</div>;
-  if (state === "ready") return <button onClick={() => { add({ type: "success", title: `${label} downloaded` }); setState("idle"); }} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold" style={{ backgroundColor: "#DCFCE7", color: "#166534" }}><Download size={12} /> Download Ready</button>;
-  return <button onClick={() => { setState("gen"); setTimeout(() => setState("ready"), 1600); }} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs" style={{ borderColor: BORDER, color: MUTED }}><Download size={12} /> Export</button>;
-}
-
-// ─── Shared branch data ───────────────────────────────────────────────────────
+// ─── Shared branch data (demo until head-office sync is built) ─────────────────
 
 const BRANCHES = [
   {
@@ -104,6 +31,8 @@ const BRANCHES = [
   },
 ];
 
+type Branch = (typeof BRANCHES)[number];
+
 const KPI_TREND = [
   { month: "Mar", abj: 88, los: 90, phc: 75, kan: 68 },
   { month: "Apr", abj: 90, los: 92, phc: 78, kan: 71 },
@@ -111,104 +40,95 @@ const KPI_TREND = [
   { month: "Jun", abj: 88, los: 91, phc: 79, kan: 72 },
 ];
 
-const BRANCH_COLORS: Record<string, string> = { ABJ: PRIMARY, LOS: TEAL, PHC: ORANGE, KAN: SUCCESS };
+/** One colour per branch on the charts, from the status palette so they stay readable side by side. */
+const BRANCH_COLORS: Record<string, string> = { ABJ: STATUS.checkedIn.ink, LOS: STATUS.ready.ink, PHC: STATUS.inspect.ink, KAN: STATUS.dirty.ink };
+const millions = (n: number) => `₦${(n / 1_000_000).toFixed(2)}M`;
+const AXIS = { fontSize: 12, fill: INK.caption };
 
 /** A hotel on its own, or not joined to its group yet: these screens say so rather than show figures. */
 const NoHeadOffice = ({ title, message }: { title: string; message: string }) => (
-  <div><PageHeader title={title} /><div className="rounded-2xl border bg-white" style={{ borderColor: BORDER }}><EmptyState icon={WifiOff} message={message} /></div></div>
+  <div>
+    <PageHead title={title} sub="Head office" />
+    <div className="flex flex-col items-center rounded-2xl border bg-white px-6 py-12 text-center" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+      <WifiOff size={22} aria-hidden="true" style={{ color: INK.caption }} />
+      <p className="m-0 mt-3 max-w-[420px] text-[14px]" style={{ color: INK.secondary }}>{message}</p>
+    </div>
+  </div>
 );
+
+const SyncPill = ({ b }: { b: Branch }) => <StatusPill status={b.syncOk ? "ready" : "vip"} label={b.syncOk ? `Synced ${b.lastSync}` : `Not reached for ${b.lastSync.replace(" ago", "")}`} />;
+
+/** Asks a branch to send its figures now. A branch that can't be reached sends once it is back online. */
+function useSyncRequest(add: (t: Omit<Toast, "id">) => void) {
+  return (list: Branch[]) => {
+    const off = list.filter(b => !b.syncOk), on = list.length - off.length;
+    add(off.length
+      ? { type: "warning", title: `${on} branch${on === 1 ? "" : "es"} asked to sync`, body: `${off.map(b => b.name).join(", ")} can't be reached. It sends everything once it is back online.` }
+      : { type: "success", title: `${on} branch${on === 1 ? "" : "es"} asked to sync`, body: "Figures update when each one answers." });
+  };
+}
 
 // ─── 1. BranchOverview ───────────────────────────────────────────────────────
 
 export function BranchOverview(p: Parameters<typeof BranchOverviewConnected>[0]) {
-  return EMPTY_HOTEL ? <NoHeadOffice title="Branch Overview" message="This hotel has no other branches yet. They show here once a head office adds them." /> : <BranchOverviewConnected {...p} />;
+  return EMPTY_HOTEL ? <NoHeadOffice title="Branch overview" message="This hotel has no other branches yet. They show here once a head office adds them." /> : <BranchOverviewConnected {...p} />;
 }
 function BranchOverviewConnected({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string) => void }) {
-  const totalRooms  = BRANCHES.reduce((s, b) => s + b.rooms, 0);
-  const avgOcc      = Math.round(BRANCHES.reduce((s, b) => s + b.occ, 0) / BRANCHES.length);
-  const totalRev    = BRANCHES.reduce((s, b) => s + b.rev, 0);
-  const totalStaff  = BRANCHES.reduce((s, b) => s + b.staff, 0);
-  const offlineCount = BRANCHES.filter(b => !b.syncOk).length;
-
+  const sync = useSyncRequest(add);
+  const rooms = BRANCHES.reduce((s, b) => s + b.rooms, 0);
+  const occ = Math.round(BRANCHES.reduce((s, b) => s + b.occ * b.rooms, 0) / rooms);
+  const rev = BRANCHES.reduce((s, b) => s + b.rev, 0);
+  const off = BRANCHES.filter(b => !b.syncOk).length;
   return (
     <div>
-      <PageHeader title="Branch Overview" sub="Aggregate performance across all properties"
-        actions={<BtnO label="Sync All" icon={RefreshCw} onClick={() => add({ type: "info", title: "Manual sync triggered for all branches" })} />}
-      />
-
-      {/* Aggregate KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <StatCard label="Total rooms"     value={String(totalRooms)} sub={`${BRANCHES.length} properties`} icon={BedDouble}  accent={PRIMARY} />
-        <StatCard label="Avg occupancy"   value={`${avgOcc}%`}       sub="All branches"                    icon={TrendingUp} accent={TEAL}    delta="+3pp vs Sep" deltaPositive />
-        <StatCard label="Total revenue"   value={`₦${(totalRev/1000000).toFixed(2)}M`} sub="Today combined" icon={DollarSign} accent={SUCCESS} />
-        <StatCard label="Sync alerts"     value={String(offlineCount)} sub="Branch(es) with issues"       icon={offlineCount > 0 ? WifiOff : Wifi} accent={offlineCount > 0 ? ERROR : SUCCESS} />
+      <PageHead title="Branch overview" sub="Every hotel in the group, as of each one's last sync."
+        actions={<PlainButton onClick={() => sync(BRANCHES)}><RefreshCw size={15} aria-hidden="true" />Sync all</PlainButton>} />
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Figure label="Rooms" value={String(rooms)} note={`${BRANCHES.length} hotels`} tone="checkedIn" />
+        <Figure label="Occupancy" value={`${occ}%`} note="Weighted by rooms" tone="ready" />
+        <Figure label="Revenue today" value={millions(rev)} note="All hotels" tone="ready" />
+        <Figure label="Not syncing" value={String(off)} note={off ? "Needs a look" : "All up to date"} tone={off ? "vip" : "ready"} onClick={() => nav?.("sync-status", "Central Sync Status")} />
       </div>
-
-      {/* Branch cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-5">
+      <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
         {BRANCHES.map(b => (
-          <div key={b.id} className="bg-white rounded-xl border p-4 cursor-pointer hover:shadow-md transition-shadow" style={{ borderColor: b.alerts.length > 0 ? "#FCA5A5" : BORDER, boxShadow: "0 1px 3px rgba(13,27,46,0.06)" }} onClick={() => nav?.("sync-status", "Sync Status")}>
-            <div className="flex items-start justify-between mb-3">
-              <div>
-                <div className="text-sm font-bold" style={{ color: TEXT }}>{b.name}</div>
-                <div className="flex items-center gap-1 text-xs mt-0.5" style={{ color: MUTED }}><MapPin size={11} />{b.location}</div>
+          <button key={b.id} type="button" onClick={() => nav?.("sync-status", "Central Sync Status")}
+            className="rounded-2xl border bg-white p-5 text-left transition-transform duration-150 hover:-translate-y-px motion-reduce:transition-none"
+            style={{ borderColor: b.syncOk ? SURFACE.line : STATUS.vip.ink, boxShadow: CARD_SHADOW }}>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="m-0 text-[15px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{b.name}</p>
+                <p className="m-0 mt-0.5 flex items-center gap-1 text-[13px]" style={{ color: INK.secondary }}><MapPin size={13} aria-hidden="true" />{b.location}</p>
               </div>
-              <div className="flex items-center gap-1.5">
-                {b.syncOk
-                  ? <span className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: "#DCFCE7", color: "#166534" }}><Wifi size={11} />Synced {b.lastSync}</span>
-                  : <span className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: "#FEE2E2", color: "#991B1B" }}><WifiOff size={11} />Offline {b.lastSync}</span>}
-              </div>
+              <SyncPill b={b} />
             </div>
-
-            <div className="grid grid-cols-4 gap-3 mb-3">
-              {[
-                { label: "Rooms", val: String(b.rooms) },
-                { label: "Occupancy", val: `${b.occ}%` },
-                { label: "Revenue", val: `₦${(b.rev/1000000).toFixed(2)}M` },
-                { label: "Staff on duty", val: String(b.staff) },
-              ].map(k => (
-                <div key={k.label} className="text-center">
-                  <div className="text-lg font-bold" style={{ color: b.alerts.length > 0 && !b.syncOk ? MUTED : TEXT }}>{k.val}</div>
-                  <div className="text-xs" style={{ color: SUBTLE }}>{k.label}</div>
-                </div>
+            <dl className="m-0 mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {([["Rooms", String(b.rooms)], ["Occupancy", `${b.occ}%`], ["Revenue", millions(b.rev)], ["Staff on duty", String(b.staff)]] as const).map(([k, v]) => (
+                <div key={k}><dt className="text-[12px]" style={{ color: INK.caption }}>{k}</dt><dd className="m-0 text-[18px] font-bold" style={{ color: INK.primary, ...NUM }}>{v}</dd></div>
               ))}
+            </dl>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full" style={{ backgroundColor: SURFACE.subtle }} aria-hidden="true">
+              <div className="h-full rounded-full" style={{ width: `${b.occ}%`, backgroundColor: b.occ >= 85 ? STATUS.ready.ink : b.occ >= 70 ? STATUS.checkedIn.ink : STATUS.dirty.ink }} />
             </div>
-
-            {/* Occ bar */}
-            <div className="mb-2">
-              <div className="h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: "#F4F4F5" }}>
-                <div className="h-full rounded-full" style={{ width: `${b.occ}%`, backgroundColor: b.occ >= 85 ? SUCCESS : b.occ >= 70 ? PRIMARY : WARNING }} />
-              </div>
-            </div>
-
-            {b.alerts.length > 0 && (
-              <div className="mt-2 space-y-1">
-                {b.alerts.map((a, i) => (
-                  <div key={i} className="flex items-center gap-1.5 text-xs px-2 py-1 rounded-lg" style={{ backgroundColor: "#FEF3C7", color: "#92400E" }}>
-                    <AlertTriangle size={11} />{a}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+            {b.alerts.map(a => (
+              <p key={a} className="m-0 mt-2 flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px]" style={{ backgroundColor: STATUS.dirty.pill, color: STATUS.dirty.ink }}><AlertTriangle size={13} aria-hidden="true" />{a}</p>
+            ))}
+          </button>
         ))}
       </div>
-
-      {/* Occupancy trend */}
-      <SectionCard title="Occupancy Trend — All Branches (%)">
+      <DetailCard title="Occupancy by month (%)">
         <ResponsiveContainer width="100%" height={200}>
           <LineChart data={KPI_TREND} margin={{ left: -20 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#F4F4F5" />
-            <XAxis dataKey="month" tick={{ fontSize: 12, fill: MUTED }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fontSize: 12, fill: MUTED }} axisLine={false} tickLine={false} domain={[60, 100]} />
+            <CartesianGrid strokeDasharray="3 3" stroke={SURFACE.line} />
+            <XAxis dataKey="month" tick={AXIS} axisLine={false} tickLine={false} />
+            <YAxis tick={AXIS} axisLine={false} tickLine={false} domain={[60, 100]} />
             <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} formatter={(v: number) => [`${v}%`]} />
             {BRANCHES.map(b => <Line key={b.id} type="monotone" dataKey={b.id.toLowerCase()} name={b.name.split(" ").pop()} stroke={BRANCH_COLORS[b.id]} strokeWidth={2} dot={{ r: 3 }} />)}
           </LineChart>
         </ResponsiveContainer>
-        <div className="flex gap-4 mt-2 flex-wrap">
-          {BRANCHES.map(b => <div key={b.id} className="flex items-center gap-1.5 text-xs" style={{ color: MUTED }}><span className="w-3 h-0.5 rounded-full inline-block" style={{ backgroundColor: BRANCH_COLORS[b.id] }} />{b.name.split(" ").pop()}</div>)}
+        <div className="mt-2 flex flex-wrap gap-4">
+          {BRANCHES.map(b => <span key={b.id} className="flex items-center gap-1.5 text-[12px]" style={{ color: INK.secondary }}><span className="inline-block h-0.5 w-3 rounded-full" style={{ backgroundColor: BRANCH_COLORS[b.id] }} />{b.name.split(" ").pop()}</span>)}
         </div>
-      </SectionCard>
+      </DetailCard>
     </div>
   );
 }
@@ -234,195 +154,98 @@ const CMP_DATA: Record<string, Record<string, number>> = {
 };
 
 export function BranchComparison(p: Parameters<typeof BranchComparisonConnected>[0]) {
-  return EMPTY_HOTEL ? <NoHeadOffice title="Branch Comparison" message="There is nothing to compare yet: this hotel has no other branches." /> : <BranchComparisonConnected {...p} />;
+  return EMPTY_HOTEL ? <NoHeadOffice title="Branch comparison" message="There is nothing to compare yet: this hotel has no other branches." /> : <BranchComparisonConnected {...p} />;
 }
 function BranchComparisonConnected({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const ranked = [...BRANCHES].sort((a, b) => b.occ - a.occ);
-
+  const exportCsv = () => {
+    downloadCsv("branch-comparison.csv", [["Measure", ...BRANCHES.map(b => b.name)], ...CMP_KPIS.map(k => [k.label, ...BRANCHES.map(b => CMP_DATA[b.id][k.key])]), ["Last sync", ...BRANCHES.map(b => b.lastSync)]]);
+    add({ type: "success", title: "Branch comparison downloaded", body: "branch-comparison.csv" });
+  };
+  type Row = (typeof CMP_KPIS)[number];
+  const cell = (k: Row, b: Branch) => {
+    const vals = BRANCHES.map(x => CMP_DATA[x.id][k.key]);
+    const best = k.higherBetter ? Math.max(...vals) : Math.min(...vals), worst = k.higherBetter ? Math.min(...vals) : Math.max(...vals);
+    const v = CMP_DATA[b.id][k.key];
+    const tone = v === best ? STATUS.ready.ink : v === worst ? STATUS.vip.ink : INK.primary;
+    return (
+      <span className="flex items-center gap-1 font-semibold" style={{ color: tone, ...NUM }}>
+        {k.fmt(v)}
+        {v === best && <ArrowUpRight size={13} aria-label="Best" />}
+        {v === worst && v !== best && <ArrowDownRight size={13} aria-label="Lowest" />}
+      </span>
+    );
+  };
   return (
     <div>
-      <PageHeader title="Branch Comparison" sub="Side-by-side KPIs — figures as of last sync per branch"
-        actions={<ExportBtn add={add} label="Branch Comparison" />}
-      />
-
-      {/* Last-sync disclaimer */}
-      <div className="mb-4 px-3 py-2 rounded-xl text-xs flex flex-wrap gap-3" style={{ backgroundColor: "#F9FAFB", border: `1px solid ${BORDER}` }}>
-        {BRANCHES.map(b => (
-          <span key={b.id} style={{ color: MUTED }}>
-            <span className="font-semibold" style={{ color: BRANCH_COLORS[b.id] }}>{b.id}</span> as of {b.lastSync}
-            {!b.syncOk && <span className="ml-1 font-semibold" style={{ color: ERROR }}>(offline)</span>}
-          </span>
-        ))}
+      <PageHead title="Branch comparison" sub="Side by side, as of each hotel's last sync. Green is the best figure, red the weakest."
+        actions={<PlainButton onClick={exportCsv}><Download size={15} aria-hidden="true" />Download CSV</PlainButton>} />
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {ranked.map((b, i) => <Figure key={b.id} label={`#${i + 1} ${b.name.replace("Grand Palms ", "")}`} value={`${b.occ}%`} note={b.syncOk ? `As of ${b.lastSync}` : `Old: ${b.lastSync}`} tone={b.syncOk ? "ready" : "vip"} />)}
       </div>
-
-      {/* Ranking strip */}
-      <div className="grid grid-cols-4 gap-3 mb-5">
-        {ranked.map((b, i) => (
-          <div key={b.id} className="bg-white rounded-xl border p-3 text-center" style={{ borderColor: i === 0 ? PRIMARY : BORDER, boxShadow: "0 1px 3px rgba(13,27,46,0.06)" }}>
-            <div className="text-xs font-bold mb-1" style={{ color: i === 0 ? PRIMARY : MUTED }}>#{i + 1}</div>
-            <div className="text-sm font-bold" style={{ color: BRANCH_COLORS[b.id] }}>{b.id}</div>
-            <div className="text-xs" style={{ color: MUTED }}>{b.occ}% occ</div>
-          </div>
-        ))}
+      <div className="mb-5">
+        <DataTable rows={CMP_KPIS} rowKey={k => k.key} rowLabel={k => k.label}
+          columns={[
+            { label: "Measure", cell: k => <span className="font-semibold" style={{ color: INK.primary }}>{k.label}</span> },
+            ...BRANCHES.map(b => ({ label: b.name.replace("Grand Palms ", ""), cell: (k: Row) => cell(k, b) })),
+          ]}
+          empty={{ title: "Nothing to compare", body: "Branches show here once they sync." }} />
       </div>
-
-      {/* Comparison table */}
-      <div className="bg-white rounded-xl border overflow-hidden mb-5" style={{ borderColor: BORDER, boxShadow: "0 1px 3px rgba(13,27,46,0.06)" }}>
-        <table className="w-full">
-          <thead>
-            <tr style={{ backgroundColor: "#F9FAFB" }}>
-              <th className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wider" style={{ color: MUTED }}>KPI</th>
-              {BRANCHES.map(b => (
-                <th key={b.id} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wider" style={{ color: BRANCH_COLORS[b.id] }}>{b.id}</th>
-              ))}
-              <th className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wider" style={{ color: MUTED }}>Best</th>
-            </tr>
-          </thead>
-          <tbody>
-            {CMP_KPIS.map(kpi => {
-              const vals = BRANCHES.map(b => CMP_DATA[b.id][kpi.key]);
-              const best = kpi.higherBetter ? Math.max(...vals) : Math.min(...vals);
-              const worst = kpi.higherBetter ? Math.min(...vals) : Math.max(...vals);
-              const bestBranch = BRANCHES[vals.indexOf(best)];
-              return (
-                <tr key={kpi.key} className="border-t" style={{ borderColor: BORDER }}>
-                  <td className="px-3 py-2.5 text-xs font-semibold" style={{ color: TEXT }}>{kpi.label}</td>
-                  {BRANCHES.map((b, i) => {
-                    const v = CMP_DATA[b.id][kpi.key];
-                    const isBest  = v === best;
-                    const isWorst = v === worst;
-                    return (
-                      <td key={b.id} className="px-3 py-2.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold" style={{ color: isBest ? SUCCESS : isWorst ? ERROR : TEXT, fontFamily: mono }}>{kpi.fmt(v)}</span>
-                          {isBest  && <ArrowUpRight size={12} style={{ color: SUCCESS }} />}
-                          {isWorst && <ArrowDownRight size={12} style={{ color: ERROR }} />}
-                        </div>
-                        {/* variance vs best */}
-                        {!isBest && (
-                          <div className="text-xs" style={{ color: SUBTLE }}>
-                            {kpi.higherBetter ? "−" : "+"}{kpi.fmt(Math.abs(v - best))} vs best
-                          </div>
-                        )}
-                      </td>
-                    );
-                  })}
-                  <td className="px-3 py-2.5 text-xs font-semibold" style={{ color: BRANCH_COLORS[bestBranch.id] }}>{bestBranch.id}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Revenue bar chart */}
-      <SectionCard title="Revenue Today by Branch (₦M)">
+      <DetailCard title="Revenue today by hotel (₦M)">
         <ResponsiveContainer width="100%" height={180}>
-          <BarChart data={BRANCHES.map(b => ({ name: b.id, rev: +(b.rev / 1000000).toFixed(2) }))} margin={{ left: -20 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#F4F4F5" />
-            <XAxis dataKey="name" tick={{ fontSize: 12, fill: MUTED }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fontSize: 12, fill: MUTED }} axisLine={false} tickLine={false} tickFormatter={v => `₦${v}M`} />
+          <BarChart data={BRANCHES.map(b => ({ name: b.id, rev: +(b.rev / 1_000_000).toFixed(2) }))} margin={{ left: -20 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={SURFACE.line} />
+            <XAxis dataKey="name" tick={AXIS} axisLine={false} tickLine={false} />
+            <YAxis tick={AXIS} axisLine={false} tickLine={false} tickFormatter={v => `₦${v}M`} />
             <Tooltip contentStyle={{ fontSize: 12, borderRadius: 8 }} formatter={(v: number) => [`₦${v}M`]} />
-            <Bar dataKey="rev" radius={[4, 4, 0, 0]}>
-              {BRANCHES.map((b, i) => <rect key={i} fill={BRANCH_COLORS[b.id]} />)}
-            </Bar>
+            <Bar dataKey="rev" radius={[4, 4, 0, 0]}>{BRANCHES.map(b => <Cell key={b.id} fill={BRANCH_COLORS[b.id]} />)}</Bar>
           </BarChart>
         </ResponsiveContainer>
-      </SectionCard>
+      </DetailCard>
     </div>
   );
 }
 
 // ─── 3. CentralSyncStatus ────────────────────────────────────────────────────
 
+const LATEST = { schema: "schema_v42", app: "v2.14.1" };
+
 export function CentralSyncStatus(p: Parameters<typeof CentralSyncStatusConnected>[0]) {
-  return EMPTY_HOTEL ? <NoHeadOffice title="Central Sync Status" message="Not connected to a head office. Everything is kept on this hotel’s own server." /> : <CentralSyncStatusConnected {...p} />;
+  return EMPTY_HOTEL ? <NoHeadOffice title="Central sync status" message="Not connected to a head office. Everything is kept on this hotel's own server." /> : <CentralSyncStatusConnected {...p} />;
 }
 function CentralSyncStatusConnected({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const [syncing, setSyncing] = useState<string | null>(null);
-
-  const triggerSync = (id: string) => {
-    setSyncing(id);
-    setTimeout(() => { setSyncing(null); add({ type: "success", title: `Sync triggered`, body: `Manual sync queued for ${id}.` }); }, 1800);
-  };
-
+  const sync = useSyncRequest(add);
+  const warn = (on: boolean, text: string) => <span className="font-semibold" style={{ color: on ? STATUS.dirty.ink : INK.primary, fontFamily: mono }}>{text}</span>;
   return (
     <div>
-      <PageHeader title="Central Sync Status" sub="Per-branch sync health, queue depth, schema and app versions"
-        actions={<BtnO label="Sync All" icon={RefreshCw} onClick={() => add({ type: "info", title: "Global sync triggered" })} />}
-      />
-
-      {/* Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
-        <StatCard label="Branches online"  value={`${BRANCHES.filter(b=>b.syncOk).length} / ${BRANCHES.length}`} sub="Active connections" icon={Wifi}    accent={SUCCESS} />
-        <StatCard label="Pending queue"    value={String(BRANCHES.reduce((s,b)=>s+b.queueDepth,0))} sub="Snapshots to process" icon={Database} accent={PRIMARY} />
-        <StatCard label="Schema lag"       value={String(BRANCHES.filter(b=>b.schema!=="schema_v42").length)} sub="Branch(es) behind"  icon={AlertTriangle} accent={WARNING} />
-        <StatCard label="App lag"          value={String(BRANCHES.filter(b=>b.appVer!=="v2.14.1").length)} sub="Branch(es) outdated" icon={Activity} accent={ORANGE} />
+      <PageHead title="Central sync status" sub="How each hotel's server is keeping up with the head office."
+        actions={<PlainButton onClick={() => sync(BRANCHES)}><RefreshCw size={15} aria-hidden="true" />Sync all</PlainButton>} />
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Figure label="Hotels reached" value={`${BRANCHES.filter(b => b.syncOk).length} of ${BRANCHES.length}`} note={BRANCHES.every(b => b.syncOk) ? "All answering" : `${BRANCHES.filter(b => !b.syncOk).length} not answering`} tone={BRANCHES.every(b => b.syncOk) ? "ready" : "vip"} />
+        <Figure label="Waiting to send" value={String(BRANCHES.reduce((s, b) => s + b.queueDepth, 0))} note="Snapshots queued" tone="checkedIn" />
+        <Figure label="Old data layout" value={String(BRANCHES.filter(b => b.schema !== LATEST.schema).length)} note={`Behind ${LATEST.schema}`} tone="dirty" />
+        <Figure label="Old app version" value={String(BRANCHES.filter(b => b.appVer !== LATEST.app).length)} note={`Behind ${LATEST.app}`} tone="dirty" />
       </div>
-
-      {/* Per-branch panels */}
-      <div className="space-y-4 mb-5">
-        {BRANCHES.map(b => (
-          <div key={b.id} className="bg-white rounded-xl border p-4" style={{ borderColor: b.syncOk ? BORDER : "#FCA5A5", boxShadow: "0 1px 3px rgba(13,27,46,0.06)" }}>
-            <div className="flex items-start justify-between mb-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold" style={{ color: TEXT }}>{b.name}</span>
-                  {b.syncOk
-                    ? <span className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: "#DCFCE7", color: "#166534" }}><Wifi size={10} />Online</span>
-                    : <span className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: "#FEE2E2", color: "#991B1B" }}><WifiOff size={10} />Offline</span>}
-                </div>
-                <div className="text-xs mt-0.5" style={{ color: MUTED }}>Last sync: <span style={{ fontFamily: mono }}>{b.lastSync}</span></div>
-              </div>
-              <button onClick={() => triggerSync(b.id)} disabled={syncing === b.id} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs border" style={{ borderColor: BORDER, color: MUTED }}>
-                <RefreshCw size={12} className={syncing === b.id ? "animate-spin" : ""} />
-                {syncing === b.id ? "Syncing…" : "Sync Now"}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-              {[
-                { label: "Queue Depth",    val: String(b.queueDepth),    warn: b.queueDepth > 5 },
-                { label: "Pending Snaps",  val: String(b.pending),       warn: b.pending > 0    },
-                { label: "Clock Drift",    val: b.drift,                 warn: b.drift === "unknown" || parseFloat(b.drift) > 2 },
-                { label: "Schema Version", val: b.schema,                warn: b.schema !== "schema_v42" },
-                { label: "App Version",    val: b.appVer,                warn: b.appVer !== "v2.14.1" },
-              ].map(k => (
-                <div key={k.label} className="p-2 rounded-xl" style={{ backgroundColor: k.warn ? "#FEF3C7" : "#F9FAFB" }}>
-                  <div className="text-xs" style={{ color: MUTED }}>{k.label}</div>
-                  <div className="text-xs font-bold mt-0.5" style={{ color: k.warn ? "#92400E" : TEXT, fontFamily: mono }}>{k.val}</div>
-                </div>
-              ))}
-            </div>
-
-            {b.alerts.length > 0 && (
-              <div className="mt-3 space-y-1">
-                {b.alerts.map((a, i) => (
-                  <div key={i} className="flex items-center gap-1.5 text-xs px-2 py-1 rounded-lg" style={{ backgroundColor: "#FEE2E2", color: "#991B1B" }}>
-                    <AlertTriangle size={11} />{a}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
+      <div className="mb-5">
+        <DataTable rows={BRANCHES} rowKey={b => b.id} rowLabel={b => b.name}
+          columns={[
+            { label: "Hotel", cell: b => <span className="font-semibold" style={{ color: INK.primary }}>{b.name}</span> },
+            { label: "Sync", cell: b => <SyncPill b={b} /> },
+            { label: "Queued", align: "right", cell: b => warn(b.queueDepth > 5, String(b.queueDepth)) },
+            { label: "Clock drift", cell: b => warn(b.drift === "unknown" || parseFloat(b.drift) > 2, b.drift), phoneHide: true },
+            { label: "Data layout", cell: b => warn(b.schema !== LATEST.schema, b.schema), phoneHide: true },
+            { label: "App", cell: b => warn(b.appVer !== LATEST.app, b.appVer) },
+            { label: "Needs a look", cell: b => b.alerts.length ? <span className="text-[13px]" style={{ color: STATUS.vip.ink }}>{b.alerts.join("; ")}</span> : <span style={{ color: INK.caption }}>Nothing</span> },
+          ]}
+          empty={{ title: "No hotels yet", body: "Hotels show here once they join the head office." }} />
       </div>
-
-      {/* Retention / rollup */}
-      <SectionCard title="Retention & Rollup Policy">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-          {[
-            { label: "Snapshot retention (central)", value: "90 days — daily rollup after 30 days" },
-            { label: "KPI rollup granularity", value: "Hourly for 7 days → daily for 30 days → monthly" },
-            { label: "Minimum sync interval", value: "5 minutes" },
-          ].map(r => (
-            <div key={r.label} className="p-3 rounded-xl" style={{ backgroundColor: "#F9FAFB" }}>
-              <div style={{ color: MUTED }}>{r.label}</div>
-              <div className="font-semibold mt-1" style={{ color: TEXT }}>{r.value}</div>
-            </div>
+      <DetailCard title="How long the head office keeps figures">
+        <dl className="m-0 grid grid-cols-1 gap-3 lg:grid-cols-3">
+          {([["Snapshots", "90 days, rolled up to one a day after 30 days"], ["Figures", "Hourly for 7 days, then daily for 30, then monthly"], ["Shortest sync gap", "5 minutes"]] as const).map(([k, v]) => (
+            <div key={k} className="rounded-xl px-4 py-3" style={{ backgroundColor: SURFACE.subtle }}><dt className="text-[12px]" style={{ color: INK.caption }}>{k}</dt><dd className="m-0 mt-0.5 text-[13px] font-semibold" style={{ color: INK.primary }}>{v}</dd></div>
           ))}
-        </div>
-      </SectionCard>
+        </dl>
+      </DetailCard>
     </div>
   );
 }
@@ -432,383 +255,158 @@ function CentralSyncStatusConnected({ add }: { add: (t: Omit<Toast, "id">) => vo
 export function SyncSettings(p: Parameters<typeof SyncSettingsConnected>[0]) {
   return EMPTY_HOTEL ? <NoHeadOffice title="Sync Settings" message="Not connected to a head office. Nexura support gives the hotel its branch ID and sync key when it joins one." /> : <SyncSettingsConnected {...p} />;
 }
-function SyncSettingsConnected({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const [url, setUrl] = useState("https://api.nexura.ng/sync/v2");
+function SyncSettingsConnected({ add, staffName, role }: { add: (t: Omit<Toast, "id">) => void; staffName: string; role: string }) {
+  const by = { name: staffName, role }, can = role === "IT" || role === "MGT";
+  const [saved, setSaved] = useState(syncSetup);
+  const [draft, setDraft] = useState(saved);
+  const [timeout, setTimeoutText] = useState(String(saved.timeoutSec));
+  const [err, setErr] = useState<string | null>(null);
   const [showKey, setShowKey] = useState(false);
-  const [rotating, setRotating] = useState(false);
-  const [testing, setTesting] = useState(false);
-
-  const isHttp = url.startsWith("http://");
-
-  const rotateKey = () => {
-    setRotating(true);
-    setTimeout(() => { setRotating(false); add({ type: "success", title: "Sync key rotated", body: "New key active. All branches will re-authenticate on next sync." }); }, 1500);
-  };
-
-  const testConnection = () => {
-    setTesting(true);
-    setTimeout(() => { setTesting(false); add({ type: "success", title: "Connection OK", body: "Central server reachable. Latency: 82ms." }); }, 1800);
-  };
-
+  const next = { ...draft, timeoutSec: Number(timeout) };
+  const changed = (Object.keys(saved) as (keyof SyncSetup)[]).filter(k => next[k] !== saved[k]);
+  const set = (v: Partial<SyncSetup>) => { setDraft(d => ({ ...d, ...v })); setErr(null); };
+  const save = () => { const why = saveSync(by, next); if (why) return setErr(why); const now = syncSetup(); setSaved(now); setDraft(now); setTimeoutText(String(now.timeoutSec)); add({ type: "success", title: "Sync settings saved" }); };
+  const isHttp = draft.url.trim().startsWith("http://");
   return (
-    <div>
-      <PageHeader title="Sync Settings" sub="Central server connection, sync scope, and retry policy"
-        actions={
-          <div className="flex gap-2">
-            <BtnO label={testing ? "Testing…" : "Test Connection"} icon={Activity} onClick={testConnection} />
-            <button onClick={() => add({ type: "success", title: "Sync settings saved" })} className="px-4 py-2 rounded-xl text-xs font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Save</button>
-          </div>
-        }
-      />
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="space-y-4">
-          <SectionCard title="Connection">
-            <FieldRow label="Central server URL">
-              <input aria-label="Sync server address" value={url} onChange={e => setUrl(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs outline-none" style={{ borderColor: isHttp ? ERROR : BORDER, fontFamily: mono }} />
-              {isHttp && (
-                <div className="mt-1.5 flex items-start gap-1.5 text-xs p-2 rounded-lg" style={{ backgroundColor: "#FEE2E2", color: "#991B1B" }}>
-                  <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                  Plain HTTP is not permitted. All sync traffic must use HTTPS to protect guest data and API keys in transit. Change the URL to https://.
-                </div>
-              )}
-            </FieldRow>
-            <FieldRow label="Branch ID">
-              <input aria-label="Branch code" defaultValue="GRND-PALMS-ABJ-001" className="w-full px-3 py-2 border rounded-xl text-xs outline-none" style={{ borderColor: BORDER, fontFamily: mono }} readOnly />
-            </FieldRow>
-            <FieldRow label="Sync key">
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <input aria-label="API key" type={showKey ? "text" : "password"} defaultValue="sk_live_gp_abj_7x4m2qnr9c" className="w-full px-3 py-2 pr-8 border rounded-xl text-xs outline-none" style={{ borderColor: BORDER, fontFamily: mono }} readOnly />
-                  <button aria-label={showKey ? "Hide the key" : "Show the key"} onClick={() => setShowKey(p => !p)} className="absolute right-2 top-1/2 -translate-y-1/2" style={{ color: MUTED }}>{showKey ? <EyeOff size={13} /> : <Eye size={13} />}</button>
-                </div>
-                <button onClick={rotateKey} disabled={rotating} className="flex items-center gap-1 px-3 py-2 rounded-xl border text-xs" style={{ borderColor: BORDER, color: WARNING_INK }}>
-                  <RotateCcw size={12} className={rotating ? "animate-spin" : ""} />
-                  {rotating ? "Rotating…" : "Rotate"}
-                </button>
-              </div>
-              <div className="mt-1 text-xs" style={{ color: MUTED }}>Rotating the key will cause all branches to re-authenticate on their next sync. Plan for a brief sync gap.</div>
-            </FieldRow>
-          </SectionCard>
-
-          <SectionCard title="Interval & Retry">
-            <Sel label="Sync interval" options={["Every 5 minutes", "Every 10 minutes", "Every 15 minutes", "Every 30 minutes"]} />
-            <Sel label="Retry policy" options={["Exponential backoff — max 5 retries", "Fixed 60s — max 3 retries", "Fixed 30s — unlimited"]} />
-            <Inp label="Connection timeout (seconds)" defaultValue="30" type="number" />
-          </SectionCard>
-        </div>
-
-        <div className="space-y-4">
-          <SectionCard title="What Syncs (KPI Scope)">
-            <div className="text-xs mb-3" style={{ color: MUTED }}>The following data categories sync to central. PII (guest personal data) stays on-property and is never transmitted.</div>
-            {[
-              { label: "Occupancy & RevPAR KPIs",       syncs: true,  note: "Aggregated, no room-level PII" },
-              { label: "Revenue by category",           syncs: true,  note: "Totals only, no folio detail" },
-              { label: "Operational metrics",           syncs: true,  note: "Work orders, HK throughput" },
-              { label: "Staff headcount & attendance",  syncs: true,  note: "Counts by department, no names" },
-              { label: "Inventory stock levels",        syncs: true,  note: "SKU quantities and values" },
-              { label: "Guest profiles / PII",          syncs: false, note: "Stays on-property — never synced" },
-              { label: "Full folio detail",             syncs: false, note: "Stays on-property — never synced" },
-              { label: "Audit log entries",             syncs: false, note: "Stays on-property — never synced" },
-            ].map(s => (
-              <div key={s.label} className="flex items-start gap-2.5 py-2 border-b last:border-b-0" style={{ borderColor: BORDER }}>
-                {s.syncs
-                  ? <CheckCircle2 size={14} className="mt-0.5 shrink-0" style={{ color: SUCCESS }} />
-                  : <XCircle     size={14} className="mt-0.5 shrink-0" style={{ color: SUBTLE  }} />}
-                <div>
-                  <div className="text-xs font-semibold" style={{ color: s.syncs ? TEXT : MUTED }}>{s.label}</div>
-                  <div className="text-xs" style={{ color: SUBTLE }}>{s.note}</div>
-                </div>
-              </div>
-            ))}
-          </SectionCard>
-
-          <SectionCard title="Last Sync Result">
-            <div className="flex items-center gap-2 mb-2">
-              <CheckCircle2 size={16} style={{ color: SUCCESS }} />
-              <div className="text-xs font-semibold" style={{ color: SUCCESS }}>OK — 2 minutes ago</div>
-            </div>
-            <div className="text-xs" style={{ color: MUTED }}>Snapshots sent: 1 · Records: 847 · Duration: 1.2s · Server ACK received</div>
-          </SectionCard>
-        </div>
-      </div>
-    </div>
+    <SettingsShell title="Sync settings" sub="How this hotel's server talks to the head office. Saved here now; the hotel server uses them once head-office sync is switched on. Guest personal details never leave the hotel."
+      lockedNote={can ? undefined : "Only IT or a manager changes these. You can read them."}
+      changed={changed.length} err={err} onDiscard={() => { setDraft(saved); setTimeoutText(String(saved.timeoutSec)); setErr(null); }} onSave={save}
+      sections={[
+        { title: "Connection", sub: "Nexura support gives the hotel its branch code and sync key when it joins a head office.", body: <>
+          <SettingRow id="sync-url" label="Head office address" hint={isHttp ? "Plain http:// is refused: sync carries money totals and keys, so it must use https://." : "Must start with https://."} dirty={draft.url !== saved.url} stacked>
+            <input id="sync-url" value={draft.url} disabled={!can} onChange={e => set({ url: e.target.value })} className={`${controlClass} h-10`} style={{ ...controlStyle(isHttp), fontFamily: mono }} />
+          </SettingRow>
+          <SettingRow label="Branch code" hint="Set by the head office." small><span className="text-[13px] font-semibold" style={{ color: INK.primary, fontFamily: mono }}>GRND-PALMS-ABJ-001</span></SettingRow>
+          <SettingRow label="Sync key" hint="Changed by Nexura support, on the hotel server." small>
+            <span className="flex items-center gap-2 text-[13px]" style={{ color: INK.primary, fontFamily: mono }}>{showKey ? "sk_live_gp_abj_7x4m2qnr9c" : "sk_live_••••••••••••"}
+              <button type="button" aria-label={showKey ? "Hide the key" : "Show the key"} onClick={() => setShowKey(v => !v)} style={{ color: INK.caption }}>{showKey ? <EyeOff size={14} /> : <Eye size={14} />}</button></span>
+          </SettingRow>
+        </> },
+        { title: "Timing", sub: "When the head office can't be reached, the hotel keeps working and sends everything once it can.", body: <>
+          <SettingRow id="sync-interval" label="How often to sync" dirty={draft.interval !== saved.interval}>
+            <select id="sync-interval" value={draft.interval} disabled={!can} onChange={e => set({ interval: e.target.value as SyncSetup["interval"] })} className={`${controlClass} h-10`} style={controlStyle()}>{SYNC_INTERVALS.map(o => <option key={o}>{o}</option>)}</select>
+          </SettingRow>
+          <SettingRow id="sync-retry" label="When a sync fails" dirty={draft.retry !== saved.retry}>
+            <select id="sync-retry" value={draft.retry} disabled={!can} onChange={e => set({ retry: e.target.value as SyncSetup["retry"] })} className={`${controlClass} h-10`} style={controlStyle()}>{SYNC_RETRIES.map(o => <option key={o}>{o}</option>)}</select>
+          </SettingRow>
+          <SettingRow id="sync-timeout" label="Time to wait for an answer" hint="5 to 120 seconds." dirty={Number(timeout) !== saved.timeoutSec}>
+            <span className="flex items-center gap-2"><input id="sync-timeout" inputMode="numeric" value={timeout} disabled={!can} onChange={e => { setTimeoutText(e.target.value.replace(/[^\d]/g, "")); setErr(null); }} className={`${controlClass} h-10 text-right`} style={{ ...controlStyle(), ...NUM }} /><span className="text-[13px]" style={{ color: INK.secondary }}>seconds</span></span>
+          </SettingRow>
+        </> },
+        { title: "What is sent", sub: "Totals and counts only. These are fixed, so a setting can never send guest details by mistake.", body: <>
+          {SYNC_SCOPE.map(x => <SettingRow key={x.label} label={x.label} hint={x.note} small><StatusPill status={x.syncs ? "ready" : "outOfOrder"} label={x.syncs ? "Sent" : "Stays at the hotel"} /></SettingRow>)}
+        </> },
+      ]} />
   );
 }
 
-// ─── 7. MyPreferences ────────────────────────────────────────────────────────
-
-const NOTIF_EVENTS = [
-  "New reservation",     "Reservation modified",  "Check-in",           "Check-out",
-  "Complaint opened",    "Work order overdue",     "Low stock alert",    "Night audit complete",
-  "Sync error",          "Backup complete",        "Device offline",     "Staff leave request",
+const SYNC_SCOPE = [
+  { label: "Occupancy and revenue per room", syncs: true, note: "Totals, no room-by-room guest details" },
+  { label: "Revenue by category", syncs: true, note: "Totals only, no bill lines" },
+  { label: "Work orders and housekeeping counts", syncs: true, note: "Counts by department" },
+  { label: "Staff in and absent", syncs: true, note: "Counts by department, no names" },
+  { label: "Stock levels", syncs: true, note: "Quantities and values" },
+  { label: "Guest profiles and personal details", syncs: false, note: "Never sent" },
+  { label: "Full bills", syncs: false, note: "Never sent" },
+  { label: "Activity log", syncs: false, note: "Never sent" },
 ];
 
-export function MyPreferences({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const [tab, setTab] = useState<"display" | "notifications" | "security">("display");
-  const TABS = ["display", "notifications", "security"] as const;
-  const TAB_LABELS = { display: "Display & Locale", notifications: "Notifications", security: "Security" };
-  const [notifToggles, setNotifToggles] = useState<Record<string, boolean>>(Object.fromEntries(NOTIF_EVENTS.map(e => [e, true])));
-  const [inApp, setInApp]     = useState(true);
-  const [push, setPush]       = useState(false);
-  const [density, setDensity] = useState<"comfortable" | "compact">("comfortable");
-  const [showPw, setShowPw]   = useState(false);
+// ─── 7. MyPreferences ────────────────────────────────────────────────────────
 
-  const SESSIONS = [
-    { id: "S1", device: "MGT-iPad-01",     location: "Abuja, NG",    started: "Today 08:14",    current: true  },
-    { id: "S2", device: "Chrome / Windows", location: "Abuja, NG",    started: "Yesterday 18:40", current: false },
-  ];
-
+export function MyPreferences({ add, staffName }: { add: (t: Omit<Toast, "id">) => void; staffName: string }) {
+  const username = accountOf(staffName)?.username ?? "";
+  const [saved, setSaved] = useState(() => prefsOf(username));
+  const [draft, setDraft] = useState(saved);
+  const [err, setErr] = useState<string | null>(null);
+  const [pw, setPw] = useState({ current: "", next: "", again: "" });
+  const [pwErr, setPwErr] = useState<string | null>(null);
+  const keys = Object.keys(saved) as (keyof Prefs)[];
+  const changed = keys.filter(k => JSON.stringify(draft[k]) !== JSON.stringify(saved[k]));
+  const set = (v: Partial<Prefs>) => { setDraft(d => ({ ...d, ...v })); setErr(null); };
+  const save = () => { const why = savePrefs(username, draft); if (why) return setErr(why); const now = prefsOf(username); setSaved(now); setDraft(now); add({ type: "success", title: "Your preferences are saved" }); };
+  const changePw = () => {
+    if (pw.next !== pw.again) return setPwErr("The two new passwords don't match.");
+    const why = changePassword(username, pw.current, pw.next);
+    if (why) return setPwErr(`${why}.`);
+    setPw({ current: "", next: "", again: "" }); setPwErr(null);
+    add({ type: "success", title: "Password changed", body: "Use the new one next time you sign in." });
+  };
+  const choice = (id: string, value: string, options: readonly string[], on: (v: string) => void) =>
+    <select id={id} value={value} onChange={e => on(e.target.value)} className={`${controlClass} h-10`} style={controlStyle()}>{options.map(o => <option key={o}>{o}</option>)}</select>;
+  const pwInput = (id: keyof typeof pw, label: string) => (
+    <SettingRow key={id} id={`pw-${id}`} label={label}>
+      <input id={`pw-${id}`} type="password" autoComplete={id === "current" ? "current-password" : "new-password"} value={pw[id]} onChange={e => { setPw(p => ({ ...p, [id]: e.target.value })); setPwErr(null); }} className={`${controlClass} h-10`} style={controlStyle()} />
+    </SettingRow>
+  );
   return (
-    <div>
-      <PageHeader title="My Preferences" sub="Display, notifications, and account security" />
-
-      <div className="flex gap-1 p-1 rounded-xl mb-5 w-fit" style={{ backgroundColor: "#F1F5F9" }}>
-        {TABS.map(t => (
-          <button key={t} onClick={() => setTab(t)} className="px-4 py-2 rounded-lg text-xs font-medium transition-colors" style={{ backgroundColor: tab === t ? "white" : "transparent", color: tab === t ? TEXT : MUTED, boxShadow: tab === t ? "0 1px 3px rgba(0,0,0,0.1)" : "none" }}>
-            {TAB_LABELS[t]}
-          </button>
-        ))}
-      </div>
-
-      {tab === "display" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <SectionCard title="Locale & Format">
-            <Sel label="Language" options={["English (Nigeria)", "Hausa", "Yoruba", "Igbo"]} />
-            <Sel label="Timezone" options={["Africa/Lagos (WAT, UTC+1)", "UTC"]} />
-            <Sel label="Date Format" options={["DD/MM/YYYY", "YYYY-MM-DD", "MM/DD/YYYY"]} />
-            <Sel label="Time Format" options={["12-hour (AM/PM)", "24-hour"]} />
-            <Sel label="Default landing screen" options={["Dashboard", "Reservations", "Front Desk", "Housekeeping Board"]} />
-          </SectionCard>
-          <SectionCard title="Interface Density">
-            <div className="flex gap-3">
-              {(["comfortable", "compact"] as const).map(d => (
-                <button key={d} onClick={() => setDensity(d)} className="flex-1 p-3 rounded-xl border text-center transition-all" style={{ borderColor: density === d ? PRIMARY : BORDER, backgroundColor: density === d ? "#EFF6FF" : "white" }}>
-                  <div className="text-xs font-semibold capitalize" style={{ color: density === d ? PRIMARY : TEXT }}>{d}</div>
-                  <div className="text-xs mt-0.5" style={{ color: MUTED }}>
-                    {d === "comfortable" ? "More spacing, easier to tap" : "Denser rows, more on screen"}
-                  </div>
-                </button>
-              ))}
-            </div>
-            <div className="mt-4">
-              <Sel label="Theme" options={["Light (default)", "Dark (coming soon)"]} />
-            </div>
-          </SectionCard>
-        </div>
-      )}
-
-      {tab === "notifications" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <SectionCard title="Notification Channels">
-            {[
-              { label: "In-app notifications", val: inApp, set: setInApp },
-              { label: "Push notifications (mobile)", val: push, set: setPush },
-            ].map(c => (
-              <div key={c.label} className="flex items-center justify-between py-2.5 border-b last:border-b-0" style={{ borderColor: BORDER }}>
-                <span className="text-xs font-semibold" style={{ color: TEXT }}>{c.label}</span>
-                <Toggle checked={c.val} onChange={c.set} />
-              </div>
-            ))}
-          </SectionCard>
-          <SectionCard title="Events to Notify">
-            <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
-              {NOTIF_EVENTS.map(e => (
-                <div key={e} className="flex items-center justify-between py-1.5">
-                  <span className="text-xs" style={{ color: TEXT }}>{e}</span>
-                  <Toggle checked={notifToggles[e]} onChange={v => setNotifToggles(p => ({ ...p, [e]: v }))} />
-                </div>
-              ))}
-            </div>
-          </SectionCard>
-        </div>
-      )}
-
-      {tab === "security" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <SectionCard title="Change Password">
-            <div className="relative mb-3">
-              <input type={showPw ? "text" : "password"} placeholder="Current password" aria-label="Current password" className="w-full px-3 py-2 border rounded-xl text-xs outline-none pr-8" style={{ borderColor: BORDER }} />
-              <button onClick={() => setShowPw(p => !p)} className="absolute right-2 top-1/2 -translate-y-1/2" style={{ color: MUTED }}>{showPw ? <EyeOff size={13} /> : <Eye size={13} />}</button>
-            </div>
-            <Inp type="password" placeholder="New password" />
-            <Inp type="password" placeholder="Confirm new password" />
-            <button onClick={() => add({ type: "success", title: "Password updated" })} className="mt-2 px-4 py-2 rounded-xl text-xs font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Update password</button>
-          </SectionCard>
-
-          <div className="space-y-4">
-            <SectionCard title="MFA Enrolment">
-              <div className="flex items-center gap-3 mb-3">
-                <Shield size={24} style={{ color: MUTED }} />
-                <div className="text-xs" style={{ color: MUTED }}>MFA is not currently enabled on your account. Enable it to add a second layer of protection.</div>
-              </div>
-              <BtnP label="Enable MFA (TOTP)" icon={Shield} onClick={() => add({ type: "info", title: "MFA setup", body: "QR code will appear to scan with your authenticator app." })} />
-            </SectionCard>
-
-            <SectionCard title="Active Sessions">
-              {SESSIONS.map(s => (
-                <div key={s.id} className="flex items-start justify-between py-2.5 border-b last:border-b-0" style={{ borderColor: BORDER }}>
-                  <div>
-                    <div className="text-xs font-semibold flex items-center gap-1.5" style={{ color: TEXT }}>
-                      {s.device}
-                      {s.current && <span className="px-1.5 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor: "#DCFCE7", color: "#166534" }}>Current</span>}
-                    </div>
-                    <div className="text-xs" style={{ color: MUTED }}>{s.location} · {s.started}</div>
-                  </div>
-                  {!s.current && <button onClick={() => add({ type: "info", title: "Session revoked", body: s.device })} className="text-xs" style={{ color: ERROR }}>Revoke</button>}
-                </div>
-              ))}
-            </SectionCard>
+    <SettingsShell title="My preferences" sub={`Your own settings${username ? `, for ${username}` : ""}. They are saved to your sign-in now; screens start following them in a later update. Your password changes straight away.`}
+      changed={changed.length} err={err} onDiscard={() => { setDraft(saved); setErr(null); }} onSave={save}
+      sections={[
+        { title: "Dates and times", sub: "Saved to your sign-in.", body: <>
+          <SettingRow id="pf-date" label="Date format" dirty={draft.dateFormat !== saved.dateFormat}>{choice("pf-date", draft.dateFormat, DATE_FORMATS, v => set({ dateFormat: v }))}</SettingRow>
+          <SettingRow id="pf-time" label="Time format" dirty={draft.timeFormat !== saved.timeFormat}>{choice("pf-time", draft.timeFormat, TIME_FORMATS, v => set({ timeFormat: v }))}</SettingRow>
+          <SettingRow label="Spacing" hint="Compact fits more rows on a screen." dirty={draft.density !== saved.density}>
+            <span className="flex gap-2">{(["comfortable", "compact"] as const).map(d => (
+              <button key={d} type="button" aria-pressed={draft.density === d} onClick={() => set({ density: d })} className="rounded-full border px-3 py-1.5 text-[13px] font-semibold capitalize"
+                style={{ borderColor: draft.density === d ? BRAND_COLOR.solid : SURFACE.line, backgroundColor: draft.density === d ? STATUS.checkedIn.pill : "white", color: draft.density === d ? STATUS.checkedIn.ink : INK.secondary }}>{d}</button>))}</span>
+          </SettingRow>
+        </> },
+        { title: "Notices", sub: "What reaches you. Urgent notices always do.", body: <>
+          <SettingRow id="pf-inapp" label="In the app" hint="The bell and the pop-up at the top." dirty={draft.inApp !== saved.inApp} small><Switch id="pf-inapp" label="Notices in the app" on={draft.inApp} onChange={v => set({ inApp: v })} /></SettingRow>
+          <SettingRow id="pf-push" label="On my phone" hint="Comes with the Android app." dirty={draft.push !== saved.push} small><Switch id="pf-push" label="Notices on my phone" on={draft.push} onChange={v => set({ push: v })} /></SettingRow>
+          {NOTICE_EVENTS.map(e => { const on = !draft.muted.includes(e); return (
+            <SettingRow key={e} id={`pf-ev-${e}`} label={e} dirty={on !== !saved.muted.includes(e)} small>
+              <Switch id={`pf-ev-${e}`} label={`Tell me: ${e}`} on={on} onChange={v => set({ muted: v ? draft.muted.filter(x => x !== e) : [...draft.muted, e] })} />
+            </SettingRow>); })}
+        </> },
+        { title: "Password", sub: "At least 8 characters with a number. This changes it straight away; it isn't part of Save changes.", body: <>
+          {pwInput("current", "Current password")}{pwInput("next", "New password")}{pwInput("again", "New password again")}
+          <div className="flex flex-wrap items-center gap-3 pt-3">
+            <MainButton onClick={changePw} disabled={!pw.current || !pw.next || !username}>Change password</MainButton>
+            {pwErr && <span role="alert" className="text-[13px]" style={{ color: STATUS.vip.ink }}>{pwErr}</span>}
+            {!username && <span className="text-[13px]" style={{ color: INK.caption }}>You have no sign-in of your own to change.</span>}
           </div>
-        </div>
-      )}
-    </div>
+        </> },
+      ]} />
   );
 }
 
 // ─── 8. PrintSettings ────────────────────────────────────────────────────────
 
-const PRINTER_PURPOSES = [
-  { id: "folio",    label: "Folio / Invoice",         icon: FileText,  paper: ["A4", "A5", "Letter"], defaultCopies: 1 },
-  { id: "receipt",  label: "Receipt (Thermal 80mm)",  icon: CreditCard, paper: ["80mm roll"],         defaultCopies: 1 },
-  { id: "kitchen",  label: "Kitchen Ticket",          icon: FileText,  paper: ["80mm roll", "58mm roll"], defaultCopies: 1 },
-  { id: "regcard",  label: "Registration Card",       icon: FileText,  paper: ["A4"],                  defaultCopies: 2 },
-];
-
-const AUTO_TRIGGERS = [
-  "Print receipt on payment",
-  "Print folio on checkout",
-  "Print registration card on check-in",
-  "Print kitchen ticket on order confirmation",
-];
-
-export function PrintSettings({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const [printers, setPrinters] = useState(
-    PRINTER_PURPOSES.map(p => ({
-      id: p.id,
-      address: p.id === "folio" ? "192.168.1.46" : p.id === "receipt" ? "192.168.1.45" : p.id === "kitchen" ? "192.168.1.47" : "192.168.1.46",
-      paper: p.paper[0],
-      copies: p.defaultCopies,
-      template: "Default",
-      autoTriggers: AUTO_TRIGGERS.filter(t =>
-        (p.id === "receipt" && t.includes("receipt")) ||
-        (p.id === "folio"   && t.includes("folio"))   ||
-        (p.id === "regcard" && t.includes("registration")) ||
-        (p.id === "kitchen" && t.includes("kitchen"))
-      ),
-    }))
-  );
-
-  const [testing, setTesting] = useState<string | null>(null);
-
-  const testPrint = (id: string, label: string) => {
-    setTesting(id);
-    setTimeout(() => { setTesting(null); add({ type: "success", title: "Test print sent", body: `Test page sent to ${label} printer.` }); }, 1500);
-  };
-
+export function PrintSettings({ add, staffName, role }: { add: (t: Omit<Toast, "id">) => void; staffName: string; role: string }) {
+  const by = { name: staffName, role }, can = role === "IT" || role === "MGT";
+  const [saved, setSaved] = useState(printers);
+  const [draft, setDraft] = useState(saved);
+  const [copies, setCopies] = useState(() => Object.fromEntries(saved.map(p => [p.id, String(p.copies)])));
+  const [err, setErr] = useState<string | null>(null);
+  const next = draft.map(p => ({ ...p, copies: Number(copies[p.id]) }));
+  const changed = next.filter((p, i) => JSON.stringify(p) !== JSON.stringify(saved[i])).length;
+  const edit = (id: PrinterSetup["id"], v: Partial<PrinterSetup>) => { setDraft(list => list.map(p => p.id === id ? { ...p, ...v } : p)); setErr(null); };
+  const reset = (list: PrinterSetup[]) => { setDraft(list); setCopies(Object.fromEntries(list.map(p => [p.id, String(p.copies)]))); setErr(null); };
+  const save = () => { const why = savePrinters(by, next); if (why) return setErr(why); const now = printers(); setSaved(now); reset(now); add({ type: "success", title: "Print settings saved" }); };
   return (
-    <div>
-      <PageHeader title="Print Settings" sub="Printer configuration by purpose, templates, and auto-print triggers"
-        actions={<button onClick={() => add({ type: "success", title: "Print settings saved" })} className="px-4 py-2 rounded-xl text-xs font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Save</button>}
-      />
-
-      <div className="space-y-4">
-        {PRINTER_PURPOSES.map((purpose, i) => {
-          const Icon = purpose.icon;
-          const printer = printers[i];
-          return (
-            <div key={purpose.id} className="bg-white rounded-xl border p-4" style={{ borderColor: BORDER, boxShadow: "0 1px 3px rgba(13,27,46,0.06)" }}>
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ backgroundColor: "#EFF6FF" }}>
-                    <Printer size={16} style={{ color: PRIMARY }} />
-                  </div>
-                  <div>
-                    <div className="text-sm font-semibold" style={{ color: TEXT }}>{purpose.label}</div>
-                    <div className="text-xs" style={{ color: MUTED }}>Purpose: {purpose.id}</div>
-                  </div>
-                </div>
-                <button
-                  onClick={() => testPrint(purpose.id, purpose.label)}
-                  disabled={testing === purpose.id}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs"
-                  style={{ borderColor: BORDER, color: MUTED }}
-                >
-                  <Printer size={12} className={testing === purpose.id ? "animate-pulse" : ""} />
-                  {testing === purpose.id ? "Printing…" : "Test Print"}
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-4 gap-3">
-                <div>
-                  <div className="text-xs font-medium mb-1" style={{ color: MUTED }}>Network Address / IP</div>
-                  <input aria-label="Network Address / IP"
-                    value={printer.address}
-                    onChange={e => setPrinters(prev => prev.map((p, j) => j === i ? { ...p, address: e.target.value } : p))}
-                    className="w-full px-3 py-2 border rounded-xl text-xs outline-none"
-                    style={{ borderColor: BORDER, fontFamily: mono }}
-                  />
-                </div>
-                <div>
-                  <div className="text-xs font-medium mb-1" style={{ color: MUTED }}>Paper size</div>
-                  <select aria-label="Paper size"
-                    value={printer.paper}
-                    onChange={e => setPrinters(prev => prev.map((p, j) => j === i ? { ...p, paper: e.target.value } : p))}
-                    className="w-full px-3 py-2 border rounded-xl text-xs outline-none"
-                    style={{ borderColor: BORDER }}
-                  >
-                    {purpose.paper.map(p => <option key={p}>{p}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <div className="text-xs font-medium mb-1" style={{ color: MUTED }}>Template</div>
-                  <select aria-label="Template" className="w-full px-3 py-2 border rounded-xl text-xs outline-none" style={{ borderColor: BORDER }}>
-                    {["Default", "Branded", "Minimal"].map(t => <option key={t}>{t}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <div className="text-xs font-medium mb-1" style={{ color: MUTED }}>Copies</div>
-                  <input aria-label="Copies"
-                    type="number"
-                    value={printer.copies}
-                    min={1} max={5}
-                    onChange={e => setPrinters(prev => prev.map((p, j) => j === i ? { ...p, copies: Number(e.target.value) } : p))}
-                    className="w-full px-3 py-2 border rounded-xl text-xs outline-none"
-                    style={{ borderColor: BORDER }}
-                  />
-                </div>
-              </div>
-
-              {/* Auto-print triggers */}
-              <div className="mt-3 pt-3 border-t" style={{ borderColor: BORDER }}>
-                <div className="text-xs font-medium mb-2" style={{ color: MUTED }}>Auto-print triggers</div>
-                <div className="flex gap-3 flex-wrap">
-                  {AUTO_TRIGGERS.map(trigger => {
-                    const active = printer.autoTriggers.includes(trigger);
-                    return (
-                      <button
-                        key={trigger}
-                        onClick={() => setPrinters(prev => prev.map((p, j) => j === i ? {
-                          ...p,
-                          autoTriggers: active ? p.autoTriggers.filter(t => t !== trigger) : [...p.autoTriggers, trigger],
-                        } : p))}
-                        className="px-2.5 py-1 rounded-full text-xs font-medium border transition-colors"
-                        style={{
-                          backgroundColor: active ? "#EFF6FF" : "white",
-                          borderColor: active ? PRIMARY : BORDER,
-                          color: active ? PRIMARY : MUTED,
-                        }}
-                      >
-                        {trigger}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <SettingsShell title="Print settings" sub="Which printer each kind of paper goes to, and what prints by itself. Saved here now; the tills and desks use them once the hotel server sends print jobs. Templates are in Print Templates."
+      lockedNote={can ? undefined : "Only IT or a manager changes these. You can read them."}
+      changed={changed} err={err} onDiscard={() => reset(saved)} onSave={save}
+      sections={draft.map((p, i) => ({ title: p.label, body: <>
+        <SettingRow id={`pr-${p.id}-addr`} label="Printer address" hint="Its network address, such as 192.168.1.45." dirty={p.address !== saved[i].address}>
+          <input id={`pr-${p.id}-addr`} value={p.address} disabled={!can} onChange={e => edit(p.id, { address: e.target.value })} className={`${controlClass} h-10`} style={{ ...controlStyle(), fontFamily: mono }} />
+        </SettingRow>
+        <SettingRow id={`pr-${p.id}-paper`} label="Paper" dirty={p.paper !== saved[i].paper}>
+          <select id={`pr-${p.id}-paper`} value={p.paper} disabled={!can || p.papers.length < 2} onChange={e => edit(p.id, { paper: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()}>{p.papers.map(x => <option key={x}>{x}</option>)}</select>
+        </SettingRow>
+        <SettingRow id={`pr-${p.id}-tpl`} label="Template" dirty={p.template !== saved[i].template}>
+          <select id={`pr-${p.id}-tpl`} value={p.template} disabled={!can} onChange={e => edit(p.id, { template: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()}>{PRINT_TEMPLATES.map(x => <option key={x}>{x}</option>)}</select>
+        </SettingRow>
+        <SettingRow id={`pr-${p.id}-copies`} label="Copies" hint="1 to 5." dirty={Number(copies[p.id]) !== saved[i].copies}>
+          <input id={`pr-${p.id}-copies`} inputMode="numeric" value={copies[p.id]} disabled={!can} onChange={e => { setCopies(c => ({ ...c, [p.id]: e.target.value.replace(/[^\d]/g, "") })); setErr(null); }} className={`${controlClass} h-10 text-right`} style={{ ...controlStyle(), ...NUM }} />
+        </SettingRow>
+        <SettingRow label="Prints by itself" hint="Tap to turn one on or off." dirty={JSON.stringify(p.triggers) !== JSON.stringify(saved[i].triggers)} stacked>
+          <span className="flex flex-wrap gap-2">{PRINT_TRIGGERS.map(t => { const on = p.triggers.includes(t); return (
+            <button key={t} type="button" aria-pressed={on} disabled={!can} onClick={() => edit(p.id, { triggers: on ? p.triggers.filter(x => x !== t) : [...p.triggers, t] })}
+              className="rounded-full border px-3 py-1.5 text-[13px] font-semibold disabled:opacity-60"
+              style={{ borderColor: on ? BRAND_COLOR.solid : SURFACE.line, backgroundColor: on ? STATUS.checkedIn.pill : "white", color: on ? STATUS.checkedIn.ink : INK.secondary }}>{t}</button>); })}</span>
+        </SettingRow>
+      </> }))} />
   );
 }
