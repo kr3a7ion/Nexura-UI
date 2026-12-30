@@ -101,7 +101,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
                   </span>
                   <span className={`h-0.5 flex-1 ${i === STEPS.length - 1 ? "invisible" : ""}`} style={{ backgroundColor: n < step ? BRAND_COLOR.solid : SURFACE.lineStrong }} />
                 </div>
-                <span className={`text-[12px] sm:text-[13px] ${current ? "" : "hidden sm:block"}`} style={{ color: current ? INK.primary : done ? INK.secondary : INK.caption, fontWeight: current ? 700 : 500 }}>{name}</span>
+                <span className={`text-[12px] sm:text-[13px] ${current ? "" : "sr-only sm:not-sr-only sm:block"}`} style={{ color: current ? INK.primary : done ? INK.secondary : INK.caption, fontWeight: current ? 700 : 500 }}>{name}</span>
               </li>
             );
           })}
