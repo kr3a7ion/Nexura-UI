@@ -1,9 +1,8 @@
 // The slide-in check-in (design guide Screen 4): the three steps the desk needs to put a guest in a room without
 // leaving the page it is on: Guest, Room and key, Payment. It uses the same rules and the same checkIn() as the
 // full seven-step Check-In screen, so both always agree on rooms, prices and keys.
-import { vatOf } from "./tax";
 import { BUSINESS_DATE } from "../constants";
-import { ARRIVALS, type Arrival } from "./frontOffice";
+import { ARRIVALS, bookingBalance, bookingTotal, depositDue, type Arrival } from "./frontOffice";
 import { hkRooms, type HKRoom } from "./housekeeping";
 import { roomPrice } from "./property";
 import { roomFree } from "./hotel";
@@ -36,13 +35,14 @@ export const suggestedRoom = (a: Arrival) => {
 /** What the stay costs in the chosen room. A dearer room needs no approval: the guest pays its rate. */
 export const quote = (a: Arrival, roomType?: string) => {
   const nightly = roomType && roomPrice(roomType) > a.rate ? roomPrice(roomType) : a.rate;
-  const rooms = nightly * a.nights;
-  const vat = vatOf(rooms);
-  return { nightly, upgrade: nightly > a.rate, rooms, vat, total: rooms + vat, deposit: a.rate };
+  const rooms = nightly * a.nights, extras = (a.extras ?? []).reduce((n, e) => n + e.price, 0), b = { ...a, rate: nightly };
+  const total = bookingTotal(b);
+  return { nightly, upgrade: nightly > a.rate, rooms, extras, vat: total - rooms - extras, total, paid: a.paid, balance: bookingBalance(b),
+    /** What the desk takes now: the deposit less what was already paid. */ deposit: depositDue(b) };
 };
 
-/** What checkIn() records as paid: what was paid on the booking, plus tonight's deposit unless a company pays later. */
-export const paidAtCheckIn = (a: Arrival, method: PayMethod) => a.rate * a.nights - a.balance + (method === "Corporate" ? 0 : a.rate);
+/** The payment check-in records: the deposit still due, or nothing when it is already paid or a company pays later. */
+export const paymentAtCheckIn = (deposit: number, method: string, ref?: string) => deposit > 0 && !/^corporate/i.test(method) ? { amount: deposit, method, ref } : null;
 
 export type QuickState = {
   idNumber: string; idSeen: boolean; signed: boolean;
@@ -54,6 +54,7 @@ export type QuickState = {
 export const stepProblem = (step: 1 | 2 | 3, s: QuickState, deposit: number): string | null => {
   if (step === 1) return !s.idNumber.trim() ? "Enter the guest's ID number." : !s.idSeen ? "Tick that you have seen the ID." : !s.signed ? "Tick that the guest signed the registration card." : null;
   if (step === 2) return !s.room ? "Choose a room." : !s.ready ? "That room is not clean yet. Choose a ready room." : s.keys !== "card" && !s.code ? "Make the door passcode." : s.keys !== "pin" && !s.encoded ? `Encode the ${s.cards > 1 ? `${s.cards} cards` : "card"} on the encoder.` : null;
+  if (deposit <= 0) return null; // already paid when booking
   if (s.method === "Cash") return s.cash < deposit ? `Collect the ₦${deposit.toLocaleString()} deposit.` : null;
   if (s.method === "Corporate") return !s.po.trim() ? "Enter the company's purchase order number." : null;
   return !s.reference.trim() ? `Enter the ${s.method === "Card" ? "card terminal" : "transfer"} reference.` : null;

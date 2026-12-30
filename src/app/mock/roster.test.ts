@@ -1,18 +1,18 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { addWorkOrder, moveWorkOrder, workOrder, assignable, escalate, VENDOR } from "./maintenance";
-import { markDay, paintDay, publish, fillPattern, rosterDay, presentToday, weekStart, addDays, TODAY } from "./roster";
+import { markDay, paintDay, publish, fillPattern, rosterDay, presentToday, weekStart, addDays, today as todayKey } from "./roster";
 import { noticesFor } from "./notify";
 
 const job = (priority: "P1" | "P3" = "P1") => addWorkOrder({ title: `Job ${Math.random()}`, location: "Room 210", cat: "Electrical", priority, reportedBy: "Amaka Osei", desc: "" });
 const lateFor = (name: string, id: string) => noticesFor(name, "MX").filter(n => n.event === "workOrder.late" && n.link?.param === id);
-const NEXT = addDays(weekStart(TODAY), 7);
+const NEXT = addDays(weekStart(todayKey()), 7);
 
 describe("roster (FacilityFlow rules)", () => {
-  afterEach(() => { markDay("Chidi Ike", TODAY, "Present", "Yusuf Garba"); });
+  afterEach(() => { markDay("Chidi Ike", todayKey(), "Present", "Yusuf Garba"); });
 
   test("only people marked present today can be given work; an outside vendor always can", () => {
     expect(assignable()).not.toContain("Musa Danladi"); // off sick today
-    markDay("Chidi Ike", TODAY, "Absent", "Yusuf Garba", "Training");
+    markDay("Chidi Ike", todayKey(), "Absent", "Yusuf Garba", "Training");
     expect(presentToday()).not.toContain("Chidi Ike");
     const w = job("P3");
     expect(moveWorkOrder(w.id, "Assigned", { by: "Adaeze Okonkwo", tech: "Chidi Ike" })).toMatch(/not marked present/);
@@ -20,8 +20,8 @@ describe("roster (FacilityFlow rules)", () => {
   });
 
   test("absent needs a reason; off-duty and unpublished days cannot be marked", () => {
-    expect(markDay("Chidi Ike", TODAY, "Absent", "Yusuf Garba")).toMatch(/why/);
-    expect(markDay("Emeka Obi", weekStart(TODAY), "Present", "Yusuf Garba")).toMatch(/off duty/); // Emeka rests on Monday
+    expect(markDay("Chidi Ike", todayKey(), "Absent", "Yusuf Garba")).toMatch(/why/);
+    expect(markDay("Emeka Obi", weekStart(todayKey()), "Present", "Yusuf Garba")).toMatch(/off duty/); // Emeka rests on Monday
     expect(paintDay("Emeka Obi", NEXT, "SP-1")).toBeNull();
     expect(markDay("Emeka Obi", NEXT, "Present", "Yusuf Garba")).toMatch(/not published/);
     expect(publish(NEXT, addDays(NEXT, 6))).toBe(1);
@@ -29,7 +29,7 @@ describe("roster (FacilityFlow rules)", () => {
   });
 
   test("a marked day is never repainted; a fill rotates people through shifts and leaves rest days off", () => {
-    expect(paintDay("Chidi Ike", TODAY, null)).toMatch(/already marked/);
+    expect(paintDay("Chidi Ike", todayKey(), null)).toMatch(/already marked/);
     const r = fillPattern({ from: NEXT, to: addDays(NEXT, 6), people: ["Chidi Ike", "Musa Danladi"], restDays: [6], shifts: ["SP-1", "SP-2"] });
     expect(r.written).toBe(14);
     expect(rosterDay("Chidi Ike", NEXT)?.shift).toBe("SP-1");

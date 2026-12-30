@@ -89,7 +89,7 @@ describe("stay changes are saved, and keys follow", () => {
   test("the booking's request and notes stay with the guest after check-in", () => {
     const a = ARRIVALS.find(x => x.requests)!;
     addArrivalNote(a.id, { kind: "Note", text: "Arriving with a wheelchair", by: "Amina Yusuf", at: "Today" });
-    const stay = checkIn(a.id, a.room || roomsForBooking(a.id)[0], a.rate, 0, "Chioma Nwosu")!;
+    const stay = checkIn(a.id, a.room || roomsForBooking(a.id)[0], a.rate, null, "Chioma Nwosu")!;
     expect(stay.notes!.map(n => n.text)).toEqual([a.requests, "Arriving with a wheelchair"]);
   });
 });

@@ -14,7 +14,7 @@ import { LeaveDialog } from "./LeaveScreens";
 import { requestLeave } from "./mock/leave";
 import {
   staffList, teams, teamMembers, patterns, patternName, rosterDay, daysBetween, paintDay, fillPattern, publish, markDay,
-  weekStart, weekOf, addDays, parseDay, TODAY, ABSENCE_REASONS, type AbsenceReason, type RosterDay,
+  weekStart, weekOf, addDays, parseDay, today as todayKey, ABSENCE_REASONS, type AbsenceReason, type RosterDay,
 } from "./mock/roster";
 
 type Add = (t: Omit<Toast, "id">) => void;
@@ -32,7 +32,7 @@ const Toggle = ({ on, label, onClick }: { on: boolean; label: string; onClick: (
 );
 
 export function MaintenanceRoster({ add, staffName }: { add: Add; staffName: string }) {
-  const [from, setFrom] = useState(weekStart(TODAY));
+  const [from, setFrom] = useState(weekStart(todayKey()));
   const [editing, setEditing] = useState(false);
   const [brush, setBrush] = useState<string | null>(patterns()[0].id);
   const [marking, setMarking] = useState<RosterDay | null>(null);
@@ -42,11 +42,11 @@ export function MaintenanceRoster({ add, staffName }: { add: Add; staffName: str
   const days = weekOf(from);
   const to = days[6];
   const people = staffList();
-  const today = people.map(p => rosterDay(p.name, TODAY)).filter((d): d is RosterDay => !!d && d.status !== "Off");
+  const today = people.map(p => rosterDay(p.name, todayKey())).filter((d): d is RosterDay => !!d && d.status !== "Off");
   const present = today.filter(d => d.status === "Present"), absent = today.filter(d => d.status === "Absent");
   const unmarked = today.filter(d => d.status === "Scheduled");
   const drafts = daysBetween(from, to).filter(d => !d.published).length;
-  const thisWeek = weekStart(TODAY);
+  const thisWeek = weekStart(todayKey());
   const label = from === thisWeek ? "This week" : from === addDays(thisWeek, 7) ? "Next week" : from === addDays(thisWeek, -7) ? "Last week" : `Week of ${dayLabel(from)}`;
 
   const paint = (name: string, date: string) => {
@@ -98,7 +98,7 @@ export function MaintenanceRoster({ add, staffName }: { add: Add; staffName: str
           <thead>
             <tr style={{ backgroundColor: SURFACE.subtle }}>
               <th scope="col" className="sticky left-0 z-[1] h-10 px-4 text-left text-[12px] font-semibold" style={{ color: INK.secondary, backgroundColor: SURFACE.subtle }}>Person</th>
-              {days.map(d => <th key={d} scope="col" className="h-10 whitespace-nowrap px-2 text-left text-[12px] font-semibold" style={{ color: d === TODAY ? BRAND_COLOR.solid : INK.secondary }}>{dayLabel(d)}{d === TODAY ? " (today)" : ""}</th>)}
+              {days.map(d => <th key={d} scope="col" className="h-10 whitespace-nowrap px-2 text-left text-[12px] font-semibold" style={{ color: d === todayKey() ? BRAND_COLOR.solid : INK.secondary }}>{dayLabel(d)}{d === todayKey() ? " (today)" : ""}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -111,7 +111,7 @@ export function MaintenanceRoster({ add, staffName }: { add: Add; staffName: str
                 {days.map(date => {
                   const e = rosterDay(p.name, date);
                   const state = e?.status ?? "Off";
-                  const canMark = !editing && date === TODAY && !!e && e.status !== "Off";
+                  const canMark = !editing && date === todayKey() && !!e && e.status !== "Off";
                   const text = !e ? "Not rostered" : e.status === "Off" ? "Off" : e.status === "Absent" ? `Absent: ${e.reason?.toLowerCase()}${e.source === "HR" ? " (HR)" : ""}` : patternName(e.shift);
                   return (
                     <td key={date} className="px-2 py-2">

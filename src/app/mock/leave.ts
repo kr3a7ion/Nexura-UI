@@ -27,7 +27,7 @@ LIST.filter(l => l.status === "Approved").forEach(l => applyLeave(l.staff, l.fro
 let next = LIST.length + 1;
 export const leaves = () => LIST;
 export const leave = (id: string) => LIST.find(l => l.id === id);
-export const usedDays = (staff: string, type: LeaveType) => LIST.filter(l => l.staff === staff && l.type === type && l.status === "Approved" && l.from.slice(0, 4) === T.slice(0, 4)).reduce((n, l) => n + days(l), 0);
+export const usedDays = (staff: string, type: LeaveType) => LIST.filter(l => l.staff === staff && l.type === type && l.status === "Approved" && l.from.slice(0, 4) === dayKey(BUSINESS_DATE).slice(0, 4)).reduce((n, l) => n + days(l), 0);
 const overlaps = (a: Pick<Leave, "from" | "to">, b: Pick<Leave, "from" | "to">) => a.from <= b.to && b.from <= a.to;
 
 /** A request from a department (or the person). HR decides it. */

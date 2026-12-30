@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { pendingArrival, paidAtCheckIn, quote, roomsForArrival, stepProblem, suggestedRoom, type QuickState } from "./quickCheckIn";
+import { pendingArrival, paymentAtCheckIn, quote, roomsForArrival, stepProblem, suggestedRoom, type QuickState } from "./quickCheckIn";
 import { roomPrice } from "./property";
 
 const base: QuickState = { idNumber: "A123", idSeen: true, signed: true, room: "502", ready: true, keys: "both", cards: 1, encoded: true, code: "123456", method: "Cash", cash: 85000, reference: "", po: "" };
@@ -24,9 +24,15 @@ describe("slide-in check-in", () => {
     expect(q.vat).toBe(Math.round(q.rooms * 0.075));
     expect(quote(a, a.type)).toMatchObject({ nightly: a.rate, upgrade: false });
   });
-  test("the deposit is not counted as paid when a company pays later", () => {
-    const a = pendingArrival("BK-2856")!;
-    expect(paidAtCheckIn(a, "Cash") - paidAtCheckIn(a, "Corporate")).toBe(a.rate);
+  test("asks only for what the booking has not paid yet", () => {
+    expect(quote(pendingArrival("BK-2855")!)).toMatchObject({ balance: 0, deposit: 0 }); // paid in full when booking
+    expect(quote(pendingArrival("BK-2857")!).deposit).toBe(37625); // nothing paid: one night with VAT
+    expect(stepProblem(3, { ...base, cash: 0 }, 0)).toBeNull();
+  });
+  test("records no payment when a company pays later or nothing is due", () => {
+    expect(paymentAtCheckIn(1000, "Corporate")).toBeNull();
+    expect(paymentAtCheckIn(0, "Cash")).toBeNull();
+    expect(paymentAtCheckIn(1000, "Card", "T1")).toEqual({ amount: 1000, method: "Card", ref: "T1" });
   });
   test("each step says what is missing", () => {
     expect(stepProblem(1, { ...base, idSeen: false }, 85000)).toMatch(/seen the ID/);

@@ -24,14 +24,15 @@ import { originOfCharge } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
 import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
 import { approvalFor, approvalsForStay } from "./mock/approvals";
-import { CHARGES, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, leavesToday, gridBookings, unassignedArrivals, type GridBooking, reservations, unassignedFuture } from "./mock/frontOffice";
+import { accounts, askRefund, billCompany } from "./mock/finance";
+import { CHARGES, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, leavesToday, gridBookings, unassignedArrivals, type GridBooking, reservations, stayDates, unassignedFuture } from "./mock/frontOffice";
 import { UI, Dialog, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row, useIsPhone } from "./ui";
 import { ROOM_TYPES, roomPrice, roomTypeNames } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
 import { activeKeysFor, keysFor, stopAllKeys } from "./mock/access";
-import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk } from "./mock/hotel";
+import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, LATE_CHECKOUT_EXTRA } from "./mock/hotel";
 import { requestApproval } from "./mock/approvals";
-import { addDiscount, discountOf, postCharge, moveCharges, takePayment, paymentsFor, DESK_LIMIT } from "./mock/frontOffice";
+import { addDiscount, discountParts, nightlyRate as rateOfStay, postCharge, moveCharges, takePayment, paymentsFor, DESK_LIMIT } from "./mock/frontOffice";
 import { ReportFaultDialog } from "./FaultScreens";
 import { PAY_METHODS, paymentCovers } from "./mock/settle";
 import { GuestStayPanel } from "./suite/GuestStayPanel";
@@ -39,7 +40,7 @@ import { MainButton, PlainButton } from "./suite/kit";
 import { AgendaHead, CalendarToolbar, DataTable, DetailCard, DetailLayout, Drawer, Facts, FilterBar, FormCard, FormFooter, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
 import { Initials, NUM, OUT_OF_ORDER_HATCH, StatusPill, TapeChart } from "./suite/glass";
 import { closedOn } from "./mock/roomSignals";
-import { DIET_MAX, MEAL_PLANS, setGuestPlan, type MealPlan } from "./mock/guestServices";
+import { DIET_MAX, MEAL_PLANS, PICKUP_FARE, setGuestPlan, type MealPlan } from "./mock/guestServices";
 import { HeldItemsStrip, OutOfOrderConflicts } from "./suite/roomSignals";
 import { initialsOf, tapeStays } from "./mock/front-officeHome";
 import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
@@ -456,11 +457,12 @@ export function ReservationGrid({ add, nav, staffName = "Front desk" }: { add: (
   );
 }
 
-export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; initialGuestName?: string }) {
+export function NewReservation({ add, nav, initialGuestName = "", staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; initialGuestName?: string; staffName: string }) {
   // Opened from a free night on the grid: "101|2026-06-25" means that room from that date.
   const fromGrid = /^(\d+)\|(\d{4}-\d{2}-\d{2})$/.exec(initialGuestName);
   const gridRoom = fromGrid ? ROOMS.find(r => r.id === fromGrid[1]) : undefined;
-  const plusDays = (isoDate: string, n: number) => { const d = new Date(`${isoDate}T12:00:00`); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const plusDays = (isoDate: string, n: number) => { const d = new Date(`${isoDate}T12:00:00`); d.setDate(d.getDate() + n); return isoDay(d); };
+  const todayIso = isoDay(BUSINESS_DATE);
   const [step, setStep] = useState(1);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState(false);
@@ -470,7 +472,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
   const [manualRate, setManualRate] = useState(false);
 
   const [form, setForm] = useState({
-    checkin: fromGrid ? fromGrid[2] : "2026-06-24", checkout: fromGrid ? plusDays(fromGrid[2], 1) : "2026-06-27",
+    checkin: fromGrid ? fromGrid[2] : todayIso, checkout: plusDays(fromGrid ? fromGrid[2] : todayIso, 1),
     adults: "2", children: "0",
     roomType: gridRoom?.type ?? "Deluxe", roomNumber: gridRoom?.id ?? "",
     source: "Phone",
@@ -478,7 +480,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
     manualRateVal: "",
     guestName: fromGrid ? "" : initialGuestName, phone: "", email: "",
     nationality: "Nigerian", company: "", vip: false,
-    idType: "Passport", idNum: "",
+    idType: "International Passport", idNum: "",
     specialNotes: "", mealPlan: "Room only", diet: "",
     extras: [] as string[], transfer: false, flightNum: "",
     depositPct: "50", depositAmount: "", payMethod: "POS / Card",
@@ -504,8 +506,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
     { name: "Fruit basket",          price: 3500,  icon: Gift      },
     { name: "Extra pillows",         price: 0,     icon: Bed },
     { name: "Breakfast included",    price: 4500,  icon: Coffee    },
-    { name: "Late check-out (2 pm)", price: 15000, icon: Clock     },
-    { name: "Airport pick-up",       price: 12000, icon: Car       },
+    { name: LATE_CHECKOUT_EXTRA, price: 15000, icon: Clock     },
     { name: "Welcome flowers",       price: 4000,  icon: Star      },
     { name: "Laundry package",       price: 6000,  icon: Package   },
   ];
@@ -542,6 +543,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
     const errs: Record<string, string> = {};
     if (step === 1) {
       if (!form.checkin) errs.checkin = "Choose a check-in date";
+      else if (form.checkin < todayIso) errs.checkin = `Choose today, ${fmtDate(BUSINESS_DATE)}, or later`;
       if (!form.checkout) errs.checkout = "Choose a check-out date";
       if (form.checkin && form.checkout && form.checkout <= form.checkin)
         errs.checkout = "Check-out must be after check-in";
@@ -553,7 +555,8 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
       if (!form.idNum.trim()) errs.idNum = "Enter the ID number";
       if (form.diet.trim().length > DIET_MAX) errs.diet = `Keep the dietary note under ${DIET_MAX} characters`;
     }
-    if (step === 5 && Number(form.depositPct) > 0 && form.payMethod !== "Cash" && !form.payRef.trim())
+    if (step === 5 && (depositAmt < 0 || depositAmt > total)) errs.depositAmount = `Enter up to ${naira(total)}, the whole stay`;
+    if (step === 5 && depositAmt > 0 && form.payMethod !== "Cash" && !form.payRef.trim())
       errs.payRef = "Enter the reference so the payment can be matched";
     setErrors(errs);
     // Take the person straight to the first field that needs fixing.
@@ -567,8 +570,12 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
     if (!validate()) return;
     if (step === 6) {
       const id = addBooking({ guest: form.guestName.trim(), room: form.roomNumber, type: form.roomType, checkin: new Date(`${form.checkin}T00:00:00`), nights,
-        rate: baseRate, source: form.source, vip: form.vip, balance: total - depositAmt });
-      if (!id) { add({ type: "error", title: `Room ${form.roomNumber} is already booked on one of those nights`, body: "Choose another room or other dates." }); setStep(1); return; }
+        rate: baseRate, source: form.source, vip: form.vip, by: staffName,
+        extras: form.extras.map(name => ({ name, price: extraPrice(name) })),
+        details: { phone: form.phone.trim(), email: form.email.trim(), nationality: form.nationality, idType: form.idType, idNumber: form.idNum.trim(), company: form.company.trim(),
+          adults: Number(form.adults), children: Number(form.children), requests: form.specialNotes.trim() },
+        payment: depositAmt > 0 ? { amount: depositAmt, method: form.payMethod, ref: form.payRef } : undefined });
+      if (!id) { add({ type: "error", title: form.roomNumber ? `Room ${form.roomNumber} is already booked on one of those nights` : `No ${form.roomType} room is left on one of those nights`, body: "Choose another room or other dates." }); setStep(1); return; }
       const planError = setGuestPlan(id, form.mealPlan as MealPlan, form.diet); // H3: Restaurant sees the plan and dietary note
       if (planError) add({ type: "error", title: "Booked, but the meal plan was not saved", body: `${planError} Set it again from Arrivals.` });
       setConfirmedId(id);
@@ -637,7 +644,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
             </p>
           )}
           <div className="grid grid-cols-2 gap-3 mt-6">
-            {form.checkin === "2026-06-24" ? <MainButton full onClick={() => nav?.("check-in", "Check-In")}>Check in now</MainButton> : <MainButton full onClick={() => nav?.("reservation-detail", confirmedId)}>Open reservation</MainButton>}
+            {form.checkin === todayIso ? <MainButton full onClick={() => nav?.("check-in", "Check-In", confirmedId)}>Check in now</MainButton> : <MainButton full onClick={() => nav?.("reservation-detail", confirmedId)}>Open reservation</MainButton>}
             <PlainButton full onClick={() => nav?.("reservation-grid", "Reservation Grid")}>Back to the grid</PlainButton>
           </div>
           <button type="button" onClick={() => { setConfirmed(false); setStep(1); setForm(f => ({ ...f, guestName: "", phone: "", email: "", idNum: "", extras: [], roomNumber: "", depositAmount: "", payRef: "", specialNotes: "" })); }}
@@ -755,7 +762,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                 <Field label="Phone" htmlFor="nr-phone" required error={errors.phone}><Input id="nr-phone" value={form.phone} onChange={v => upd("phone", v)} placeholder="+234 80x xxx xxxx" err={!!errors.phone} /></Field>
                 <Field label="Email" htmlFor="nr-email" hint="For the confirmation and receipt"><Input id="nr-email" type="email" value={form.email} onChange={v => upd("email", v)} placeholder="guest@example.com" /></Field>
                 <Field label="Nationality" htmlFor="nr-nat"><Select id="nr-nat" value={form.nationality} onChange={v => upd("nationality", v)} options={["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "American", "Other"]} /></Field>
-                <Field label="ID type" htmlFor="nr-idt"><Select id="nr-idt" value={form.idType} onChange={v => upd("idType", v)} options={["NIN", "Passport", "National ID", "Driver's Licence"]} /></Field>
+                <Field label="ID type" htmlFor="nr-idt"><Select id="nr-idt" value={form.idType} onChange={v => upd("idType", v)} options={["International Passport", "NIN", "National ID", "Driver's Licence", "Voter's Card"]} /></Field>
                 <Field label="ID number" htmlFor="nr-idn" required error={errors.idNum}><Input id="nr-idn" value={form.idNum} onChange={v => upd("idNum", v)} placeholder="Document number" err={!!errors.idNum} /></Field>
                 <Field label="Company" htmlFor="nr-co" hint="Only for corporate bookings"><Input id="nr-co" value={form.company} onChange={v => upd("company", v)} /></Field>
               </div>
@@ -785,9 +792,7 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                   );
                 })}
               </div>
-              {form.extras.includes("Airport pick-up") && (
-                <div className="max-w-xs"><Field label="Flight number" htmlFor="nr-flight" hint="So the driver can track the arrival."><Input id="nr-flight" value={form.flightNum} onChange={v => upd("flightNum", v)} placeholder="QR 1401" /></Field></div>
-              )}
+              <p className="m-0 text-sm" style={{ color: INK.secondary }}>Airport pickup is booked from Arrivals, so Fleet gets the flight and time. {naira(PICKUP_FARE)} goes on the bill when the trip is back.</p>
             </>)}
 
             {step === 5 && (<>
@@ -801,8 +806,8 @@ export function NewReservation({ add, nav, initialGuestName = "" }: { add: (t: O
                 <p className="mt-1" style={{ color: INK.primary, fontSize: 28, fontWeight: 600 }}>{naira(depositAmt)}</p>
                 <p className="text-sm" style={{ color: INK.secondary }}>{form.depositAmount ? "Amount entered by hand" : `${form.depositPct}% of ${naira(total)}`}</p>
               </div>
-              <Field label="Different amount (₦)" htmlFor="nr-dep" hint="Leave empty to use the percentage above."><Input id="nr-dep" type="number" value={form.depositAmount} onChange={v => upd("depositAmount", v)} /></Field>
-              {Number(form.depositPct) > 0 && (<>
+              <Field label="Different amount (₦)" htmlFor="nr-dep" hint="Leave empty to use the percentage above." error={errors.depositAmount}><Input id="nr-dep" type="number" value={form.depositAmount} onChange={v => upd("depositAmount", v)} err={!!errors.depositAmount} /></Field>
+              {depositAmt > 0 && (<>
                 <div>
                   <SectionTitle>Paid by</SectionTitle>
                   <Pills label="Payment method" value={form.payMethod} onChange={v => upd("payMethod", v)} options={["Cash", "POS / Card", "Bank Transfer"].map(m => ({ v: m, l: m === "POS / Card" ? "Card (POS)" : m === "Bank Transfer" ? "Bank transfer" : m }))} />
@@ -874,7 +879,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const [ALL_GUESTS] = useState(checkoutGuests);
 
   
-  const [selectedId, setSelectedId]         = useState("BK-2848");
+  const [selectedId, setSelectedId]         = useState(() => (ALL_GUESTS.find(d => d.dueToday) ?? ALL_GUESTS[0])?.id ?? ""); // who leaves first, else anyone in house
   const [, redrawBill] = useState(0); // the bill lives in mock/frontOffice; this only redraws after a change
   const [checkedOutIds, setCheckedOutIds]   = useState<string[]>([]);
   const [payMethod, setPayMethod]           = useState("Cash");
@@ -882,7 +887,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const [cardAmt, setCardAmt]               = useState("");
   const [cardRef, setCardRef]               = useState("");
   const [bankRef, setBankRef]               = useState("");
-  const [corporateAccount, setCorporateAccount] = useState("Bello & Associates Ltd.");
+  const [corporateAccount, setCorporateAccount] = useState(() => accounts()[0]?.id ?? "");
   const [corporateRef, setCorporateRef]      = useState("");
   const [voidLine, setVoidLine]             = useState<number | null>(null);
   const [voidReason, setVoidReason]         = useState("");
@@ -921,13 +926,6 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
     }
   }, [initialReservationId]);
 
-  const addDaysLabel = (label: string, days: number) => {
-    const [day, mon] = label.split(" ");
-    const months: Record<string, number> = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
-    const date = new Date(2026, months[mon] ?? 0, Number(day));
-    date.setDate(date.getDate() + days);
-    return date.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  };
   // A quiet day has nobody to check out; the placeholder keeps the hooks below in order.
   const baseGuest = ALL_GUESTS.find(d => d.id === selectedId) ?? ALL_GUESTS[0] ?? { id: "", guest: "", av: "", room: "", type: "", nights: 0, checkin: "", checkout: "", deposit: 0, vip: false, phone: "", visits: 0, dueToday: false };
   const addedNights = extensionMap[selectedId] ?? 0;
@@ -947,17 +945,21 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   };
 
   const isCheckedOut = checkedOutIds.includes(selectedId);
-  const gDiscount    = discountOf(selectedId);
+  const stay         = STAYS.find(s => s.id === selectedId); // gone once the guest has checked out
+  const off          = discountParts(selectedId);
   // Keys stop by themselves at check-out (mock/access.ts); stopped early only if every key was stopped from In-House.
   const liveKeys     = activeKeysFor(selectedId), keysEnded = !keysFor(selectedId).some(k => k.status === "Active"); // past check-out time is not stopped
   const gKey         = keyReturned[selectedId]   ?? false;
   const gFeedback    = feedbackStatus[selectedId];
 
-  const activeCharges = charges.filter(c => !c.reversed && !c.movedTo);
+  const activeCharges = charges.filter(c => !c.reversed && !c.movedTo && c.cat !== "Discount");
   const subtotal     = activeCharges.reduce((s, c) => s + c.amount, 0);
-  const taxTotal     = activeCharges.reduce((s, c) => s + c.tax, 0);
-  const grand        = subtotal + taxTotal;
-  const balance      = Math.max(0, grand - g.deposit - gDiscount);
+  const taxTotal     = activeCharges.reduce((s, c) => s + c.tax, 0) - off.tax; // a discount comes off before VAT
+  const grand        = subtotal - off.net + taxTotal;
+  const paid         = stay?.paid ?? g.deposit;
+  const balance      = Math.max(0, grand - paid);
+  const owedBack     = Math.max(0, paid - grand); // the guest paid more than the bill
+  const refundAsked  = approvalFor("Refund", `${selectedId}/refund/desk`);
   const discountNum  = parseInt(discountAmt || "0") || 0;
   const cashNum      = parseInt(cashAmt.replace(/,/g, "")) || 0;
   const cardNum      = parseInt(cardAmt.replace(/,/g, "")) || 0;
@@ -967,17 +969,18 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
     payMethod === "Cash + POS" ? cashNum + cardNum : balance;
   const changeAmt    = Math.max(0, totalReceived - balance);
   const balanceCovered = paymentCovers(payMethod, balance, { cash: cashNum, card: cardNum, cardRef, bankRef, account: corporateAccount, accountRef: corporateRef });
-  const canCheckOut  = balanceCovered && gKey && !isCheckedOut;
+  const canCheckOut  = !!stay && balanceCovered && owedBack === 0 && gKey && !isCheckedOut;
   const releaseConfirmed = g.dueToday || !!earlyDepartureReason.trim();
   const splitTotal = splitLines.reduce((sum, index) => {
     const charge = charges[index];
     return charge && !charge.reversed && !charge.movedTo ? sum + charge.amount + charge.tax : sum;
   }, 0);
   const extensionCount = Math.max(1, parseInt(extensionNights) || 1);
-  const nightlyRate = roomPrice(g.type);
+  const nightlyRate = stay ? rateOfStay(stay) : roomPrice(g.type);
   const extensionSubtotal = nightlyRate * extensionCount;
   const extensionTax = vatOf(extensionSubtotal);
-  const extensionCheckout = addDaysLabel(g.checkout, extensionCount);
+  const leaves = stay ? stayDates(stay).checkout : BUSINESS_DATE;
+  const extensionCheckout = new Date(leaves.getFullYear(), leaves.getMonth(), leaves.getDate() + extensionCount).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
   const money = (n: number) => `₦${n.toLocaleString()}`;
   const amountInput = (id: string, label: string, value: string, set: (v: string) => void, opts: { placeholder?: string; required?: boolean; mono?: boolean; type?: string } = {}) => (
@@ -1008,8 +1011,8 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
     setEarlyDepartureReason(""); setShowReleaseConfirm(false);
     setShowSplitFolio(false); setSplitLines([]); setShowTransferCharge(false); setTransferLine(null); setShowExtendStay(false);
   };
-  const steps: [boolean, string][] = [[balanceCovered, balance === 0 ? "Nothing to pay" : "Bill settled"], [gKey, "Key cards back"]];
-  const mainLabel = isCheckedOut ? "Checked out" : !gKey ? "Confirm the keys are back" : !balanceCovered ? "Settle the bill first" : "Check out and release the room";
+  const steps: [boolean, string][] = [[balanceCovered && owedBack === 0, owedBack > 0 ? "Refund due" : balance === 0 ? "Nothing to pay" : "Bill settled"], [gKey, "Key cards back"]];
+  const mainLabel = isCheckedOut ? "Checked out" : owedBack > 0 ? "Deal with the refund first" : !gKey ? "Confirm the keys are back" : !balanceCovered ? "Settle the bill first" : "Check out and release the room";
 
   return (
     <div>
@@ -1071,17 +1074,24 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
                 { label: "", width: "88px", cell: c => !c.reversed && !c.movedTo ? <PlainButton danger onClick={() => { setVoidLine(c.i); setVoidReason(""); }}>Void</PlainButton> : null },
               ]} />
             <dl className="m-0 ml-auto max-w-[300px] space-y-1.5 text-[13px]">
-              {([["Charges", money(subtotal)], [vatLabel(), money(taxTotal)], ["Total", money(grand)], ["Deposit paid", `−${money(g.deposit)}`], ...(gDiscount > 0 ? [["Discount", `−${money(gDiscount)}`]] : [])] as [string, string][]).map(([k, v]) => (
+              {([["Charges", money(subtotal)], ...(off.net > 0 ? [["Discount", `−${money(off.net)}`]] : []), [vatLabel(), money(taxTotal)], ["Total", money(grand)], ["Paid so far", `−${money(paid)}`]] as [string, string][]).map(([k, v]) => (
                 <div key={k} className="flex justify-between"><dt style={{ color: INK.secondary }}>{k}</dt><dd className="m-0" style={{ color: INK.primary, ...NUM }}>{v}</dd></div>))}
               <div className="flex justify-between border-t pt-2 text-[15px] font-bold" style={{ borderColor: SURFACE.line, color: balance > 0 ? TONE.danger.ink : STATUS.ready.ink }}>
-                <dt>Balance to pay</dt><dd className="m-0" style={NUM}>{money(balance)}</dd></div>
+                <dt>{owedBack > 0 ? "Refund due" : "Balance to pay"}</dt><dd className="m-0" style={NUM}>{money(owedBack || balance)}</dd></div>
             </dl>
           </FormCard>
 
-          <FormCard title="2. Take payment" sub={balance === 0 ? undefined : `${money(balance)} to pay after the deposit${gDiscount > 0 ? " and discount" : ""}.`}>
-            {balance === 0 ? <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}>Nothing to pay. The guest can leave by express check-out.</p> : <>
+          <FormCard title="2. Take payment" sub={balance === 0 ? undefined : `${money(balance)} to pay after what was already paid.`}>
+            {owedBack > 0 ? <div className="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3" style={{ backgroundColor: TONE.warning.bg }}>
+              <p className="m-0 min-w-0 flex-1 text-[13px]" style={{ color: TONE.warning.ink }}><b>Refund due: {money(owedBack)}.</b> The guest has paid more than the bill. {refundAsked?.status === "Waiting" ? "A manager has been asked to approve it; the guest can check out once they do." : "A manager approves it, then the guest can check out."}</p>
+              {refundAsked?.status !== "Waiting" && <PlainButton onClick={() => {
+                const r = askRefund(staffName, selectedId, owedBack, "Paid more than the bill", "Front Office");
+                if (r !== "Asked") { add({ type: "error", title: r }); return; }
+                redrawBill(n => n + 1); add({ type: "info", title: `Refund of ${money(owedBack)} sent for approval` });
+              }}>Ask to refund {money(owedBack)}</PlainButton>}
+            </div> : balance === 0 ? <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}>Nothing to pay. The guest can leave by express check-out.</p> : <>
               <div role="radiogroup" aria-label="Paid by" className="flex flex-wrap gap-2">
-                {PAY_METHODS.map(m => <button key={m.value} type="button" role="radio" aria-checked={payMethod === m.value} onClick={() => setPayMethod(m.value)}
+                {PAY_METHODS.filter(m => m.value !== "Corporate Account" || accounts().length > 0).map(m => <button key={m.value} type="button" role="radio" aria-checked={payMethod === m.value} onClick={() => setPayMethod(m.value)}
                   className="h-10 rounded-[10px] border px-3.5 text-[13px] font-semibold" style={payMethod === m.value ? CHIP.on : CHIP.off}>{m.label}</button>)}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1093,7 +1103,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
                 {payMethod === "Bank Transfer" && amountInput("co-bank-ref", "Transfer reference", bankRef, setBankRef, { placeholder: "NGBT-20260624-0042", required: true, mono: true })}
                 {payMethod === "Corporate Account" && <>
                   <Field label="Company account" htmlFor="co-account"><select id="co-account" value={corporateAccount} onChange={e => setCorporateAccount(e.target.value)} className={controlClass} style={controlStyle()}>
-                    {["Bello & Associates Ltd.", "Lagos Corp Group", "Federal Ministry of Works"].map(o => <option key={o}>{o}</option>)}</select></Field>
+                    {accounts().map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
                   {amountInput("co-po", "Purchase order number", corporateRef, setCorporateRef, { placeholder: "PO-2026-0042", required: true, mono: true })}
                 </>}
               </div>
@@ -1125,7 +1135,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
           </FormCard>
 
           <FormFooter summary={<span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span><b className="text-[15px]" style={{ color: balance > 0 ? TONE.danger.ink : STATUS.ready.ink, ...NUM }}>{money(balance)}</b> to pay</span>
+            <span><b className="text-[15px]" style={{ color: balance > 0 || owedBack > 0 ? TONE.danger.ink : STATUS.ready.ink, ...NUM }}>{money(owedBack || balance)}</b> {owedBack > 0 ? "to refund" : "to pay"}</span>
             {steps.map(([done, label]) => <span key={label} className="inline-flex items-center gap-1.5" style={{ color: done ? STATUS.ready.ink : INK.caption }}>{done ? <CircleCheck size={14} /> : <CircleMinus size={14} />}{label}</span>)}
           </span>}>
             <MainButton disabled={!canCheckOut} onClick={() => { setEarlyDepartureReason(""); setShowReleaseConfirm(true); }}><LogOut size={15} />{mainLabel}</MainButton>
@@ -1209,10 +1219,20 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
         <Dialog title={`Check out ${g.guest}?`} sub={`Room ${g.room} goes on the Housekeeping board to be cleaned, and the keys stop.`} onClose={() => setShowReleaseConfirm(false)}
           footer={<><PlainButton onClick={() => setShowReleaseConfirm(false)}>Cancel</PlainButton>
             <MainButton disabled={!releaseConfirmed} onClick={() => {
-              // What the guest pays now is saved on the stay before it ends, so Finance sees every naira taken.
-              const ref = payMethod === "Bank Transfer" ? bankRef : payMethod === "Corporate Account" ? `${corporateAccount} ${corporateRef}` : cardRef || undefined;
-              if (balance > 0) takePayment(selectedId, balance, payMethod, staffName, ref);
-              checkOut(selectedId, staffName);
+              // What the guest pays now is saved before the stay ends, each payment on its own line, so Finance sees every
+              // naira and how it came. A company bill is moved to the company's account instead: nothing was received.
+              if (!stay) { setShowReleaseConfirm(false); add({ type: "error", title: `${g.guest} was not checked out`, body: "This stay is no longer open. Choose the guest again from the list." }); return; }
+              if (balance > 0) {
+                if (payMethod === "Corporate Account") {
+                  const why = billCompany(staffName, selectedId, corporateAccount);
+                  if (why) { setShowReleaseConfirm(false); add({ type: "error", title: "The bill can't go on that account", body: `${why}. Choose another way to pay.` }); return; }
+                } else if (payMethod === "Cash + POS") {
+                  const card = Math.min(cardNum, balance);
+                  takePayment(selectedId, card, "POS / Card", staffName, cardRef);
+                  if (balance > card) takePayment(selectedId, balance - card, "Cash", staffName);
+                } else takePayment(selectedId, balance, payMethod, staffName, payMethod === "Bank Transfer" ? bankRef : payMethod === "POS / Card" ? cardRef : undefined);
+              }
+              if (!checkOut(selectedId, staffName)) { setShowReleaseConfirm(false); add({ type: "error", title: `${g.guest} was not checked out`, body: "Try again, or open the stay from In-House Guests." }); return; }
               setCheckedOutIds(p => p.includes(selectedId) ? p : [...p, selectedId]);
               setShowReleaseConfirm(false);
               add({ type: "success", title: "Check-out complete", body: `Room ${g.room} is on the Housekeeping board to be cleaned.` });
@@ -1241,10 +1261,10 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
             const amt = discountNum;
             if (amt > DESK_LIMIT) {
               requestApproval({ kind: "Discount", dept: "Front Office", ref: selectedId, title: `${g.guest}, room ${g.room}`, detail: `₦${amt.toLocaleString()} off the bill`,
-                reason: discountReason, requestedBy: staffName, apply: () => addDiscount(selectedId, amt) });
+                reason: discountReason, requestedBy: staffName, apply: approver => addDiscount(selectedId, amt, approver, discountReason) });
               add({ type: "info", title: `Discount of ₦${amt.toLocaleString()} sent for approval`, body: "A manager approves it from their dashboard." });
             } else {
-              addDiscount(selectedId, amt);
+              addDiscount(selectedId, amt, staffName, discountReason);
               add({ type: "success", title: `Discount applied: ₦${amt.toLocaleString()}`, body: discountReason });
             }
             closeDiscount();

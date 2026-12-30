@@ -1,7 +1,8 @@
 // Front Office made-up data. Every Front Office screen reads guests, charges and
 // arrivals from here, so one guest shows the same booking, room, stay and balance
 // everywhere. When the hotel server is wired, this file is the one that changes.
-import { vatOf } from "./tax";
+import { bookingPolicy } from "./bookingPolicy";
+import { vatOf, vatRate, withVat } from "./tax";
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import { businessDay, dayNo } from "./day";
 import { roomPrice, ROOMS } from "./property";
@@ -20,9 +21,14 @@ export type Stay = {
   dnd: boolean; requests: number; complaints: number;
   notes?: ArrivalNote[];              // notes and the request typed on the booking, kept through the stay
   lastActivity: string; creditLimit: boolean; unposted: boolean;
+  details?: BookingDetails;           // what the guest gave when booking
+  prepaid?: boolean;                  // the demo booking was paid before the payment records began
+  endedDay?: number;                  // the business day the guest checked out
 };
 
-const TODAY = BUSINESS_DATE.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); // "24 Jun"
+const short = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+/** Today as "24 Jun". A function, because the night audit moves the business date on. */
+const today = () => short(BUSINESS_DATE);
 
 const ALL_STAYS: Stay[] = [
   // Leaving today
@@ -99,13 +105,14 @@ for (const st of moreStays) {
   const unit = roomPrice(st.type), amount = unit * st.nights;
   CHARGES[st.id] = [{ date: st.checkin, cat: "Room", desc: `${st.type} Room ${st.room} × ${st.nights} night${st.nights === 1 ? "" : "s"}`, qty: st.nights, unit, amount, by: "System", tax: vatOf(amount), reversed: false }];
 }
-export const chargesTotal = (id: string) => (CHARGES[id] ?? []).filter(c => !c.reversed && !c.movedTo).reduce((s, c) => s + c.amount + c.tax, 0);
+export const chargesTotal = (id: string) => (CHARGES[id] ?? []).filter(c => !c.reversed && !c.movedTo && c.cat !== "Discount").reduce((s, c) => s + c.amount + c.tax, 0);
 export const balanceOf = (s: Stay) => chargesTotal(s.id) - s.paid - discountOf(s.id);
-export const leavesToday = (s: Stay) => s.checkout === TODAY;
+/** Due out today, or overdue. */
+export const leavesToday = (s: Stay) => stayDates(s).checkout <= businessDay();
 /** A stay's dates as real dates. They are kept as "30 Dec"; a stay never starts after today, and one that crosses
  *  New Year checks out in the year after it checked in. */
-export const stayDates = (s: Pick<Stay, "checkin" | "checkout">, today = BUSINESS_DATE) => {
-  const y = today.getFullYear(), tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+export const stayDates = (s: Pick<Stay, "checkin" | "checkout">, now = BUSINESS_DATE) => {
+  const y = now.getFullYear(), tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   let checkin = new Date(`${s.checkin} ${y}`); if (checkin > tomorrow) checkin = new Date(`${s.checkin} ${y - 1}`);
   let checkout = new Date(`${s.checkout} ${checkin.getFullYear()}`); if (checkout < checkin) checkout = new Date(`${s.checkout} ${checkin.getFullYear() + 1}`);
   return { checkin, checkout };
@@ -142,22 +149,41 @@ export const folios = () => STAYS.map(s => {
 
 // Today's arrivals: none of them are in house yet. Check-In and Arrivals list both read this.
 export type ArrivalNote = { kind: string; text: string; by: string; at: string };
-export type Arrival = { id: string; guest: string; av: string; room: string; type: string; eta: string; nights: number; rate: number; vip: boolean; requests: string; balance: number; status: string; risk: boolean; notes?: ArrivalNote[] };
+/** What the guest told us when booking. Kept from the booking to the stay, so the desk never asks twice. */
+export type BookingDetails = {
+  phone?: string; email?: string; nationality?: string; idType?: string; idNumber?: string; company?: string;
+  adults?: number; children?: number; requests?: string; eta?: string;
+};
+/** Something ordered with the booking, priced before VAT for the whole stay. It goes on the bill at check-in. */
+export type BookingExtra = { name: string; price: number };
+export type Arrival = {
+  id: string; guest: string; av: string; room: string; type: string; eta: string; nights: number; rate: number; vip: boolean; requests: string;
+  paid: number;                       // money already received for this booking, VAT included
+  extras?: BookingExtra[]; details?: BookingDetails; source?: string;
+  status: string; risk: boolean; notes?: ArrivalNote[];
+};
+/** What a booking costs with VAT: its nights and its extras. */
+export const bookingTotal = (b: { rate: number; nights: number; extras?: BookingExtra[] }) =>
+  withVat(b.rate * b.nights) + (b.extras ?? []).reduce((n, e) => n + withVat(e.price), 0);
+/** What is still owed on a booking, with VAT. */
+export const bookingBalance = (b: { rate: number; nights: number; extras?: BookingExtra[]; paid: number }) => bookingTotal(b) - b.paid;
+/** What check-in asks for: the deposit in the hotel's terms less what the guest already paid, never more than the balance. */
+export const depositDue = (b: { rate: number; nights: number; extras?: BookingExtra[]; paid: number }) =>
+  Math.max(0, Math.min(withVat(b.rate * Math.min(b.nights, bookingPolicy().depositNights)) - b.paid, bookingBalance(b)));
 const ALL_ARRIVALS: Arrival[] = [
-  { id: "BK-2855", guest: "Chief Emeka Okafor", av: "EO", room: "502", type: "Suite",    eta: "14:00", nights: 3, rate: 85000, vip: true,  requests: "Champagne + fruit basket",         balance: 0,     status: "Confirmed", risk: false },
-  { id: "BK-2856", guest: "Aisha Mohammed",     av: "AM", room: "303", type: "Deluxe",   eta: "15:30", nights: 2, rate: 55000, vip: false, requests: "High floor preferred",             balance: 27500, status: "Confirmed", risk: false },
-  { id: "BK-2857", guest: "Peter Okafor",       av: "PO", room: "",    type: "Standard", eta: "12:00", nights: 1, rate: 35000, vip: false, requests: "",                                 balance: 35000, status: "Confirmed", risk: true  },
-  { id: "BK-2858", guest: "Ngozi Adeyemi",      av: "NA", room: "",    type: "Deluxe",   eta: "16:00", nights: 4, rate: 55000, vip: true,  requests: "Extra pillows, no smoking floor",  balance: 0,     status: "Pending",   risk: false },
+  { id: "BK-2855", guest: "Chief Emeka Okafor", av: "EO", room: "502", type: "Suite",    eta: "14:00", nights: 3, rate: 85000, vip: true,  requests: "Champagne + fruit basket",         paid: 274125, status: "Confirmed", risk: false },
+  { id: "BK-2856", guest: "Aisha Mohammed",     av: "AM", room: "303", type: "Deluxe",   eta: "15:30", nights: 2, rate: 55000, vip: false, requests: "High floor preferred",             paid: 59125,  status: "Confirmed", risk: false },
+  { id: "BK-2857", guest: "Peter Okafor",       av: "PO", room: "",    type: "Standard", eta: "12:00", nights: 1, rate: 35000, vip: false, requests: "",                                 paid: 0,      status: "Confirmed", risk: true  },
+  { id: "BK-2858", guest: "Ngozi Adeyemi",      av: "NA", room: "",    type: "Deluxe",   eta: "16:00", nights: 4, rate: 55000, vip: true,  requests: "Extra pillows, no smoking floor",  paid: 236500, status: "Pending",   risk: false },
 ];
 
 export const ARRIVALS: Arrival[] = EMPTY ? [] : ALL_ARRIVALS;
 
 // Every booking the Reservation Grid draws: guests in house, today's arrivals with a room,
 // and future bookings. Dates are real dates so the grid can place them on any day.
-export type GridBooking = { id: string; room: string; guest: string; checkin: Date; checkout: Date; status: "Checked in" | "Confirmed" | "Pending"; rate: number; source: string; vip: boolean; type?: string };
-const year = BUSINESS_DATE.getFullYear();
+export type GridBooking = { id: string; room: string; guest: string; checkin: Date; checkout: Date; status: "Checked in" | "Confirmed" | "Pending"; rate: number; source: string; vip: boolean; type?: string; paid?: number; extras?: BookingExtra[]; details?: BookingDetails };
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const FUTURE: [string, string, string, string, number, GridBooking["status"], string][] = [
+const DEMO_LATER: [string, string, string, string, number, GridBooking["status"], string][] = [
   // id, room, guest, check-in (ISO), nights, status, source
   ["BK-2861", "101", "Blessing Eze", "2026-06-25", 3, "Confirmed", "Phone"],
   ["BK-2874", "101", "Chioma Okafor", "2026-07-01", 3, "Confirmed", "Online"],
@@ -177,22 +203,37 @@ const FUTURE: [string, string, string, string, number, GridBooking["status"], st
   ["BK-2881", "501", "Ifeoma Nnaji", "2026-06-30", 4, "Confirmed", "Corporate"],
 ];
 const roomType = (room: string) => ROOMS.find(r => r.id === room)?.type ?? "";
-// Bookings made in this session, and stays that have ended. shortcut: kept in memory until reload; the hotel server stores them.
-const ADDED: GridBooking[] = [];
+// Bookings for later days: the demo's, and those made in this session. A confirmed demo booking has paid its first night.
+// shortcut: kept in memory until reload; the hotel server stores them.
+const LATER: GridBooking[] = EMPTY ? [] : DEMO_LATER.map(([id, room, guest, iso, nights, status, source]) => {
+  const checkin = new Date(`${iso}T00:00:00`), rate = roomPrice(roomType(room));
+  return { id, room, guest, checkin, checkout: addDays(checkin, nights), status, rate, source, vip: false, paid: status === "Confirmed" ? withVat(rate) : 0 };
+});
 const DEPARTED: Reservation[] = [];
 const NO_SHOWS: (Reservation & { reason: string })[] = [];
-// Rooms changed on the later bookings above (the list itself stays as loaded).
-const FUTURE_ROOM: Record<string, string> = {};
+const CANCELLED: Reservation[] = [];
 export const gridBookings = (): GridBooking[] => [
-  ...ADDED,
-  ...STAYS.map(s => ({ id: s.id, room: s.room, guest: s.guest, ...stayDates(s), status: "Checked in" as const, rate: roomPrice(s.type), source: "Front desk", vip: s.vip })),
-  ...ARRIVALS.filter(a => a.room).map(a => ({ id: a.id, room: a.room, guest: a.guest, checkin: BUSINESS_DATE, checkout: addDays(BUSINESS_DATE, a.nights), status: (a.status === "Pending" ? "Pending" : "Confirmed") as GridBooking["status"], rate: a.rate, source: "Phone", vip: a.vip })),
-  ...(EMPTY ? [] : FUTURE.map(([id, room, guest, iso, n, status, source]) => {
-    const checkin = new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
-    const placed = FUTURE_ROOM[id] ?? room;
-    return { id, room: placed, guest, checkin, checkout: addDays(checkin, n), status, rate: roomPrice(roomType(placed)), source, vip: false };
-  })),
+  ...LATER,
+  ...STAYS.map(s => ({ id: s.id, room: s.room, guest: s.guest, ...stayDates(s), status: "Checked in" as const, rate: nightlyRate(s), source: "Front desk", vip: s.vip })),
+  ...ARRIVALS.filter(a => a.room).map(a => ({ id: a.id, room: a.room, guest: a.guest, checkin: businessDay(), checkout: addDays(businessDay(), a.nights), status: (a.status === "Pending" ? "Pending" : "Confirmed") as GridBooking["status"], rate: a.rate, source: a.source ?? "Phone", vip: a.vip })),
 ];
+const laterNights = (b: GridBooking) => Math.round((b.checkout.getTime() - b.checkin.getTime()) / 86400000);
+/** After the night audit: bookings for the new day join the arrivals, so the desk can check them in. */
+export const bringInArrivals = () => {
+  for (let i = LATER.length - 1; i >= 0; i--) {
+    const b = LATER[i]; if (b.checkin > businessDay()) continue;
+    LATER.splice(i, 1);
+    ARRIVALS.push({ id: b.id, guest: b.guest, av: initials(b.guest), room: b.room, type: b.type ?? roomType(b.room), eta: b.details?.eta ?? "", nights: laterNights(b), rate: b.rate, vip: b.vip,
+      requests: b.details?.requests ?? "", paid: b.paid ?? 0, extras: b.extras, details: b.details, source: b.source, status: b.status, risk: false });
+  }
+};
+/** A booking not yet checked in, for today or later, in one shape. */
+export type OpenBooking = { id: string; guest: string; room: string; type: string; checkin: Date; nights: number; rate: number; paid: number; extras: BookingExtra[]; details: BookingDetails; source: string; status: string; vip: boolean };
+export const openBookings = (): OpenBooking[] => [
+  ...ARRIVALS.map(a => ({ id: a.id, guest: a.guest, room: a.room, type: a.type, checkin: businessDay(), nights: a.nights, rate: a.rate, paid: a.paid, extras: a.extras ?? [], details: a.details ?? {}, source: a.source ?? "Phone", status: a.status, vip: a.vip })),
+  ...LATER.map(b => ({ id: b.id, guest: b.guest, room: b.room, type: b.type ?? roomType(b.room), checkin: b.checkin, nights: laterNights(b), rate: b.rate, paid: b.paid ?? 0, extras: b.extras ?? [], details: b.details ?? {}, source: b.source, status: b.status, vip: b.vip })),
+];
+export const openBooking = (id: string) => openBookings().find(b => b.id === id);
 // Arrivals still waiting for a room; the grid shows them above the rooms.
 export const unassignedArrivals = () => ARRIVALS.filter(a => !a.room);
 // Rooms of a type taken on a night, counting bookings with no room yet, so "room at check-in" can't oversell a type.
@@ -202,33 +243,35 @@ export const bookedOn = (type: string, night: Date) =>
 
 // Every booking in one list for Reservation Search, Cancellations and the dashboards.
 // Built from the lists above, so it can never disagree with Front Office.
-const short = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 export type Reservation = { id: string; guest: string; room: string; type: string; checkin: string; checkout: string; status: string; source: string; nights: number; rate: number };
 export const reservations = (): Reservation[] => [
   ...gridBookings().map(b => ({ id: b.id, guest: b.guest, room: b.room, type: b.type ?? roomType(b.room), checkin: short(b.checkin), checkout: short(b.checkout),
     status: b.status === "Checked in" ? "Checked In" : b.status, source: b.source, nights: Math.round((b.checkout.getTime() - b.checkin.getTime()) / 86400000), rate: b.rate })),
-  ...unassignedArrivals().map(a => ({ id: a.id, guest: a.guest, room: "", type: a.type, checkin: TODAY, checkout: short(addDays(BUSINESS_DATE, a.nights)),
-    status: a.status, source: "Phone", nights: a.nights, rate: a.rate })),
+  ...unassignedArrivals().map(a => ({ id: a.id, guest: a.guest, room: "", type: a.type, checkin: today(), checkout: short(addDays(BUSINESS_DATE, a.nights)),
+    status: a.status, source: a.source ?? "Phone", nights: a.nights, rate: a.rate })),
   ...DEPARTED,
   ...NO_SHOWS,
+  ...CANCELLED,
 ];
 
 // Plain record changes. mock/hotel.ts calls these and keeps the other departments in step.
 const bkNum = (id: string) => Number(id.slice(3));
-export const nextBookingId = () => `BK-${Math.max(...[...STAYS, ...ARRIVALS, ...ADDED, ...DEPARTED, ...NO_SHOWS].map(b => bkNum(b.id)), ...FUTURE.map(f => bkNum(f[0]))) + 1}`;
+export const nextBookingId = () => `BK-${Math.max(...[...STAYS, ...ARRIVALS, ...LATER, ...DEPARTED, ...NO_SHOWS, ...CANCELLED].map(b => bkNum(b.id)), 2800) + 1}`;
 export const initials = (name: string) => name.split(/\s+/).filter(w => !w.endsWith(".")).map(w => w[0]).join("").slice(0, 2).toUpperCase();
-export const addFutureBooking = (b: GridBooking) => { ADDED.push(b); };
+export const addFutureBooking = (b: GridBooking) => { LATER.push(b); };
 export const addArrival = (a: Arrival) => { ARRIVALS.push(a); };
-export const arrivalToStay = (arrivalId: string, room: string, rate: number, paid: number) => {
+/** Turns an arrival into a stay. What was paid on the booking comes along, and the extras go on the bill. */
+export const arrivalToStay = (arrivalId: string, room: string, rate: number) => {
   const i = ARRIVALS.findIndex(a => a.id === arrivalId); if (i < 0) return null;
   const [a] = ARRIVALS.splice(i, 1);
   const type = roomType(room), amount = rate * a.nights;
-  const stay: Stay = { id: a.id, folio: `FO-${bkNum(a.id)}`, guest: a.guest, av: a.av, room, type, checkin: short(businessDay()), checkout: short(addDays(businessDay(), a.nights)),
-    nights: a.nights, vip: a.vip, phone: "", visits: 1, paid, method: "Cash", checkoutTime: "11:00", lateCheckout: false, dnd: false,
-    requests: a.requests ? 1 : 0, complaints: 0, lastActivity: "Just now", creditLimit: false, unposted: false,
-    notes: [...(a.requests ? [{ kind: "Request", text: a.requests, by: "Booking", at: TODAY }] : []), ...(a.notes ?? [])] };
-  CHARGES[a.id] = [{ date: TODAY, cat: "Room", desc: `${type} Room ${room} × ${a.nights} night${a.nights === 1 ? "" : "s"}`, qty: a.nights, unit: rate, amount, by: "System", tax: vatOf(amount), reversed: false }];
+  const stay: Stay = { id: a.id, folio: `FO-${bkNum(a.id)}`, guest: a.guest, av: a.av, room, type, checkin: today(), checkout: short(addDays(businessDay(), a.nights)),
+    nights: a.nights, vip: a.vip, phone: a.details?.phone ?? "", visits: 1, paid: a.paid, method: payKind(PAYMENTS.find(p => p.stayId === a.id)?.method), checkoutTime: "11:00", lateCheckout: false, dnd: false,
+    requests: a.requests ? 1 : 0, complaints: 0, lastActivity: "Just now", creditLimit: false, unposted: false, details: a.details, prepaid: true,
+    notes: [...(a.requests ? [{ kind: "Request", text: a.requests, by: "Booking", at: today() }] : []), ...(a.notes ?? [])] };
+  CHARGES[a.id] = [{ date: today(), cat: "Room", desc: `${type} Room ${room} × ${a.nights} night${a.nights === 1 ? "" : "s"}`, qty: a.nights, unit: rate, amount, by: "System", tax: vatOf(amount), reversed: false, day: dayNo() }];
   STAYS.push(stay);
+  for (const e of a.extras ?? []) if (e.price > 0) postCharge(stay.id, "Extras", e.name, e.price, 1, "Booking");
   return stay;
 };
 // Changes the nightly rate on a stay's room charge, for example after an approved rate override.
@@ -242,14 +285,14 @@ export const setRoomRate = (stayId: string, rate: number) => {
 export const postCharge = (stayId: string, cat: string, desc: string, unit: number, qty: number, by: string) => {
   if (!STAYS.some(s => s.id === stayId)) return false;
   const amount = unit * qty;
-  (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc, qty, unit, amount, by, tax: vatOf(amount), reversed: false, day: dayNo() });
+  (CHARGES[stayId] ??= []).push({ date: today(), cat, desc, qty, unit, amount, by, tax: vatOf(amount), reversed: false, day: dayNo() });
   return true;
 };
 /** A charge that arrives after the guest has left (an airport drop-off finished after check-out). It goes on the closed
  *  bill as a late charge for Finance to collect. Only for a booking that checked out. */
 export const postLateCharge = (stayId: string, cat: string, desc: string, unit: number, by: string) => {
   if (!DEPARTED.some(d => d.id === stayId)) return false;
-  (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc: `${desc}, after check-out`, qty: 1, unit, amount: unit, by, tax: vatOf(unit), reversed: false, day: dayNo() });
+  (CHARGES[stayId] ??= []).push({ date: today(), cat, desc: `${desc}, after check-out`, qty: 1, unit, amount: unit, by, tax: vatOf(unit), reversed: false, day: dayNo() });
   return true;
 };
 /** More nights on the same room, charged at the stay's own nightly rate. Availability is checked in hotel.ts. */
@@ -280,25 +323,29 @@ export const moveCharges = (stayId: string, lines: number[], to: string) => {
   if (!STAYS.some(s => s.id === stayId) || !rows.length || rows.some(r => !r || r.reversed || r.movedTo)) return false;
   rows.forEach(r => { r!.movedTo = to; }); return true;
 };
-// Payments taken at the desk after check-in. What a guest paid before (the deposit) is the rest of `paid`.
+// Every payment, from the booking's deposit to the last one at check-out, with its method and reference. Only the demo's
+// own bookings have money paid before these records began; paymentsFor() shows that as one line.
 // shortcut: kept in memory until reload; Finance's ledger keeps them once the hotel server is wired.
 export type Payment = { stayId: string; amount: number; method: string; ref?: string; by: string; at: string; day: number };
 const PAYMENTS: Payment[] = [];
-export const takePayment = (stayId: string, amount: number, method: string, by: string, ref?: string) => {
-  const s = STAYS.find(x => x.id === stayId);
-  if (!s || !Number.isFinite(amount) || amount <= 0) return false;
-  s.paid += amount; PAYMENTS.push({ stayId, amount, method, ref, by, at: TODAY, day: dayNo() }); return true;
+const payKind = (method = ""): Stay["method"] => /card|pos/i.test(method) ? "Card" : /transfer/i.test(method) ? "Transfer" : "Cash";
+// Money can come in on a booking for any day, or on a stay.
+const payer = (id: string): { paid?: number } | undefined => STAYS.find(x => x.id === id) ?? ARRIVALS.find(x => x.id === id) ?? LATER.find(x => x.id === id);
+export const takePayment = (id: string, amount: number, method: string, by: string, ref?: string) => {
+  const p = payer(id);
+  if (!p || !Number.isFinite(amount) || amount <= 0) return false;
+  p.paid = (p.paid ?? 0) + amount; PAYMENTS.push({ stayId: id, amount, method, ref: ref?.trim() || undefined, by, at: today(), day: dayNo() }); return true;
 };
 /** Money given back to a guest (an approved refund): a payment the other way, kept with the rest. */
 export const refundPayment = (stayId: string, amount: number, by: string, ref: string) => {
   const s = STAYS.find(x => x.id === stayId);
   if (!s || !(amount > 0)) return false;
-  s.paid -= amount; PAYMENTS.push({ stayId, amount: -amount, method: "Refund", ref, by, at: TODAY, day: dayNo() }); return true;
+  s.paid -= amount; PAYMENTS.push({ stayId, amount: -amount, method: "Refund", ref, by, at: today(), day: dayNo() }); return true;
 };
 /** A line with no tax that takes money off the bill (an approved write-off). Never edits another line. */
 export const postAdjustment = (stayId: string, cat: string, desc: string, amount: number, by: string) => {
   if (!STAYS.some(s => s.id === stayId)) return false;
-  (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc, qty: 1, unit: -amount, amount: -amount, by, tax: 0, reversed: false, day: dayNo() });
+  (CHARGES[stayId] ??= []).push({ date: today(), cat, desc, qty: 1, unit: -amount, amount: -amount, by, tax: 0, reversed: false, day: dayNo() });
   return true;
 };
 export const allPayments = () => PAYMENTS;
@@ -310,38 +357,61 @@ export const movePaidOff = (stayId: string, amount: number) => {
   if (!s || !(amount > 0)) return false;
   s.paid -= amount; MOVED_OFF[stayId] = (MOVED_OFF[stayId] ?? 0) + amount; return true;
 };
-/** Every payment on a stay, the check-in deposit first. */
+/** Every payment on a booking or stay, oldest first. */
 export const paymentsFor = (stayId: string) => {
   const s = STAYS.find(x => x.id === stayId) ?? ENDED.find(x => x.id === stayId), later = PAYMENTS.filter(p => p.stayId === stayId);
   const before = (s?.paid ?? 0) + (MOVED_OFF[stayId] ?? 0) - later.reduce((n, p) => n + p.amount, 0);
-  return [...(s && before > 0 ? [{ stayId, amount: before, method: s.method, by: "Front desk", at: s.checkin, ref: "Paid at check-in" }] : []), ...later];
+  return [...(s && before > 0 ? [{ stayId, amount: before, method: s.method, by: "Front desk", at: s.checkin, ref: s.prepaid ? "Paid when booking" : "Paid at check-in" }] : []), ...later];
 };
 export const setLateCheckout = (stayId: string, time: string) => {
   const stay = STAYS.find(x => x.id === stayId); if (stay) Object.assign(stay, { lateCheckout: true, checkoutTime: time });
 };
-// Discounts given off a stay's bill, small ones at the desk and larger ones once approved.
-const DISCOUNTS: Record<string, number> = {};
-export const addDiscount = (stayId: string, amount: number) => {
-  if (!STAYS.some(s => s.id === stayId)) return false;
-  DISCOUNTS[stayId] = (DISCOUNTS[stayId] ?? 0) + amount; return true;
+/** A discount, small ones at the desk and larger ones once approved. `amount` is what comes off the total, VAT included,
+ *  so the VAT on the bill falls with it. It is a line on the bill like any other, and shows in that day's revenue. */
+export const addDiscount = (stayId: string, amount: number, by = "Front desk", why = "") => {
+  if (!STAYS.some(s => s.id === stayId) || !(amount > 0)) return false;
+  const net = Math.round(amount / (1 + vatRate()));
+  (CHARGES[stayId] ??= []).push({ date: today(), cat: "Discount", desc: why ? `Discount: ${why}` : "Discount", qty: 1, unit: -net, amount: -net, by, tax: net - amount, reversed: false, day: dayNo() });
+  return true;
 };
-export const discountOf = (stayId: string) => DISCOUNTS[stayId] ?? 0;
+/** Discounts on a stay, split into the part before VAT and the VAT that goes with it. */
+export const discountParts = (stayId: string) => (CHARGES[stayId] ?? []).filter(c => c.cat === "Discount" && !c.reversed)
+  .reduce((n, c) => ({ net: n.net - c.amount, tax: n.tax - c.tax }), { net: 0, tax: 0 });
+export const discountOf = (stayId: string) => { const d = discountParts(stayId); return d.net + d.tax; };
 // Today's arrivals screen: guests still to come, guests who already checked in today, and today's no-shows.
-export const checkedInToday = () => STAYS.filter(s => s.checkin === TODAY);
-export const noShowsToday = () => NO_SHOWS;
+export const checkedInToday = () => STAYS.filter(s => s.checkin === today());
+export const noShowsToday = () => NO_SHOWS.filter(n => n.checkin === today());
 // Gives a booking its room, whether it arrives today or later.
 export const setBookingRoom = (id: string, room: string) => {
-  const b = ARRIVALS.find(x => x.id === id) ?? ADDED.find(x => x.id === id);
-  if (b) b.room = room; else if (FUTURE.some(f => f[0] === id)) FUTURE_ROOM[id] = room;
+  const b = ARRIVALS.find(x => x.id === id) ?? LATER.find(x => x.id === id);
+  if (b) b.room = room;
 };
 // Later bookings made with "room at check-in", so the grid can show them and the desk can give them a room.
-export const unassignedFuture = () => ADDED.filter(b => !b.room);
+export const unassignedFuture = () => LATER.filter(b => !b.room);
 export const addArrivalNote = (arrivalId: string, note: ArrivalNote) => { const a = ARRIVALS.find(x => x.id === arrivalId); if (a) a.notes = [...(a.notes ?? []), note]; };
-export const arrivalToNoShow = (arrivalId: string, reason: string) => {
-  const i = ARRIVALS.findIndex(a => a.id === arrivalId); if (i < 0) return null;
-  const [a] = ARRIVALS.splice(i, 1);
-  NO_SHOWS.push({ id: a.id, guest: a.guest, room: "", type: a.type, checkin: TODAY, checkout: short(addDays(BUSINESS_DATE, a.nights)), status: "No Show", source: "Phone", nights: a.nights, rate: a.rate, reason });
-  return a;
+// ── Bookings that end without a stay (mock/cancellation.ts works out the fee and the refund).
+const asReservation = (b: OpenBooking, status: string): Reservation => ({ id: b.id, guest: b.guest, room: "", type: b.type, checkin: short(b.checkin), checkout: short(addDays(b.checkin, b.nights)), status, source: b.source, nights: b.nights, rate: b.rate });
+/** Takes a booking off the arrivals and the grid, so its room can be sold again. It stays in Reservation Lookup. */
+export const closeBooking = (id: string, status: "Cancelled" | "No Show", reason: string): OpenBooking | null => {
+  const b = openBooking(id); if (!b) return null;
+  for (const list of [ARRIVALS, LATER] as { id: string }[][]) { const i = list.findIndex(x => x.id === id); if (i >= 0) list.splice(i, 1); }
+  if (status === "Cancelled") CANCELLED.push(asReservation(b, status)); else NO_SHOWS.push({ ...asReservation(b, status), reason });
+  return b;
+};
+/** The fee kept from a closed booking, as revenue. `fee` includes VAT. */
+export const postFee = (id: string, cat: "Cancellation" | "No-show", desc: string, fee: number, by: string) => {
+  const amount = Math.round(fee / (1 + vatRate()));
+  (CHARGES[id] ??= []).push({ date: today(), cat, desc, qty: 1, unit: amount, amount, by, tax: fee - amount, reversed: false, day: dayNo() });
+};
+/** Gives a closed booking's money back, once approved. */
+export const refundClosedBooking = (id: string, amount: number, by: string, ref: string) => {
+  if (!(amount > 0) || ![...CANCELLED, ...NO_SHOWS].some(b => b.id === id)) return false;
+  PAYMENTS.push({ stayId: id, amount: -amount, method: "Refund", ref, by, at: today(), day: dayNo() }); return true;
+};
+/** Takes a waived fee off again: a line the other way today, so a day already closed keeps its figures. */
+export const waiveFee = (id: string, by: string) => {
+  const row = CHARGES[id]?.find(c => (c.cat === "Cancellation" || c.cat === "No-show") && c.amount > 0); if (!row) return false;
+  CHARGES[id].push({ ...row, date: today(), desc: `${row.desc}, waived`, unit: -row.amount, amount: -row.amount, tax: -row.tax, by, day: dayNo() }); return true;
 };
 /** Stays that have checked out, kept with their bill so Finance can still issue and look up the invoice. */
 const ENDED: Stay[] = [];
@@ -349,8 +419,8 @@ export const endedStays = () => ENDED;
 export const endStay = (stayId: string) => {
   const i = STAYS.findIndex(s => s.id === stayId); if (i < 0) return null;
   const [s] = STAYS.splice(i, 1);
-  ENDED.push(s);
-  DEPARTED.push({ id: s.id, guest: s.guest, room: s.room, type: s.type, checkin: s.checkin, checkout: TODAY, status: "Checked Out", source: "Front desk", nights: s.nights, rate: roomPrice(s.type) });
+  s.endedDay = dayNo(); ENDED.push(s);
+  DEPARTED.push({ id: s.id, guest: s.guest, room: s.room, type: s.type, checkin: s.checkin, checkout: today(), status: "Checked Out", source: "Front desk", nights: s.nights, rate: nightlyRate(s) });
   return s;
 };
 
@@ -358,7 +428,7 @@ export const endStay = (stayId: string) => {
  *  Read from the same lines as the Folio screen, so the two always agree. */
 export const folioSummary = (stayId: string) => {
   const s = STAYS.find(x => x.id === stayId);
-  const lines = (CHARGES[stayId] ?? []).filter(c => !c.reversed && !c.movedTo);
+  const lines = (CHARGES[stayId] ?? []).filter(c => !c.reversed && !c.movedTo && c.cat !== "Discount");
   const byKind = new Map<string, number>();
   for (const c of lines) byKind.set(c.cat, (byKind.get(c.cat) ?? 0) + c.amount + c.tax);
   return {
@@ -372,4 +442,28 @@ export const stayProgress = (s: Pick<Stay, "checkin" | "checkout">) => {
   const { checkin, checkout } = stayDates(s), total = Math.max(1, Math.round((checkout.getTime() - checkin.getTime()) / 86_400_000));
   const done = Math.min(total, Math.max(0, Math.round((BUSINESS_DATE.getTime() - checkin.getTime()) / 86_400_000)));
   return { done, total };
+};
+
+// ── Room revenue, one night at a time.
+// The guest's bill carries the whole stay from check-in, but the hotel earns it a night at a time. Each night audit
+// books tonight's share of what is left, and check-out books whatever remains (a guest who leaves early still pays it).
+type Earned = { amount: number; tax: number };
+const EARNED: Record<string, Earned> = {};
+const roomOnBill = (id: string): Earned => (CHARGES[id] ?? []).filter(c => c.cat === "Room" && !c.reversed).reduce((n, c) => ({ amount: n.amount + c.amount, tax: n.tax + c.tax }), { amount: 0, tax: 0 });
+// The demo's guests arrived before the app started, so their earlier nights are already in the books.
+for (const s of STAYS) {
+  const bill = roomOnBill(s.id), { done, total } = stayProgress(s);
+  EARNED[s.id] = { amount: Math.round(bill.amount * done / total), tax: Math.round(bill.tax * done / total) };
+}
+/** Room revenue for today on every stay: a night's share for guests staying on, the rest for guests who left today. */
+export const roomNightsToday = (): (Earned & { stayId: string })[] => {
+  const share = (id: string, nights: number) => {
+    const bill = roomOnBill(id), had = EARNED[id] ?? { amount: 0, tax: 0 };
+    return { stayId: id, amount: Math.round((bill.amount - had.amount) / nights), tax: Math.round((bill.tax - had.tax) / nights) };
+  };
+  return [...STAYS.filter(s => nightsLeft(s) > 0).map(s => share(s.id, nightsLeft(s))), ...ENDED.filter(s => s.endedDay === dayNo()).map(s => share(s.id, 1))].filter(r => r.amount || r.tax);
+};
+/** Only the night audit calls this, just before the date moves on. */
+export const bookRoomNights = () => {
+  for (const r of roomNightsToday()) { const had = EARNED[r.stayId] ?? { amount: 0, tax: 0 }; EARNED[r.stayId] = { amount: had.amount + r.amount, tax: had.tax + r.tax }; }
 };

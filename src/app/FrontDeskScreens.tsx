@@ -29,13 +29,17 @@ import { GuestCell, bookingTone } from "./suite/guest";
 
 import { Badge, EmptyState, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
 import { TextOrDate } from "./DateInput";
-import { ARRIVALS as FO_ARRIVALS, departures, STAYS, setLateCheckout, checkedInToday, noShowsToday, addArrivalNote, balanceOf, postCharge, type ArrivalNote } from "./mock/frontOffice";
+import { ARRIVALS as FO_ARRIVALS, departures, STAYS, setLateCheckout, checkedInToday, noShowsToday, addArrivalNote, balanceOf, bookingBalance, nightlyRate as rateOfStay, openBooking, postCharge, type ArrivalNote } from "./mock/frontOffice";
 import { isManagerLogin } from "./mock/accounts";
 import { FOUND_ITEMS, logFoundItem, hkRooms } from "./mock/housekeeping";
 import { UI, controlClass, controlStyle, SectionTitle, Stepper, Row, Dialog, Field } from "./ui";
 import { roomPrice } from "./mock/property";
 import { notify } from "./mock/notify";
 import { activeKeysFor, newPasscode } from "./mock/access";
+import { paymentAtCheckIn, quote } from "./mock/quickCheckIn";
+import { accounts } from "./mock/finance";
+import { endQuote } from "./mock/cancellation";
+import { bookingPolicy } from "./mock/bookingPolicy";
 import { checkIn, checkOut, assignRoom, roomsForBooking, markNoShow, roomFree } from "./mock/hotel";
 import { requestRush, rushOf, rushDue, dndHours, dndSince, recordWelfareCheck, welfareChecks, WELFARE_OUTCOMES, type WelfareOutcome } from "./mock/roomSignals";
 import { WelfareChecks } from "./suite/roomSignals";
@@ -81,6 +85,9 @@ const CkSl = ({ val, set, opts, label }: { val: string; set: (v: string) => void
   </select>
 );
 
+const ID_TYPES = ["International Passport", "NIN", "National ID", "Driver's Licence", "Voter's Card"];
+// A NIN slip and a voter's card carry no expiry date.
+const NO_EXPIRY = ["NIN", "Voter's Card"];
 export function CheckInWizard({ add, initialReservationId = "", staffName }: { add: (t: Omit<Toast, "id">) => void; initialReservationId?: string; staffName: string }) {
   const [step, setStep] = useState(1);
   const [selRes, setSelRes] = useState<string | null>(null);
@@ -99,7 +106,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
   const [payMethod, setPayMethod] = useState("Cash");
   const [cashReceived, setCashReceived] = useState("");
   const [payRef, setPayRef] = useState("");
-  const [corporateAccount, setCorporateAccount] = useState("Bello & Associates Ltd.");
+  const [corporateAccount, setCorporateAccount] = useState(() => accounts()[0]?.name ?? "");
   const [purchaseOrder, setPurchaseOrder] = useState("");
   const [credType, setCredType] = useState<"card" | "pin" | "both">("both");
   const [cardCount, setCardCount] = useState(1);
@@ -111,7 +118,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
   const STEPS = ["Choose the reservation", "Check identity", "Assign a room", "Registration card", "Take payment", "Room key", "Receipt and documents"];
   const STEP_SHORT = ["Reservation", "Identity", "Room", "Registration", "Payment", "Access", "Receipt"];
 
-  const ALL_ARRIVALS = FO_ARRIVALS.map(a => ({ ...a, deposit: a.rate }));
+  const ALL_ARRIVALS = FO_ARRIVALS;
 
   const ARRIVALS = searchQ.trim()
     ? ALL_ARRIVALS.filter(a => a.guest.toLowerCase().includes(searchQ.toLowerCase()) || a.id.toLowerCase().includes(searchQ.toLowerCase()))
@@ -120,14 +127,16 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
     setStep(1); setSelRes(null); setSelRoom(null); setSearchQ("");
     setIdNum(""); setIdType("International Passport"); setIdIssueDate(""); setIdExp(""); setIdCaptured(false); setNationality("Nigerian");
     setVehicleReg(""); setParkingBay("Not required"); setTermsAccepted(false); setSignatureCaptured(false);
-    setPayMethod("Cash"); setCashReceived(""); setPayRef(""); setCorporateAccount("Bello & Associates Ltd."); setPurchaseOrder("");
+    setPayMethod("Cash"); setCashReceived(""); setPayRef(""); setCorporateAccount(accounts()[0]?.name ?? ""); setPurchaseOrder("");
     setCredType("both"); setCardCount(1); setEncoded(false);
     setPinGen(false); setPinCode(""); setPinRevealed(true);
   };
   const selectReservation = (id: string) => {
     setSelRes(id);
     setSelRoom(null);
-    setIdNum(""); setIdIssueDate(""); setIdExp(""); setIdCaptured(false);
+    // What the guest gave when booking is filled in; the desk checks it against the document.
+    const d = FO_ARRIVALS.find(a => a.id === id)?.details;
+    setIdNum(d?.idNumber ?? ""); setIdType(ID_TYPES.find(t => t === d?.idType) ?? ID_TYPES[0]); setNationality(d?.nationality ?? "Nigerian"); setIdIssueDate(""); setIdExp(""); setIdCaptured(false);
     setTermsAccepted(false); setSignatureCaptured(false);
     setCashReceived(""); setPayRef(""); setPurchaseOrder("");
     setEncoded(false); setPinGen(false); setPinCode("");
@@ -144,30 +153,29 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
   const ready = (r: { hkSt: string; note: string }) => (r.hkSt === "Clean" || r.hkSt === "Inspected") && !r.note.startsWith("Out of order");
   const selectedRoomData = AVAIL_ROOMS.find(r => r.id === selRoom);
   // A dearer room needs no approval: the guest pays its rate.
-  const approvedUpgradeRoom = selData && selectedRoomData && roomPrice(selectedRoomData.type) > selData.rate ? selRoom : null;
-  const nightlyRate = selData && selectedRoomData && approvedUpgradeRoom === selRoom ? roomPrice(selectedRoomData.type) : selData?.rate ?? 0;
-  const subtotal = selData ? nightlyRate * selData.nights : 0;
-  const vat = vatOf(subtotal);
-  const total = subtotal + vat;
+  const q = selData ? quote(selData, selectedRoomData?.type) : null;
+  const nightlyRate = q?.nightly ?? 0, due = q?.deposit ?? 0; // what the desk takes now: the deposit less what was already paid
+  const leaves = new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + (selData?.nights ?? 0));
   const cashNum = parseInt(cashReceived.replace(/,/g, "")) || 0;
-  const change = payMethod === "Cash" && cashNum > 0 && selData ? Math.max(0, cashNum - selData.deposit) : 0;
+  const change = payMethod === "Cash" && cashNum > 0 && selData ? Math.max(0, cashNum - due) : 0;
+  const idExpires = !NO_EXPIRY.includes(idType);
   const idDatesValid = !idIssueDate || !idExp || idExp >= idIssueDate;
   const handleRoomSelection = (roomId: string) => { if (AVAIL_ROOMS.some(r => r.id === roomId)) setSelRoom(roomId); };
   const credOk = (credType === "card" ? encoded : credType === "pin" ? pinGen : encoded && pinGen);
   const canNext =
     step === 1 ? !!selRes :
-    step === 2 ? !!idNum.trim() && !!idExp && idCaptured && idDatesValid :
+    step === 2 ? !!idNum.trim() && (!idExpires || !!idExp) && idCaptured && idDatesValid :
     step === 3 ? !!selRoom :
     step === 4 ? termsAccepted && signatureCaptured :
-    step === 5 ? (payMethod === "Cash" ? !!selData && cashNum >= selData.deposit : payMethod === "Corporate Account" ? !!corporateAccount && !!purchaseOrder.trim() : !!payRef.trim()) :
+    step === 5 ? due <= 0 || (payMethod === "Cash" ? !!selData && cashNum >= due : payMethod === "Corporate Account" ? !!corporateAccount && !!purchaseOrder.trim() : !!payRef.trim()) :
     step === 6 ? credOk :
     true;
   const nextRequirement =
     step === 1 ? "Select a reservation to continue" :
-    step === 2 ? !idNum.trim() ? "Enter the guest's ID number" : !idExp ? "Add the ID expiry date" : !idDatesValid ? "Expiry date must be after the issue date" : !idCaptured ? "Capture or upload the ID document" : "" :
+    step === 2 ? !idNum.trim() ? "Enter the guest's ID number" : idExpires && !idExp ? "Add the ID expiry date" : !idDatesValid ? "Expiry date must be after the issue date" : !idCaptured ? "Capture or upload the ID document" : "" :
     step === 3 ? "Select an available room" :
     step === 4 ? !termsAccepted ? "Confirm acceptance of the hotel terms" : !signatureCaptured ? "Capture the guest's signature" : "" :
-    step === 5 ? payMethod === "Cash" && selData && cashNum < selData.deposit ? `Collect the full ₦${selData.deposit.toLocaleString()} deposit` : payMethod === "Corporate Account" && !purchaseOrder.trim() ? "Enter the corporate purchase order number" : "Enter the transaction reference" :
+    step === 5 ? payMethod === "Cash" && cashNum < due ? `Collect the ₦${due.toLocaleString()} deposit` : payMethod === "Corporate Account" && !purchaseOrder.trim() ? "Enter the corporate purchase order number" : "Enter the transaction reference" :
     step === 6 ? credType === "both" ? "Encode the card and generate the passcode" : credType === "card" ? "Encode at least one key card" : "Generate the door passcode" :
     "";
 
@@ -247,10 +255,10 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   <div className="grid grid-cols-2 gap-4">
                     <div><FL>Full name (from ID)</FL><CkIn label="Full name (from ID)" val={selData.guest} readOnly /></div>
                     <div><FL>Nationality</FL><CkSl label="Nationality" val={nationality} set={setNationality} opts={["Nigerian","Ghanaian","Kenyan","South African","British","American","Other"]} /></div>
-                    <div><FL>ID document type</FL><CkSl label="ID document type" val={idType} set={setIdType} opts={["International Passport","National ID Card","Driver's License","Voter's Card"]} /></div>
+                    <div><FL>ID document type</FL><CkSl label="ID document type" val={idType} set={setIdType} opts={ID_TYPES} /></div>
                     <div><FL req>ID number</FL><CkIn label="ID number" val={idNum} set={setIdNum} placeholder="A12345678" err={step === 2 && !idNum.trim()} /></div>
                     <div><FL>Issue date</FL><CkIn label="Issue date" type="date" val={idIssueDate} set={setIdIssueDate} err={!idDatesValid} /></div>
-                    <div><FL req>Expiry date</FL><CkIn label="Expiry date" type="date" val={idExp} set={setIdExp} err={!idExp || !idDatesValid} /></div>
+                    <div><FL req={idExpires}>{idExpires ? "Expiry date" : "Expiry date, if it has one"}</FL><CkIn label="Expiry date" type="date" val={idExp} set={setIdExp} err={(idExpires && !idExp) || !idDatesValid} /></div>
                   </div>
                   {!idDatesValid && <p className="text-xs mt-2 font-semibold" style={{ color: ERROR }}>Expiry date must be after the issue date.</p>}
                 </section>
@@ -349,17 +357,20 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   <SecLabel>Deposit summary</SecLabel>
                   <div className="rounded-xl p-4" style={{ backgroundColor: "white", border: `1.5px solid ${CK_DSH}` }}>
                     <div className="space-y-2 text-sm">
-                      <div className="flex justify-between"><span style={{ color: CK_MUT }}>Room × {selData.nights}n</span><span style={{ fontFamily: mono }}>₦{subtotal.toLocaleString()}</span></div>
-                      <div className="flex justify-between"><span style={{ color: CK_MUT }}>{vatLabel()}</span><span style={{ fontFamily: mono }}>₦{vat.toLocaleString()}</span></div>
-                      <div className="flex justify-between font-bold border-t pt-2" style={{ borderColor: CK_DSH, color: TEXT }}><span>Total</span><span style={{ fontFamily: mono }}>₦{total.toLocaleString()}</span></div>
-                      <div className="flex justify-between text-base font-black" style={{ color: BRAND_COLOR.solid }}><span>Deposit due</span><span style={{ fontFamily: mono }}>₦{selData.deposit.toLocaleString()}</span></div>
+                      {([[`Room, ${selData.nights} night${selData.nights === 1 ? "" : "s"} × ₦${nightlyRate.toLocaleString()}`, q!.rooms], ...(selData.extras ?? []).filter(e => e.price > 0).map(e => [e.name, e.price] as const), [vatLabel(), q!.vat]] as [string, number][]).map(([k, v]) =>
+                        <div key={k} className="flex justify-between"><span style={{ color: CK_MUT }}>{k}</span><span style={NUM}>₦{v.toLocaleString()}</span></div>)}
+                      <div className="flex justify-between font-bold border-t pt-2" style={{ borderColor: CK_DSH, color: TEXT }}><span>Total</span><span style={NUM}>₦{q!.total.toLocaleString()}</span></div>
+                      <div className="flex justify-between"><span style={{ color: CK_MUT }}>Already paid</span><span style={NUM}>{q!.paid > 0 ? "−" : ""}₦{q!.paid.toLocaleString()}</span></div>
+                      <div className="flex justify-between"><span style={{ color: CK_MUT }}>Still owed for the stay</span><span style={NUM}>₦{Math.max(0, q!.balance).toLocaleString()}</span></div>
+                      <div className="flex justify-between text-base font-black" style={{ color: BRAND_COLOR.solid }}><span>Deposit due now</span><span style={NUM}>₦{due.toLocaleString()}</span></div>
                     </div>
                   </div>
+                  {due <= 0 && <p className="m-0 mt-3 rounded-xl px-4 py-3 text-sm" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}>{q!.paid > 0 ? "The guest has already paid the deposit. Nothing to take now." : "The hotel's terms ask for no deposit. Nothing to take now."}</p>}
                 </section>
-                <section>
+                {due > 0 && <section>
                   <SecLabel>Payment method</SecLabel>
                   <div className="space-y-2">
-                    {["Cash", "POS / Card", "Bank Transfer", "Corporate Account"].map(m => (
+                    {["Cash", "POS / Card", "Bank Transfer", ...(accounts().length ? ["Corporate Account"] : [])].map(m => (
                       <button key={m} onClick={() => setPayMethod(m)}
                         className="w-full flex items-center gap-3 p-3.5 rounded-xl text-left transition-all"
                         style={{ border: payMethod === m ? `2px solid ${BRAND_COLOR.solid}` : `1px solid ${CK_BD}`, backgroundColor: payMethod === m ? `${BRAND_COLOR.solid}08` : "white" }}>
@@ -375,10 +386,10 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   {payMethod === "Cash" && (
                     <div className="mt-3 space-y-2">
                       <FL req>Cash received (₦)</FL>
-                      <CkIn label="Cash received" type="number" val={cashReceived} set={setCashReceived} placeholder={selData.deposit.toLocaleString()} />
+                      <CkIn label="Cash received" type="number" val={cashReceived} set={setCashReceived} placeholder={due.toLocaleString()} />
                       {cashNum > 0 && (
-                        <div className="px-3 py-2 rounded-lg text-sm font-bold" style={{ backgroundColor: cashNum >= selData.deposit ? TONE.success.bg : TONE.danger.bg, color: cashNum >= selData.deposit ? SUCCESS : ERROR }}>
-                          {cashNum >= selData.deposit ? `Change due: ₦${change.toLocaleString()}` : `Shortfall: ₦${(selData.deposit - cashNum).toLocaleString()}`}
+                        <div className="px-3 py-2 rounded-lg text-sm font-bold" style={{ backgroundColor: cashNum >= due ? TONE.success.bg : TONE.danger.bg, color: cashNum >= due ? SUCCESS : ERROR }}>
+                          {cashNum >= due ? `Change due: ₦${change.toLocaleString()}` : `Shortfall: ₦${(due - cashNum).toLocaleString()}`}
                         </div>
                       )}
                     </div>
@@ -388,11 +399,11 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   )}
                   {payMethod === "Corporate Account" && (
                     <div className="mt-3 space-y-3">
-                      <div><FL req>Corporate account</FL><CkSl label="Corporate account" val={corporateAccount} set={setCorporateAccount} opts={["Bello & Associates Ltd.","Lagos Corp Group","Federal Ministry of Works"]} /></div>
+                      <div><FL req>Corporate account</FL><CkSl label="Corporate account" val={corporateAccount} set={setCorporateAccount} opts={accounts().map(a => a.name)} /></div>
                       <div><FL req>Purchase Order #</FL><CkIn label="Purchase Order #" val={purchaseOrder} set={setPurchaseOrder} placeholder="PO-2025-001" /></div>
                     </div>
                   )}
-                </section>
+                </section>}
               </>)}
 
               {/* ── Step 6: Access Credentials ─────────────────────────────── */}
@@ -421,7 +432,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                     <SecLabel>Key card encoding</SecLabel>
                     <div className="rounded-xl p-4" style={{ border: `1.5px solid ${CK_DSH}`, backgroundColor: "white" }}>
                       <div className="flex items-center justify-between mb-3">
-                        <div className="text-xs" style={{ color: CK_MUT }}>Valid: today → {selData.nights === 3 ? "27 Jun" : "25 Jun"} 11:00</div>
+                        <div className="text-xs" style={{ color: CK_MUT }}>Valid from today to {fmtDate(leaves)}, {PROPERTY_PROFILE.checkOutTime}</div>
                         <div className="flex items-center gap-2">
                           <span className="text-xs" style={{ color: CK_MUT }}>Cards:</span>
                           <button onClick={() => setCardCount(c => Math.max(1, c - 1))} className="w-7 h-7 rounded-lg border flex items-center justify-center text-sm font-bold" style={{ borderColor: CK_DSH, color: TEXT }}>−</button>
@@ -489,10 +500,10 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-5" style={{ backgroundColor: TONE.success.bg }}>
                     <CircleCheck size={32} style={{ color: SUCCESS }} />
                   </div>
-                  <p className="text-sm font-medium mb-2" style={{ color: SUCCESS }}>Check-in complete</p>
+                  <p className="text-sm font-medium mb-2" style={{ color: SUCCESS }}>Ready to check in</p>
                   <p className="text-2xl font-bold mb-1" style={{ color: TEXT }}>{selData.guest}</p>
                   <p className="text-sm mb-1" style={{ color: CK_MUT }}>Room {selRoom ?? selData.room} · {selData.type} · {selData.nights} nights</p>
-                  <p className="text-sm mb-6 font-semibold" style={{ color: SUCCESS }}>Folio opened · Access credentials active</p>
+                  <p className="text-sm mb-6 font-semibold" style={{ color: SUCCESS }}>Finish check-in to open the bill and start the keys.</p>
                   <div className="grid grid-cols-2 gap-3 max-w-xs mx-auto mb-6">
                     {([["Print Registration Card", FileText], ["Print Receipt", Download], ["Email Confirmation", Mail], ["Guest Portal QR", Globe]] as [string, typeof FileText][]).map(([l, Ic]) => (
                       <button key={l} onClick={() => add({ type: "success", title: l })}
@@ -503,9 +514,6 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                       </button>
                     ))}
                   </div>
-                  <button onClick={doReset}
-                    className="text-sm px-6 py-2.5 rounded-xl font-bold text-white"
-                    style={MAIN_FILL}>New check-in</button>
                 </div>
               )}
 
@@ -523,7 +531,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               ) : (
                 <MainButton onClick={() => {
                   const room = selRoom ?? selData?.room;
-                  const stay = selData && room ? checkIn(selData.id, room, nightlyRate, selData.rate * selData.nights - selData.balance + (payMethod === "Corporate Account" ? 0 : selData.deposit), staffName, { cards: credType === "pin" ? 0 : cardCount, passcode: credType !== "card", code: pinCode }) : null;
+                  const stay = selData && room ? checkIn(selData.id, room, nightlyRate, paymentAtCheckIn(due, payMethod, payMethod === "Cash" ? undefined : payRef), staffName, { cards: credType === "pin" ? 0 : cardCount, passcode: credType !== "card", code: pinCode }) : null;
                   if (!stay) { add({ type: "error", title: `Room ${room} already has a guest`, body: "Go back and choose another room." }); return; }
                   const ks = activeKeysFor(stay.id), code = ks.find(k => k.kind === "Passcode")?.code, cards = ks.filter(k => k.kind === "Card").length;
                   add({ type: "success", title: "Check-in complete", body: `${stay.guest}, room ${stay.room}. ${cards ? `${cards} card${cards > 1 ? "s" : ""} encoded` : "No card"}${code ? `; door passcode ${code}` : ""}, valid until check-out.` }); doReset(); }}>Finish check-in</MainButton>
@@ -552,7 +560,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                 {(selData.notes ?? []).length > 0 && (
                   <div className="text-xs space-y-1" style={{ color: TEAL_INK }}>{selData.notes!.map((n, i) => <p key={i}>{n.kind}: {n.text} ({n.by})</p>)}</div>
                 )}
-                {approvedUpgradeRoom && selectedRoomData && (
+                {q?.upgrade && selectedRoomData && (
                   <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.violet.bg, border: `1px solid ${TONE.violet.line}` }}>
                     <ShieldCheck size={14} style={{ color: TONE.violet.ink, flexShrink: 0 }} />
                     <div>
@@ -563,14 +571,14 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                 )}
                 <div className="pt-1" style={{ borderTop: `1px solid ${BORDER}` }}>
                   <Facts rows={[
-                    ["Room charges", <span style={NUM}>₦{subtotal.toLocaleString()}</span>],
-                    [vatLabel(), <span style={NUM}>₦{vat.toLocaleString()}</span>],
-                    ["Total", <strong style={NUM}>₦{total.toLocaleString()}</strong>],
+                    ["Room charges", <span style={NUM}>₦{(q!.rooms + q!.extras).toLocaleString()}</span>],
+                    [vatLabel(), <span style={NUM}>₦{q!.vat.toLocaleString()}</span>],
+                    ["Total", <strong style={NUM}>₦{q!.total.toLocaleString()}</strong>],
                   ]} />
                 </div>
                 <div className="px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: TONE.info.bg, borderRadius: UI.radius.control }}>
                   <span className="text-sm" style={{ color: TEAL_INK }}>Deposit due now</span>
-                  <span className="text-sm font-semibold" style={{ color: TEAL_INK }}>₦{selData.deposit.toLocaleString()}</span>
+                  <span className="text-sm font-semibold" style={{ color: TEAL_INK }}>₦{due.toLocaleString()}</span>
                 </div>
                 {step >= 6 && encoded && (
                   <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>
@@ -631,9 +639,9 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
   // Everything here comes from Front Office, so a change made here shows on the grid, Check-In and Reservation Search.
   const hk = hkRooms();
   const arrivals = [
-    ...FO_ARRIVALS.map(a => ({ ...a, status: a.status })),
-    ...checkedInToday().map(s => ({ id: s.id, guest: s.guest, type: s.type, room: s.room, nights: s.nights, eta: "Arrived", rate: roomPrice(s.type), balance: Math.max(0, balanceOf(s)), vip: s.vip, requests: "", status: "Checked In", risk: false, notes: [] as ArrivalNote[] })),
-    ...noShowsToday().map(n => ({ id: n.id, guest: n.guest, type: n.type, room: "", nights: n.nights, eta: "Did not arrive", rate: n.rate, balance: 0, vip: false, requests: n.reason, status: "No Show", risk: false, notes: [] as ArrivalNote[] })),
+    ...FO_ARRIVALS.map(a => ({ ...a, balance: bookingBalance(a) })),
+    ...checkedInToday().map(s => ({ id: s.id, guest: s.guest, type: s.type, room: s.room, nights: s.nights, eta: "Arrived", rate: rateOfStay(s), paid: s.paid, balance: Math.max(0, balanceOf(s)), vip: s.vip, requests: "", status: "Checked In", risk: false, notes: [] as ArrivalNote[] })),
+    ...noShowsToday().map(n => ({ id: n.id, guest: n.guest, type: n.type, room: "", nights: n.nights, eta: "Did not arrive", rate: n.rate, paid: 0, balance: 0, vip: false, requests: n.reason, status: "No Show", risk: false, notes: [] as ArrivalNote[] })),
   ];
   type Arrival = typeof arrivals[number];
   // The open record, and which panel it shows: its details, or one of the three short forms.
@@ -725,6 +733,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
             ["Room", <span key="r">{open.type}{open.room ? `, room ${open.room}` : ""}{roomLine(open)}</span>],
             ["Nights", String(open.nights)],
             ["Rate a night", `₦${open.rate.toLocaleString()}`],
+            ["Paid so far", `₦${open.paid.toLocaleString()}`],
             ["Balance", open.balance > 0 ? `₦${open.balance.toLocaleString()} to pay` : "Settled"],
             ["Meal plan", `${planOf(open.id).plan}${planOf(open.id).diet ? ` · ${planOf(open.id).diet}` : ""}`],
             ["Airport pickup", (() => { const t = livePickup(open.id); return t
@@ -774,8 +783,9 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
               if (typeof t === "string") { add({ type: "error", title: t }); return; }
               add({ type: "success", title: `Pickup ${t.id} sent to Fleet`, body: `₦${PICKUP_FARE.toLocaleString()} goes on ${open.guest}'s bill when the trip is back.` }); done(); }}>Book the pickup</MainButton>}
             {mode === "noshow" && <PlainButton danger full disabled={!noShowReason.trim()} onClick={() => {
-              markNoShow(open.id, noShowReason.trim());
-              add({ type: "info", title: `${open.guest} marked as no-show`, body: open.room ? `Room ${open.room} can be sold again.` : undefined }); close(); refresh(n => n + 1); }}>Mark as no-show</PlainButton>}
+              const ended = markNoShow(open.id, noShowReason.trim(), staffName);
+              if (typeof ended === "string") { add({ type: "error", title: ended }); return; }
+              add({ type: "info", title: `${open.guest} marked as no-show`, body: [ended.kept > 0 && `₦${ended.kept.toLocaleString()} fee kept.`, ended.refund > 0 && `₦${ended.refund.toLocaleString()} refund sent for approval.`, open.room && `Room ${open.room} can be sold again.`].filter(Boolean).join(" ") || undefined }); close(); refresh(n => n + 1); }}>Mark as no-show</PlainButton>}
             <PlainButton onClick={() => setMode("view")}>Back</PlainButton>
           </>}>
           {mode === "assign" && (
@@ -812,6 +822,10 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
           </div>}
           {mode === "noshow" && <div className="space-y-4">
             <p className="m-0 text-[13px]" style={{ color: INK.primary }}>The booking shows No-show in Reservation Lookup{open.room ? ` and room ${open.room} can be sold again` : ""}.</p>
+            {(() => { const b = openBooking(open.id); if (!b) return null; const f = endQuote(b, "No Show"); return <Facts rows={[
+              [`No-show fee, ${bookingPolicy().noShowPct}% of the first night`, `₦${f.fee.toLocaleString()}`], ["Already paid", `₦${f.paid.toLocaleString()}`],
+              ["Kept from what was paid", `₦${f.kept.toLocaleString()}`], ["Refund, once approved", `₦${f.refund.toLocaleString()}`],
+              ...(f.fee > f.kept ? [["Not covered by a payment", `₦${(f.fee - f.kept).toLocaleString()}`] as [string, string]] : [])]} />; })()}
             <Field label="Why the guest is a no-show" htmlFor="ar-noshow" required hint="Say how you tried to reach them.">
               <textarea id="ar-noshow" value={noShowReason} onChange={e => setNoShowReason(e.target.value)} rows={3} className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
             </Field>

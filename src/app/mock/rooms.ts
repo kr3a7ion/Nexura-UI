@@ -1,7 +1,7 @@
 // Where each room stands right now, worked out from the department that owns each fact:
 // Front Office owns guests, Maintenance owns out of order, Housekeeping owns clean.
 // No screen stores a room state, so two screens can never disagree about a room.
-import { STAYS, ARRIVALS, nightlyRate, stayDates } from "./frontOffice";
+import { STAYS, ARRIVALS, roomNightsToday, stayDates } from "./frontOffice";
 import { businessDay } from "./day";
 import { hkStatus } from "./housekeeping";
 import { isOutOfOrder } from "./maintenance";
@@ -25,9 +25,9 @@ export const roomCounts = () => ROOM_STATES.map(state => ({ state, color: ROOM_S
 
 /** A stay that sleeps here tonight: in a room on the register, checking out after today's business day. */
 export const staysTonight = () => STAYS.filter(s => ROOMS.some(r => r.id === s.room) && stayDates(s, businessDay()).checkout > businessDay());
-/** Rooms sold tonight against rooms that can be sold (every room minus out of order), and tonight's room revenue at each stay's rate.
+/** Rooms sold tonight against rooms that can be sold (every room minus out of order), and today's room revenue as Finance books it.
  *  A guest due out today is not counted; one checked in today is. */
 export const roomsTonight = () => {
-  const toSell = ROOMS.filter(r => !isOutOfOrder(r.id)).length, stays = staysTonight();
-  return { sold: Math.min(toSell, new Set(stays.map(s => s.room)).size), toSell, revenue: stays.reduce((n, s) => n + nightlyRate(s), 0) };
+  const toSell = ROOMS.filter(r => !isOutOfOrder(r.id)).length, stays = staysTonight(), tonight = roomNightsToday();
+  return { sold: Math.min(toSell, new Set(stays.map(s => s.room)).size), toSell, revenue: tonight.reduce((n, r) => n + r.amount, 0) };
 };

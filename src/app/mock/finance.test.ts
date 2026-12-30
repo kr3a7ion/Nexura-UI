@@ -87,15 +87,17 @@ describe("finance", () => {
     expect(restaurantToday().takings.Cash).toBeGreaterThan(0);
     const totals = dayTotals();
     expect(runNightAudit("Chioma Nwosu", "FD")).toBe("Only Finance and managers run the night audit");
+    const date = BUSINESS_DATE.getDate();
     const day = runNightAudit(...NGOZI);
     if (typeof day === "string") throw new Error(day);
-    expect(day.date.getDate()).toBe(BUSINESS_DATE.getDate());
+    expect(day.date.getDate()).toBe(date);
     expect(day.totals).toEqual(totals);
-    expect(businessDay().getDate()).toBe(BUSINESS_DATE.getDate() + 1);
+    expect(businessDay().getDate()).toBe(date + 1);
+    expect(BUSINESS_DATE.getDate()).toBe(date + 1); // every screen reads this one date
     expect(restaurantToday().takings.Cash).toBe(0);
     expect(paymentsToday()).toEqual([]);
-    const next = runNightAudit(...NGOZI);
-    if (typeof next === "string") throw new Error(next);
-    expect(closedDays().map(d => d.date.getDate())).toEqual([BUSINESS_DATE.getDate(), BUSINESS_DATE.getDate() + 1]);
+    // The new day has its own arrivals and departures, so it can't be closed straight away.
+    expect(runNightAudit(...NGOZI)).toMatch(/arrivals not checked in.*due out/);
+    expect(closedDays().map(d => d.date.getDate())).toEqual([date]);
   });
 });

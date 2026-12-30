@@ -33,13 +33,13 @@ import { Initials, NUM, StatusPill, TapeChart } from "./suite/glass";
 import { initialsOf, tapeStays } from "./mock/front-officeHome";
 import { useIsPhone } from "./ui";
 import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp } from "./UIKit";
-import { absences, parseDay, TODAY } from "./mock/roster";
+import { absences, parseDay, today } from "./mock/roster";
 import { Card, Dialog, Row, DragArea, DragCard, DropZone, downloadCsv } from "./ui";
 
 // Absences set on department rosters (with the reason the supervisor gave) and leave HR recorded, in one list.
 function RosterAbsences() {
   // Today first, then what is coming: the question HR has is who is out now and next.
-  const list = absences().filter(a => a.date >= TODAY).reverse().slice(0, 10);
+  const list = absences().filter(a => a.date >= today()).reverse().slice(0, 10);
   return (
     <div className="mb-7"><Card title="Absences from department rosters and leave" sub="Set by a department's supervisor on its roster, or by HR. A department cannot change an absence HR set.">
       {list.length ? list.map(a => (

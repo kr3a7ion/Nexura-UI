@@ -158,13 +158,13 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   }
   // Reservations
   if (screen === "reservation-grid") return <ReservationGrid add={add} nav={nav} staffName={staffName} />;
-  if (screen === "new-reservation") return <NewReservation add={add} nav={nav} initialGuestName={navParam} />;
+  if (screen === "new-reservation") return <NewReservation add={add} nav={nav} initialGuestName={navParam} staffName={staffName} />;
   if (screen === "reservation-search") return <ReservationSearch add={add} nav={nav} />;
   if (screen === "reservation-detail") return <ReservationDetail add={add} nav={nav} resId={navParam} />;
   if (screen === "group-bookings") return <GroupBookings add={add} />;
   if (screen === "waitlist") return <Waitlist add={add} />;
   if (screen === "rate-management") return <RateManagement add={add} />;
-  if (screen === "cancellation") return <CancellationRefund add={add} />;
+  if (screen === "cancellation") return <CancellationRefund add={add} staffName={staffName} initialId={navParam} />;
   if (screen === "room-types") return <RoomTypeManagement add={add} />;
   if (screen === "rate-calendar") return <RateCalendar add={add} />;
   if (screen === "availability-board") return <AvailabilityBoard add={add} nav={nav} />;

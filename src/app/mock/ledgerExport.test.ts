@@ -51,9 +51,9 @@ describe("accounting export", () => {
   it("a deposit taken at check-in is in the day's payments, so the guest ledger is not overstated", () => {
     const a = ARRIVALS.find(x => x.room);
     if (!a) return;
-    const before = paymentsToday().filter(p => p.source === `Check-in, ${a.guest}`).length;
-    expect(checkIn(a.id, a.room!, a.rate, 30000)).toBeTruthy();
-    const dep = paymentsToday().filter(p => p.source === `Check-in, ${a.guest}`);
+    const before = paymentsToday().filter(p => p.source === `Front desk, ${a.guest}`).length;
+    expect(checkIn(a.id, a.room!, a.rate, { amount: 30000, method: "Cash" })).toBeTruthy();
+    const dep = paymentsToday().filter(p => p.source === `Front desk, ${a.guest}`);
     expect(dep.length).toBe(before + 1);
     expect(dep.at(-1)!.amount).toBe(30000);
     const t = totalsOf(journal(periods()[0]));
