@@ -301,10 +301,18 @@ export const postAdjustment = (stayId: string, cat: string, desc: string, amount
   return true;
 };
 export const allPayments = () => PAYMENTS;
+// Money the guest paid that went with their lines to a company account. It stays a guest payment in the receipts;
+// the account counts it as already settled, so it is never received twice.
+const MOVED_OFF: Record<string, number> = {};
+export const movePaidOff = (stayId: string, amount: number) => {
+  const s = STAYS.find(x => x.id === stayId);
+  if (!s || !(amount > 0)) return false;
+  s.paid -= amount; MOVED_OFF[stayId] = (MOVED_OFF[stayId] ?? 0) + amount; return true;
+};
 /** Every payment on a stay, the check-in deposit first. */
 export const paymentsFor = (stayId: string) => {
-  const s = STAYS.find(x => x.id === stayId), later = PAYMENTS.filter(p => p.stayId === stayId);
-  const before = (s?.paid ?? 0) - later.reduce((n, p) => n + p.amount, 0);
+  const s = STAYS.find(x => x.id === stayId) ?? ENDED.find(x => x.id === stayId), later = PAYMENTS.filter(p => p.stayId === stayId);
+  const before = (s?.paid ?? 0) + (MOVED_OFF[stayId] ?? 0) - later.reduce((n, p) => n + p.amount, 0);
   return [...(s && before > 0 ? [{ stayId, amount: before, method: s.method, by: "Front desk", at: s.checkin, ref: "Paid at check-in" }] : []), ...later];
 };
 export const setLateCheckout = (stayId: string, time: string) => {

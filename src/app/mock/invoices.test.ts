@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { creditNotes, invoices, receipts } from "./invoices";
 import { STAYS, balanceOf, takePayment, voidCharge, CHARGES } from "./frontOffice";
 import { checkOut } from "./hotel";
+import { accounts, moveToAccount } from "./finance";
 
 describe("invoices", () => {
   it("each guest's invoice is their folio: the same total, payments and balance", () => {
@@ -33,5 +34,21 @@ describe("invoices", () => {
     const inv = invoices().find(i => i.ref === s.folio)!;
     expect(inv.inHouse).toBe(false);
     expect(inv.status).toMatch(/Paid|Overpaid/);
+    // The check-in deposit is still a receipt after check-out, so receipts add up to what the invoice says was paid.
+    const got = receipts().filter(x => x.invoice === inv.id).reduce((n, x) => n + x.amount, 0);
+    expect(got).toBe(inv.paid);
+  });
+
+  it("a payment moved to a company account with the guest's lines is listed once", () => {
+    const s = STAYS.find(x => balanceOf(x) > 5000 && (CHARGES[x.id] ?? []).some(r => !r.reversed && !r.movedTo && r.amount > 0))!;
+    expect(takePayment(s.id, 2000, "Transfer", "Front desk", "TRF-1")).toBe(true);
+    const count = () => receipts().filter(r => r.ref === "TRF-1").length;
+    expect(count()).toBe(1);
+    const a = accounts().find(x => x.creditLimit > 5_000_000) ?? accounts()[0];
+    expect(moveToAccount("Ngozi Eze", "FIN", s.id, a.id)).toBeNull();
+    expect(count()).toBe(1);
+    const total = receipts().reduce((n, r) => n + r.amount, 0);
+    expect(receipts().filter(r => r.method === "Paid by the guest").length).toBe(0);
+    expect(total).toBeGreaterThan(0);
   });
 });

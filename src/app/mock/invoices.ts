@@ -162,7 +162,8 @@ export function receipts(): Receipt[] {
           by: p.by,
         });
   for (const a of accounts())
-    for (const r of accountReceipts(a.id))
+    // Guest money moved with the lines is already listed under the guest's own invoice.
+    for (const r of accountReceipts(a.id).filter(r => !r.fromGuest))
       out.push({
         invoice: invNo(a.id),
         from: a.name,

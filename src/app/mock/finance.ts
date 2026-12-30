@@ -2,7 +2,7 @@
 // refunds and write-offs (always approved), and the night audit that closes the business day.
 // Folio lines are never edited: a refund is a payment the other way, a write-off a new line with no tax.
 import type { Screen } from "../constants";
-import { ARRIVALS, CHARGES, STAYS, allPayments, balanceOf, leavesToday, moveCharges, postAdjustment, refundPayment } from "./frontOffice";
+import { ARRIVALS, CHARGES, STAYS, allPayments, balanceOf, leavesToday, moveCharges, movePaidOff, postAdjustment, refundPayment } from "./frontOffice";
 import { closedOrders, openOrders } from "./restaurant";
 import { requestApproval, waitingFor } from "./approvals";
 import { staffRecord } from "./staff";
@@ -46,7 +46,7 @@ export function moveToAccount(by: string, role: string, stayId: string, accountI
   if (!moveCharges(stayId, open.map(o => o.i), a.id)) return "Those lines can no longer be moved";
   // The account owes only what the guest still owed: what the guest already paid goes with the lines.
   const paidByGuest = total - due;
-  if (paidByGuest > 0) { s.paid -= paidByGuest; RECEIPTS.push({ accountId: a.id, amount: paidByGuest, method: "Paid by the guest", ref: s.id, by, at: now(), day: dayNo(), fromGuest: true }); }
+  if (paidByGuest > 0 && movePaidOff(s.id, paidByGuest)) { RECEIPTS.push({ accountId: a.id, amount: paidByGuest, method: "Paid by the guest", ref: s.id, by, at: now(), day: dayNo(), fromGuest: true }); }
   return null;
 }
 
