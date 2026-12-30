@@ -1,6 +1,7 @@
 // Guest profiles: one per person, made the first time they book and found again by phone, ID number or name. A profile
 // keeps what the hotel knows about the person; their stays and money are read from the bookings, never copied.
 // shortcut: held in browser memory; the hotel server stores them once it exists.
+import { keep } from "../saved";
 import { EMPTY_HOTEL } from "../constants";
 import { STAYS, balanceOf, bookingBalance, endedStays, paidByGuest, openBookings, reservations, type BookingDetails, type Reservation } from "./frontOffice";
 import { businessDay } from "./day";
@@ -91,3 +92,5 @@ if (!EMPTY_HOTEL) {
   for (const s of STAYS) { const p = recordGuest(s.guest, { phone: s.phone }, s.id, s.vip); if (!p.earlier.stays) p.earlier.stays = s.visits - 1; }
   for (const b of openBookings()) recordGuest(b.guest, b.details, b.id, b.vip);
 }
+
+keep("guests", { PROFILES });

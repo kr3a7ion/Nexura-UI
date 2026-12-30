@@ -1,3 +1,4 @@
+import { keep } from "../saved";
 import type { ElementType } from "react";
 import { Banknote, Bed, Building2, Car, ChartColumn, Key, MessageSquare, Package, Settings, Shield, Users, UtensilsCrossed, Wrench } from "lucide-react";
 import type { Role, Screen } from "../constants";
@@ -169,3 +170,5 @@ export const departmentsForRole = (role: Role): Department[] =>
     ...d,
     screens: d.screens.map(g => ({ ...g, items: g.items.filter(i => !isScreenHidden(role, i.screen)) })).filter(g => g.items.length > 0),
   });
+
+keep("departments", { get chosen() { return chosen; }, set chosen(v) { chosen = v; } });

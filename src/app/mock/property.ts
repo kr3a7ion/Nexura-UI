@@ -1,6 +1,7 @@
 // The property's own setup: room types, prices and rooms. Every screen reads these;
 // Room Types and Rate Management change them. Nothing about one property belongs in a screen.
 // shortcut: held in memory until the hotel server exists; changes last until the page reloads.
+import { keep } from "../saved";
 
 export type RoomType = {
   code: string; name: string; base: number; maxOcc: number; beds: string; size: string;
@@ -85,3 +86,5 @@ export const addRoom = (number: string, type: string): string | null => {
   ROOMS.sort((a, b) => a.floor - b.floor || a.id.localeCompare(b.id, undefined, { numeric: true }));
   return null;
 };
+
+keep("property", { ROOMS, ROOM_TYPES, RATE_PLANS });

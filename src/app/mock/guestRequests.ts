@@ -3,6 +3,7 @@
 // Laundry goes on the guest's bill when it is done, at the prices in Housekeeping Setup.
 // Faults go to Maintenance as fault reports and meals to room service, so neither is logged here.
 // shortcut: held in browser memory; the hotel server stores them once it exists.
+import { keep } from "../saved";
 import { EMPTY_HOTEL, type Role } from "../constants";
 import { STAYS, endedStays, postCharge, postLateCharge } from "./frontOffice";
 import { now } from "./maintenance";
@@ -99,3 +100,5 @@ const seed = (room: string, kind: RequestKind, note: string, minutesAgo: number)
   REQUESTS.push({ id: `GR-${String(++seq).padStart(3, "0")}`, stayId: s.id, guest: s.guest, room, kind, dept: REQUEST_KINDS[kind], note, at: new Date(now().getTime() - minutesAgo * 60_000), by: "Chioma Nwosu", laundry: [], status: "Open" });
 };
 if (!EMPTY_HOTEL) { seed("202", "Towels or toiletries", "Two bath towels", 12); seed("304", "Extra bed or cot", "Cot for a baby", 48); seed("304", "Something else", "Needs an iron and a board", 20); seed("501", "Clean the room", "Guest is at a meeting now", 25); seed("204", "Change the bedding", "", 8); STAYS.forEach(s => recount(s.id)); }
+
+keep("guestRequests", { REQUESTS, get seq() { return seq; }, set seq(v) { seq = v; }, get LAUNDRY() { return LAUNDRY; }, set LAUNDRY(v) { LAUNDRY = v; } });

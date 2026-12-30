@@ -1,6 +1,7 @@
 // The hotel server and its backups (PRD E7). Decision 3: the app shows the backups and runs one; a restore is done on
 // the hotel server by IT with a manager there, so there is no restore here.
 // shortcut: the server's readings are seeded; the hotel server reports them once it exists.
+import { keep } from "../saved";
 import { EMPTY_HOTEL } from "../constants";
 import { now } from "./maintenance";
 import { notify } from "./notify";
@@ -41,3 +42,5 @@ export const recordFailedBackup = (reason: string) => {
   return b;
 };
 export const setDiskUsed = (pct: number) => { SERVER.diskUsedPct = Math.max(0, Math.min(100, Math.round(pct))); };
+
+keep("system", { SERVER, BACKUPS, get seq() { return seq; }, set seq(v) { seq = v; } });

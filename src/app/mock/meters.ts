@@ -1,6 +1,7 @@
 // Utility meters, as FacilityFlow stores them (routes/safety.ts, 0008; it has no screen for them). Shown on Power & Diesel.
 // A reading never goes backwards; a meter that rolled over or was replaced is recorded as such and starts again;
 // more than three times the recent average is flagged.
+import { keep } from "../saved";
 import { BUSINESS_DATE, sample, EMPTY_HOTEL } from "../constants";
 import { notify } from "./notify";
 import { now } from "./maintenance";
@@ -60,3 +61,5 @@ export const readMeter = (meterId: string, r: { reading: number; reset?: MeterRe
   if (flagged) notify("meter.flagged", { title: `${m.kind} meter ${m.serial} reads high`, body: `${consumption} ${m.unit} since the last reading, over three times the recent average of ${Math.round(avg)}. Check for a leak or a misread.`, link: { screen: "generator-diesel", label: "Power & Diesel" } });
   return line;
 };
+
+keep("meters", { METERS, READINGS, get mtrSeq() { return mtrSeq; }, set mtrSeq(v) { mtrSeq = v; }, get rdSeq() { return rdSeq; }, set rdSeq(v) { rdSeq = v; } });

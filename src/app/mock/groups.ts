@@ -1,5 +1,6 @@
 // Group bookings: the group, its rooms, its rooming list and its own bill. The Group Bookings screen owns them.
 // shortcut: a group's rooms are not yet taken off the Reservation Grid; that comes with the reservations rebuild.
+import { keep } from "../saved";
 import { kept } from "../suite/useKept";
 
 export type RoomingGuest = { id: number; name: string; room: string; type: string; status: "Checked In" | "Assigned" | "Pending" };
@@ -68,3 +69,5 @@ export const GROUPS = kept<Group>([
     ],
   },
 ]);
+
+keep("groups", { GROUPS });

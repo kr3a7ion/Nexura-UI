@@ -1,6 +1,7 @@
 // Fleet's vehicles and drivers (PRD E5). A vehicle's state comes from the trips and from Maintenance: an open job
 // on the vehicle puts it in the workshop. Drivers are HR's Fleet drivers, and "in" is HR's attendance.
 // shortcut: plates, papers and licences are the demo's; the hotel server keeps the real register.
+import { keep } from "../saved";
 import { EMPTY_HOTEL, sample } from "../constants";
 import { isInToday } from "./attendance";
 import { businessDay } from "./day";
@@ -131,3 +132,5 @@ export const setOdometer = (id: string, km: number) => { const v = vehicle(id); 
 
 // The demo's bus is in the workshop with worn brake pads.
 if (!EMPTY_HOTEL) addWorkOrder({ title: "Mercedes Sprinter ABJ 321 WD: brake pads worn", location: "Fleet yard", cat: "Mechanical", priority: "P3", reportedBy: "Kunle Bello", desc: "Grinding when braking. Off the road until fixed.", asset: "ABJ-004V" });
+
+keep("vehicles", { VEHICLES, LICENCES });

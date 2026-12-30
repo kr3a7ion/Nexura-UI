@@ -2,6 +2,7 @@
 // is judged by and the plant it runs. Demo values; Properties & Settings will show the same for the whole property.
 // Seeds use no other mock file: mock/maintenance.ts imports this one.
 
+import { keep } from "../saved";
 import { sample } from "../constants";
 
 export type MoneySettings = { fuelTolerancePct: number; gridTariff: number; supervisorLimit: number; labourRate: number };
@@ -92,3 +93,5 @@ export const addSupply = (s: Omit<Supply, "id">): string | null => {
   SUPPLIES.push({ ...s, name: s.name.trim(), id: nextId("PS", SUPPLIES) });
   return null;
 };
+
+keep("setup", { MONEY, GENSETS, TANKS, SUPPLIES });

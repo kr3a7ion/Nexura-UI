@@ -1,6 +1,7 @@
 // The departments that run shifts (guide v2.1, section 5): each gets the same three screens, Roster, Shift Handover
 // and Setup, built once and driven by this table. Maintenance had all three first (mx-roster, mx-handover, mx-setup)
 // and keeps its own, richer versions; the seven below share one build.
+import { keep } from "../saved";
 import type { Screen } from "../constants";
 
 export type TeamDept =
@@ -105,3 +106,5 @@ export const teamScreen = (
       if (t[kind] === screen) return { team: t, kind };
   return null;
 };
+
+keep("teams", { SHIFTS });

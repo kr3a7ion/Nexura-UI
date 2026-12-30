@@ -2,6 +2,7 @@
 // knows (the open items, read from live records), the outgoing person counts the cash, float or keys and writes only
 // what the system cannot know, and the incoming person acknowledges it. Nobody acknowledges their own handover.
 // Maintenance keeps its own handover (mock/handover.ts), which also carries plant and permits.
+import { keep } from "../saved";
 import { guestRequests, isOpenRequest, requestDue, requestRoom, type RequestDept } from "./guestRequests";
 import type { Screen } from "../constants";
 import { approvalsOf, type ApprovalKind } from "./approvals";
@@ -467,3 +468,5 @@ const seedDemo = () => {
     true,
   );
 };
+
+keep("teamHandover", { LIST, get seq() { return seq; }, set seq(v) { seq = v; } });

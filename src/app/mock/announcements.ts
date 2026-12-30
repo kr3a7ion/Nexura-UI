@@ -1,5 +1,6 @@
 // Announcements (PRD E4): a manager tells everyone, or a team lead tells their own team. Each one reaches the
 // inbox as a notice, and the poster can see who has seen it.
+import { keep } from "../saved";
 import { EMPTY_HOTEL, type Role } from "../constants";
 import { ALL_ROLES } from "./roleAccess";
 import { DEPARTMENTS, roleOpens, type DepartmentId } from "../suite/departments";
@@ -53,3 +54,5 @@ export const notSeenBy = (id: number, everyone: { name: string; role: Role }[]) 
 
 // The demo has one from the manager this morning, posted the same way as any other so it reaches everyone's inbox.
 if (!EMPTY_HOTEL) postAnnouncement({ name: "Adaeze Okonkwo", role: "MGT" }, { title: "Night audit moves to 23:30 this week", body: "Finance is closing the quarter. Front Office, please have all bills settled by 23:00.", to: "everyone" });
+
+keep("announcements", { get LIST() { return LIST; }, set LIST(v) { LIST = v; }, get nextId() { return nextId; }, set nextId(v) { nextId = v; } });

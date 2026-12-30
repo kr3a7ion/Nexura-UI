@@ -1,3 +1,4 @@
+import { keep } from "../saved";
 import { sample } from "../constants";
 import { tanks } from "./setup";
 import { levelOf, issues, runs } from "./power";
@@ -42,3 +43,5 @@ export const maintenancePower = () => {
     lastGridOutage: cut ? `${fmtWhen(cut.at)}, ${cut.runHours} hours on the generator` : "None recorded",
   };
 };
+
+keep("maintenanceHome", { FIXED });

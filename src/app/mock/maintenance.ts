@@ -1,7 +1,8 @@
 // Maintenance work orders: one list read by Work Orders, the detail screen, the department home,
 // Suite Home and the manager dashboard. Housekeeping's "Report a fault" adds to it.
 // shortcut: held in memory until the hotel server exists; changes last until the page reloads.
-import { requestApproval, setApproverPeople } from "./approvals";
+import { keep } from "../saved";
+import { approvable, requestApproval, setApproverPeople } from "./approvals";
 import { money } from "./setup";
 import { checkClaim, commitClaim, checkConfirm, issueConfirmed, clearClaim, claimFor, takenFor, type Line } from "./stores";
 import { BUSINESS_DATE, EMPTY_HOTEL, sample } from "../constants";
@@ -64,10 +65,14 @@ export const priorityLabel = (p: WOPriority) => `${p} · ${PRIORITIES[p].name}`;
 export const HOLD_REASONS = ["Waiting for parts", "Waiting for access", "Waiting for a vendor", "Waiting for approval"];
 // The demo clock starts mid-morning on the business date and runs in real time, so holds and deadlines move.
 // shortcut: a browser clock; the hotel server's clock replaces it.
-const LOADED = Date.now();
+let loaded = Date.now();
+const CLOSED: { from: number; to: number }[] = []; // while no browser had the hotel open, its clock stood still
+/** The hotel was put back from a save made at this real-clock moment. */
+export const resumeClock = (savedAt: number) => { const to = Date.now(); if (to > savedAt) CLOSED.push({ from: savedAt, to }); };
+const ran = (ms: number) => ms - loaded - CLOSED.reduce((t, c) => t + Math.max(0, Math.min(ms, c.to) - c.from), 0);
 /** A real-clock moment (Date.now()) on the demo clock, so notices sort with door and key events. */
 export const demoTime = (ms: number) =>
-  new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() - (dayNo() - dayNoAt(ms)), 10, 15, 0, ms - LOADED);
+  new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() - (dayNo() - dayNoAt(ms)), 10, 15, 0, ran(ms));
 export const now = () => demoTime(Date.now());
 
 const at = (dayOffset: number, h: number, m = 0) => new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + dayOffset, h, m);
@@ -274,6 +279,8 @@ export const updateWorkOrder = (id: string, patch: Partial<WorkOrder>, log?: { e
 // Purchases above the supervisor's limit are the head of department's call (managers can approve every department's).
 setApproverPeople("Maintenance", () => holdersOf("Head of department"), "Head of department");
 export type Purchase = { item: string; qty: number; unit: number; supplier: string; receipt?: string };
+const addPart = (id: string, line: WorkOrder["parts"][number], note: string, by: string) => { const w = workOrder(id); if (!w) return false; updateWorkOrder(id, { parts: [...w.parts, line] }, { event: "Purchase added", by, note }); return true; };
+const buyPart = approvable("job.purchase", (_, id: string, line: WorkOrder["parts"][number], note: string, by: string) => addPart(id, line, note, by));
 export const recordPurchase = (id: string, p: Purchase, by: string): "Added" | "Waiting for approval" | string => {
   const w = workOrder(id); if (!w) return "There is no such work order.";
   if (["Closed", "Cancelled"].includes(w.status)) return "This job is finished; record the purchase before it is closed.";
@@ -281,11 +288,11 @@ export const recordPurchase = (id: string, p: Purchase, by: string): "Added" | "
   if (!item || !supplier) return "Say what was bought and from whom.";
   if (!(p.qty > 0) || !(p.unit > 0)) return "Enter how many and what each cost.";
   const total = p.qty * p.unit, line = { item, qty: p.qty, unit: p.unit, ref: `Bought from ${supplier}${p.receipt?.trim() ? `, receipt ${p.receipt.trim()}` : ""}` };
-  const add = () => { const now_ = workOrder(id)!; updateWorkOrder(id, { parts: [...now_.parts, line] }, { event: "Purchase added", by, note: `${p.qty} × ${item} from ${supplier}, ₦${total.toLocaleString()}` }); return true; };
-  if (total <= money().supervisorLimit) { add(); return "Added"; }
+  const note = `${p.qty} × ${item} from ${supplier}, ₦${total.toLocaleString()}`;
+  if (total <= money().supervisorLimit) { addPart(id, line, note, by); return "Added"; }
   requestApproval({ kind: "Purchase", dept: "Maintenance", ref: `${id}:${item}:${now().getTime()}`, title: `${id}: ${item}`, detail: `₦${total.toLocaleString()} from ${supplier}`,
-    reason: `Over the supervisor's limit of ₦${money().supervisorLimit.toLocaleString()}`, requestedBy: by, apply: add });
-  updateWorkOrder(id, {}, { event: "Purchase waiting for approval", by, note: `${p.qty} × ${item} from ${supplier}, ₦${total.toLocaleString()}` });
+    reason: `Over the supervisor's limit of ₦${money().supervisorLimit.toLocaleString()}`, requestedBy: by, change: buyPart(id, line, note, by) });
+  updateWorkOrder(id, {}, { event: "Purchase waiting for approval", by, note });
   return "Waiting for approval";
 };
 
@@ -409,3 +416,5 @@ export const woBoardDrop = (id: string, to: WOColumn, by: string): null | { open
   if (to === "done" && from === "check") return w.status === "Verified" ? { open: `Close ${w.id} from its page.` } : { open: `${w.id} is verified by a supervisor, with the materials used.` };
   return { open: `${w.id} cannot jump there. Its page has the next step.` };
 };
+
+keep("maintenance", { LIST, SLA_RULES, REPORTS, WO_CATEGORIES, PRIORITIES, CLOSED, get ruleSeq() { return ruleSeq; }, set ruleSeq(v) { ruleSeq = v; }, get next() { return next; }, set next(v) { next = v; }, get nextReport() { return nextReport; }, set nextReport(v) { nextReport = v; }, get loaded() { return loaded; }, set loaded(v) { loaded = v; } });

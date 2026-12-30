@@ -2,11 +2,12 @@
 // as tickets; the bill closes by payment or by a charge to a guest's room, which lands on their folio as one line.
 // Voids above the desk limit and every comp wait for approval. Items sold as they are (drinks, bottled water) come off
 // their store when the bill closes, and an open bill holds them so two bills never promise the same bottle.
+import { keep } from "../saved";
 import { vatOf, withVat } from "./tax";
 import { MENU_ITEMS, TABLE_LAYOUT, sample } from "../constants";
 import { STAYS, DESK_LIMIT, postCharge } from "./frontOffice";
 import { item, onHand, registerItemUse, sellFromStore, setBillHolds, available, type StoreName } from "./stores";
-import { requestApproval, type Approval } from "./approvals";
+import { approvable, requestApproval, type Approval } from "./approvals";
 import { leadsOf } from "./staff";
 import { notify } from "./notify";
 import { now } from "./maintenance";
@@ -180,6 +181,18 @@ const sentLine = (orderId: string, n: number, reason: string, why: string): { o:
   return { o, l };
 };
 
+// What an approver's yes does to an open bill.
+const endLine = (state: "Voided" | "Comped") => (_: string, orderId: string, n: number, reason: string) => {
+  const o = openOne(orderId), l = typeof o === "string" ? undefined : lineOf(o, n);
+  if (!l || l.state === "Voided" || l.state === "Comped") return false;
+  Object.assign(l, { state, reason }); return true;
+};
+const voidIt = approvable("restaurant.void", endLine("Voided")), compIt = approvable("restaurant.comp", endLine("Comped"));
+const compAll = approvable("restaurant.comp-bill", (_, orderId: string) => {
+  const o = order(orderId); if (o?.status !== "Open" || !o.compBill) return false;
+  o.compBill.done = true; return true;
+});
+
 export function voidLine(orderId: string, n: number, by: string, reason: string): "Voided" | "Asked" | string {
   const r = sentLine(orderId, n, reason, "Say why the item is voided"); if (typeof r === "string") return r;
   const { o, l } = r, name = menuItem(l.itemId)!.name;
@@ -187,7 +200,7 @@ export function voidLine(orderId: string, n: number, by: string, reason: string)
   const voided = o.lines.filter(x => x.state === "Voided").reduce((t, x) => t + lineValue(x), 0);
   if (voided + lineValue(l) <= DESK_LIMIT) { Object.assign(l, { state: "Voided", reason: reason.trim() }); return "Voided"; }
   l.pending = requestApproval({ kind: "Void", dept: "Restaurant & POS", ref: `${o.id}/${n}`, title: `${l.qty} × ${name}, ${where(o)}`, detail: `₦${lineValue(l).toLocaleString()} off the bill`,
-    reason: reason.trim(), requestedBy: by, apply: () => { if (o.status !== "Open") return false; Object.assign(l, { state: "Voided", reason: reason.trim() }); return true; } });
+    reason: reason.trim(), requestedBy: by, change: voidIt(o.id, n, reason.trim()) });
   return "Asked";
 }
 
@@ -195,7 +208,7 @@ export function compLine(orderId: string, n: number, by: string, reason: string)
   const r = sentLine(orderId, n, reason, "Say why it is given free"); if (typeof r === "string") return r;
   const { o, l } = r, name = menuItem(l.itemId)!.name;
   l.pending = requestApproval({ kind: "Comp", dept: "Restaurant & POS", ref: `${o.id}/${n}`, title: `${l.qty} × ${name} free, ${where(o)}`, detail: `₦${lineValue(l).toLocaleString()} given away`,
-    reason: reason.trim(), requestedBy: by, apply: () => { if (o.status !== "Open") return false; Object.assign(l, { state: "Comped", reason: reason.trim() }); return true; } });
+    reason: reason.trim(), requestedBy: by, change: compIt(o.id, n, reason.trim()) });
   return "Asked";
 }
 
@@ -205,7 +218,7 @@ export function compBill(orderId: string, by: string, reason: string): "Asked" |
   if (reason.trim().length < 3) return "Say why it is given free";
   const c = { reason: reason.trim(), done: false } as NonNullable<Order["compBill"]>;
   c.approval = requestApproval({ kind: "Comp", dept: "Restaurant & POS", ref: `${o.id}/bill`, title: `Whole bill free, ${where(o)}`, detail: `₦${orderTotals(o.id).total.toLocaleString()} given away`,
-    reason: c.reason, requestedBy: by, apply: () => { if (o.status !== "Open") return false; c.done = true; return true; } });
+    reason: c.reason, requestedBy: by, change: compAll(o.id) });
   o.compBill = c; return "Asked";
 }
 
@@ -293,3 +306,5 @@ export const seedDemoBills = () => {
   const room = STAYS[0]?.room;
   if (room) seat({ room }, [["Chocolate Cake", 1], ["Bottled Water", 2]], "sent", 9);
 };
+
+keep("restaurant", { MENU, LINKS, NEEDS, TABLES, ORDERS, get seq() { return seq; }, set seq(v) { seq = v; } });

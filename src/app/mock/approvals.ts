@@ -1,6 +1,7 @@
 // Requests that need a manager or a department lead to say yes. The person asking keeps working;
 // the request waits on the approver's dashboard, and the change happens only when it is approved.
-// shortcut: kept in memory with the change to make as a function; the hotel server stores the request and replays the change.
+// The request holds the change by name with its details, so it can be stored and still be made after a refresh.
+import { keep } from "../saved";
 import type { Role } from "../constants";
 import { notify } from "./notify";
 import { atWork } from "./staff";
@@ -12,7 +13,16 @@ export type ApprovalKind = "Rate override" | "Discount" | "Purchase" | "Void" | 
 export type Approval = {
   id: string; kind: ApprovalKind; dept: string; ref: string; title: string; detail: string; reason: string;
   requestedBy: string; at: string; status: "Waiting" | "Approved" | "Declined"; decidedBy?: string; note?: string;
-  apply: (approvedBy: string) => boolean; // false when the change can no longer be made, for example the guest has left
+  change: Change;
+};
+/** A change by name, with its details. */
+export type Change = { name: string; args: unknown[] };
+const CHANGES: Record<string, (approvedBy: string, ...args: any[]) => boolean> = {};
+/** Names a change that waits for approval. `make` runs when someone approves, and returns false when it can no longer be
+ *  made, for example the guest has left. The result builds the `change` of a request from plain details (ids, amounts, words). */
+export const approvable = <A extends unknown[]>(name: string, make: (approvedBy: string, ...args: A) => boolean) => {
+  CHANGES[name] = make;
+  return (...args: A): Change => ({ name, args });
 };
 
 // Who may approve each department's requests. Properties & Settings changes this (mock/settings.ts).
@@ -64,7 +74,7 @@ export const decide = (id: string, approve: boolean, by: string, role: Role, not
   if (!canApprove(role, a.dept, by)) return "You cannot approve this department's requests.";
   if (a.requestedBy === by) return "Someone else must approve your own request.";
   // Approving something that can no longer be done (the guest left, the bill closed, the balance was paid) declines it instead.
-  const tooLate = approve && !a.apply(by);
+  const tooLate = approve && !CHANGES[a.change.name]?.(by, ...a.change.args);
   if (tooLate) { approve = false; note = "This could no longer be done when it was approved, so it was declined. Settle it at Finance."; }
   Object.assign(a, { status: approve ? "Approved" : "Declined", decidedBy: by, note }); changed();
   notify("approval.decided", { title: `${a.kind} ${approve ? "approved" : "declined"}: ${a.title}`, body: approve ? `${by} approved ${a.detail}.` : `${by}: ${note}`, people: [a.requestedBy] });
@@ -78,3 +88,5 @@ export const approvalsOf = (kinds: ApprovalKind[]) => LIST.filter(a => kinds.inc
 export const approvalFor = (kind: ApprovalKind, ref: string) => LIST.find(a => a.kind === kind && a.ref === ref);
 /** Every request about one guest's bill (discounts on the stay, voids on its lines), newest first. */
 export const approvalsForStay = (stayId: string) => LIST.filter(a => a.ref === stayId || a.ref.startsWith(`${stayId}/`));
+
+keep("approvals", { APPROVERS, NAMED, LIST, get next() { return next; }, set next(v) { next = v; } });

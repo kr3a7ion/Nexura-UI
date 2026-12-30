@@ -1,6 +1,7 @@
 // Outside contractors Maintenance calls on (MX-07): who they are, their contract and its end date, the calls logged with
 // them and the jobs handed to them. A job given to a vendor is an ordinary work order with the outside vendor as its
 // technician, so it follows the same deadlines, verification and history as any other job.
+import { keep } from "../saved";
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import {
   VENDOR,
@@ -270,3 +271,5 @@ export const handToVendor = (
   (JOBS[id] ??= []).unshift(w.id);
   return w;
 };
+
+keep("vendors", { LIST, PAST, CALLS, JOBS, get callSeq() { return callSeq; }, set callSeq(v) { callSeq = v; } });

@@ -1,6 +1,7 @@
 // Clamp readings and building load, as FacilityFlow keeps it (services/load.ts, 0009): amps on three phases turned into
 // kW, the phases' imbalance, and which set to start for the load the building is drawing. Supplies come from
 // Maintenance Setup. Seeds use the business date, like the other plant files.
+import { keep } from "../saved";
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import { supplies, isIncomer, gensets, genset } from "./setup";
 import { asset } from "./ppm";
@@ -93,3 +94,5 @@ export const loadNow = (t = now()) => {
       + (fellBack ? feeding === "Generator" ? " Mains is recorded on, but only a generator has a current reading, so the load is taken from there." : " No generator has a current reading, so the load is taken from the mains incomer." : "");
   return { mains, totalKw, totalKva, sources, options, recommended: pick?.assetId ?? null, advice };
 };
+
+keep("load", { CLAMPS, get seq() { return seq; }, set seq(v) { seq = v; } });

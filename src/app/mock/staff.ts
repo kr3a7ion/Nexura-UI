@@ -1,5 +1,6 @@
 // The one staff list. HR owns it (Staff Directory); every department reads its people from here.
 // Maintenance adds trade, team and role on top (mock/roster.ts); HR's leave lands on the roster (mock/leave.ts).
+import { keep } from "../saved";
 export type StaffStatus = "Active" | "On Leave" | "Inactive" | "Left";
 export type Level = "Staff" | "Supervisor" | "Manager";
 export const LEVELS: Level[] = ["Staff", "Supervisor", "Manager"];
@@ -132,3 +133,5 @@ export const updateStaff = (by: By, id: string, patch: Partial<Pick<StaffRecord,
   Object.assign(t, Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v])));
   return null;
 };
+
+keep("staff", { STAFF });

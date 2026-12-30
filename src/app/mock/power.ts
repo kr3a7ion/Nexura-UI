@@ -2,6 +2,7 @@
 // two people, fuel issued to the sets, generator runs judged against the expected burn, and a reconciliation that
 // says where the diesel went. Tanks, sets, tolerance and tariff come from Maintenance Setup (mock/setup.ts).
 // Seeds call nothing from other mock files: mock/handover.ts reads this file while maintenance is still loading.
+import { keep } from "../saved";
 import { BUSINESS_DATE, sample } from "../constants";
 import { tanks, genset, money, type Tank, type GensetProfile } from "./setup";
 import { notify } from "./notify";
@@ -195,3 +196,5 @@ export const costPerKwh = (from: Date, to: Date) => {
 };
 
 export const tankLine = (t: Tank) => `${t.name}: ${Math.round(levelOf(t.id)).toLocaleString()} of ${t.capacity.toLocaleString()} L${levelOf(t.id) < t.minimum ? " (below minimum)" : ""}`;
+
+keep("power", { DIPS, DELIVERIES, ISSUES, RUNS, STREAK, SAVED, LEVEL, get seq() { return seq; }, set seq(v) { seq = v; } });

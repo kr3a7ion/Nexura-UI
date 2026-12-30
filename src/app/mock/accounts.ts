@@ -1,3 +1,4 @@
+import { keep } from "../saved";
 import { LOGIN_ACCOUNTS, type LoginAccount, type LoginKind } from "./staffLogin";
 import { clearStaff, hireStaff, isHrOrManager, staffRecord } from "./staff";
 
@@ -176,3 +177,5 @@ export function addOwnerAccount(input: { name: string; username: string; passwor
 
 /** Clears every account (first-run setup on a fresh server). */
 export const clearAccounts = () => { ACCOUNTS.length = 0; FAILS.clear(); RESERVED.clear(); RECOVERY.clear(); clearStaff(); };
+
+keep("accounts", { ACCOUNTS, FAILS, RESERVED, RECOVERY });

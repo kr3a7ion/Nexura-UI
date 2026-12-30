@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { BUSINESS_DATE } from "../constants";
 import { addBooking, checkIn, checkOut, markNoShow, assignRoom, roomsForBooking, finishWorkOrder, roomFree } from "./hotel";
 import { ARRIVALS, STAYS, reservations, balanceOf, addDiscount, unassignedFuture, gridBookings } from "./frontOffice";
-import { requestApproval, decide } from "./approvals";
+import { approvable, requestApproval, decide } from "./approvals";
 import { addInspection } from "./housekeeping";
 import { addWorkOrder } from "./maintenance";
 import { noticesFor, setCurrentUser } from "./notify";
@@ -29,7 +29,7 @@ describe("Phase 1 audit fixes", () => {
 
   test("3. a money approval after the guest has left is declined, not applied to a closed bill", () => {
     const stay = STAYS.find(s => s.room === "205")!;
-    const a = requestApproval({ kind: "Discount", dept: "Front Office", ref: stay.id, title: "Late", detail: "₦9,000 off", reason: "Noise", requestedBy: "Chioma Nwosu", apply: () => addDiscount(stay.id, 9000) });
+    const a = requestApproval({ kind: "Discount", dept: "Front Office", ref: stay.id, title: "Late", detail: "₦9,000 off", reason: "Noise", requestedBy: "Chioma Nwosu", change: approvable("test.1", () => addDiscount(stay.id, 9000))() });
     checkOut(stay.id);
     expect(decide(a.id, true, "Adaeze Okonkwo", "MGT")).toMatch(/could no longer be done/);
     expect(a.status).toBe("Declined");

@@ -1,5 +1,6 @@
 // Shared types, design tokens, color maps, helpers, and all data.
 // Imported by Screens.tsx and App.tsx. No circular dependencies.
+import { keep, savedNewHotel } from "./saved";
 import {
   BedDouble, Wrench, DollarSign, AlertTriangle, Star, Lock,
   MessageSquare, UtensilsCrossed,
@@ -115,8 +116,8 @@ export const actBg = (t: string) => ({ checkin: "#F0FDF4", checkout: "#F8FAFC", 
 export const uid = () => Math.random().toString(36).slice(2);
 // Design review: add ?state=loading|error|empty|offline to the address to see a screen in that state.
 export const DEMO_STATE = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("state");
-// A hotel with no guests, jobs or notices yet: ?state=empty, or #fresh (a new hotel server, before first-run setup).
-export const EMPTY_HOTEL = DEMO_STATE === "empty" || (typeof window !== "undefined" && window.location.hash === "#fresh");
+// A hotel with no guests, jobs or notices yet: ?state=empty, or #fresh (a new hotel server, before first-run setup), or a new hotel saved in this browser.
+export const EMPTY_HOTEL = DEMO_STATE === "empty" || (typeof window !== "undefined" && window.location.hash === "#fresh") || savedNewHotel();
 
 /** Demo records for the sample hotel only: a new hotel starts with an empty list (or an empty lookup) instead. */
 export const sample = <T extends object>(records: T): T => EMPTY_HOTEL ? (Array.isArray(records) ? [] : {}) as T : records;
@@ -454,3 +455,5 @@ export const ShiftProposalStore = {
     }
   },
 };
+
+keep("hotel", { BUSINESS_DATE, PROPERTY_PROFILE, _shiftProposals, get _nextProposalId() { return _nextProposalId; }, set _nextProposalId(v) { _nextProposalId = v; } });

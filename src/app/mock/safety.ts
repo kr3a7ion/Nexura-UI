@@ -1,5 +1,6 @@
 // Incidents, as FacilityFlow keeps them (routes/safety.ts, 0008): anyone reports one; only managers and Maintenance
 // leads read them, because injury records are sensitive staff data. A month's report is strictly that month.
+import { keep } from "../saved";
 import { BUSINESS_DATE, sample } from "../constants";
 import { notify } from "./notify";
 import { holdersOf, staffList } from "./roster";
@@ -38,3 +39,5 @@ export const reportIncident = (i: Pick<Incident, "occurredAt" | "type" | "place"
 
 /** Strictly the month: a safety report for September that quietly includes August is not a safety report. */
 export const incidentsIn = (year: number, month: number) => INCIDENTS.filter(i => i.occurredAt.getFullYear() === year && i.occurredAt.getMonth() === month);
+
+keep("safety", { INCIDENTS, get incSeq() { return incSeq; }, set incSeq(v) { incSeq = v; } });

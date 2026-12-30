@@ -3,6 +3,7 @@
 // set hear it now, not when the run is written up. Availability (the asset's status) and running are kept apart:
 // a set can be in service and stopped, which is most of the time.
 // Seeds use the business date: mock/handover.ts reads this file while mock/maintenance.ts is still loading.
+import { keep } from "../saved";
 import { BUSINESS_DATE, sample } from "../constants";
 import { gensets } from "./setup";
 import { asset } from "./ppm";
@@ -91,3 +92,5 @@ export const recordSwitch = (event: SwitchEvent, input: { assetId?: string; at?:
   notify(ev, { title, body: note && event !== "Set faulty" ? `${body} "${note}"` : body, link });
   return line;
 };
+
+keep("changeover", { OUTAGES, RUNNING, LOG, get seq() { return seq; }, set seq(v) { seq = v; } });

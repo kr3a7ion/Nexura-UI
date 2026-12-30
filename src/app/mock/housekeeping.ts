@@ -3,6 +3,7 @@
 // shortcut: in-memory only; the hotel server replaces these functions when Housekeeping is wired.
 // Who is leaving, staying or arriving comes from mock/frontOffice.ts,
 // so a room never says "stayover" on one screen and "departure" on another.
+import { keep } from "../saved";
 import { staffAll } from "./staff";
 import { isInToday } from "./attendance";
 import { STAYS, ARRIVALS, leavesToday } from "./frontOffice";
@@ -137,3 +138,5 @@ export const boardMove = (id: string, to: HKStatus): null | "inspect" | string =
   updateRoom(id, { hkSt: to, ...(to === "Clean" ? { awaitingInspection: true } : {}) });
   return null;
 };
+
+keep("housekeeping", { SEEN, CHECKLIST, INSPECTIONS, FOUND_ITEMS });

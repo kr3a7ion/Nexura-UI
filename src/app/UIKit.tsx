@@ -30,7 +30,7 @@ import { UI, Dialog, downloadCsv, controlClass, controlStyle, Field, Card, Secti
 import { ROOM_TYPES, planRate, plansFor, roomPrice, roomTypeNames } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
 import { activeKeysFor, keysFor, stopAllKeys } from "./mock/access";
-import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, LATE_CHECKOUT_EXTRA } from "./mock/hotel";
+import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, LATE_CHECKOUT_EXTRA, discountChange } from "./mock/hotel";
 import { requestApproval } from "./mock/approvals";
 import { addDiscount, discountParts, nightlyRate as rateOfStay, postCharge, moveCharges, takePayment, paymentsFor, DESK_LIMIT } from "./mock/frontOffice";
 import { findGuest, guestOfBooking, guests } from "./mock/guests";
@@ -1260,7 +1260,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
             const amt = discountNum;
             if (amt > DESK_LIMIT) {
               requestApproval({ kind: "Discount", dept: "Front Office", ref: selectedId, title: `${g.guest}, room ${g.room}`, detail: `₦${amt.toLocaleString()} off the bill`,
-                reason: discountReason, requestedBy: staffName, apply: approver => addDiscount(selectedId, amt, approver, discountReason) });
+                reason: discountReason, requestedBy: staffName, change: discountChange(selectedId, amt, discountReason) });
               add({ type: "info", title: `Discount of ₦${amt.toLocaleString()} sent for approval`, body: "A manager approves it from their dashboard." });
             } else {
               addDiscount(selectedId, amt, staffName, discountReason);

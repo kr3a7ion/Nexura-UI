@@ -2,6 +2,7 @@
 // per person that is drafted, published, then marked present or absent on the day.
 // The roster answers one question for the job board: who is on the floor right now.
 // Availability only: no clock-in, late minutes, overtime or leave (HR feeds attendance in Phase 3).
+import { keep } from "../saved";
 import { BUSINESS_DATE, sample } from "../constants";
 import { staffAll, isEmployed } from "./staff";
 
@@ -183,3 +184,5 @@ export const canSetAuthority = (name: string, role: string) => role === "MGT" ||
 
 /** Signing off a job (and confirming its materials) is a Maintenance supervisor's or the head of department's call. */
 export const canVerify = (name: string) => ["Supervisor", "Head of department"].includes(staff(name)?.role ?? "");
+
+keep("roster", { TEAMS, PROFILE, PATTERNS, DAYS, SEED });

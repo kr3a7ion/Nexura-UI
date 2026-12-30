@@ -2,8 +2,8 @@
 // so a screen never has to keep two departments in step by itself.
 // PR C adds the bell: each action will also tell the people who need to know.
 import { BUSINESS_DATE } from "../constants";
-import { CHARGES, DESK_LIMIT, voidCharge } from "./frontOffice";
-import { requestApproval } from "./approvals";
+import { CHARGES, DESK_LIMIT, addDiscount, setRoomRate, voidCharge } from "./frontOffice";
+import { approvable, requestApproval } from "./approvals";
 import { ARRIVALS, STAYS, gridBookings, bookedOn, nextBookingId, initials, addFutureBooking, addArrival, arrivalToStay, endStay, setBookingRoom, setLateCheckout, stayDates, addNights, setStayRoom, takePayment, type BookingDetails, type BookingExtra } from "./frontOffice";
 import { endBooking } from "./cancellation";
 import { updateRoom, hkStatus, hkRooms } from "./housekeeping";
@@ -119,6 +119,11 @@ export const moveStay = (stayId: string, room: string, by: string, reason: strin
   return null;
 };
 
+/** Changes the desk asks a manager for: a large discount, a different room rate, a large void. */
+export const discountChange = approvable("stay.discount", (approver, stayId: string, amount: number, reason: string) => addDiscount(stayId, amount, approver, reason));
+export const rateChange = approvable("stay.rate", (_, stayId: string, rate: number) => setRoomRate(stayId, rate));
+const voidChange = approvable("stay.void", (_, stayId: string, line: number, by: string, reason: string) => voidCharge(stayId, line, by, reason));
+
 /** A void up to DESK_LIMIT is done at the desk; a bigger one waits for a manager (approvals "Void").
  *  Returns "Voided", "Asked", or why it can't be done. */
 export const voidOrAsk = (stayId: string, line: number, by: string, reason: string): "Voided" | "Asked" | string => {
@@ -128,7 +133,7 @@ export const voidOrAsk = (stayId: string, line: number, by: string, reason: stri
   const total = c.amount + c.tax;
   if (total <= DESK_LIMIT) return voidCharge(stayId, line, by, reason) ? "Voided" : "That line can no longer be voided.";
   requestApproval({ kind: "Void", dept: "Front Office", ref: `${stayId}/${line}`, title: `${s.guest}, room ${s.room}`, detail: `₦${total.toLocaleString()} off: ${c.desc}`,
-    reason, requestedBy: by, apply: () => voidCharge(stayId, line, by, reason) });
+    reason, requestedBy: by, change: voidChange(stayId, line, by, reason) });
   return "Asked";
 };
 

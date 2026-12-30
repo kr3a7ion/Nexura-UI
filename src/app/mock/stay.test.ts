@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { STAYS, CHARGES, stayDates, gridBookings, postCharge, voidCharge, moveCharges, takePayment, paymentsFor, balanceOf } from "./frontOffice";
-import { requestApproval, decide } from "./approvals";
+import { approvable, requestApproval, decide } from "./approvals";
 import { extendStay, moveStay, roomsToMoveTo, addBooking, voidOrAsk, checkIn, roomsForBooking } from "./hotel";
 import { ARRIVALS, addArrivalNote } from "./frontOffice";
 import { waitingFor } from "./approvals";
@@ -53,7 +53,7 @@ describe("stay changes are saved, and keys follow", () => {
     expect(balanceOf(s)).toBe(start + 8600);
     const line = CHARGES[s.id].length - 1;
     const a = requestApproval({ kind: "Void", dept: "Front Office", ref: `${s.id}/${line}`, title: s.guest, detail: "₦8,600 off", reason: "Incorrectly posted",
-      requestedBy: "Chioma Nwosu", apply: () => voidCharge(s.id, line, "Chioma Nwosu", "Incorrectly posted") });
+      requestedBy: "Chioma Nwosu", change: approvable("test.1", () => voidCharge(s.id, line, "Chioma Nwosu", "Incorrectly posted"))() });
     expect(balanceOf(s)).toBe(start + 8600);                                   // nothing changes while it waits
     expect(decide(a.id, true, "Chioma Nwosu", "MGT")).toMatch(/your own/);
     expect(decide(a.id, true, "Adaeze Okonkwo", "MGT")).toBeNull();

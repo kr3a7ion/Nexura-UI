@@ -3,6 +3,7 @@
 // what it said at the time. A blank box means the gauge could not be read safely, so it is never judged.
 // Entries are never changed: a wrong one is followed by a new one explained in its remarks.
 // Seeds use the business date: mock/handover.ts reads this file while mock/maintenance.ts is still loading.
+import { keep } from "../saved";
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import { genset, gensets, type GensetProfile } from "./setup";
 import { asset } from "./ppm";
@@ -101,3 +102,5 @@ export const shiftLogStatus = (d = now()) => {
     return { assetId: g.assetId, name: asset(g.assetId)?.name ?? g.assetId, entries: es.length, lastAt: es[0]?.at, worst: worst as "OK" | "Watch" | "Act" };
   }) };
 };
+
+keep("gensetLog", { LOG, get seq() { return seq; }, set seq(v) { seq = v; } });

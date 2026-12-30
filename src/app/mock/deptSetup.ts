@@ -3,6 +3,7 @@
 // A setting either changes a value the app already uses (shift cover on the Roster, check-in time, the kitchen's red
 // edge, the 12-point checklist) or is kept here for the screens that will use it, which the hint says.
 // Maintenance keeps its own setup (mock/setup.ts, SetupScreens.tsx).
+import { keep } from "../saved";
 import type { Screen } from "../constants";
 import { PROPERTY_PROFILE } from "../constants";
 import { CHECKLIST } from "./housekeeping";
@@ -538,3 +539,5 @@ export const saveSetup = (
     );
   return null;
 };
+
+keep("deptSetup", { KEPT });

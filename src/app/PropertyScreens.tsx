@@ -52,10 +52,9 @@ import { reservations } from "./mock/frontOffice";
 import { downloadCsv } from "./ui";
 import { lastReceipt } from "./mock/papers";
 import { openPaper } from "./suite/Paper";
-import { walkIn } from "./mock/hotel";
+import { walkIn, rateChange } from "./mock/hotel";
 import { bookingPolicy } from "./mock/bookingPolicy";
 import { requestApproval } from "./mock/approvals";
-import { setRoomRate } from "./mock/frontOffice";
 export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; staffName: string }) {
   const [step, setStep] = useState(1);
   const [selRoom, setSelRoom] = useState<{ id: string; type: string; rate: number } | null>(null);
@@ -117,7 +116,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
     const id = stay.id;
     if (asksOverride) requestApproval({ kind: "Rate override", dept: "Front Office", ref: id, title: `${guestName}, room ${selRoom.id}`,
       detail: `₦${selRoom.rate.toLocaleString()} → ₦${requestedRate.toLocaleString()} a night for ${nights} night${nights === 1 ? "" : "s"}`,
-      reason: overrideReason.trim(), requestedBy: staffName, apply: () => setRoomRate(id, requestedRate) });
+      reason: overrideReason.trim(), requestedBy: staffName, change: rateChange(id, requestedRate) });
     setBookingId(id);
     setStep(2);
     add({ type: "success", title: "Walk-in registered and checked in", body: `${id} · ${guestName} · Room ${selRoom.id}${asksOverride ? ". The new rate is waiting for approval." : ""}` });

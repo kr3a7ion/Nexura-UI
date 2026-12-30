@@ -8,6 +8,7 @@
 // list, and only then is it ISSUED out of the store at average cost onto the job's cost. Sent back, nothing is issued and
 // what was taken stays held. A job cannot be cancelled while it still holds anything.
 // Seeds use the business date: mock/maintenance.ts imports this file and calls it only at run time.
+import { keep } from "../saved";
 import { BUSINESS_DATE, sample, EMPTY_HOTEL } from "../constants";
 import { notify } from "./notify";
 import { now, workOrder, updateWorkOrder } from "./maintenance";
@@ -300,3 +301,5 @@ export const postCount = (by: string): Line[] | string => {
   return diffs.map(d => ({ sku: d.sku, qty: d.diff }));
 };
 export const cancelCount = () => { COUNT = undefined; };
+
+keep("stores", { ITEMS, LEDGER, HELD, CLAIM, KEEPERS, get seq() { return seq; }, set seq(v) { seq = v; }, get skuSeq() { return skuSeq; }, set skuSeq(v) { skuSeq = v; }, get COUNT() { return COUNT; }, set COUNT(v) { COUNT = v; }, get countSeq() { return countSeq; }, set countSeq(v) { countSeq = v; } });

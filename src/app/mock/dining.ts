@@ -1,6 +1,7 @@
 // Dining reservations (PRD E1): tables booked ahead for a meal. A booking holds its table for two hours. Seating the
 // party opens their bill on the till, so the floor, the kitchen and the bill all start from the same table. A party
 // can only be marked "Completed" once that bill is closed, and only marked a no-show once their time has passed.
+import { keep } from "../saved";
 import { STAYS } from "./frontOffice";
 import { now } from "./maintenance";
 import { openOrder, order, orderOnTable, tables } from "./restaurant";
@@ -299,3 +300,5 @@ export const seedDemoDining = () => {
     requests: "Window side if possible",
   });
 };
+
+keep("dining", { BOOKINGS, get seq() { return seq; }, set seq(v) { seq = v; } });

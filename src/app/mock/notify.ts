@@ -1,6 +1,7 @@
 // The bell. Every department calls notify() when something happens that someone else must know;
 // the table below decides who hears it and how loudly, so changing who is told never touches a screen.
 // shortcut: notices live in this browser tab until reload; the hotel server stores them and pushes them to every device.
+import { keep } from "../saved";
 import { EMPTY_HOTEL, type Role } from "../constants";
 
 // Urgent: banner across the top until someone says they are on it, plus a sound.
@@ -226,3 +227,5 @@ LIST = [
   { id: nextId++, event: "report.ready", level: "Low", title: "End-of-day summary ready", body: "Yesterday's revenue report is in Reports.", roles: ["FIN"], people: [], by: "System", at: ago(60), readBy: [] },
 ];
 if (EMPTY_HOTEL) LIST = [];
+
+keep("notify", { get TABLE() { return TABLE; }, set TABLE(v) { TABLE = v; }, get LIST() { return LIST; }, set LIST(v) { LIST = v; }, get nextId() { return nextId; }, set nextId(v) { nextId = v; } });

@@ -1,5 +1,6 @@
 // Leave, owned by HR (Leave Management). An approved leave marks the Maintenance roster absent for its days;
 // a department can ask for time off for its people, and HR decides. Nobody decides a request they raised.
+import { keep } from "../saved";
 import { notify } from "./notify";
 import { applyLeave, clearLeave, parseDay, dayKey, addDays } from "./roster";
 import { staffRecord } from "./staff";
@@ -74,3 +75,5 @@ export const cancelLeave = (id: string, by: string): string | null => {
 };
 
 export const fmt = (k: string) => parseDay(k).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+keep("leave", { LIST, get next() { return next; }, set next(v) { next = v; } });

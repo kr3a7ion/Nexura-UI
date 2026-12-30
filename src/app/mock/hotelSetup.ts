@@ -1,3 +1,4 @@
+import { keep } from "../saved";
 import { accountExists, addOwnerAccount, clearAccounts, releaseUsername, reserveUsername } from "./accounts";
 import { setDepartmentsOn } from "../suite/departments";
 import { RATE_PLANS, ROOMS, ROOM_TYPES, floorOf, replaceRoomTypes } from "./property";
@@ -114,3 +115,5 @@ export function finishSetup(): string | null {
   setUp = true;
   return null;
 }
+
+keep("hotelSetup", { get setUp() { return setUp; }, set setUp(v) { setUp = v; }, get draft() { return draft; }, set draft(v) { draft = v; }, get recoveryCode() { return recoveryCode; }, set recoveryCode(v) { recoveryCode = v; } });

@@ -1,6 +1,7 @@
 // Assets and planned (preventive) maintenance, as FacilityFlow runs it (services/ppm.ts, 0005_ppm.sql):
 // schedules raise P4 jobs ahead of their due date, checklists turn "serviced it" into a record of what was
 // checked, and the next due date counts from the due date, never the completion date.
+import { keep } from "../saved";
 import { sample } from "../constants";
 import { now, addWorkOrder, workOrders, isOpen, type WorkOrder, type WOPriority } from "./maintenance";
 import { notify } from "./notify";
@@ -175,3 +176,5 @@ export const compliance = (days = 90) => {
   const judged = onTime + late + overdue;
   return { raised: jobs.length, onTime, late, open, overdue, judged, pct: judged ? Math.round(onTime / judged * 1000) / 10 : null };
 };
+
+keep("ppm", { ASSETS, CHECKLISTS, SCHEDULES });

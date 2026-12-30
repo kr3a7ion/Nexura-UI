@@ -52,7 +52,7 @@ import { Sidebar } from "./suite/Sidebar";
 import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import { BRAND_COLOR, CARD_SHADOW, INK, MAIN_FILL, STATUS, SURFACE } from "./tokens";
 import { changeMark, changesSince, liveCounts, mainActionFor, netState, urgentFor } from "./suite/live";
-import { NetPill, OfflineStrip, ServerDownStrip, UrgentBanner } from "./suite/NetStatus";
+import { NetPill, OfflineStrip, SaveProblemStrip, ServerDownStrip, UrgentBanner } from "./suite/NetStatus";
 import FrontOfficeHome from "./suite/home/front-officeHome";
 import AccessSecurityHome from "./suite/home/access-securityHome";
 import HousekeepingHome from "./suite/home/housekeepingHome";
@@ -64,7 +64,8 @@ import HrHome from "./suite/home/hrHome";
 const CommunicationsHome = lazy(() => import("./suite/home/communicationsHome"));
 const FleetHome = lazy(() => import("./suite/home/fleetHome"));
 import { SuiteHome, DepartmentHome } from "./suite/SuiteHome";
-import { escalate } from "./mock/maintenance";
+import { escalate, resumeClock } from "./mock/maintenance";
+import { backToSample, openSaved, startSaving } from "./saved";
 import { generateDue } from "./mock/ppm";
 import { PowerStrip, seesPowerStrip } from "./PlantScreens";
 import { canSetUp } from "./mock/roster";
@@ -301,8 +302,8 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
 const IDLE_LOCK_MS = 15 * 60 * 1000;
 
 // A bug in one screen must not blank the whole suite: keep the shell and offer a way out.
-class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () => void; screen: string; who: string }, { failed: boolean }> {
-  state = { failed: false };
+class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () => void; screen: string; who: string }, { failed: boolean; startOver?: boolean }> {
+  state = { failed: false, startOver: false };
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error: unknown) { console.error("Screen failed to render", error); recordError(this.props.screen, error instanceof Error ? error.message : String(error), this.props.who); }
   render() {
@@ -312,6 +313,10 @@ class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () =>
         <h1 className="text-lg font-bold" style={{ color: TEXT }}>This screen could not open</h1>
         <p className="mt-2 text-sm" style={{ color: MUTED }}>Nothing was lost. Go back to Suite Home and try again. If it keeps happening, tell your IT administrator which screen it was.</p>
         <button onClick={this.props.onHome} className="mt-5 h-11 rounded-[10px] px-5 text-sm font-semibold text-white" style={{ backgroundColor: PRIMARY }}>Back to Suite home</button>
+        {/* Records saved by an older version can be what breaks a screen, so there is a way out. */}
+        {this.state.startOver
+          ? <p className="mt-4 text-sm" style={{ color: MUTED }}>This deletes every record saved in this browser. <button onClick={backToSample} className="font-semibold underline" style={{ color: "#B91C1C" }}>Delete and open the sample hotel</button></p>
+          : <button onClick={() => this.setState({ startOver: true })} className="mt-4 block w-full text-sm font-semibold underline" style={{ color: MUTED }}>It keeps happening: start over</button>}
       </div>
     );
   }
@@ -319,12 +324,21 @@ class ScreenErrorBoundary extends Component<{ children: ReactNode; onHome: () =>
 
 // ─── App Root — manages auth layer routing ────────────────────────────────────
 // Demo: a couple of tables with bills going (not on a new hotel).
-if (!EMPTY_HOTEL) { seedDemoBills(); seedDemoDining(); seedDemoPayables(); }
+// A hotel saved in this browser is put back instead, just as it was left.
+const savedAt = openSaved();
+if (savedAt !== null) resumeClock(savedAt);
+else if (!EMPTY_HOTEL) { seedDemoBills(); seedDemoDining(); seedDemoPayables(); }
 
-// A new hotel server shows first-run setup. #fresh clears the demo hotel so setup can be tried.
-if (window.location.hash === "#fresh") { startFresh(); window.history.replaceState(null, "", window.location.pathname); }
+// A new hotel server shows first-run setup. #fresh starts a new hotel so setup can be tried; #sample goes back to the sample hotel.
+if (window.location.hash === "#fresh") startFresh();
+if (["#fresh", "#sample"].includes(window.location.hash)) window.history.replaceState(null, "", window.location.pathname);
+if (!DEMO_STATE) startSaving(EMPTY_HOTEL);
 
 export default function App() {
+  return <><SaveProblemStrip /><AppRoutes /></>;
+}
+
+function AppRoutes() {
   const [authState, setAuthState] = useState<AuthState>(window.location.hash.startsWith("#guest-access") ? "guest-access" : "login");
   const [loggedRole, setLoggedRole] = useState<Role>("MGT");
   const [staffName, setStaffName]   = useState("Adaeze Okonkwo");

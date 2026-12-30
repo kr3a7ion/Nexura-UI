@@ -3,11 +3,12 @@
 // Maintenance fault report once; an offline lock tells IT and Security. Security and managers open a door remotely with a
 // reason; the front desk asks, and the door opens only when Security or a manager approves (approvals "Remote unlock").
 // shortcut: events come from the demo button on Locks & Doors; the hotel server takes them from the lock system (TTLock).
+import { keep } from "../saved";
 import { EMPTY_HOTEL, type Role } from "../constants";
 import { ROOMS } from "./property";
 import { notify } from "./notify";
 import { now, reportFault } from "./maintenance";
-import { requestApproval, setApproverRoles, setApproverPeople } from "./approvals";
+import { approvable, requestApproval, setApproverRoles, setApproverPeople } from "./approvals";
 import { leadsOf } from "./staff";
 import { lockSettings } from "./access";
 
@@ -77,11 +78,14 @@ export const remoteUnlock = (room: string, by: string, role: Role | string, reas
   if (!l.online) return `Room ${room}'s lock is offline, so it cannot be opened remotely.`;
   log(room, "Remote unlock", by, reason.trim()); return null;
 };
+const openDoor = approvable("door.unlock", (approver, room: string, reason: string, by: string) => { if (!lockOf(room)?.online) return false; log(room, "Remote unlock", approver, `${reason}. Asked by ${by}`); return true; });
 /** The front desk asks; the door opens only when Security or a manager approves. Nobody approves their own. */
 export const askRemoteUnlock = (room: string, by: string, reason: string): string | null => {
   if (!lockOf(room)) return "There is no such room.";
   if (reason.trim().length < 3) return "Say why the door should be opened.";
   requestApproval({ kind: "Remote unlock", dept: "Access & Security", ref: room, title: `Room ${room}`, detail: "Open the door remotely", reason: reason.trim(), requestedBy: by,
-    apply: approvedBy => { const l = lockOf(room); if (!l?.online) return false; log(room, "Remote unlock", approvedBy, `${reason.trim()}. Asked by ${by}`); return true; } });
+    change: openDoor(room, reason.trim(), by) });
   return null;
 };
+
+keep("doors", { SEEN, EVENTS, get seq() { return seq; }, set seq(v) { seq = v; } });

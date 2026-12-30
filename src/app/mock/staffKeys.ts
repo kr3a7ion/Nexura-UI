@@ -2,6 +2,7 @@
 // Only Security and managers hand them out, only to someone at work today. A key runs to the end of the holder's
 // shift (from their HR record); one not back by then is flagged to Security once. Someone HR marks as left has their
 // key stopped on the lock at once, and Security is told to recover it.
+import { keep } from "../saved";
 import { BUSINESS_DATE, EMPTY_HOTEL, type Role } from "../constants";
 import { ROOMS } from "./property";
 import { notify } from "./notify";
@@ -82,3 +83,5 @@ export const checkStaffKeys = (t = now()) => {
     }
   }
 };
+
+keep("staffKeys", { KEYS, LOG, get seq() { return seq; }, set seq(v) { seq = v; } });

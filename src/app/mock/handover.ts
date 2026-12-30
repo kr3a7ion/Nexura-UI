@@ -1,5 +1,6 @@
 // Shift handover, as FacilityFlow keeps it (shift_handovers, pages/Handover.tsx): the system fills in what it
 // already knows, the outgoing shift writes only what it cannot know, and the incoming shift acknowledges.
+import { keep } from "../saved";
 import { workOrders, isOpen, now, type WOPriority, type WOStatus } from "./maintenance";
 import { assets } from "./ppm";
 import { rosterDay, patternName, dayKey } from "./roster";
@@ -76,3 +77,5 @@ export const acknowledgeHandover = (id: string, by: string): string | null => {
   notify("handover.acknowledged", { title: `${by} acknowledged your handover`, body: `${h.id}, ${h.shift} shift.`, people: [h.from], link: { screen: "mx-handover", label: "Shift Handover" } });
   return null;
 };
+
+keep("handover", { LIST, get next() { return next; }, set next(v) { next = v; } });

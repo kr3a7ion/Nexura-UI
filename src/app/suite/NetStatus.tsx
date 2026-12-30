@@ -1,6 +1,8 @@
 // The hotel's connection, as guide v2.1 draws it (1.4, 3 and 6): a pill in the top bar, an amber strip while the
 // internet is down, and a red banner for Urgent alerts that must not be missed.
+import { useSyncExternalStore } from "react";
 import { CloudUpload, ServerCrash, Siren, WifiOff } from "lucide-react";
+import { onSaveProblem, saveProblem } from "../saved";
 import { DANGER, NET, type NetState } from "../tokens";
 
 const NUM = { fontVariantNumeric: "tabular-nums" } as const;
@@ -41,6 +43,20 @@ export function ServerDownStrip() {
   return (
     <div role="alert" className="flex flex-shrink-0 items-center gap-2.5 border-b px-4 py-2 text-[13px] font-semibold lg:px-6" style={{ backgroundColor: t.bg, color: t.ink, borderColor: "#FECACA" }}>
       <ServerCrash size={15} className="flex-none" aria-hidden="true" />Local server unreachable. Call IT now; changes can't be saved until it is back.
+    </div>
+  );
+}
+
+/** Shown over every screen when this browser has stopped keeping the hotel's records (saved.ts). */
+export function SaveProblemStrip() {
+  const problem = useSyncExternalStore(onSaveProblem, saveProblem);
+  if (!problem) return null;
+  const t = NET.lanError;
+  return (
+    <div role="alert" className="fixed inset-x-0 top-0 z-[70] flex items-center gap-2.5 border-b px-4 py-2 text-[13px] font-semibold lg:px-6" style={{ backgroundColor: t.bg, color: t.ink, borderColor: "#FECACA" }}>
+      <ServerCrash size={15} className="flex-none" aria-hidden="true" />
+      <span className="min-w-0">{problem === "other-tab" ? "This hotel is open in another tab, so nothing you do here is kept. Work in the other tab, or reload to carry on here." : "This browser has no room left to keep the hotel's records. Changes will be lost when the page is closed."}</span>
+      {problem === "other-tab" && <button onClick={() => window.location.reload()} className="ml-auto flex-none rounded-[10px] border bg-white px-3 py-1 text-[12px] font-semibold" style={{ color: t.ink, borderColor: "#FECACA" }}>Reload</button>}
     </div>
   );
 }

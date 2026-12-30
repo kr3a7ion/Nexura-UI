@@ -3,6 +3,7 @@
 //  - sales: debit the guest ledger, credit each revenue account and VAT payable;
 //  - payments: debit where the money went (cash, card settlements, bank), credit the guest ledger.
 // A refund (a negative payment) runs the other way.
+import { keep } from "../saved";
 import { toCsv } from "./csv";
 import { closedDays, dayTotals, type DayTotals } from "./finance";
 import { businessDay } from "./day";
@@ -244,3 +245,5 @@ export function exportJournal(
     filename: `journal-${p.key}${p.closed ? "" : "-not-closed"}.csv`,
   };
 }
+
+keep("ledgerExport", { ACCOUNTS, HISTORY, get seq() { return seq; }, set seq(v) { seq = v; } });

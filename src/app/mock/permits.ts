@@ -1,5 +1,6 @@
 // Permits to work, as FacilityFlow issues them (routes/safety.ts, pages/Safety.tsx): the person who asks is
 // never the person who issues, a live permit is a lock on plant, and no permit closes while a lock is still on.
+import { keep } from "../saved";
 import { now, workOrder } from "./maintenance";
 import { notify } from "./notify";
 import { holdersOf } from "./roster";
@@ -74,3 +75,5 @@ export const closePermit = (id: string, by: string): string | null => {
   Object.assign(p, { status: "Closed", closedBy: by, closedAt: now() });
   return null;
 };
+
+keep("permits", { LIST, get next() { return next; }, set next(v) { next = v; } });

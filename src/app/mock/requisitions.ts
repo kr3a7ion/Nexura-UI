@@ -1,6 +1,7 @@
 // Requisitions: a department asks the store house for items for one of its own stores; the store house issues them
 // (stock moves from the store house to that store on the ledger) or turns the request down with a reason. Either way the
 // asker is told. A request issues whole or not at all, and only once.
+import { keep } from "../saved";
 import { STORES, STORE_DEPT, type Line, type StoreName, available, canKeep, item, storeHouseStaff, transfer, registerItemUse } from "./stores";
 import { staffRecord } from "./staff";
 import { notify } from "./notify";
@@ -70,3 +71,5 @@ registerItemUse(sku => { const r = LIST.find(x => x.status === "Waiting" && x.li
 
 // Demo: one request waiting on the store house.
 if (!EMPTY_HOTEL) askForStock("Amaka Osei", "HK", "Housekeeping supplies", [{ sku: "AMN-001", qty: 60 }, { sku: "AMN-002", qty: 60 }], "Weekend arrivals");
+
+keep("requisitions", { LIST, get seq() { return seq; }, set seq(v) { seq = v; } });

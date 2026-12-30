@@ -4,6 +4,7 @@
 // Every issue, cancel, loss and replacement is a line in an append-only key log that says who did it.
 // Seeds use the business date and the stays in mock/frontOffice.ts; nothing here calls back into another department
 // while loading.
+import { keep } from "../saved";
 import { BUSINESS_DATE } from "../constants";
 import { STAYS, stayDates } from "./frontOffice";
 import { notify } from "./notify";
@@ -171,3 +172,5 @@ export const stopAllKeys = (stayId: string, by: string, reason: string): number 
   notify("key.revoked", { title: `Every key for room ${live[0].room} stopped`, body: `${live[0].guest}. ${reason.trim()}`, link: { screen: "key-card", label: "Guest Keys" } });
   return live.length;
 };
+
+keep("access", { SETTINGS, SYSTEM, KEYS, LOG, DEPARTED, DEPARTED_BY, get keySeq() { return keySeq; }, set keySeq(v) { keySeq = v; }, get logSeq() { return logSeq; }, set logSeq(v) { logSeq = v; } });

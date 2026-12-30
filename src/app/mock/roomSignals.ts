@@ -5,6 +5,7 @@
 //   H6 Long DND        Do not disturb on for 24 hours or more asks Security for a welfare check.
 //   H8 Out of order    a room Maintenance has closed is blocked on the tape chart, and a booking in it is a conflict.
 // shortcut: kept in memory like the rest of the demo; the hotel server stores rushes, DND times and checks.
+import { keep } from "../saved";
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import {
   ARRIVALS,
@@ -319,3 +320,5 @@ export const moveOutOfClosedRoom = (c: Conflict, room: string, by: string): stri
   if (c.booking.status === "Checked in") return moveStay(c.booking.id, room, by, reason);
   return assignRoom(c.booking.id, room) ? null : `Room ${room} is not free for that booking.`;
 };
+
+keep("roomSignals", { RUSHES, DND_SINCE, CHECKS, TOLD });
