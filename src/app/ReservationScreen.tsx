@@ -41,8 +41,13 @@ export function ReservationDetail({ add, nav, resId = "" }: { add: (t: Omit<Toas
   const notes = [...(open && d.requests ? [{ kind: "Request", text: d.requests, by: "Booking", at: "" }] : []), ...(stay?.notes ?? ARRIVALS.find(a => a.id === r.id)?.notes ?? [])];
   const arrivesNow = !!open && open.checkin <= businessDay();
   // Where the refund stands: with a manager, approved and still to pay, paid, or declined.
-  const owed = refunds().find(x => x.booking === r.id), asked = approvalsForStay(r.id).find(a => a.kind === "Refund");
-  const refundWord = !ended ? "" : `${money(owed?.amount ?? ended.refund)} ${owed?.paid ? `was paid back by ${byMethod(owed.paid.method)} on ${owed.paid.at}` : owed ? "is approved and waits for Finance to pay it" : asked?.status === "Declined" ? "was asked for and declined" : "goes back to the guest once a manager approves"}`;
+  // A fee waived later is a refund of its own, so a booking can have several.
+  const owed = refunds().filter(x => x.booking === r.id), asked = approvalsForStay(r.id).filter(a => a.kind === "Refund");
+  const refundWord = !ended ? "" : [
+    ...owed.map(x => `${money(x.amount)} ${x.paid ? `was paid back by ${byMethod(x.paid.method)} on ${x.paid.at}` : "is approved and waits for Finance to pay it"}`),
+    ...(asked.some(a => a.status === "Waiting") ? [`${owed.length ? "another refund" : money(ended.refund)} goes back to the guest once a manager approves`] : []),
+    ...(!owed.length && asked[0]?.status === "Declined" ? [`${money(ended.refund)} was asked for and declined`] : []),
+  ].join(", ") || `${money(ended.refund)} is due back to the guest`;
   const missing = <span style={{ color: INK.caption }}>Not given</span>;
 
   return (

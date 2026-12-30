@@ -493,7 +493,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
     guestName: fromGrid ? "" : initialGuestName, phone: "", email: "",
     nationality: "Nigerian", company: "", companyAddress: "", companyTin: "", address: "", eta: "", vip: false,
     idType: "International Passport", idNum: "",
-    specialNotes: "", mealPlan: "Room only", diet: "",
+    specialNotes: "", mealPlan: "Room only", planFromExtra: false, diet: "",
     extras: [] as string[], transfer: false, flightNum: "",
     depositPct: "policy", depositAmount: "", payMethod: "POS / Card",
     payRef: "",
@@ -795,7 +795,11 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
                       <input type="checkbox" checked={on} onChange={() => {
                         upd("extras", on ? form.extras.filter(e => e !== ex.name) : [...form.extras, ex.name]);
                         // Breakfast sold as an extra must reach the restaurant too, which reads the meal plan.
-                        if (!on && /^breakfast/i.test(ex.name) && form.mealPlan === "Room only") upd("mealPlan", "Bed & breakfast");
+                        // Taking the extra off again takes back only the plan it set, not one the desk chose.
+                        if (/^breakfast/i.test(ex.name)) {
+                          if (!on && form.mealPlan === "Room only") { upd("mealPlan", "Bed & breakfast"); upd("planFromExtra", true); }
+                          if (on && form.planFromExtra) { if (form.mealPlan === "Bed & breakfast") upd("mealPlan", "Room only"); upd("planFromExtra", false); }
+                        }
                       }} className="w-4 h-4 accent-[var(--primary)]" />
                       <span className="flex-1 text-sm font-medium" style={{ color: INK.primary }}>{ex.name}</span>
                       <span className="text-sm" style={{ color: INK.secondary }}>{price === 0 ? "Free" : naira(price)}{ex.nightly && nights > 1 ? ` for ${nights} nights` : ""}</span>
