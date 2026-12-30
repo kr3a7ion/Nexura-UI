@@ -487,9 +487,9 @@ export function Drawer({
 export function Facts({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
     <dl className="m-0">
-      {rows.map(([k, v]) => (
+      {rows.map(([k, v], i) => (
         <div
-          key={k}
+          key={`${i}-${k}`}
           className="flex justify-between gap-4 border-b py-2.5 last:border-b-0"
           style={{ borderColor: SURFACE.line }}
         >

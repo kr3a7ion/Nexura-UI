@@ -114,15 +114,16 @@ export const dayTotals = (): DayTotals => {
 };
 
 // ── Night audit
-export type Blocker = { text: string; screen: Screen; label: string };
+/** One thing the night audit waits on. `kind` names the checklist row it belongs to. */
+export type Blocker = { kind: "arrivals" | "departures" | "bills" | "approvals"; text: string; screen: Screen; label: string };
 export const auditBlockers = (): Blocker[] => {
   const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
   const arrivals = ARRIVALS.length, leaving = STAYS.filter(leavesToday).length, bills = openOrders().length, asks = waitingFor("MGT").length;
   return [
-    ...(arrivals ? [{ text: `${n(arrivals, "arrival", "arrivals")} not checked in or marked no-show`, screen: "arrivals" as Screen, label: "Arrivals" }] : []),
-    ...(d0() && leaving ? [{ text: `${n(leaving, "guest", "guests")} due out not checked out or extended`, screen: "departures" as Screen, label: "Departures" }] : []),
-    ...(bills ? [{ text: `${n(bills, "restaurant bill", "restaurant bills")} still open`, screen: "pos-terminal" as Screen, label: "POS Terminal" }] : []),
-    ...(asks ? [{ text: `${n(asks, "approval", "approvals")} waiting`, screen: "suite-home" as Screen, label: "Suite Home" }] : []),
+    ...(arrivals ? [{ kind: "arrivals" as const, text: `${n(arrivals, "arrival", "arrivals")} not checked in or marked no-show`, screen: "arrivals" as Screen, label: "Arrivals" }] : []),
+    ...(d0() && leaving ? [{ kind: "departures" as const, text: `${n(leaving, "guest", "guests")} due out not checked out or extended`, screen: "departures" as Screen, label: "Departures" }] : []),
+    ...(bills ? [{ kind: "bills" as const, text: `${n(bills, "restaurant bill", "restaurant bills")} still open`, screen: "pos-terminal" as Screen, label: "POS Terminal" }] : []),
+    ...(asks ? [{ kind: "approvals" as const, text: `${n(asks, "approval", "approvals")} waiting`, screen: "suite-home" as Screen, label: "Suite Home" }] : []),
   ];
 };
 // shortcut: the demo's check-out dates are 24 June; after the first audit they are not re-dated (see mock/day.ts).
