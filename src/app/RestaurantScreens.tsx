@@ -1,4 +1,5 @@
 // Restaurant & POS screens on mock/restaurant.ts (PRD E1, B): the till (floor, menu, bill) and the kitchen board.
+import { papersFor } from "./suite/Paper";
 import { vatLabel } from "./mock/tax";
 import { useMemo, useRef, useState } from "react";
 import { Bed, Minus, Plus, UtensilsCrossed } from "lucide-react";
@@ -190,7 +191,7 @@ export function PosTerminal({ add, staffName, initialTable }: { add: Add; staffN
             <span className="text-[24px] font-bold" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{naira(totals!.total)}</span>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <PlainButton onClick={() => say(sendToKitchen(live.id, staffName), "Sent to the kitchen")}>Send to kitchen</PlainButton>
+            <PlainButton onClick={() => { const why = sendToKitchen(live.id, staffName); say(why, "Sent to the kitchen"); if (!why) papersFor(["Kitchen ticket when an order is sent", live.id]); }}>Send to kitchen</PlainButton>
             <PlainButton onClick={() => setDialog({ kind: "compBill" })}>Give whole bill free</PlainButton>
             <PlainButton onClick={() => setDialog({ kind: "room" })}>Charge to room</PlainButton>
             <MainButton className="!h-9" onClick={() => setDialog({ kind: "pay" })}>Take payment</MainButton>

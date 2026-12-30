@@ -3,6 +3,7 @@
 // shortcut: notices live in this browser tab until reload; the hotel server stores them and pushes them to every device.
 import { keep } from "../saved";
 import { EMPTY_HOTEL, type Role } from "../constants";
+import { NOTICE_EVENTS } from "./hotelPrefs";
 
 // Urgent: banner across the top until someone says they are on it, plus a sound.
 // High: a pop-up as it arrives. Normal: counted on the bell. Low: listed only, not counted.
@@ -187,6 +188,11 @@ const levelSet = (event: NoticeEvent) => TABLE[event].level !== ROUTES[event].le
 // shortcut: one user per tab; the server takes this from the session.
 let me = { name: "", role: "MGT" as Role };
 export const setCurrentUser = (name: string, role: Role) => { me = { name, role }; };
+// What the person signed in has turned off in My preferences. It is still listed, as Low: no pop-up and no count.
+// Urgent always comes through.
+let off = { all: false, events: [] as string[] };
+export const setMyNotices = (p: { inApp: boolean; muted: string[] }) => { off = { all: !p.inApp, events: p.muted.flatMap(m => NOTICE_EVENTS[m] ?? []) }; changed(); };
+const asHeard = (x: Notice): Notice => x.level !== "Urgent" && (off.all || off.events.includes(x.event)) ? { ...x, level: "Low" } : x;
 
 let LIST: Notice[] = [];
 let nextId = 1;
@@ -212,7 +218,7 @@ export const notices = () => LIST;
 export const isFor = (x: Notice, name: string, role: Role) =>
   x.by !== name && (role === "MGT" || x.roles.includes(role) || x.people.includes(name));
 export const noticesFor = (name: string, role: Role) =>
-  LIST.filter(x => isFor(x, name, role)).sort((a, b) => LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level) || b.at - a.at);
+  LIST.filter(x => isFor(x, name, role)).map(x => name === me.name ? asHeard(x) : x).sort((a, b) => LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level) || b.at - a.at);
 export const isRead = (x: Notice, name: string) => x.readBy.includes(name);
 // Low notices are listed but never counted, so the number on the bell always means "look now".
 export const unreadCount = (name: string, role: Role) => noticesFor(name, role).filter(x => x.level !== "Low" && !isRead(x, name)).length;

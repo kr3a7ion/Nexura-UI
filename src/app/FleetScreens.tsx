@@ -1,4 +1,4 @@
-// Older Fleet screens still routed: NewTripRequest (writes through mock/fleet requestTrip), and the parked
+// Older Fleet screens still routed: the parked
 // DriverRoster, DriverAccessLog and FleetCosting, which keep their own sample lists until they are rebuilt.
 import { SURFACE, BRAND_COLOR, TONE, INK, STATUS, AMBER, WASH, SCRIM, SHADOW, ON_DARK, DANGER, CARD_SHADOW } from "./tokens";
 import { originOfGuestTrip } from "./mock/handshake";
@@ -6,10 +6,8 @@ import { HandshakeChip } from "./suite/handshake";
 import { useState, useEffect, useRef, Fragment } from "react";
 import {
   Car, Users, MapPin, Flag, CheckCircle2,
-  AlertTriangle, Plus, Search, Download, ArrowRight, ChevronDown, Star, Plane, DollarSign, Fuel, Wrench, UserCheck, UserX, TrendingUp, RefreshCw,
-  FileText, XCircle, Activity,
-  Wifi, WifiOff, Upload,
-  ShoppingCart, Calendar, Package, Banknote,
+  AlertTriangle, Plus, Search, Download, ArrowRight, ChevronDown, Star, DollarSign, Fuel, UserCheck, UserX, TrendingUp, RefreshCw, XCircle, Activity,
+  Wifi, WifiOff, Upload, Ban, ChevronUp, ArrowLeftRight, Undo2
 } from "lucide-react";
 import {
   BarChart, Bar, AreaChart, Area,
@@ -19,15 +17,14 @@ import {
   type Toast, mono, PRIMARY, BLUE, ORANGE, SUCCESS, WARNING, ERROR,
   BORDER, TEXT, MUTED, SUBTLE,
   ShiftProposalStore, type ShiftProposal,
-  fmtDate, BUSINESS_DATE, PROPERTY_PROFILE, stampNow, BLUE_INK, WARNING_INK
+  fmtDate, BUSINESS_DATE, stampNow, BLUE_INK, WARNING_INK
 } from "./constants";
 import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 import { DateInput } from "./DateInput";
 
 // ─── Shared fleet data ────────────────────────────────────────────────────────
 
-import { staffRecord, levelOf } from "./mock/staff";
-import { trips as allTrips, requestTrip, type ServiceLine, type ChargeType } from "./mock/fleet";
+import { trips as allTrips, type ServiceLine } from "./mock/fleet";
 
 interface Vehicle {
   id: string; plate: string; make: string; model: string; type: string;
@@ -104,349 +101,6 @@ function ExpiryBadge({ days, label }: { days: number; label: string }) {
   if (days < 0)   return <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:TONE.danger.bg, color:TONE.danger.ink }}>{label}: EXPIRED</span>;
   if (days <= 30) return <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:TONE.warning.bg, color:TONE.warning.ink }}>{label}: {days}d left</span>;
   return <span className="text-xs" style={{ color:MUTED }}>{label}: {days}d</span>;
-}
-
-// ─── 3. NewTripRequest ────────────────────────────────────────────────────────
-
-type TripGroup = "guest" | "dept";
-type GuestTripType = "Airport Transfer" | "Guest Charter";
-type DeptTripType  = "Procurement Run" | "Staff Transport" | "Bank / Cash Run" | "Maintenance Run" | "Laundry & Linen" | "Event Support" | "Official Errand";
-
-const DEPT_TRIP_TYPES: { type: DeptTripType; icon: React.FC<{size?:number;style?:React.CSSProperties}>; desc: string }[] = [
-  { type: "Procurement Run",  icon: ShoppingCart, desc: "Supplies, market & vendor runs"   },
-  { type: "Staff Transport",  icon: Users,        desc: "Pickup or drop-off of staff"       },
-  { type: "Bank / Cash Run",  icon: Banknote,     desc: "Bank, cash collection or deposit"  },
-  { type: "Maintenance Run",  icon: Wrench,       desc: "Equipment, tools & trade runs"     },
-  { type: "Laundry & Linen",  icon: Package,      desc: "Linen pickup, laundry services"    },
-  { type: "Event Support",    icon: Calendar,     desc: "Event setup, decor & support"      },
-  { type: "Official Errand",  icon: FileText,     desc: "Ad-hoc official or admin errand"   },
-];
-
-type Priority = "Normal" | "Urgent" | "Emergency";
-
-const VEHICLE_RATES = [
-  { type:"Saloon",  baseRate:8000,  perKm:120, waiting:500  },
-  { type:"SUV",     baseRate:12000, perKm:180, waiting:750  },
-  { type:"Van",     baseRate:10000, perKm:150, waiting:600  },
-  { type:"Bus",     baseRate:18000, perKm:200, waiting:1000 },
-];
-
-const DEPT_FROM_ROLE: Record<string, string> = {
-  HK: "Housekeeping", MX: "Maintenance", RT: "F&B", FIN: "Finance",
-  FD: "Front Desk", MGT: "Management",
-};
-
-const DEPT_DEFAULT_TYPE: Record<string, DeptTripType> = {
-  HK: "Laundry & Linen", MX: "Maintenance Run", FIN: "Bank / Cash Run",
-  RT: "Procurement Run", FD: "Official Errand",
-};
-
-export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omit<Toast,"id">) => void; nav?: (s: string, label: string) => void; deptRole?: string; staffName: string }) {
-  // The request is always from the person signed in, for their own department (HR's staff list).
-  const myDept = staffRecord(staffName)?.dept ?? "Management";
-  const iAmLead = deptRole === "MGT" || levelOf(staffName) !== "Staff";
-  const [gf, setGf] = useState({ dir: "arrival", guest: "", flight: "", time: "14:30", pax: "1", start: "", to: "" });
-  const isDept = !!deptRole && deptRole !== "MGT" && !!DEPT_FROM_ROLE[deptRole];
-  const defaultGroup: TripGroup = isDept ? "dept" : "guest";
-  const defaultDeptType: DeptTripType = isDept ? (DEPT_DEFAULT_TYPE[deptRole!] ?? "Official Errand") : "Procurement Run";
-
-  const [group,       setGroup]       = useState<TripGroup>(defaultGroup);
-  const [guestType,   setGuestType]   = useState<GuestTripType>("Airport Transfer");
-  const [deptType,    setDeptType]    = useState<DeptTripType>(defaultDeptType);
-  const [vehicleType, setVehicleType] = useState("Saloon");
-  const [chargeType,  setChargeType]  = useState<ChargeType>(isDept ? "cost-centre" : "folio");
-  const [estKm,       setEstKm]       = useState(15);
-  const [priority,    setPriority]    = useState<Priority>("Normal");
-
-  // Dept request form fields
-  const [df, setDf] = useState({
-    dept: isDept ? (DEPT_FROM_ROLE[deptRole!] ?? "") : "F&B",
-    dateNeeded: "", timeNeeded: "",
-    from: PROPERTY_PROFILE.name, to: "", passengers: "1", cargo: "", purpose: "", notes: "",
-    costCentre: isDept ? (DEPT_FROM_ROLE[deptRole!]?.replace(/[^A-Z]/g,"") + "-OPS-001") : "",
-  });
-
-  const rate  = VEHICLE_RATES.find(r => r.type === vehicleType)!;
-  const quote = rate.baseRate + rate.perKm * estKm;
-  const total = quote;
-
-  const inp = "w-full px-3 py-2 border rounded-xl text-xs outline-none";
-
-  const confirm = () => {
-    if (group === "dept") {
-      if (!df.to.trim())          { add({ type:"error", title:"Destination is required" }); return; }
-      if (!df.dateNeeded)         { add({ type:"error", title:"Date needed is required" }); return; }
-    }
-    if (group === "guest" && !gf.guest.trim()) { add({ type:"error", title:"Guest name is required" }); return; }
-    const charter = group === "guest" && guestType === "Guest Charter";
-    const t = requestTrip({
-      serviceL: group === "dept" ? "Staff & Logistics" : charter ? "Charter" : "Airport Transfer", priority,
-      guest: group === "guest" ? gf.guest.trim() : undefined,
-      pickup: group === "dept" ? df.from : !charter && gf.dir === "arrival" ? "Airport" : PROPERTY_PROFILE.name,
-      dropoff: group === "dept" ? df.to : charter ? (gf.to || "As the guest directs") : gf.dir === "arrival" ? PROPERTY_PROFILE.name : "Airport",
-      scheduledTime: group === "dept" ? `${df.dateNeeded ? fmtDate(df.dateNeeded) : ""} ${df.timeNeeded}`.trim() : charter ? gf.start.replace("T", " ") : gf.time,
-      pax: Number(group === "dept" ? df.passengers : gf.pax) || 1, flight: gf.flight || undefined,
-      tripMode: group === "dept" || charter ? "round-trip" : "one-way", chargeType, quotedFare: total,
-      costCentre: group === "dept" ? df.costCentre : undefined, notes: [df.purpose, df.cargo, df.notes].filter(Boolean).join(". ") || undefined,
-    }, staffName, deptRole ?? "");
-    add({ type:"success", title:`Request sent: ${t.id}`, body: t.status === "waiting-department" ? `A ${t.dept} supervisor or manager signs it off, then Fleet approves it.` : "Fleet approves it, then assigns a vehicle and driver." });
-    nav?.("vehicle-requests", "Vehicle Requests");
-  };
-
-  const PriorityBtn = ({ p }: { p: Priority }) => {
-    const colors: Record<Priority,{bg:string;border:string;text:string}> = {
-      Normal:    { bg:TONE.neutral.bg, border:BORDER,   text:MUTED },
-      Urgent:    { bg:STATUS.dirty.pill, border:TONE.warning.line, text:ORANGE },
-      Emergency: { bg:TONE.danger.bg, border:TONE.danger.line, text:ERROR },
-    };
-    const c = colors[p];
-    return (
-      <button onClick={() => setPriority(p)}
-        className="flex-1 py-2 rounded-xl text-xs font-bold border transition-all"
-        style={{ borderColor: priority===p ? c.border : BORDER, backgroundColor: priority===p ? c.bg : "white", color: priority===p ? c.text : MUTED }}>
-        {p}
-      </button>
-    );
-  };
-
-  return (
-    <div>
-      <PageHeader
-        title="New Trip Request"
-        sub={isDept ? (DEPT_FROM_ROLE[deptRole!] + " — vehicle request") : "Create a guest transfer, charter, or department vehicle request"}
-      />
-
-      {/* ── Group tabs ── */}
-      {!isDept && (
-        <div className="flex gap-2 mb-5 p-1 rounded-xl inline-flex" style={{ backgroundColor:TONE.neutral.bg }}>
-          {([["guest","Guest & Client Trips"],["dept","Department Request"]] as [TripGroup,string][]).map(([g,label]) => (
-            <button key={g} onClick={() => setGroup(g)}
-              className="px-5 py-2.5 rounded-lg text-sm font-bold transition-all"
-              style={{ backgroundColor: group===g ? "white" : "transparent", color: group===g ? PRIMARY : MUTED,
-                boxShadow: group===g ? SHADOW.small : "none" }}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* ── Type selector ── */}
-      {group === "guest" ? (
-        <div className="grid grid-cols-2 gap-3 mb-5 max-w-lg">
-          {([
-            { t:"Airport Transfer" as GuestTripType, icon: Plane, desc:"Guest pickup or dropoff at airport" },
-            { t:"Guest Charter"    as GuestTripType, icon: Car,   desc:"Hourly or day hire for guests or clients" },
-          ]).map(({ t, icon: Icon, desc }) => (
-            <button key={t} onClick={() => setGuestType(t)}
-              className="p-4 rounded-xl border text-left transition-all"
-              style={{ borderColor:guestType===t?PRIMARY:BORDER, backgroundColor:guestType===t?WASH.picked:"white", boxShadow:CARD_SHADOW }}>
-              <Icon size={20} className="mb-1.5" style={{ color:guestType===t?PRIMARY:SUBTLE }} />
-              <div className="text-sm font-bold" style={{ color:guestType===t?PRIMARY:TEXT }}>{t}</div>
-              <div className="text-xs mt-0.5" style={{ color:MUTED }}>{desc}</div>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 mb-5">
-          {DEPT_TRIP_TYPES.map(({ type: t, icon: Icon, desc }) => (
-            <button key={t} onClick={() => setDeptType(t)}
-              className="p-3.5 rounded-xl border text-left transition-all"
-              style={{ borderColor:deptType===t?PRIMARY:BORDER, backgroundColor:deptType===t?WASH.picked:"white", boxShadow:CARD_SHADOW }}>
-              <span className="mb-1.5 inline-flex"><Icon size={18} style={{ color:deptType===t?PRIMARY:SUBTLE }} /></span>
-              <div className="text-sm font-bold leading-tight" style={{ color:deptType===t?PRIMARY:TEXT }}>{t}</div>
-              <div className="text-xs mt-0.5 leading-tight" style={{ color:MUTED }}>{desc}</div>
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* ── Main form ── */}
-        <div className="lg:col-span-2 space-y-4">
-
-          {/* ── GUEST FORMS ── */}
-          {group === "guest" && (
-            <div className="bg-white rounded-xl border p-4 space-y-3" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
-              <div className="text-sm font-semibold" style={{ color:TEXT }}>{guestType === "Airport Transfer" ? "Transfer Details" : "Charter Details"}</div>
-
-              {guestType === "Airport Transfer" && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                  <div>
-                    <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Direction</div>
-                    <select aria-label="Direction" value={gf.dir} onChange={e => setGf(g => ({ ...g, dir: e.target.value }))} className={inp} style={{ borderColor:BORDER }}>
-                      <option value="arrival">Arrival pickup — airport → hotel</option>
-                      <option value="departure">Departure drop-off — hotel → airport</option>
-                    </select>
-                  </div>
-                  <div><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Reservation (optional)</div><input placeholder="Search reservation or guest…" aria-label="Search reservation or guest" className={inp} style={{ borderColor:BORDER }} /></div>
-                  <div><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Guest Name *</div><input value={gf.guest} onChange={e => setGf(g => ({ ...g, guest: e.target.value }))} placeholder="e.g. Dr. Amaka Osei" aria-label="Guest name" className={inp} style={{ borderColor:BORDER }} /></div>
-                  <div><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Flight number</div><input value={gf.flight} onChange={e => setGf(g => ({ ...g, flight: e.target.value }))} placeholder="e.g. DL421" aria-label="Flight number" className={inp} style={{ borderColor:BORDER }} /></div>
-                  <div><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Arrival / Departure Time *</div><input aria-label="Arrival or departure time" type="time" value={gf.time} onChange={e => setGf(g => ({ ...g, time: e.target.value }))} className={inp} style={{ borderColor:BORDER }} /></div>
-                  <div><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Terminal</div><select aria-label="Terminal" className={inp} style={{ borderColor:BORDER }}><option>International</option><option>Domestic</option></select></div>
-                  <div><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Passengers</div><input aria-label="Passengers" type="number" value={gf.pax} onChange={e => setGf(g => ({ ...g, pax: e.target.value }))} min={1} max={20} className={inp} style={{ borderColor:BORDER }} /></div>
-                  <div><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Luggage (bags)</div><input aria-label="Luggage (bags)" type="number" defaultValue="2" min={0} className={inp} style={{ borderColor:BORDER }} /></div>
-                </div>
-              )}
-
-              {guestType === "Guest Charter" && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                  <div><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Guest / Client *</div><input value={gf.guest} onChange={e => setGf(g => ({ ...g, guest: e.target.value }))} placeholder="Guest name or company" aria-label="Guest name or company" className={inp} style={{ borderColor:BORDER }} /></div>
-                  <div><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Duration basis</div><select aria-label="Duration basis" className={inp} style={{ borderColor:BORDER }}><option>Hourly</option><option>Half-day (4h)</option><option>Full day (8h)</option></select></div>
-                  <div><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Start Date & Time *</div><input aria-label="Start date and time" type="datetime-local" value={gf.start} onChange={e => setGf(g => ({ ...g, start: e.target.value }))} className={inp} style={{ borderColor:BORDER }} /></div>
-                  <div><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Estimated end</div><input aria-label="Estimated end" type="datetime-local" className={inp} style={{ borderColor:BORDER }} /></div>
-                  <div className="lg:col-span-2"><div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Destination / Itinerary</div><input value={gf.to} onChange={e => setGf(g => ({ ...g, to: e.target.value }))} placeholder="e.g. Aso Rock → National Assembly → CBD" aria-label="Destination or itinerary" className={inp} style={{ borderColor:BORDER }} /></div>
-                </div>
-              )}
-
-              <div className="pt-2 border-t" style={{ borderColor:BORDER }}>
-                <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Special instructions</div>
-                <textarea rows={2} placeholder="VIP handling, accessibility needs, extra stops…" aria-label="VIP handling, accessibility needs, extra stops" className={"resize-none " + inp} style={{ borderColor:BORDER }} />
-              </div>
-            </div>
-          )}
-
-          {/* ── DEPARTMENT REQUEST FORM ── */}
-          {group === "dept" && (
-            <>
-              {/* Requestor info */}
-              <div className="bg-white rounded-xl border p-4 space-y-3" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
-                <div className="text-sm font-semibold" style={{ color:TEXT }}>Request details</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Department</div>
-                    <div className={inp + " font-semibold"} style={{ borderColor:BORDER, backgroundColor:SURFACE.subtle, color:TEXT }}>{myDept}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Requested by</div>
-                    <div className={inp + " font-semibold"} style={{ borderColor:BORDER, backgroundColor:SURFACE.subtle, color:TEXT }}>{staffName}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Sign-off</div>
-                    <div className="text-xs py-2" style={{ color:TEXT }}>{iAmLead ? "You lead this department, so it goes straight to Fleet." : `A ${myDept} supervisor or manager, then Fleet.`}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Cost centre</div>
-                    <input value={df.costCentre} onChange={e => setDf(f => ({ ...f, costCentre: e.target.value }))} placeholder="e.g. FB-OPS-001" aria-label="e.g. FB-OPS-001" className={inp} style={{ borderColor:BORDER }} />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-xs font-medium mb-1.5" style={{ color:MUTED }}>Priority</div>
-                  <div className="flex gap-2">
-                    <PriorityBtn p="Normal" /><PriorityBtn p="Urgent" /><PriorityBtn p="Emergency" />
-                  </div>
-                </div>
-              </div>
-
-              {/* Trip info */}
-              <div className="bg-white rounded-xl border p-4 space-y-3" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
-                <div className="text-sm font-semibold flex items-center gap-2" style={{ color:TEXT }}>
-                  Trip Information
-                  <span className="text-xs font-normal px-2 py-0.5 rounded-full" style={{ backgroundColor:TONE.neutral.bg, color:MUTED }}>{deptType}</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Date Needed *</div>
-                    <DateInput aria-label="Date Needed " type="date" value={df.dateNeeded} onChange={e => setDf(f => ({ ...f, dateNeeded: e.target.value }))} className={inp} style={{ borderColor:BORDER }} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Time needed</div>
-                    <input aria-label="Time needed" type="time" value={df.timeNeeded} onChange={e => setDf(f => ({ ...f, timeNeeded: e.target.value }))} className={inp} style={{ borderColor:BORDER }} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Departure / From</div>
-                    <input aria-label="Departure / From" value={df.from} onChange={e => setDf(f => ({ ...f, from: e.target.value }))} className={inp} style={{ borderColor:BORDER }} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Destination / To *</div>
-                    <input aria-label="Destination / To " value={df.to} onChange={e => setDf(f => ({ ...f, to: e.target.value }))}
-                      placeholder={deptType==="Bank / Cash Run"?"Bank name & branch":deptType==="Procurement Run"?"e.g. FreshMart Wuse II":"Destination"} className={inp} style={{ borderColor:BORDER }} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>
-                      {deptType === "Procurement Run" ? "Items / Goods to Collect" : deptType === "Bank / Cash Run" ? "Authorised Amount (₦)" : deptType === "Staff Transport" ? "Number of Staff" : "Passengers / Load"}
-                    </div>
-                    <input value={df.cargo} onChange={e => setDf(f => ({ ...f, cargo: e.target.value }))}
-                      placeholder={deptType==="Procurement Run"?"e.g. 50kg rice, vegetables, cleaning supplies":deptType==="Bank / Cash Run"?"e.g. ₦500,000":""}
-                      className={inp} style={{ borderColor:BORDER }} />
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Trip Purpose / Description</div>
-                    <input value={df.purpose} onChange={e => setDf(f => ({ ...f, purpose: e.target.value }))} placeholder="Brief description of why this trip is needed" aria-label="Brief description of why this trip is needed" className={inp} style={{ borderColor:BORDER }} />
-                  </div>
-                </div>
-                <div>
-                  <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Additional notes for driver</div>
-                  <textarea rows={2} value={df.notes} onChange={e => setDf(f => ({ ...f, notes: e.target.value }))} placeholder="Loading bay access, contact at destination, time constraints…" aria-label="Loading bay access, contact at destination, time constraints" className={"resize-none " + inp} style={{ borderColor:BORDER }} />
-                </div>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* ── Right panel ── */}
-        <div className="space-y-4">
-          <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
-            <div className="text-sm font-semibold mb-3" style={{ color:TEXT }}>Vehicle & {group==="dept"?"Class Preference":"Rate"}</div>
-            <div className="mb-3">
-              <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Vehicle class</div>
-              <select aria-label="Vehicle class" value={vehicleType} onChange={e=>setVehicleType(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs outline-none" style={{ borderColor:BORDER }}>
-                {VEHICLE_RATES.map(r=><option key={r.type}>{r.type}</option>)}
-              </select>
-            </div>
-
-            {group === "guest" && (
-              <>
-                <div className="mb-3">
-                  <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Estimated distance (km)</div>
-                  <input aria-label="Estimated distance (km)" type="number" value={estKm} onChange={e=>setEstKm(Number(e.target.value))} className="w-full px-3 py-2 border rounded-xl text-xs outline-none" style={{ borderColor:BORDER }} />
-                </div>
-                <div className="p-3 rounded-xl space-y-1.5 mb-3" style={{ backgroundColor:SURFACE.subtle }}>
-                  <div className="text-xs font-semibold mb-1" style={{ color:MUTED }}>Quote breakdown</div>
-                  {[["Base rate",`₦${rate.baseRate.toLocaleString()}`],[`Per km (${estKm} km)`,`₦${(rate.perKm*estKm).toLocaleString()}`],["Waiting time","Metered at ₦"+rate.waiting+"/15min"]].map(([k,v])=>(
-                    <div key={k} className="flex justify-between text-xs"><span style={{ color:MUTED }}>{k}</span><span style={{ color:TEXT }}>{v}</span></div>
-                  ))}
-                  <div className="flex justify-between text-sm font-bold pt-1.5 border-t" style={{ borderColor:BORDER }}>
-                    <span style={{ color:TEXT }}>Quoted total</span>
-                    <span style={{ color:PRIMARY, fontFamily:mono }}>₦{total.toLocaleString()}</span>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {group === "dept" && (
-              <div className="mb-3 p-3 rounded-xl text-xs" style={{ backgroundColor:TONE.info.bg, border:`1px solid ${TONE.info.line}`, color:TONE.info.ink }}>
-                {iAmLead ? "Fleet approves it, then assigns a vehicle and driver." : `A ${myDept} supervisor or manager signs it off, then Fleet approves it.`} You are told the outcome.
-              </div>
-            )}
-
-            <div>
-              <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Charge type</div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {(["folio","complimentary","cost-centre","cash"] as ChargeType[]).map(ct=>(
-                  <button key={ct} onClick={()=>setChargeType(ct)} className="py-1.5 rounded-lg text-xs font-medium border" style={{ borderColor:chargeType===ct?PRIMARY:BORDER, backgroundColor:chargeType===ct?WASH.picked:"white", color:chargeType===ct?PRIMARY:MUTED }}>
-                    {ct==="cost-centre"?"Cost Centre":ct.charAt(0).toUpperCase()+ct.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <button onClick={confirm} className="w-full py-3 rounded-xl text-sm font-bold text-white" style={{ backgroundColor:PRIMARY }}>
-            {group==="dept" ? "Send the vehicle request" : "Send the guest trip to Fleet"}
-          </button>
-
-          {group === "dept" && priority !== "Normal" && (
-            <div className="flex items-center gap-2 p-3 rounded-xl text-xs font-semibold"
-              style={{ backgroundColor: priority==="Emergency"?TONE.danger.bg:STATUS.dirty.pill, color: priority==="Emergency"?ERROR:ORANGE, border:`1px solid ${priority==="Emergency"?TONE.danger.line:TONE.warning.line}` }}>
-              <AlertTriangle size={13} />
-              {priority} — supervisors and dispatch will be alerted immediately.
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
 }
 
 // ─── 4. DriverRoster ─────────────────────────────────────────────────────────
@@ -599,7 +253,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
     if (!assignVehicleId) { add({ type:"error", title:"Select a vehicle to assign" }); return; }
     const veh = VEHICLES.find(v => v.id === assignVehicleId);
     setDrivers(prev => prev.map(d => d.id===driverId ? { ...d, vehicle:assignVehicleId } : d));
-    add({ type:"success", title:"Vehicle assigned", body:`${veh?.plate} → ${drivers.find(d=>d.id===driverId)?.name}` });
+    add({ type:"success", title:"Vehicle assigned", body:`${veh?.plate} to ${drivers.find(d=>d.id===driverId)?.name}` });
     setAssignTarget(null); setAssignVehicleId("");
   };
 
@@ -620,7 +274,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
       proposedAt: stampNow(true),
     });
     setProposals(ShiftProposalStore.getAll());
-    add({ type:"info", title:"Shift proposal sent to HR", body:`${capturedModal.driverName}: ${capturedModal.day} · ${capturedModal.current} → ${capturedShift}` });
+    add({ type:"info", title:"Shift proposal sent to HR", body:`${capturedModal.driverName}: ${capturedModal.day} · ${capturedModal.current} to ${capturedShift}` });
     setShiftModal(null);
     setProposalReason("");
     const willApprove = Math.random() > 0.15;
@@ -629,7 +283,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
         ShiftProposalStore.approve(id, "HR Manager");
         setWeekSchedule(prev => ({ ...prev, [capturedModal.driverId]: { ...prev[capturedModal.driverId], [capturedModal.day]: capturedShift } }));
         setDrivers(prev => prev.map(d => d.id === capturedModal.driverId ? { ...d, hrShift: capturedShift } : d));
-        add({ type:"success", title:"HR approved shift change", body:`${capturedModal.driverName}: ${capturedModal.day} → ${capturedShift}` });
+        add({ type:"success", title:"HR approved shift change", body:`${capturedModal.driverName}: ${capturedModal.day} to ${capturedShift}` });
       } else {
         ShiftProposalStore.reject(id, "HR Manager", "Insufficient staffing justification — resubmit with operational notes.");
         add({ type:"error", title:"HR rejected shift change", body:`${capturedModal.driverName}: ${capturedModal.day} unchanged` });
@@ -869,10 +523,10 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
           {drivers.some(d=>d.licDaysLeft<0||d.medDaysLeft<0||d.status==="suspended") && (
             <div className="mb-4 p-3 rounded-xl" style={{ backgroundColor:TONE.warning.bg, border:`1px solid ${TONE.warning.line}` }}>
               <div className="text-xs font-bold mb-1" style={{ color:TONE.warning.ink }}>Compliance & status alerts</div>
-              {drivers.filter(d=>d.status==="suspended").map(d=><div key={d.id+"s"} className="text-xs font-semibold" style={{ color:ERROR }}>🚫 {d.name} — SUSPENDED. Cannot be dispatched.</div>)}
-              {drivers.filter(d=>d.licDaysLeft<0).map(d=><div key={d.id+"l"} className="text-xs" style={{ color:TONE.warning.ink }}>⚠ {d.name} — Licence EXPIRED ({d.licExpiry}). Remove from duty immediately.</div>)}
-              {drivers.filter(d=>d.medDaysLeft<0).map(d=><div key={d.id+"m"} className="text-xs" style={{ color:TONE.warning.ink }}>⚠ {d.name} — Medical certificate EXPIRED ({d.medExpiry}).</div>)}
-              {drivers.filter(d=>d.licDaysLeft>=0&&d.licDaysLeft<=30).map(d=><div key={d.id+"lw"} className="text-xs" style={{ color:TONE.warning.ink }}>⚠ {d.name} — Licence expires in {d.licDaysLeft} days.</div>)}
+              {drivers.filter(d=>d.status==="suspended").map(d=><div key={d.id+"s"} className="text-xs font-semibold" style={{ color:ERROR }}><Ban size={12} className="inline" aria-hidden="true" /> {d.name} — SUSPENDED. Cannot be dispatched.</div>)}
+              {drivers.filter(d=>d.licDaysLeft<0).map(d=><div key={d.id+"l"} className="text-xs" style={{ color:TONE.warning.ink }}><AlertTriangle size={12} className="inline align-[-2px]" aria-hidden="true" /> {d.name} — Licence EXPIRED ({d.licExpiry}). Remove from duty immediately.</div>)}
+              {drivers.filter(d=>d.medDaysLeft<0).map(d=><div key={d.id+"m"} className="text-xs" style={{ color:TONE.warning.ink }}><AlertTriangle size={12} className="inline align-[-2px]" aria-hidden="true" /> {d.name} — Medical certificate EXPIRED ({d.medExpiry}).</div>)}
+              {drivers.filter(d=>d.licDaysLeft>=0&&d.licDaysLeft<=30).map(d=><div key={d.id+"lw"} className="text-xs" style={{ color:TONE.warning.ink }}><AlertTriangle size={12} className="inline align-[-2px]" aria-hidden="true" /> {d.name} — Licence expires in {d.licDaysLeft} days.</div>)}
             </div>
           )}
 
@@ -908,7 +562,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                         <td className="px-3 py-2.5">
                           <div className="flex flex-col gap-0.5">
                             <span className="px-2 py-0.5 rounded-full text-xs font-semibold w-fit" style={{ backgroundColor:SHIFT_PILL[d.hrShift].bg, color:SHIFT_PILL[d.hrShift].text }}>{d.hrShift}</span>
-                            {d.shiftOverride && <span className="text-xs" style={{ color:ORANGE, fontSize: 12 }}>⚡ override</span>}
+                            {d.shiftOverride && <span className="text-xs" style={{ color:ORANGE, fontSize: 12 }}>override</span>}
                           </div>
                         </td>
                         <td className="px-3 py-2.5"><span className="px-2 py-0.5 rounded-full text-xs font-semibold capitalize" style={{ backgroundColor:sp.bg, color:sp.text }}>{d.status}</span></td>
@@ -1058,7 +712,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                             )}
                           </button>
                           {pending && (
-                            <div className="text-xs mt-0.5" style={{ color:TONE.warning.ink, fontSize: 12 }}>→ {pending.proposedShift}</div>
+                            <div className="text-xs mt-0.5" style={{ color:TONE.warning.ink, fontSize: 12 }}>To {pending.proposedShift}</div>
                           )}
                         </td>
                       );
@@ -1096,7 +750,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                           <span className="text-xs font-medium" style={{ color:MUTED }}>{p.day}, {p.weekOf}</span>
                           <span className="text-xs" style={{ color:MUTED }}>·</span>
                           <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:SHIFT_PILL[p.currentShift].bg, color:SHIFT_PILL[p.currentShift].text }}>{p.currentShift}</span>
-                          <span className="text-xs font-bold" style={{ color:MUTED }}>→</span>
+                          <span className="text-xs font-bold" style={{ color:MUTED }}><ArrowRight size={12} aria-label="to" /></span>
                           <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:SHIFT_PILL[p.proposedShift].bg, color:SHIFT_PILL[p.proposedShift].text }}>{p.proposedShift}</span>
                         </div>
                         <div className="text-xs mt-1" style={{ color:MUTED }}>{p.reason}</div>
@@ -1236,7 +890,7 @@ export function FleetCosting({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                       <td className="px-3 py-2.5">
                         <div className="flex items-center gap-2"><div className="w-12 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor:SURFACE.line }}><div className="h-full rounded-full" style={{ width:`${v.utilPct}%`, backgroundColor:v.utilPct>=70?SUCCESS:v.utilPct>=50?WARNING:ERROR }} /></div><span className="text-xs font-bold" style={{ color:TEXT }}>{v.utilPct}%</span></div>
                       </td>
-                      <td className="px-3 py-2.5 text-xs" style={{ color:SUBTLE }}>{drill===v.plate?"▲":"▼"}</td>
+                      <td className="px-3 py-2.5 text-xs" style={{ color:SUBTLE }}>{drill===v.plate?<ChevronUp size={14} />:<ChevronDown size={14} />}</td>
                     </tr>
                     {drill===v.plate && (
                       <tr key={`${v.plate}-d`} style={{ backgroundColor:SURFACE.subtle }}>
@@ -1484,7 +1138,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
       tripMode: sf.tripMode, returnStarted: false,
     };
     setLogs(p => [log, ...p]);
-    add({ type: "success", title: "Trip " + id + " started", body: sf.from + " → " + sf.to + (sf.tripMode === "round-trip" ? " · Round Trip" : "") });
+    add({ type: "success", title: "Trip " + id + " started", body: sf.from + " to " + sf.to + (sf.tripMode === "round-trip" ? " · Round Trip" : "") });
     setShowStart(false);
     setSf(f => ({ ...f, purpose: "", to: "", odomStart: "", passengers: "1", notes: "" }));
   };
@@ -1682,7 +1336,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                 <div className="flex-1 min-w-0">
                   <div className="text-base font-bold" style={{ color: TEXT, fontFamily: mono }}>{assignedVeh.plate}</div>
                   <div className="text-sm" style={{ color: MUTED }}>{assignedVeh.make} {assignedVeh.model} · {assignedVeh.type}</div>
-                  {!assignedVeh.docsOk && <div className="text-xs font-semibold mt-0.5" style={{ color: ERROR }}>⚠ {assignedVeh.docExpiry}</div>}
+                  {!assignedVeh.docsOk && <div className="text-xs font-semibold mt-0.5" style={{ color: ERROR }}><AlertTriangle size={12} className="inline align-[-2px]" aria-hidden="true" /> {assignedVeh.docExpiry}</div>}
                 </div>
                 <VehicleStatusPill status={assignedVeh.status} />
               </div>
@@ -1701,7 +1355,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                 {[
                   ["Today", String(driverRecord.tripsToday) + " trip" + (driverRecord.tripsToday === 1 ? "" : "s")],
                   ["Month", String(driverRecord.tripsMonth) + " trips"],
-                  ["Rating", "★ " + driverRecord.avgRating],
+                  ["Rating", `${driverRecord.avgRating} of 5`],
                 ].map(([k, v]) => (
                   <div key={k}>
                     <div className="text-xs" style={{ color: MUTED }}>{k}</div>
@@ -1831,7 +1485,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                   ["Trips Today",   String(driverRecord.tripsToday),   PRIMARY],
                   ["Trips This Month", String(driverRecord.tripsMonth), BLUE],
                   ["Total KM",      driverRecord.totalKm.toLocaleString() + " km", SUCCESS],
-                  ["Avg Rating",    "★ " + driverRecord.avgRating,      WARNING],
+                  ["Avg Rating",    `${driverRecord.avgRating} of 5`,      WARNING],
                   ["Incidents",     String(driverRecord.incidents),     driverRecord.incidents > 0 ? ERROR : SUCCESS],
                 ].map(([k, v, c]) => (
                   <div key={k} className="flex items-center justify-between">
@@ -1857,7 +1511,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                     <span className="text-xs font-bold uppercase tracking-wide" style={{ color: BLUE_INK }}>Active trip</span>
                     <span className="text-xs font-bold" style={{ color: PRIMARY, fontFamily: mono }}>{t.id}</span>
                     {t.tripMode === "round-trip" && (
-                      <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ backgroundColor: TONE.violet.bg, color: TONE.violet.ink }}>⇄ Round Trip</span>
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ backgroundColor: TONE.violet.bg, color: TONE.violet.ink }}><ArrowLeftRight size={12} className="inline" aria-hidden="true" /> Round trip</span>
                     )}
                   </div>
                   <div className="text-sm font-bold" style={{ color: TEXT }}>{t.purpose}</div>
@@ -1920,7 +1574,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                 <>
                   <div className="flex items-center gap-2 mb-2">
                     <div className="flex-1 h-px" style={{ backgroundColor: BORDER }} />
-                    <span className="text-xs font-bold px-2" style={{ color: TONE.violet.ink }}>↩ Return Journey</span>
+                    <span className="text-xs font-bold px-2" style={{ color: TONE.violet.ink }}><Undo2 size={12} className="inline" aria-hidden="true" /> Return journey</span>
                     <div className="flex-1 h-px" style={{ backgroundColor: BORDER }} />
                   </div>
                   {t.stops.filter(s => s.leg === "return").length > 0 && (
@@ -2022,7 +1676,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
             <div className="bg-white rounded-2xl border p-8 text-center" style={{ borderColor: BORDER }}>
               <div className="text-sm font-semibold mb-1" style={{ color: TEXT }}>No active trips</div>
               <div className="text-xs" style={{ color: MUTED }}>Switch to the Logbook tab to start a trip</div>
-              <button onClick={() => setActiveTab("logbook")} className="mt-3 px-4 py-2 rounded-xl text-xs font-bold text-white" style={{ backgroundColor: PRIMARY }}>Go to My Logbook →</button>
+              <button onClick={() => setActiveTab("logbook")} className="mt-3 px-4 py-2 rounded-xl text-xs font-bold text-white" style={{ backgroundColor: PRIMARY }}>Go to my logbook</button>
             </div>
           )}
         </div>
@@ -2045,7 +1699,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                     <span className="text-xs font-bold uppercase tracking-wide" style={{ color: BLUE_INK }}>Active trip</span>
                     <span className="text-xs font-bold" style={{ color: PRIMARY, fontFamily: mono }}>{t.id}</span>
                     {t.tripMode === "round-trip" && (
-                      <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ backgroundColor: TONE.violet.bg, color: TONE.violet.ink }}>⇄ Round Trip</span>
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ backgroundColor: TONE.violet.bg, color: TONE.violet.ink }}><ArrowLeftRight size={12} className="inline" aria-hidden="true" /> Round trip</span>
                     )}
                   </div>
                   <div className="text-sm font-bold" style={{ color: TEXT }}>{t.purpose}</div>
@@ -2147,7 +1801,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                           backgroundColor: sf.tripMode === mode ? PRIMARY : "white",
                           color: sf.tripMode === mode ? "white" : MUTED,
                         }}>
-                        {mode === "one-way" ? "→ One Way" : "⇄ Round Trip"}
+                        {mode === "one-way" ? "One way" : "Round trip"}
                       </button>
                     ))}
                   </div>
@@ -2225,7 +1879,7 @@ function LogbookList({ logs, expanded, setExpanded, isDrv }: {
             <div onClick={() => setExpanded(isExp ? null : t.id)} className="px-4 py-3 flex items-start sm:items-center gap-3 cursor-pointer hover:bg-slate-50 active:bg-slate-100 select-none">
               <div className="shrink-0" style={{ minWidth: 52 }}>
                 <div className="text-xs font-bold" style={{ color: PRIMARY, fontFamily: mono }}>{t.id}</div>
-                <div className="text-xs" style={{ color: MUTED }}>{t.departureTime}{t.arrivalTime ? " → " + t.arrivalTime : ""}</div>
+                <div className="text-xs" style={{ color: MUTED }}>{t.departureTime}{t.arrivalTime ? " to " + t.arrivalTime : ""}</div>
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold truncate" style={{ color: TEXT }}>{t.purpose}</div>
@@ -2277,7 +1931,7 @@ function LogbookList({ logs, expanded, setExpanded, isDrv }: {
                             <div key={leg} className="mb-2">
                               <div className="text-xs font-semibold mb-1.5 flex items-center gap-1"
                                 style={{ color: leg === "return" ? TONE.violet.ink : BLUE }}>
-                                {leg === "return" ? "↩ Return stops" : "→ Outbound stops"}
+                                {leg === "return" ? "Return stops" : "Outbound stops"}
                               </div>
                               <div className="relative pl-5">
                                 <div className="absolute left-2 top-0 bottom-0 w-px" style={{ backgroundColor: leg === "return" ? BRAND_COLOR.violet : BLUE + "50" }} />

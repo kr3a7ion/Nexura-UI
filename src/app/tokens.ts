@@ -17,7 +17,7 @@ export const SURFACE = {
 export const INK = {
   primary: "#0F172A",
   secondary: "#475569",
-  caption: "#64748B",
+  caption: "#5B6B81",
   muted: "#94A3B8",
   onDark: "#F8FAFC",
   onDarkSoft: "#A9AECB",
@@ -127,7 +127,7 @@ export const ON_DARK = {
 export const FREE_FILL = { none: DANGER.solid, few: "#FF6B35", some: AMBER, many: "#00C9A7" } as const;
 
 /** Where a room stands now, as the small dot beside its number. */
-export const ROOM_DOT = { occupied: "#1D4ED8", arriving: "#0369A1", outOfOrder: DANGER.solid, cleaning: "#B45309", ready: "#16A34A" } as const;
+export const ROOM_DOT = { occupied: "#1D4ED8", arriving: "#0369A1", outOfOrder: DANGER.solid, cleaning: "#B45309", ready: "#15803D" } as const;
 
 /** Each department's own colour, on its icon in the sidebar and search. */
 export const DEPARTMENT_ACCENT = {

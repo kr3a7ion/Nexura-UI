@@ -6,7 +6,8 @@ import { AlertTriangle, ArrowDownRight, ArrowUpRight, Download, Eye, EyeOff, Map
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { type Toast, EMPTY_HOTEL, display, mono } from "./constants";
 import { accountOf, changePassword } from "./mock/accounts";
-import { DATE_FORMATS, NOTICE_EVENTS, PRINT_TEMPLATES, PRINT_TRIGGERS, SYNC_INTERVALS, SYNC_RETRIES, TIME_FORMATS, prefsOf, printers, savePrefs, savePrinters, saveSync, syncSetup, type Prefs, type Printer as PrinterSetup, type SyncSetup } from "./mock/hotelPrefs";
+import { DATE_FORMATS, NOTICE_EVENTS, PRINT_TEMPLATES, PRINTER_TRIGGER, SYNC_INTERVALS, SYNC_RETRIES, TIME_FORMATS, prefsOf, printers, savePrefs, savePrinters, saveSync, syncSetup, type Prefs, type Printer as PrinterSetup, type SyncSetup } from "./mock/hotelPrefs";
+import { applyPrefs } from "./when";
 import { SettingRow, SettingsShell, Switch } from "./suite/settingsPage";
 import { DataTable, DetailCard, MainButton, PlainButton } from "./suite/layouts";
 import { Figure, PageHead } from "./suite/kit";
@@ -218,7 +219,7 @@ function CentralSyncStatusConnected({ add }: { add: (t: Omit<Toast, "id">) => vo
   const warn = (on: boolean, text: string) => <span className="font-semibold" style={{ color: on ? STATUS.dirty.ink : INK.primary, fontFamily: mono }}>{text}</span>;
   return (
     <div>
-      <PageHead title="Central sync status" sub="How each hotel's server is keeping up with the head office."
+      <PageHead title="Central sync status" sub={`How each hotel's server is keeping up with the head office. This hotel is set to sync ${syncSetup().interval.toLowerCase()}. If a sync fails: ${syncSetup().retry.toLowerCase()}.`}
         actions={<PlainButton onClick={() => sync(BRANCHES)}><RefreshCw size={15} aria-hidden="true" />Sync all</PlainButton>} />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Figure label="Hotels reached" value={`${BRANCHES.filter(b => b.syncOk).length} of ${BRANCHES.length}`} note={BRANCHES.every(b => b.syncOk) ? "All answering" : `${BRANCHES.filter(b => !b.syncOk).length} not answering`} tone={BRANCHES.every(b => b.syncOk) ? "ready" : "vip"} />
@@ -268,7 +269,7 @@ function SyncSettingsConnected({ add, staffName, role }: { add: (t: Omit<Toast, 
   const save = () => { const why = saveSync(by, next); if (why) return setErr(why); const now = syncSetup(); setSaved(now); setDraft(now); setTimeoutText(String(now.timeoutSec)); add({ type: "success", title: "Sync settings saved" }); };
   const isHttp = draft.url.trim().startsWith("http://");
   return (
-    <SettingsShell title="Sync settings" sub="How this hotel's server talks to the head office. Saved here now; the hotel server uses them once head-office sync is switched on. Guest personal details never leave the hotel."
+    <SettingsShell title="Sync settings" sub="How this hotel's server talks to the head office. The sync pill and Central Sync Status show them; the hotel server starts syncing on them once the head office is connected. Guest personal details never leave the hotel."
       lockedNote={can ? undefined : "Only IT or a manager changes these. You can read them."}
       changed={changed.length} err={err} onDiscard={() => { setDraft(saved); setTimeoutText(String(saved.timeoutSec)); setErr(null); }} onSave={save}
       sections={[
@@ -323,7 +324,7 @@ export function MyPreferences({ add, staffName }: { add: (t: Omit<Toast, "id">) 
   const keys = Object.keys(saved) as (keyof Prefs)[];
   const changed = keys.filter(k => JSON.stringify(draft[k]) !== JSON.stringify(saved[k]));
   const set = (v: Partial<Prefs>) => { setDraft(d => ({ ...d, ...v })); setErr(null); };
-  const save = () => { const why = savePrefs(username, draft); if (why) return setErr(why); const now = prefsOf(username); setSaved(now); setDraft(now); add({ type: "success", title: "Your preferences are saved" }); };
+  const save = () => { const why = savePrefs(username, draft); if (why) return setErr(why); const now = prefsOf(username); setSaved(now); setDraft(now); applyPrefs(username); add({ type: "success", title: "Your preferences are saved" }); };
   const changePw = () => {
     if (pw.next !== pw.again) return setPwErr("The two new passwords don't match.");
     const why = changePassword(username, pw.current, pw.next);
@@ -339,10 +340,10 @@ export function MyPreferences({ add, staffName }: { add: (t: Omit<Toast, "id">) 
     </SettingRow>
   );
   return (
-    <SettingsShell title="My preferences" sub={`Your own settings${username ? `, for ${username}` : ""}. They are saved to your sign-in now; screens start following them in a later update. Your password changes straight away.`}
+    <SettingsShell title="My preferences" sub={`Your own settings${username ? `, for ${username}` : ""}. They follow your sign-in, and every screen follows them as soon as you save.`}
       changed={changed.length} err={err} onDiscard={() => { setDraft(saved); setErr(null); }} onSave={save}
       sections={[
-        { title: "Dates and times", sub: "Saved to your sign-in.", body: <>
+        { title: "Dates and times", sub: "How every screen shows them to you. Papers for guests, downloads and drop-down lists keep the hotel's own format.", body: <>
           <SettingRow id="pf-date" label="Date format" dirty={draft.dateFormat !== saved.dateFormat}>{choice("pf-date", draft.dateFormat, DATE_FORMATS, v => set({ dateFormat: v }))}</SettingRow>
           <SettingRow id="pf-time" label="Time format" dirty={draft.timeFormat !== saved.timeFormat}>{choice("pf-time", draft.timeFormat, TIME_FORMATS, v => set({ timeFormat: v }))}</SettingRow>
           <SettingRow label="Spacing" hint="Compact fits more rows on a screen." dirty={draft.density !== saved.density}>
@@ -352,9 +353,9 @@ export function MyPreferences({ add, staffName }: { add: (t: Omit<Toast, "id">) 
           </SettingRow>
         </> },
         { title: "Notices", sub: "What reaches you. Urgent notices always do.", body: <>
-          <SettingRow id="pf-inapp" label="In the app" hint="The bell and the pop-up at the top." dirty={draft.inApp !== saved.inApp} small><Switch id="pf-inapp" label="Notices in the app" on={draft.inApp} onChange={v => set({ inApp: v })} /></SettingRow>
+          <SettingRow id="pf-inapp" label="In the app" hint="Off: notices wait in the inbox, with no pop-up and no number on the bell." dirty={draft.inApp !== saved.inApp} small><Switch id="pf-inapp" label="Notices in the app" on={draft.inApp} onChange={v => set({ inApp: v })} /></SettingRow>
           <SettingRow id="pf-push" label="On my phone" hint="Comes with the Android app." dirty={draft.push !== saved.push} small><Switch id="pf-push" label="Notices on my phone" on={draft.push} onChange={v => set({ push: v })} /></SettingRow>
-          {NOTICE_EVENTS.map(e => { const on = !draft.muted.includes(e); return (
+          {Object.keys(NOTICE_EVENTS).map(e => { const on = !draft.muted.includes(e); return (
             <SettingRow key={e} id={`pf-ev-${e}`} label={e} dirty={on !== !saved.muted.includes(e)} small>
               <Switch id={`pf-ev-${e}`} label={`Tell me: ${e}`} on={on} onChange={v => set({ muted: v ? draft.muted.filter(x => x !== e) : [...draft.muted, e] })} />
             </SettingRow>); })}
@@ -385,7 +386,7 @@ export function PrintSettings({ add, staffName, role }: { add: (t: Omit<Toast, "
   const reset = (list: PrinterSetup[]) => { setDraft(list); setCopies(Object.fromEntries(list.map(p => [p.id, String(p.copies)]))); setErr(null); };
   const save = () => { const why = savePrinters(by, next); if (why) return setErr(why); const now = printers(); setSaved(now); reset(now); add({ type: "success", title: "Print settings saved" }); };
   return (
-    <SettingsShell title="Print settings" sub="Which printer each kind of paper goes to, and what prints by itself. Saved here now; the tills and desks use them once the hotel server sends print jobs. Templates are in Print Templates."
+    <SettingsShell title="Print settings" sub="Which printer each kind of paper goes to, and what prints by itself. Size, copies and template apply to the next paper you print. Papers that print by themselves come up ready, and one press prints them on this computer's own printer; they go straight to the address below once the hotel server is in place."
       lockedNote={can ? undefined : "Only IT or a manager changes these. You can read them."}
       changed={changed} err={err} onDiscard={() => reset(saved)} onSave={save}
       sections={draft.map((p, i) => ({ title: p.label, body: <>
@@ -401,11 +402,8 @@ export function PrintSettings({ add, staffName, role }: { add: (t: Omit<Toast, "
         <SettingRow id={`pr-${p.id}-copies`} label="Copies" hint="1 to 5." dirty={Number(copies[p.id]) !== saved[i].copies}>
           <input id={`pr-${p.id}-copies`} inputMode="numeric" value={copies[p.id]} disabled={!can} onChange={e => { setCopies(c => ({ ...c, [p.id]: e.target.value.replace(/[^\d]/g, "") })); setErr(null); }} className={`${controlClass} h-10 text-right`} style={{ ...controlStyle(), ...NUM }} />
         </SettingRow>
-        <SettingRow label="Prints by itself" hint="Tap to turn one on or off." dirty={JSON.stringify(p.triggers) !== JSON.stringify(saved[i].triggers)} stacked>
-          <span className="flex flex-wrap gap-2">{PRINT_TRIGGERS.map(t => { const on = p.triggers.includes(t); return (
-            <button key={t} type="button" aria-pressed={on} disabled={!can} onClick={() => edit(p.id, { triggers: on ? p.triggers.filter(x => x !== t) : [...p.triggers, t] })}
-              className="rounded-full border px-3 py-1.5 text-[13px] font-semibold disabled:opacity-60"
-              style={{ borderColor: on ? BRAND_COLOR.solid : SURFACE.line, backgroundColor: on ? STATUS.checkedIn.pill : "white", color: on ? STATUS.checkedIn.ink : INK.secondary }}>{t}</button>); })}</span>
+        <SettingRow id={`pr-${p.id}-auto`} label={PRINTER_TRIGGER[p.id]} hint="On: it comes up ready to print by itself." dirty={JSON.stringify(p.triggers) !== JSON.stringify(saved[i].triggers)} small>
+          <Switch id={`pr-${p.id}-auto`} label={PRINTER_TRIGGER[p.id]} on={p.triggers.includes(PRINTER_TRIGGER[p.id])} disabled={!can} onChange={on => edit(p.id, { triggers: on ? [PRINTER_TRIGGER[p.id]] : [] })} />
         </SettingRow>
       </> }))} />
   );

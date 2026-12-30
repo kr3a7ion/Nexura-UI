@@ -2,7 +2,7 @@ import { useState } from "react";
 import { closedOn } from "./mock/roomSignals";
 import {
   CalendarDays, ChevronRight, AlertTriangle, CheckCircle2, Plus, X, RefreshCw, Download, Send, XCircle, Zap, GripVertical, Users, Layers,
-  SlidersHorizontal
+  SlidersHorizontal, ArrowRight
 } from "lucide-react";
 import {
   BarChart, Bar,
@@ -127,7 +127,7 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
   const approveProposal = (id: string) => {
     ShiftProposalStore.approve(id, "HR Manager");
     const p = ShiftProposalStore.getAll().find(x => x.id === id);
-    if (p) add({ type:"success", title:"Shift change approved", body:`${p.driverName}: ${p.day} → ${p.proposedShift}` });
+    if (p) add({ type:"success", title:"Shift change approved", body:`${p.driverName}: ${p.day} to ${p.proposedShift}` });
     setDriverProposals(ShiftProposalStore.getPending());
   };
 
@@ -157,7 +157,7 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
         <div className="flex gap-2">
           <BtnO label="Clone last week" icon={RefreshCw} onClick={() => add({ type:"info", title:"Last week cloned" })} />
           <BtnO label="Templates" icon={Layers} onClick={() => add({ type:"info", title:"Shift templates" })} />
-          <BtnP label={published?"Published ✓":"Publish Schedule"} icon={Send} onClick={publish} />
+          <BtnP label={published?"Published":"Publish Schedule"} icon={Send} onClick={publish} />
         </div>
       } />
 
@@ -202,7 +202,7 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
                           <span className="text-xs" style={{ color:MUTED }}>· Driver ·</span>
                           <span className="text-xs font-medium" style={{ color:MUTED }}>{p.day}</span>
                           <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:shiftPillC[p.currentShift]?.bg, color:shiftPillC[p.currentShift]?.text }}>{p.currentShift}</span>
-                          <span className="text-xs font-bold" style={{ color:MUTED }}>→</span>
+                          <span className="text-xs font-bold" style={{ color:MUTED }}><ArrowRight size={12} aria-label="to" /></span>
                           <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:shiftPillC[p.proposedShift]?.bg, color:shiftPillC[p.proposedShift]?.text }}>{p.proposedShift}</span>
                         </div>
                         <div className="text-xs mt-1" style={{ color:MUTED }}>{p.reason}</div>
@@ -254,7 +254,7 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
             return (
               <div key={d} className="flex-1 text-center py-3 min-w-[90px]">
                 <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: MUTED }}>{d}</div>
-                {warn>0&&<div className="text-xs font-bold" style={{ color: WARNING_INK }}>⚠ {warn}</div>}
+                {warn>0&&<div className="text-xs font-bold" style={{ color: WARNING_INK }}><AlertTriangle size={12} className="inline align-[-2px]" aria-hidden="true" /> {warn}</div>}
               </div>
             );
           })}
@@ -322,7 +322,7 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
             ].map((req,i)=>(
               <div key={i} className="px-3 py-2.5 rounded-xl border" style={{ borderColor: BORDER }}>
                 <div className="flex items-center justify-between mb-1">
-                  <div className="text-xs font-semibold" style={{ color: TEXT }}>{req.from} → {req.to}</div>
+                  <div className="text-xs font-semibold" style={{ color: TEXT }}>{req.from} to {req.to}</div>
                   <span className="text-xs font-semibold px-2 py-0.5 rounded" style={{ backgroundColor:req.status==="Approved"?TONE.success.bg:TONE.warning.bg, color:req.status==="Approved"?SUCCESS:WARNING }}>{req.status}</span>
                 </div>
                 <div className="text-xs" style={{ color: MUTED }}>{req.day} · {req.shift} shift</div>

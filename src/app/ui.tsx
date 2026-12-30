@@ -1,5 +1,6 @@
 // Global UI values. Every form, card, stepper and choice in the suite uses these,
 // so screens look and behave the same. Change a value here, not on a screen.
+import { Check, X } from "lucide-react";
 import { toCsv } from "./mock/csv";
 import React from "react";
 import { createPortal } from "react-dom";
@@ -81,7 +82,7 @@ export function Stepper({ steps, current, onStep }: { steps: string[]; current: 
               className="flex items-center gap-2 min-w-0 rounded-lg disabled:cursor-default">
               <span className="flex items-center justify-center rounded-full text-sm font-semibold flex-shrink-0"
                 style={{ width: 28, height: 28, ...(active ? MAIN_FILL : {}), backgroundColor: active ? undefined : done ? TONE.info.bg : "white", color: active ? "white" : done ? BLUE_INK : MUTED, border: active || done ? "none" : `1px solid ${SURFACE.lineStrong}` }}>
-                {done ? "✓" : n}
+                {done ? <Check size={14} aria-label="Done" /> : n}
               </span>
               <span className="text-sm whitespace-nowrap truncate" style={{ color: active ? TEXT : done ? TEXT : MUTED, fontWeight: active ? 600 : 400 }}>{label}</span>
             </button>
@@ -160,7 +161,7 @@ export function Dialog({ title, sub, onClose, children, footer, danger, wide }: 
             <h2 className="text-base font-semibold" style={{ color: danger ? ERROR : TEXT, fontFamily: display }}>{title}</h2>
             {sub && <p className="text-sm mt-0.5" style={{ color: MUTED }}>{sub}</p>}
           </div>
-          <button aria-label="Close" onClick={onClose} className="w-8 h-8 -mr-2 rounded-lg flex items-center justify-center hover:bg-slate-100" style={{ color: SUBTLE }}>✕</button>
+          <button aria-label="Close" onClick={onClose} className="w-8 h-8 -mr-2 rounded-lg flex items-center justify-center hover:bg-slate-100" style={{ color: SUBTLE }}><X size={16} aria-hidden="true" /></button>
         </div>
         <div className="px-6 py-5 space-y-4">{children}</div>
         {footer && <div className="px-6 py-4 flex justify-end gap-3" style={{ borderTop: `1px solid ${BORDER}`, backgroundColor: UI.surface }}>{footer}</div>}

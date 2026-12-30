@@ -23,7 +23,7 @@ import { airports, extraPrice, extras } from "./mock/extras";
 import { bookingPolicy } from "./mock/bookingPolicy";
 import { receiptsFor } from "./mock/invoices";
 import { RefundsToPay } from "./suite/RefundsToPay";
-import { openPaper } from "./suite/Paper";
+import { openPaper, papersFor } from "./suite/Paper";
 import { BillToDrawer } from "./suite/BillToDrawer";
 import { ReportFaultDialog } from "./FaultScreens";
 import { PAY_METHODS, paymentCovers } from "./mock/settle";
@@ -808,7 +808,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
         {/* Summary */}
         <aside className="hidden xl:sticky xl:top-4 xl:block">
           <Card title="Summary">
-            <p className="text-base font-semibold" style={{ color: form.guestName ? TEXT : MUTED }}>{form.vip && "★ "}{form.guestName || "Guest not added yet"}</p>
+            <p className="text-base font-semibold" style={{ color: form.guestName ? TEXT : MUTED }}>{form.vip && <Star size={14} fill="currentColor" className="mr-1 inline" aria-label="VIP" />}{form.guestName || "Guest not added yet"}</p>
             <p className="text-sm" style={{ color: INK.secondary }}>{form.roomType}{form.roomNumber ? ` · Room ${form.roomNumber}` : " · Room at check-in"}</p>
             <div className="mt-3 pt-2" style={{ borderTop: `1px solid ${SURFACE.line}` }}>
               <Row label="Check-in" value={fmtDate(form.checkin)} />
@@ -1148,7 +1148,7 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
             const charge = charges[transferLine];
             if (!moveCharges(selectedId, [transferLine], destination)) { add({ type: "error", title: "That line can no longer be moved." }); return; }
             redrawBill(n => n + 1);
-            add({ type: "success", title: "Charge moved", body: `${charge.desc} → ${transferReference.trim()} · ${transferReason.trim()}` });
+            add({ type: "success", title: "Charge moved", body: `${charge.desc} to ${transferReference.trim()} · ${transferReason.trim()}` });
             setShowTransferCharge(false); setTransferLine(null); setTransferReference(""); setTransferReason("");
           }}>Move charge</MainButton><PlainButton onClick={() => setShowTransferCharge(false)}>Cancel</PlainButton></>}>
           <div className="space-y-4">
@@ -1209,6 +1209,7 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
               setCheckedOutIds(p => p.includes(selectedId) ? p : [...p, selectedId]);
               setShowReleaseConfirm(false);
               add({ type: "success", title: "Check-out complete", body: `Room ${g.room} is on the Housekeeping board to be cleaned.` });
+              papersFor(...(balance > 0 && payMethod !== "Corporate Account" ? [["Receipt on payment", selectedId] as const] : []), ["Bill on check-out", selectedId]);
             }}>Check out</MainButton></>}>
           <Facts rows={[["Final balance", money(balance)], ["Paid by", balance === 0 ? "Nothing to pay" : PAY_METHODS.find(m => m.value === payMethod)?.label ?? payMethod], ["Keys", "Stop now"]]} />
           {!g.dueToday && <div className="mt-4"><Field label="Why the guest is leaving early" htmlFor="co-early" required>
@@ -1547,6 +1548,7 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
     if (!takePayment(id, amt, payMethod, staffName, payRef.trim() || undefined)) { add({ type: "error", title: "Enter an amount above zero." }); return; }
     setPanel(null); setPayAmt(""); setPayRef(""); redraw(n => n + 1);
     add({ type: "success", title: "Payment posted", body: `₦${amt.toLocaleString()} ${payMethod}` });
+    papersFor(["Receipt on payment", id]);
   };
   const voiding = voidId !== null ? lines.find(l => l.id === voidId) : undefined;
   const money = (n: number) => `${n < 0 ? "−" : ""}₦${Math.abs(n).toLocaleString()}`;

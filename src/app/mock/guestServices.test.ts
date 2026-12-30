@@ -1,7 +1,7 @@
 import { PROPERTY_PROFILE } from "../constants";
 import { airports } from "./extras";
 import { describe, expect, it } from "vitest";
-import { CHARGES } from "./frontOffice";
+import { ARRIVALS, CHARGES } from "./frontOffice";
 import { fleetDecide } from "./fleet";
 import { assignTrip, completeTrip, dispatchTrip } from "./dispatch";
 import { checkIn, checkOut } from "./hotel";
@@ -9,6 +9,7 @@ import {
   bookPickup,
   livePickup,
   mealPlanBoard,
+  pickupsFor,
   planInRoom,
   planOf,
   postTripToFolio,
@@ -148,5 +149,10 @@ describe("review fixes", () => {
     expect(late).toHaveLength(1);
     expect(late[0].desc).toMatch(/after check-out/);
     expect(postTripToFolio(id)).toBe(false); // not twice
+  });
+  it("a free pickup costs the guest nothing and keeps the desk's own note", () => {
+    const g = ARRIVALS.find(a => !pickupsFor(a.id).length)!;
+    const t = bookPickup({ booking: g.id, airport: airports()[0].item, direction: "To the hotel", time: "15:30", flight: "et902", pax: 1, chargeType: "complimentary", priority: "Urgent", notes: "Meet at arrivals" }, "Chioma Nwosu", "FD");
+    expect(t).toMatchObject({ chargeType: "complimentary", quotedFare: 0, priority: "Urgent", notes: "Meet at arrivals", flight: "ET902" });
   });
 });

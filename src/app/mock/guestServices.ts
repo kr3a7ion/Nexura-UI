@@ -10,7 +10,7 @@ import { EMPTY_HOTEL, PROPERTY_PROFILE, type Role } from "../constants";
 import { airports } from "./extras";
 import { ARRIVALS, CHARGES, STAYS, gridBookings, postCharge, postLateCharge } from "./frontOffice";
 import { notify } from "./notify";
-import { requestTrip, trip, trips, type Trip } from "./fleet";
+import { requestTrip, trip, trips, type ChargeType, type Trip, type TripPriority } from "./fleet";
 
 // ── H3 Meal plan and dietary note ─────────────────────────────────────────────────────────────────
 export const MEAL_PLANS = [
@@ -110,7 +110,7 @@ export const TRIP_WORD: Partial<Record<Trip["status"], string>> = {
 };
 /** The hotel's fare for an airport. Fleet can change the final fare when the trip comes back. */
 export const pickupFare = (airport: string) => airports().find(a => a.item === airport)?.price ?? 0;
-const tripWord = (t: Trip) => `${t.id}, airport ${t.pickup === PROPERTY_PROFILE.name ? "drop-off" : "pickup"}${t.flight ? ` (${t.flight})` : ""}`;
+const tripWord = (t: Trip) => t.serviceL === "Charter" ? `${t.id}, car with driver` : `${t.id}, airport ${t.pickup === PROPERTY_PROFILE.name ? "drop-off" : "pickup"}${t.flight ? ` (${t.flight})` : ""}`;
 
 /** The airport trips booked for a guest, newest first. Cancelled and turned-down trips stay on the list so the desk can see why. */
 export const pickupsFor = (booking: string): Trip[] =>
@@ -129,6 +129,10 @@ export type PickupInput = {
   time: string;
   flight: string;
   pax: number;
+  /** Left out: on the guest's bill, normal priority, and a note naming the booking. */
+  chargeType?: ChargeType;
+  priority?: TripPriority;
+  notes?: string;
 };
 export const whyNotPickup = (p: PickupInput): string | null => {
   const g =
@@ -163,7 +167,7 @@ export const bookPickup = (
   return requestTrip(
     {
       serviceL: "Airport Transfer",
-      priority: "Normal",
+      priority: p.priority ?? "Normal",
       guest: g.guest,
       reservationRef: p.booking,
       pickup: toHotel ? p.airport : PROPERTY_PROFILE.name,
@@ -173,9 +177,9 @@ export const bookPickup = (
       flight: p.flight.trim().toUpperCase(),
       terminal: "International",
       tripMode: "one-way",
-      chargeType: "folio",
-      quotedFare: pickupFare(p.airport),
-      notes: `Booked by the front desk for ${p.booking}.`,
+      chargeType: p.chargeType ?? "folio",
+      quotedFare: p.chargeType === "complimentary" ? 0 : pickupFare(p.airport),
+      notes: p.notes ?? `Booked by the front desk for ${p.booking}.`,
     },
     by,
     role,
@@ -201,7 +205,7 @@ export const postTripToFolio = (id: string, by = "Fleet"): boolean => {
     if (!postLateCharge(t.reservationRef, "Transport", what, fare, by)) return false; // not in house yet: check-in posts it
     notify("folio.lateCharge", {
       title: `Late charge for ${t.guest}: ${t.id}`,
-      body: `₦${fare.toLocaleString()} for the airport trip went on ${t.reservationRef} after check-out. Collect it from the guest or their company.`,
+      body: `₦${fare.toLocaleString()} for the trip went on ${t.reservationRef} after check-out. Collect it from the guest or their company.`,
       link: { screen: "finance-folio", label: "Folios" },
     });
     t.postedToFolio = true;

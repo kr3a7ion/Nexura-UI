@@ -271,7 +271,7 @@ export function DataTable<T>({
                       }
                     : undefined
                 }
-                className={`h-[52px] outline-none ${onRow ? "cursor-pointer hover:bg-[var(--bg-surface-subtle)] focus-visible:bg-[var(--status-occupied)]" : ""}`}
+                className={`h-[var(--row-h)] outline-none ${onRow ? "cursor-pointer hover:bg-[var(--bg-surface-subtle)] focus-visible:bg-[var(--status-occupied)]" : ""}`}
                 style={{ borderTop: `1px solid ${SURFACE.line}` }}
               >
                 {columns.map((c) => (
@@ -341,7 +341,7 @@ export function DetailLayout<T extends string>({
       {chips && <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Show">
         {chips.map(c => <button key={c.id} type="button" onClick={() => onChip?.(c.id)} aria-pressed={chip === c.id} className="h-8 rounded-full px-3 text-[12px] font-semibold"
           style={chip === c.id ? { backgroundImage: BRAND_COLOR.gradient, color: "white" } : { backgroundColor: SURFACE.subtle, color: INK.secondary }}>
-          {c.label}{c.count !== undefined && <span className="ml-1 opacity-80" style={NUM}>{c.count}</span>}</button>)}
+          {c.label}{c.count !== undefined && <span className="ml-1" style={NUM}>{c.count}</span>}</button>)}
       </div>}
       <p className="m-0 mb-1.5 px-1 text-[12px]" style={{ color: INK.caption, ...NUM }}>{items.length} of {total}</p>
       {items.length === 0 && <p className="m-0 px-1 py-6 text-center text-[13px]" style={{ color: INK.secondary }}>{empty}</p>}

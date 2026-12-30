@@ -337,7 +337,7 @@ export default function AdminConsole({ onLogout }: { onLogout: () => void }) {
             <div className="grid grid-cols-3 gap-4 mb-5">
               <Stat label="Current stable" value="v2.4.1" sub="Released 20 Jun 2026" />
               <Stat label="Branches up-to-date" value="4/6" color={INK.primary} />
-              <Stat label="Pending update" value="2" sub="v2.3.9 → v2.4.1" color={TONE.warning.ink} />
+              <Stat label="Pending update" value="2" sub="v2.3.9 to v2.4.1" color={TONE.warning.ink} />
             </div>
             <div className="bg-white rounded-xl border p-5 mb-4" style={{ borderColor: SURFACE.line }}>
               <h3 className="text-sm font-semibold mb-4" style={{ color: INK.primary }}>Deployment controls</h3>

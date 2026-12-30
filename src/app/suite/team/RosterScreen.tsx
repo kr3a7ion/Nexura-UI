@@ -103,7 +103,7 @@ function DayChip({ c, big }: { c: RosterCell; big?: boolean }) {
     );
   if (!c.shift)
     return (
-      <span className="text-[12px]" style={{ color: INK.muted }}>
+      <span className="text-[12px]" style={{ color: INK.caption }}>
         Off
       </span>
     );

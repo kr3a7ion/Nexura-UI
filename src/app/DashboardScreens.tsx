@@ -124,7 +124,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
         <div className="lg:col-span-3 bg-white rounded-xl p-5 border" style={{ borderColor: BORDER }}>
           <div className="flex items-center justify-between mb-3">
             <div className="text-sm font-semibold" style={{ color: TEXT }}>Room status</div>
-            <button onClick={() => go("hk-board", "Housekeeping Board")} className="text-xs font-semibold" style={{ color: BLUE_INK }}>Board →</button>
+            <button onClick={() => go("hk-board", "Housekeeping Board")} className="text-xs font-semibold" style={{ color: BLUE_INK }}>Open board</button>
           </div>
           <div className="space-y-2">
             {roomCounts().map(r => (
@@ -168,7 +168,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
         <div className="lg:col-span-4 bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER }}>
           <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: BORDER }}>
             <div className="text-sm font-semibold" style={{ color: TEXT }}>Live activity</div>
-            <button onClick={() => go("audit-log", "Activity log")} className="text-xs font-semibold" style={{ color: BLUE_INK }}>Full log →</button>
+            <button onClick={() => go("audit-log", "Activity log")} className="text-xs font-semibold" style={{ color: BLUE_INK }}>Full log</button>
           </div>
           <div className="divide-y" style={{ borderColor: BORDER }}>
             {!recent.length && <p className="px-5 py-4 text-xs" style={{ color: MUTED }}>Nothing yet today.</p>}
@@ -232,7 +232,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
             <Car size={14} style={{ color: BRAND_COLOR.solid }} />
             <div className="text-sm font-semibold" style={{ color: TEXT }}>Fleet &amp; Transport</div>
           </div>
-          <button onClick={() => go("dispatch-board", "Dispatch")} className="text-xs font-semibold" style={{ color: BLUE_INK }}>Dispatch →</button>
+          <button onClick={() => go("dispatch-board", "Dispatch")} className="text-xs font-semibold" style={{ color: BLUE_INK }}>Open dispatch</button>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-0 divide-x" style={{ borderColor: BORDER }}>
           {[

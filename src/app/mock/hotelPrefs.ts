@@ -2,6 +2,7 @@
 // Saving now keeps them (in this browser, through keep()), so a refresh shows what was saved, not the demo's defaults.
 // shortcut: the hotel server keeps these and pushes printer and sync settings to every till and terminal.
 import { keep } from "../saved";
+import type { NoticeEvent } from "./notify";
 
 type By = { name: string; role: string };
 /** Hotel-wide settings are IT's and managers'. */
@@ -93,7 +94,7 @@ const PRINTERS: Printer[] = [
     paper: "80mm roll",
     copies: 1,
     template: "Default",
-    triggers: ["Kitchen ticket when an order is sent"],
+    triggers: [], // the kitchen works from its board; a paper ticket is a choice
   },
   {
     id: "regcard",
@@ -108,6 +109,16 @@ const PRINTERS: Printer[] = [
 ];
 export const printers = (): Printer[] =>
   PRINTERS.map((p) => ({ ...p, triggers: [...p.triggers] }));
+/** What each printer can print by itself. */
+export const PRINTER_TRIGGER: Record<Printer["id"], PrintTrigger> = {
+  folio: "Bill on check-out",
+  receipt: "Receipt on payment",
+  regcard: "Registration card on check-in",
+  kitchen: "Kitchen ticket when an order is sent",
+};
+/** Does a paper come up ready to print when this happens? */
+export const printsItself = (t: PrintTrigger) =>
+  PRINTERS.some((p) => PRINTER_TRIGGER[p.id] === t && p.triggers.includes(t));
 /** An IPv4 address, or a printer's name on the hotel network (letters, numbers, dots and dashes). */
 const isAddress = (a: string) =>
   /^(\d{1,3})(\.\d{1,3}){3}$/.test(a)
@@ -141,20 +152,20 @@ export const savePrinters = (by: By, list: Printer[]): string | null => {
 };
 
 // ─── My preferences (one set per sign-in) ──────────────────────────────────────────────────────────────────
-export const NOTICE_EVENTS = [
-  "New reservation",
-  "Reservation changed",
-  "Check-in",
-  "Check-out",
-  "Complaint opened",
-  "Work order overdue",
-  "Low stock",
-  "Night audit done",
-  "Sync error",
-  "Backup done",
-  "Device not seen",
-  "Leave request",
-] as const;
+/** What a person can turn off, in their words, and the notices (mock/notify.ts) each one covers. */
+export const NOTICE_EVENTS: Record<string, NoticeEvent[]> = {
+  "New reservation": ["booking.made"],
+  "Reservation cancelled or no-show": ["booking.cancelled", "arrival.noShow"],
+  "Check-in": ["guest.checkedIn"],
+  "Check-out": ["guest.checkedOut"],
+  "Guest request": ["guest.request"],
+  "Work order overdue": ["workOrder.late"],
+  "Low stock": ["stock.low"],
+  "Night audit done": ["audit.closed"],
+  "Backup failed": ["backup.failed"],
+  "Device lost": ["device.lost"],
+  "Leave request": ["leave.requested"],
+};
 export type Prefs = {
   dateFormat: string;
   timeFormat: string;
@@ -163,10 +174,11 @@ export type Prefs = {
   push: boolean;
   muted: string[];
 };
-export const DATE_FORMATS = ["DD/MM/YYYY", "YYYY-MM-DD", "MM/DD/YYYY"] as const;
+/** The first is how the whole app writes dates; the others are rewritten on the page (when.ts). */
+export const DATE_FORMATS = ["24 Jun 2026", "DD/MM/YYYY", "YYYY-MM-DD", "MM/DD/YYYY"] as const;
 export const TIME_FORMATS = ["24-hour", "12-hour (AM/PM)"] as const;
 const DEFAULT_PREFS: Prefs = {
-  dateFormat: "DD/MM/YYYY",
+  dateFormat: DATE_FORMATS[0],
   timeFormat: "24-hour",
   density: "comfortable",
   inApp: true,
@@ -189,7 +201,7 @@ export const savePrefs = (username: string, v: Prefs): string | null => {
   PREFS[username.toLowerCase()] = {
     ...v,
     muted: v.muted.filter((e) =>
-      (NOTICE_EVENTS as readonly string[]).includes(e),
+      e in NOTICE_EVENTS,
     ),
   };
   return null;

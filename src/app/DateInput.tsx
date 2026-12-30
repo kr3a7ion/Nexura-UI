@@ -1,15 +1,16 @@
 import { INK } from "./tokens";
 import { useRef, useState, type InputHTMLAttributes } from "react";
 import { fmtDate } from "./constants";
+import { asRead } from "./when";
 
-// A date field that always reads "24 Jun 2026", whatever the browser's language.
+// A date field that reads "24 Jun 2026", or the format in My preferences, whatever the browser's language.
 // The visible field is plain text; the browser's own calendar opens from a hidden date input.
 export function DateInput({ value, defaultValue, onChange, className, style, placeholder, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   const picker = useRef<HTMLInputElement>(null);
   const [own, setOwn] = useState(String(defaultValue ?? ""));
   const current = String(value ?? own);
   const open = () => { try { picker.current?.showPicker(); } catch { picker.current?.focus(); } };
-  const shown = /^\d{4}-\d{2}-\d{2}$/.test(current) ? fmtDate(current) : "";
+  const shown = /^\d{4}-\d{2}-\d{2}$/.test(current) ? asRead(fmtDate(current)) : "";
   return (
     <span className="relative block">
       <input

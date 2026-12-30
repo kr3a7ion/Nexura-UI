@@ -1,5 +1,6 @@
 // Finance screens on mock/finance.ts (PRD E2, F): the night audit, the day's payments, the city ledger, guest folios,
 // and refunds and write-offs. Lists use the shared List layout (suite/layouts.tsx); a row opens its record in a drawer.
+import { papersFor } from "./suite/Paper";
 import { vatLabel } from "./mock/tax";
 import { useState } from "react";
 import { Circle, CircleCheck } from "lucide-react";
@@ -1018,22 +1019,22 @@ export function FinanceFolios({
                 : "Ask to write off"
           }
           onClose={() => setAction(null)}
-          onSave={(amount, extra) =>
-            action === "pay"
-              ? done(
-                  takePayment(open.id, amount, extra, staffName),
-                  `${naira(amount)} taken from ${open.guest}`,
-                )
-              : action === "refund"
-                ? done(
-                    refund(staffName, role, open.id, amount, extra),
-                    "Refund asked",
-                  )
-                : done(
-                    writeOff(staffName, role, open.id, amount, extra),
-                    "Write-off asked",
-                  )
-          }
+          onSave={(amount, extra) => {
+            if (action === "pay") {
+              const taken = takePayment(open.id, amount, extra, staffName);
+              done(taken, `${naira(amount)} taken from ${open.guest}`);
+              if (taken) papersFor(["Receipt on payment", open.id]);
+            } else if (action === "refund")
+              done(
+                refund(staffName, role, open.id, amount, extra),
+                "Refund asked",
+              );
+            else
+              done(
+                writeOff(staffName, role, open.id, amount, extra),
+                "Write-off asked",
+              );
+          }}
         />
       )}
       {open && action === "account" && (

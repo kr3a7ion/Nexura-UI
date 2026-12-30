@@ -14,7 +14,7 @@ export const MainButton = ({ full, className = "", type = "button", ...p }: Reac
 
 /** Any other action: white with a hairline border. `danger` is for voids, removals and refunds. */
 export const PlainButton = ({ danger, full, className = "", type = "button", ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { danger?: boolean; full?: boolean }) =>
-  <button type={type} {...p} className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] border bg-white px-3.5 text-[13px] font-semibold hover:bg-[var(--bg-surface-subtle)] disabled:opacity-40 ${full ? "flex-1" : ""} ${className}`}
+  <button type={type} {...p} className={`inline-flex h-10 items-center whitespace-nowrap justify-center gap-1.5 rounded-[10px] border bg-white px-3.5 text-[13px] font-semibold hover:bg-[var(--bg-surface-subtle)] disabled:opacity-40 ${full ? "flex-1" : ""} ${className}`}
     style={{ borderColor: danger ? TONE.danger.line : SURFACE.lineStrong, color: danger ? STATUS.vip.ink : NEXURA_DEEP }} />;
 
 export const PageHead = ({ title, sub, actions }: { title: string; sub: React.ReactNode; actions?: React.ReactNode }) =>

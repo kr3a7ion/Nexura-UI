@@ -25,7 +25,7 @@ import { hkRooms } from "./mock/housekeeping";
 import { ID_TYPES } from "./mock/guests";
 import { downloadCsv } from "./ui";
 import { lastReceipt } from "./mock/papers";
-import { openPaper } from "./suite/Paper";
+import { arrivalPapers, openPaper, papersFor } from "./suite/Paper";
 import { walkIn, rateChange } from "./mock/hotel";
 import { bookingPolicy } from "./mock/bookingPolicy";
 import { requestApproval } from "./mock/approvals";
@@ -92,10 +92,11 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
     if (!stay) { add({ type: "error", title: `Room ${selRoom.id} is not free for those nights`, body: "Choose another room or fewer nights." }); return; }
     const id = stay.id;
     if (asksOverride) requestApproval({ kind: "Rate override", dept: "Front Office", ref: id, title: `${guestName}, room ${selRoom.id}`,
-      detail: `₦${selRoom.rate.toLocaleString()} → ₦${requestedRate.toLocaleString()} a night for ${nights} night${nights === 1 ? "" : "s"}`,
+      detail: `₦${selRoom.rate.toLocaleString()} to ₦${requestedRate.toLocaleString()} a night for ${nights} night${nights === 1 ? "" : "s"}`,
       reason: overrideReason.trim(), requestedBy: staffName, change: rateChange(id, requestedRate) });
     setBookingId(id);
     setStep(2);
+    papersFor(...arrivalPapers(id, deposit > 0));
     add({ type: "success", title: "Walk-in registered and checked in", body: `${id} · ${guestName} · Room ${selRoom.id}${asksOverride ? ". The new rate is waiting for approval." : ""}` });
   };
   const reset = () => { setStep(1); setSelRoom(null); setRateOverride(""); setShowOverride(false); setOverrideReason(""); setBookingId(""); setForm(initialForm); setTried(false); };
@@ -1009,7 +1010,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                                       style={{ border: `1.5px solid ${BLUE}`, width: 120 }}
                                       onKeyDown={e => e.key === "Enter" && doAssign(g.id, idx)} />
                                     <button onClick={() => doAssign(g.id, idx)} className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-white" style={{ backgroundColor: BLUE_INK }}>OK</button>
-                                    <button onClick={() => { setAssignSlot(null); setAssignName(""); }} className="px-2 py-1.5 rounded-lg text-xs" style={{ color: PASS_MUTED }}>✕</button>
+                                    <button onClick={() => { setAssignSlot(null); setAssignName(""); }} className="px-2 py-1.5 rounded-lg text-xs" style={{ color: PASS_MUTED }}><X size={14} aria-label="Cancel" /></button>
                                   </div>
                                 ) : (
                                   <button onClick={() => { setAssignSlot(idx); setAssignName(""); }}
@@ -1108,7 +1109,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                           add({ type: "success", title: `₦${amt.toLocaleString()} recorded — ${g.id}` });
                           setPaymentInput({ show: false, amount: "", groupId: "" });
                         }} className="px-4 py-2 rounded-lg text-xs font-bold text-white" style={{ backgroundColor: SUCCESS }}>Record</button>
-                        <button onClick={() => setPaymentInput({ show: false, amount: "", groupId: "" })} className="px-2 py-2 text-xs" style={{ color: PASS_MUTED }}>✕</button>
+                        <button onClick={() => setPaymentInput({ show: false, amount: "", groupId: "" })} className="px-2 py-2 text-xs" style={{ color: PASS_MUTED }}><X size={14} aria-label="Cancel" /></button>
                       </div>
                     )}
                     <div className="px-5 py-4 flex gap-2">

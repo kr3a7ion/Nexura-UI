@@ -50,6 +50,7 @@ import { Sidebar } from "./suite/Sidebar";
 import { NEXURA_INK } from "./AuthFrame";
 import { BRAND_COLOR, CARD_SHADOW, INK, MAIN_FILL, STATUS, SURFACE, TONE, SCRIM, SHADOW, ON_DARK, DANGER } from "./tokens";
 import { changeMark, changesSince, liveCounts, mainActionFor, netState, urgentFor } from "./suite/live";
+import { applyPrefs } from "./when";
 import { NetPill, OfflineStrip, SaveProblemStrip, ServerDownStrip, UrgentBanner } from "./suite/NetStatus";
 import FrontOfficeHome from "./suite/home/front-officeHome";
 import AccessSecurityHome from "./suite/home/access-securityHome";
@@ -111,7 +112,7 @@ import {
   ReportsHome, DailyReport, OccupancyReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports,
   ITHome, ITLocks, SchemaUpdateStatus, DeviceManagement, BackupRestore, AuditLog, ErrorLog,
   DoorLockSettings, MyPreferences, SyncSettings,
-  NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog,
+  VehicleRequestForm, DriverRoster, FleetCosting, DriverAccessLog,
   PowerDiesel
 } from "./Screens";
 import { FaultReports } from "./FaultScreens";
@@ -280,7 +281,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   // Fleet
   if (screen === "dispatch-board") return <DispatchColumns add={add} staffName={staffName} role={role} />;
   if (screen === "fleet-trips") return <TripsScreen add={add} staffName={staffName} role={role} />;
-  if (screen === "new-trip") return <NewTripRequest add={add} nav={nav} deptRole={role} staffName={staffName} />;
+  if (screen === "new-trip") return <VehicleRequestForm add={add} nav={nav} role={role} staffName={staffName} />;
   if (screen === "driver-roster") return <DriverRoster add={add} />;
   if (screen === "driver-access-log") return <DriverAccessLog add={add} driverName={role === "DRV" ? staffName : undefined} role={role} />;
   if (screen === "fleet-costing") return <FleetCosting add={add} />;
@@ -592,6 +593,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   useSyncExternalStore(subscribe, getVersion);
   useSyncExternalStore(subscribeMessages, messagesVersion);
   useEffect(() => setCurrentUser(staffName, role), [staffName, role]);
+  useEffect(() => { applyPrefs(accountOf(staffName)?.username ?? ""); return () => applyPrefs(""); }, [staffName]);
   // Late jobs chase themselves: check every minute on the demo clock.
   // Planned jobs coming due are raised on the same check, as FacilityFlow's host sweep does.
   // Marked as left while signed in: the session ends at the next minute's check.

@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { CloudUpload, ServerCrash, Siren, WifiOff } from "lucide-react";
 import { onSaveProblem, saveProblem } from "../saved";
+import { syncSetup } from "../mock/hotelPrefs";
 import { DANGER, NET, type NetState, TONE, SHADOW, ON_DARK } from "../tokens";
 
 const NUM = { fontVariantNumeric: "tabular-nums" } as const;
@@ -12,7 +13,7 @@ export function NetPill({ state, syncing, onToggle }: { state: NetState; syncing
   const t = NET[state];
   const label = state === "syncing" ? `${t.label} (${syncing})…` : t.label;
   return (
-    <button onClick={onToggle} title="Show what working offline looks like (demo)"
+    <button onClick={onToggle} title={`Set to sync ${syncSetup().interval.toLowerCase()}. Press to see what working offline looks like (demo).`}
       className="hidden h-9 items-center gap-2 whitespace-nowrap rounded-full border px-3 text-[12px] font-semibold sm:flex"
       style={{ backgroundColor: t.bg, color: t.ink, borderColor: ON_DARK.glass, boxShadow: SHADOW.edge, ...NUM }}>
       <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: t.dot }} />

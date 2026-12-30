@@ -2,7 +2,7 @@
 // run through the hotel server. Moved here from ITAdminScreens.tsx when the rest of IT went on the data.
 import { SURFACE, TONE, CARD_SHADOW } from "./tokens";
 import { useState } from "react";
-import { CheckCircle2, RotateCcw, Upload } from "lucide-react";
+import { CheckCircle2, RotateCcw, Upload, ChevronUp, ChevronDown } from "lucide-react";
 import { type Toast, mono, PRIMARY, SUCCESS, ERROR, BORDER, TEXT, MUTED, SUBTLE } from "./constants";
 import { PageHeader, BtnP, EmptyState } from "./UIKit";
 import { EMPTY_HOTEL } from "./constants";
@@ -78,7 +78,7 @@ function SchemaHistory({ add }: { add: (t: Omit<Toast, "id">) => void }) {
                 <div className="text-xs" style={{ color: MUTED }}>{m.desc}</div>
                 {expanded === m.id && <div className="mt-1 text-xs" style={{ color: SUBTLE }}>Applied: {m.applied} · Snapshot: <span style={{ fontFamily: mono }}>{m.snapshot}</span></div>}
               </div>
-              <span className="text-xs" style={{ color: SUBTLE }}>{expanded === m.id ? "▲" : "▼"}</span>
+              <span className="text-xs" style={{ color: SUBTLE }}>{expanded === m.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
             </div>
           ))}
         </div>
@@ -90,7 +90,7 @@ function SchemaHistory({ add }: { add: (t: Omit<Toast, "id">) => void }) {
             {[
               ["Current version",       "v2.14.1"],
               ["Image digest",          "sha256:a3f8c…d42e"],
-              ["Signature verified",    "✓ Valid — Nexura Systems"],
+              ["Signature verified",    "Valid, Nexura Systems"],
               ["Available update",      "v2.15.0"],
               ["Rollout ring",          "Stable"],
               ["Last health-check",     "10:09 — PASSED"],

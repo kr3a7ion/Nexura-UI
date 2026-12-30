@@ -11,7 +11,8 @@ export { ITHome, ITLocks, DeviceManagement, BackupRestore, AuditLog, ErrorLog } 
 export { SchemaUpdateStatus } from "./SchemaScreens";
 export { BranchOverview, BranchComparison, CentralSyncStatus, SyncSettings, MyPreferences, PrintSettings } from "./MultibranchSettingsScreens";
 export { DoorLockSettings } from "./AccessScreens";
-export { NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog } from "./FleetScreens";
+export { VehicleRequestForm } from "./VehicleRequestForm";
+export { DriverRoster, FleetCosting, DriverAccessLog } from "./FleetScreens";
 export { PowerDiesel } from "./PowerScreens";
 export { PrintTemplates } from "./PrintTemplates";
 export { FieldApp } from "./FieldApp";

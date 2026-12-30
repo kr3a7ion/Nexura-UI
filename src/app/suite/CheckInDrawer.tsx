@@ -2,7 +2,7 @@
 // Guest, Room and key, Payment. Any "Check in" button opens it, so the desk never loses the page it was on.
 // It saves through the same checkIn() as the full Check-In screen (mock/hotel), so rooms, prices and keys agree.
 import { lastReceipt } from "../mock/papers";
-import { openPaper } from "./Paper";
+import { arrivalPapers, openPaper, papersFor } from "./Paper";
 import { vatLabel } from "../mock/tax";
 import { useEffect, useRef, useState } from "react";
 import { Check, CreditCard, KeyRound, Nfc, X } from "lucide-react";
@@ -180,6 +180,7 @@ export function CheckInDrawer({
       code: ks.find((k) => k.kind === "Passcode")?.code,
       until,
     });
+    papersFor(...arrivalPapers(stay.id, q!.deposit > 0));
   };
 
   const label = (text: string) => (

@@ -24,7 +24,7 @@ import { FOUND_ITEMS, logFoundItem, hkRooms } from "./mock/housekeeping";
 import { UI, controlClass, controlStyle, SectionTitle, Stepper, Dialog, Field } from "./ui";
 import { roomPrice } from "./mock/property";
 import { lastReceipt } from "./mock/papers";
-import { openPaper, printWith } from "./suite/Paper";
+import { arrivalPapers, openPaper, papersFor, printWith } from "./suite/Paper";
 import { notify } from "./mock/notify";
 import { activeKeysFor, newPasscode } from "./mock/access";
 import { paymentAtCheckIn, quote } from "./mock/quickCheckIn";
@@ -524,7 +524,8 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   const stay = selData && room ? checkIn(selData.id, room, nightlyRate, paymentAtCheckIn(due, payMethod, payMethod === "Cash" ? undefined : payRef), staffName, { cards: credType === "pin" ? 0 : cardCount, passcode: credType !== "card", code: pinCode }) : null;
                   if (!stay) { add({ type: "error", title: `Room ${room} already has a guest`, body: "Go back and choose another room." }); return; }
                   const ks = activeKeysFor(stay.id), code = ks.find(k => k.kind === "Passcode")?.code, cards = ks.filter(k => k.kind === "Card").length;
-                  add({ type: "success", title: "Check-in complete", body: `${stay.guest}, room ${stay.room}. ${cards ? `${cards} card${cards > 1 ? "s" : ""} encoded` : "No card"}${code ? `; door passcode ${code}` : ""}, valid until check-out.` }); setDoneId(stay.id); doReset(); }}>Finish check-in</MainButton>
+                  add({ type: "success", title: "Check-in complete", body: `${stay.guest}, room ${stay.room}. ${cards ? `${cards} card${cards > 1 ? "s" : ""} encoded` : "No card"}${code ? `; door passcode ${code}` : ""}, valid until check-out.` }); setDoneId(stay.id); doReset();
+                  papersFor(...arrivalPapers(stay.id, due > 0 && payMethod !== "Corporate Account")); }}>Finish check-in</MainButton>
               )}
           </FormFooter>
         </div>
@@ -536,7 +537,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
             {selData ? (
               <div className="space-y-4">
                 <div>
-                  <p className="text-base font-semibold" style={{ color: TEXT }}>{selData.vip && "★ "}{selData.guest}</p>
+                  <p className="text-base font-semibold" style={{ color: TEXT }}>{selData.vip && <Star size={14} fill="currentColor" className="mr-1 inline" aria-label="VIP" />}{selData.guest}</p>
                   <p className="text-sm" style={{ color: MUTED }}>{selData.id} · {selData.type}</p>
                 </div>
                 <div className="pt-1" style={{ borderTop: `1px solid ${BORDER}` }}>
@@ -948,7 +949,7 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
           footer={<><PlainButton onClick={() => setShowBulkConfirm(false)}>Cancel</PlainButton>
             <MainButton disabled={selectedEligible.length === 0} onClick={() => {
               const rooms = selectedEligible.map(d => d.room);
-              selectedEligible.forEach(d => checkOut(d.id, staffName)); // each was settled with no open meal when listed
+              selectedEligible.forEach(d => checkOut(d.id, staffName)); papersFor(...selectedEligible.map(d => ["Bill on check-out", d.id] as const)); // each was settled with no open meal when listed
               setDep(list => list.map(d => rooms.includes(d.room) ? { ...d, status: "Departed", hkSt: "Dirty", checkout: "Now" } : d));
               setSelectedRooms([]); setShowBulkConfirm(false);
               add({ type: "success", title: `${rooms.length} express check-out${rooms.length === 1 ? "" : "s"} done`, body: `Rooms ${rooms.join(", ")} are on the Housekeeping board to be cleaned.` });
@@ -1130,7 +1131,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
     if (r.hours >= THRESHOLD_WARN && !r.overridden) return TONE.warning.bg;
     return "white";
   };
-  const durationColor = (r: Row) => r.hours >= THRESHOLD_CRITICAL && !r.overridden ? ERROR : r.hours >= THRESHOLD_WARN && !r.overridden ? ORANGE : TEXT;
+  const durationColor = (r: Row) => r.hours >= THRESHOLD_CRITICAL && !r.overridden ? TONE.danger.ink : r.hours >= THRESHOLD_WARN && !r.overridden ? ORANGE : TEXT;
 
   return (
     <div>
@@ -1145,7 +1146,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
       {escalated.length > 0 && (
         <div className="mb-4 flex items-start gap-3 px-4 py-3 rounded-xl" style={{ backgroundColor: TONE.danger.bg, border: `1px solid ${TONE.danger.line}` }}>
           <AlertTriangle size={16} style={{ color: ERROR, marginTop: 1, flexShrink: 0 }} />
-          <div><div className="text-sm font-semibold" style={{ color: ERROR }}>{escalated.length === 1 ? "1 room has" : `${escalated.length} rooms have`} asked not to be disturbed for over {THRESHOLD_CRITICAL} hours</div><div className="text-sm mt-0.5" style={{ color: TONE.danger.ink }}>Check on room{escalated.length > 1 ? "s" : ""} {escalated.map(r=>r.room).join(", ")} now and log what happened.</div></div>
+          <div><div className="text-sm font-semibold" style={{ color: TONE.danger.ink }}>{escalated.length === 1 ? "1 room has" : `${escalated.length} rooms have`} asked not to be disturbed for over {THRESHOLD_CRITICAL} hours</div><div className="text-sm mt-0.5" style={{ color: TONE.danger.ink }}>Check on room{escalated.length > 1 ? "s" : ""} {escalated.map(r=>r.room).join(", ")} now and log what happened.</div></div>
         </div>
       )}
       <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
@@ -1157,7 +1158,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
                     <span className="text-base font-semibold" style={{ color: TEXT }}>{r.room}</span>
-                    {r.hours >= THRESHOLD_CRITICAL && !r.overridden && <AlertTriangle size={14} style={{ color: ERROR }} />}
+                    {r.hours >= THRESHOLD_CRITICAL && !r.overridden && <AlertTriangle size={14} style={{ color: TONE.danger.ink }} />}
                     {r.overridden && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.neutral.bg, color: TEXT }}>Overridden</span>}
                   </div>
                 </td>
@@ -1179,7 +1180,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
                 <td className="px-4 py-3">
                   <div className="flex gap-1.5 flex-col">
                     <button onClick={() => setCheckRoom(r.room)} className="text-sm h-9 px-3 rounded-lg border font-medium whitespace-nowrap" style={{ color: TEXT, borderColor: BORDER }}>Log check</button>
-                    {!r.overridden && <button onClick={() => { setShowOverride(r.room); setOverrideReason(""); setMgrUser(""); setMgrPass(""); }} className="text-sm h-9 px-3 rounded-lg border whitespace-nowrap" style={{ color: ERROR, borderColor: TONE.danger.line }}>Enter room</button>}
+                    {!r.overridden && <button onClick={() => { setShowOverride(r.room); setOverrideReason(""); setMgrUser(""); setMgrPass(""); }} className="text-sm h-9 px-3 rounded-lg border whitespace-nowrap" style={{ color: TONE.danger.ink, borderColor: TONE.danger.line }}>Enter room</button>}
                   </div>
                 </td>
               </tr>

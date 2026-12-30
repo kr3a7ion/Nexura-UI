@@ -87,7 +87,7 @@ export function MaintenanceHandover({ add, nav, staffName }: { add: Add; nav?: N
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-[13px] font-semibold" style={{ color: INK.primary }}>{fmtWhen(h.at)}, {h.shift} shift</div>
-                  <div className="text-[12px]" style={{ color: INK.secondary }}>{h.from} → {h.to}. {h.carried.length} job{h.carried.length === 1 ? "" : "s"} carried.</div>
+                  <div className="text-[12px]" style={{ color: INK.secondary }}>{h.from} to {h.to}. {h.carried.length} job{h.carried.length === 1 ? "" : "s"} carried.</div>
                 </div>
                 {h.status === "Acknowledged" ? <StatusPill status="ready" label="Acknowledged" />
                   : h.to !== staffName ? <StatusPill status="dirty" label={`Waiting for ${h.to.split(" ")[0]}`} />

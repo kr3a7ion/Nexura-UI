@@ -49,7 +49,7 @@ Icons: v2.1 says Lucide only. **20 files still import Phosphor icons** (includin
 | Status: Out of order | `--status-ooo` | `outOfOrder`, same | Done (rename) | WP1 |
 | Status: Inspected (green) | Not in v2.1 (Ready covers released rooms) | Exists, used in 21 places | Partial: fold into Ready | WP1 |
 | Network tokens | `--net-local-online`, `--net-syncing`, `--net-offline`, `--net-lan-error` | None | Missing | WP1 |
-| Hex rule | Screens use token names only | 1,306 raw codes in 52 files | Partial | WP4 (per department), WP6 |
+| Hex rule | Screens use token names only | None outside `tokens.ts`; `colours.test.ts` keeps it so | Done | WP6 |
 
 ## 3. Type, icons, motion (guide section 2)
 
@@ -61,7 +61,7 @@ Icons: v2.1 says Lucide only. **20 files still import Phosphor icons** (includin
 | ₦ whole numbers | `₦45,000` | Done through `fmt` helpers | Done | — |
 | **Shared 7.5% VAT component** used the same way in Till, Folio and Ledger | One component | VAT is worked out in several places (62 files mention VAT) | Partial | WP2 |
 | Lucide icons only, 1.75 stroke | Lucide | 49 files Lucide, **20 Phosphor** (sidebar department icons, suite home) | Partial | WP1 |
-| No emoji | Zero | About 10 files hold symbol characters (✓, ★ and similar) to check | Partial | WP6 |
+| No emoji | Zero | All replaced with Lucide icons or words | Done | WP6 |
 | Cards, radii, spacing | 16 / 20 / 20 / 24; 10 px controls; full pills | Done on redone screens and boards | Partial (older screens) | WP4 |
 | Motion | Under 200 ms, nothing on load, reduced motion | Drawers and drags follow it | Done | — |
 
@@ -181,6 +181,13 @@ Estimates are in working days at the pace of this week (one reviewed PR per half
 | WP7 | **Portals and auth.** Sign-in (per Gideon's decision), lock countdown, setup stepper, owner portal, platform console | 2 | 2 | Thu 28 Jan |
 | WP6 | **Finish.** Remove old teal pieces; raw colour codes only in `tokens.ts`; emoji sweep; contrast check on every screen; final 135-screen sweep | 1 | 1.5 | Mon 1 Feb |
 | | **Total** | **26** | **29.5** | **about 1 February 2027** |
+
+**WP6, as built.** Colours, symbols and contrast are finished, and `scripts/sweep.py` now fails on text too pale to read.
+`--text-caption` is `#5B6B81`, a little darker than the guide's `#64748B`, because that one falls to 4.4 to 1 on the page
+background. Every screen follows the saved preferences (`when.ts`), and papers follow Print settings (`suite/Paper.tsx`).
+Three screens nothing opened were removed: Table Management, Stock Dashboard and Stock Transactions. The parked screens
+stay until they are put on live records: the shift scheduler, payroll, driver roster, driver access log, fleet costing,
+the two complaint screens, system health and the old revenue report.
 
 Order and why:
 - WP1 and WP2 come first, because every later screen uses those pieces. Building chips or reflows per department would repeat work.

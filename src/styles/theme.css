@@ -13,7 +13,7 @@
   --brand-logo: linear-gradient(135deg, #00D2FF 0%, #7C3AED 100%);
   --text-primary: #0F172A;
   --text-secondary: #475569;
-  --text-caption: #64748B;
+  --text-caption: #5B6B81;
   --text-muted: #94A3B8;
   --text-on-dark: #F8FAFC;
   --danger-solid: #DC2626;
@@ -55,7 +55,7 @@
   --secondary: #7C3AED;
   --secondary-foreground: #FFFFFF;
   --muted: #F8FAFC;
-  --muted-foreground: #64748B;
+  --muted-foreground: #5B6B81;
   --accent: #2D5BFF;
   --accent-foreground: #FFFFFF;
   --destructive: #D32F2F;
@@ -113,7 +113,7 @@
   --nexura-warning: #FFA000;
   --nexura-error: #D32F2F;
   --nexura-text: #0F172A;
-  --nexura-muted: #64748B;
+  --nexura-muted: #5B6B81;
   --nexura-subtle: #94A3B8;
   --nexura-border: #E2E8F0;
 }

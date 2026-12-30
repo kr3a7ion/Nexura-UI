@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import {
   CalendarDays, BedDouble, Package, Users, TrendingDown,
   AlertTriangle, CheckCircle2, Plus, X, ClipboardList, Clock,
-  RefreshCw, Download, Send, Activity
+  RefreshCw, Download, Send, Activity, Check, ChevronDown, ChevronRight
 } from "lucide-react";
 import {
   type Toast, mono, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
@@ -94,7 +94,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
               return (
                 <React.Fragment key={l.id}>
                   <tr className="border-t" style={{ borderColor: BORDER }}>
-                    <td className="pl-3"><button onClick={() => setExpanded(expanded === l.id ? null : l.id)} aria-expanded={expanded === l.id} aria-label={`Show checks for ${l.id}`} className="h-9 w-9 flex items-center justify-center rounded-lg" style={{ color: MUTED }}>{expanded === l.id ? "▾" : "▸"}</button></td>
+                    <td className="pl-3"><button onClick={() => setExpanded(expanded === l.id ? null : l.id)} aria-expanded={expanded === l.id} aria-label={`Show checks for ${l.id}`} className="h-9 w-9 flex items-center justify-center rounded-lg" style={{ color: MUTED }}>{expanded === l.id ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button></td>
                     <td className="px-4 py-3"><div className="text-sm font-semibold" style={{ color: TEXT }}>{l.room}</div><div className="text-xs" style={{ color: MUTED }}>{l.id}</div></td>
                     <td className="px-4 py-3 text-sm" style={{ color: TEXT }}>{l.attendant}</td>
                     <td className="px-4 py-3 text-sm" style={{ color: TEXT }}>{l.inspector}</td>
@@ -108,7 +108,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
                       <td colSpan={8} className="px-6 py-4 border-t" style={{ borderColor: BORDER }}>
                         <ul className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">
                           {CHECKLIST.map((item, i) => { const bad = l.failed.includes(i); return (
-                            <li key={item} className="flex items-center gap-2 text-sm" style={{ color: bad ? ERROR : TEXT }}><span aria-hidden>{bad ? "✕" : "✓"}</span>{item}{bad && <span className="sr-only"> (failed)</span>}</li>
+                            <li key={item} className="flex items-center gap-2 text-sm" style={{ color: bad ? ERROR : TEXT }}><span aria-hidden>{bad ? <X size={14} /> : <Check size={14} />}</span>{item}{bad && <span className="sr-only"> (failed)</span>}</li>
                           ); })}
                         </ul>
                         {l.notes && <p className="text-sm" style={{ color: TEXT }}>Notes: {l.notes}</p>}
