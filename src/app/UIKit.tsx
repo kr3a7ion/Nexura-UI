@@ -774,7 +774,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
                 </>}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Meal plan" htmlFor="nr-plan" hint="Restaurant counts covers from this"><Select id="nr-plan" value={form.mealPlan} onChange={v => upd("mealPlan", v)} options={[...MEAL_PLANS]} /></Field>
+                <Field label="Meal plan" htmlFor="nr-plan" hint="Restaurant counts covers from this"><Select id="nr-plan" value={form.mealPlan} onChange={v => { upd("mealPlan", v); upd("planFromExtra", false); }} options={[...MEAL_PLANS]} /></Field>
                 <Field label="Dietary note" htmlFor="nr-diet" hint="Allergies or needs the kitchen must know" error={errors.diet}><Input id="nr-diet" value={form.diet} onChange={v => upd("diet", v)} placeholder="Nut allergy, Halal, vegetarian…" err={!!errors.diet} /></Field>
               </div>
               <Field label="Special requests" htmlFor="nr-notes">
