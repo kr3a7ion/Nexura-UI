@@ -4,14 +4,14 @@
 // Decision 3: there is no restore here. IT restores on the hotel server, with a manager there.
 import { useEffect, useRef, useState } from "react";
 import type { Role, Screen, Toast } from "./constants";
-import { TEXT, display } from "./constants";
-import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
+import { display } from "./constants";
+import { BRAND_COLOR, INK, STATUS, SURFACE, type Status } from "./tokens";
+import { DataTable, DetailCard, Drawer, Facts, FilterBar } from "./suite/layouts";
+import { NUM, StatusPill } from "./suite/glass";
 import { LINE, MainButton, PageHead, Panel, PlainButton } from "./suite/kit";
 import {
   Dialog,
   Field,
-  Segmented,
-  SplitView,
   SwipeRow,
   controlClass,
   controlStyle,
@@ -67,51 +67,28 @@ type Props = {
   param?: string;
 };
 
-const INK = "#64748B";
-const th = "px-3 py-2 text-left text-xs font-semibold",
-  td = "px-3 py-2 text-[13px]";
 const clock = (d: Date) =>
   d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const isIt = (role: Role) => role === "IT" || role === "MGT";
 const fileDay = () => dayKey(now());
 
 // ─── Shared pieces ─────────────────────────────────────────────────────────────────────────────────────────
-const LEVEL_PILL: Record<string, React.CSSProperties> = {
-  Urgent: { backgroundColor: "#9B1C1C", color: "white" },
-  High: { backgroundColor: "#FFF4E0", color: "#8A4B00" },
-  Normal: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP },
-  Low: { backgroundColor: "#F1F4F4", color: INK },
-};
+const LEVEL_TONE: Record<string, Status> = { Urgent: "vip", High: "dirty", Normal: "checkedIn", Low: "outOfOrder" };
 const LevelPill = ({ level }: { level: string }) => (
-  <span
-    className="inline-block w-[68px] shrink-0 rounded-full py-0.5 text-center text-xs font-bold"
-    style={LEVEL_PILL[level]}
-  >
-    {level}
-  </span>
+  <span className="inline-flex w-[72px] shrink-0 justify-center"><StatusPill status={LEVEL_TONE[level] ?? "group"} label={level} /></span>
 );
 
 const TONE: Record<
   Tone,
   { line: string; ink: string; dot: string; word: string }
 > = {
-  ok: { line: LINE, ink: NEXURA_DEEP, dot: "#2D5BFF", word: "All well" },
-  warn: {
-    line: "#F2C98A",
-    ink: "#8A4B00",
-    dot: "#B45309",
-    word: "Needs a look",
-  },
-  bad: { line: "#E8A7A7", ink: "#9B1C1C", dot: "#9B1C1C", word: "Urgent" },
+  ok: { line: LINE, ink: INK.primary, dot: BRAND_COLOR.solid, word: "All well" },
+  warn: { line: STATUS.dirty.pill, ink: STATUS.dirty.ink, dot: STATUS.dirty.ink, word: "Needs a look" },
+  bad: { line: STATUS.vip.pill, ink: STATUS.vip.ink, dot: STATUS.vip.ink, word: "Urgent" },
 };
 
-const DEVICE_PILL: Record<DeviceState, React.CSSProperties> = {
-  Seen: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP },
-  "Old version": { backgroundColor: "#FFF4E0", color: "#8A4B00" },
-  "Not seen": { backgroundColor: "#FDECEC", color: "#9B1C1C" },
-  "To collect": { backgroundColor: "#FFF4E0", color: "#8A4B00" },
-  Lost: { backgroundColor: "#9B1C1C", color: "white" },
-  Retired: { backgroundColor: "#F1F4F4", color: INK },
+const DEVICE_TONE: Record<DeviceState, Status> = {
+  Seen: "ready", "Old version": "dirty", "Not seen": "vip", "To collect": "dirty", Lost: "vip", Retired: "outOfOrder",
 };
 const DevicePill = ({ d }: { d: Device }) => {
   const s = deviceState(d),
@@ -124,14 +101,7 @@ const DevicePill = ({ d }: { d: Device }) => {
       : s === "Not seen"
         ? `Not seen ${m >= 120 ? `${Math.floor(m / 60)} h` : `${m} min`}`
         : s;
-  return (
-    <span
-      className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold"
-      style={DEVICE_PILL[s]}
-    >
-      {word}
-    </span>
-  );
+  return <StatusPill status={DEVICE_TONE[s]} label={word} />;
 };
 
 /** Backs up now, and says how it went. Shared by the home and Server and backups. */
@@ -196,7 +166,7 @@ export function ITHome({ add, staffName, role, nav }: Props) {
             style={{ borderColor: LINE }}
           >
             {!items.length && (
-              <p className="px-5 py-6 text-sm" style={{ color: NEXURA_INK }}>
+              <p className="px-5 py-6 text-sm" style={{ color: INK.secondary }}>
                 Locks, devices, the server, backups and sign-ins are all well.
                 Anything that needs you shows here first.
               </p>
@@ -206,13 +176,13 @@ export function ITHome({ add, staffName, role, nav }: Props) {
                 key={i.key}
                 className="animate-in fade-in slide-in-from-bottom-1 fill-mode-both duration-300"
                 style={{
-                  borderTop: n ? "1px solid #F1F4FA" : undefined,
+                  borderTop: n ? `1px solid ${SURFACE.line}` : undefined,
                   animationDelay: `${Math.min(n, 8) * 40}ms`,
                 }}
                 twin={false}
                 left={{
                   label: actionFor(i),
-                  color: NEXURA_DEEP,
+                  color: INK.primary,
                   run: () => act(i),
                 }}
               >
@@ -225,13 +195,13 @@ export function ITHome({ add, staffName, role, nav }: Props) {
                   <div className="min-w-0 flex-1 basis-[calc(100%-84px)] sm:basis-0">
                     <p
                       className="m-0 text-sm font-semibold"
-                      style={{ color: TEXT }}
+                      style={{ color: INK.primary }}
                     >
                       {i.title}
                     </p>
                     <p
                       className="m-0 mt-0.5 text-[13px]"
-                      style={{ color: NEXURA_INK }}
+                      style={{ color: INK.secondary }}
                     >
                       {i.detail}
                     </p>
@@ -239,7 +209,7 @@ export function ITHome({ add, staffName, role, nav }: Props) {
                   {i.since && (
                     <span
                       className="whitespace-nowrap text-xs"
-                      style={{ color: INK }}
+                      style={{ color: INK.caption }}
                     >
                       Since {clock(i.since)}
                     </span>
@@ -273,7 +243,7 @@ export function ITHome({ add, staffName, role, nav }: Props) {
               aria-label={`${l.name}: ${l.headline}. ${TONE[l.tone].word}. Open ${l.label}`}
             >
               <span className="flex items-baseline justify-between">
-                <span className="text-[13px]" style={{ color: NEXURA_INK }}>
+                <span className="text-[13px]" style={{ color: INK.secondary }}>
                   {l.name}
                 </span>
                 <span
@@ -284,11 +254,11 @@ export function ITHome({ add, staffName, role, nav }: Props) {
               </span>
               <span
                 className="mt-1 block text-xl font-bold"
-                style={{ fontFamily: display, color: NEXURA_DEEP }}
+                style={{ fontFamily: display, color: INK.primary }}
               >
                 {l.headline}
               </span>
-              <span className="mt-0.5 block text-xs" style={{ color: INK }}>
+              <span className="mt-0.5 block text-xs" style={{ color: INK.caption }}>
                 {l.sub}
               </span>
             </button>
@@ -319,7 +289,7 @@ function LayerRow({
       <div>
         <h2
           className="m-0 text-[17px] font-bold"
-          style={{ fontFamily: display, color: TEXT }}
+          style={{ fontFamily: display, color: INK.primary }}
         >
           {l.name}
         </h2>
@@ -335,11 +305,11 @@ function LayerRow({
           <div key={f.label} className="min-w-0">
             <dd
               className="m-0 text-xl font-bold"
-              style={{ fontFamily: display, color: NEXURA_DEEP }}
+              style={{ fontFamily: display, color: INK.primary }}
             >
               {f.value}
             </dd>
-            <dt className="text-xs" style={{ color: NEXURA_INK }}>
+            <dt className="text-xs" style={{ color: INK.secondary }}>
               {f.label}
             </dt>
           </div>
@@ -347,7 +317,7 @@ function LayerRow({
       </dl>
       <p
         className="m-0 min-w-0 text-[13px] leading-relaxed lg:col-span-2 lg:col-start-2 lg:row-start-2 min-[1400px]:col-span-1 min-[1400px]:col-start-3 min-[1400px]:row-start-1"
-        style={{ color: "#334155" }}
+        style={{ color: INK.secondary }}
       >
         {l.note}
       </p>
@@ -416,56 +386,19 @@ export function BackupRestore({ add, staffName, role, nav }: Props) {
           </PlainButton>
         }
       >
-        <p className="m-0 mb-3 text-[13px]" style={{ color: NEXURA_INK }}>
+        <p className="m-0 mb-3 text-[13px]" style={{ color: INK.secondary }}>
           The hotel server backs up every night at 02:00 and keeps 30 days. To
           restore one, IT does it on the hotel server with a manager there; the
           app does not restore.
         </p>
-        {!list.length ? (
-          <p className="text-[13px]" style={{ color: NEXURA_INK }}>
-            No backup yet. Back up now to make the first one.
-          </p>
-        ) : (
-          <div className="max-h-[360px] overflow-auto">
-            <table className="w-full border-collapse">
-              <thead className="sticky top-0 bg-white">
-                <tr style={{ color: INK }}>
-                  <th className={th}>Started</th>
-                  <th className={th}>Result</th>
-                  <th className={`${th} text-right`}>Size</th>
-                  <th className={th}>By</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.map((b) => (
-                  <tr
-                    key={b.id}
-                    style={{ borderTop: "1px solid #E6EEEC", color: TEXT }}
-                  >
-                    <td className={`${td} whitespace-nowrap`}>
-                      {fmtWhen(b.at)}
-                    </td>
-                    <td
-                      className={td}
-                      style={{
-                        color: b.ok ? NEXURA_DEEP : "#9B1C1C",
-                        fontWeight: b.ok ? 400 : 600,
-                      }}
-                    >
-                      {b.ok ? "Finished" : `Stopped. ${b.reason ?? ""}`}
-                    </td>
-                    <td className={`${td} text-right`}>
-                      {b.ok ? `${(b.sizeMb / 1000).toFixed(1)} GB` : "—"}
-                    </td>
-                    <td className={td} style={{ color: NEXURA_INK }}>
-                      {b.by}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <DataTable rows={list} rowKey={(b) => String(b.id)} rowLabel={(b) => `${fmtWhen(b.at)}, ${b.ok ? "finished" : "stopped"}`}
+          empty={{ title: "No backup yet", body: "Back up now to make the first one." }}
+          columns={[
+            { label: "Started", cell: (b) => <b style={{ color: INK.primary, ...NUM }}>{fmtWhen(b.at)}</b> },
+            { label: "Result", cell: (b) => <span className="min-w-0"><StatusPill status={b.ok ? "ready" : "vip"} label={b.ok ? "Finished" : "Stopped"} />{!b.ok && b.reason && <span className="mt-1 block text-[12px]" style={{ color: STATUS.vip.ink }}>{b.reason}</span>}</span> },
+            { label: "Size", cell: (b) => <span style={NUM}>{b.ok ? `${(b.sizeMb / 1000).toFixed(1)} GB` : "None saved"}</span>, align: "right", phoneHide: true },
+            { label: "By", cell: (b) => b.by, phoneHide: true },
+          ]} />
       </Panel>
     </div>
   );
@@ -500,17 +433,17 @@ export function ITLocks({ add, role, nav, param }: Props) {
   ).length;
   const square = (online: boolean, battery: number): React.CSSProperties =>
     !online
-      ? { backgroundColor: "#9B1C1C", color: "white" }
+      ? { backgroundColor: STATUS.vip.ink, color: "white" }
       : battery < low
         ? {
-            backgroundColor: "#FFF4E0",
-            color: "#8A4B00",
-            boxShadow: "inset 0 0 0 1px #F2C98A",
+            backgroundColor: STATUS.dirty.pill,
+            color: STATUS.dirty.ink,
+            boxShadow: `inset 0 0 0 1px ${STATUS.dirty.ink}`,
           }
         : {
-            backgroundColor: "#EFF4FF",
-            color: NEXURA_DEEP,
-            boxShadow: "inset 0 0 0 1px #D5DBEC",
+            backgroundColor: STATUS.checkedIn.pill,
+            color: INK.primary,
+            boxShadow: `inset 0 0 0 1px ${SURFACE.lineStrong}`,
           };
   // A battery reading is a whole number from 0 to 100.
   const batteryOk = test.battery !== "" && Number(test.battery) <= 100;
@@ -542,7 +475,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
         <section aria-label="Floors" className="min-w-0 flex-1 space-y-3">
           {!all.length && (
             <Panel>
-              <p className="m-0 text-[13px]" style={{ color: NEXURA_INK }}>
+              <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>
                 Rooms are set up in Properties & Settings. Each room's lock
                 shows here once it has one.
               </p>
@@ -556,7 +489,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
             >
               <b
                 className="w-16 shrink-0 text-[15px]"
-                style={{ fontFamily: display, color: TEXT }}
+                style={{ fontFamily: display, color: INK.primary }}
               >
                 Floor {f}
               </b>
@@ -578,7 +511,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
                         ...square(l.online, l.battery),
                         outline:
                           picked === l.room
-                            ? `2px solid ${NEXURA_DEEP}`
+                            ? `2px solid ${INK.primary}`
                             : undefined,
                         outlineOffset: 2,
                       }}
@@ -592,7 +525,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
           {all.length > 0 && (
             <div
               className="flex flex-wrap gap-4 text-xs"
-              style={{ color: NEXURA_INK }}
+              style={{ color: INK.secondary }}
             >
               {(
                 [
@@ -613,7 +546,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
           )}
           {isIt(role) && all.length > 0 && (
             <Panel title="Test a lock report (demo)" className="mt-2">
-              <p className="m-0 mb-3 text-[13px]" style={{ color: NEXURA_INK }}>
+              <p className="m-0 mb-3 text-[13px]" style={{ color: INK.secondary }}>
                 Until the lock system is connected, this stands in for what a
                 lock reports to the hotel server.
               </p>
@@ -687,24 +620,24 @@ export function ITLocks({ add, role, nav, param }: Props) {
             >
               <dl className="m-0 grid grid-cols-2 gap-3">
                 <div>
-                  <dt className="text-xs" style={{ color: INK }}>
+                  <dt className="text-xs" style={{ color: INK.caption }}>
                     Lock
                   </dt>
                   <dd
                     className="m-0 text-[15px] font-semibold"
-                    style={{ color: lock.online ? NEXURA_DEEP : "#9B1C1C" }}
+                    style={{ color: lock.online ? INK.primary : STATUS.vip.ink }}
                   >
                     {lock.online ? "Online" : "Offline"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs" style={{ color: INK }}>
+                  <dt className="text-xs" style={{ color: INK.caption }}>
                     Battery
                   </dt>
                   <dd
                     className="m-0 text-[15px] font-semibold"
                     style={{
-                      color: lock.battery < low ? "#8A4B00" : NEXURA_DEEP,
+                      color: lock.battery < low ? STATUS.dirty.ink : INK.primary,
                     }}
                   >
                     {lock.battery}%
@@ -713,12 +646,12 @@ export function ITLocks({ add, role, nav, param }: Props) {
               </dl>
               <h3
                 className="mb-1 mt-4 text-[13px] font-semibold"
-                style={{ color: TEXT }}
+                style={{ color: INK.primary }}
               >
                 Last at the door
               </h3>
               {!events.length ? (
-                <p className="m-0 text-[13px]" style={{ color: NEXURA_INK }}>
+                <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>
                   Nothing reported yet.
                 </p>
               ) : (
@@ -727,7 +660,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
                     <li
                       key={e.id}
                       className="flex justify-between gap-3 border-t py-1.5 text-[13px]"
-                      style={{ borderColor: "#F1F4FA", color: TEXT }}
+                      style={{ borderColor: SURFACE.line, color: INK.primary }}
                     >
                       <span className="min-w-0">
                         {e.kind}
@@ -735,7 +668,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
                       </span>
                       <span
                         className="whitespace-nowrap"
-                        style={{ color: INK }}
+                        style={{ color: INK.caption }}
                       >
                         {fmtWhen(e.at)}
                       </span>
@@ -758,7 +691,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
             title={`Devices, ${seen} of ${shown.filter((d) => d.status === "In use").length} seen`}
           >
             {!shown.length ? (
-              <p className="m-0 text-[13px]" style={{ color: NEXURA_INK }}>
+              <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>
                 No devices yet.
               </p>
             ) : (
@@ -767,16 +700,16 @@ export function ITLocks({ add, role, nav, param }: Props) {
                   <li
                     key={d.id}
                     className="flex items-center justify-between gap-3 border-t py-2"
-                    style={{ borderColor: "#F1F4FA" }}
+                    style={{ borderColor: SURFACE.line }}
                   >
                     <span className="min-w-0">
                       <b
                         className="block truncate text-[13px]"
-                        style={{ color: TEXT }}
+                        style={{ color: INK.primary }}
                       >
                         {d.name}
                       </b>
-                      <span className="text-xs" style={{ color: NEXURA_INK }}>
+                      <span className="text-xs" style={{ color: INK.secondary }}>
                         {d.givenTo ?? d.place}
                       </span>
                     </span>
@@ -1049,143 +982,55 @@ export function DeviceManagement({ add, staffName, role, param }: Props) {
     ]);
     add({ type: "success", title: "Devices exported" });
   };
-  const detail = d && (
-    <div className="space-y-4 px-5 py-4">
-      <div>
-        <h2
-          className="m-0 text-lg font-bold"
-          style={{ fontFamily: display, color: TEXT }}
-        >
-          {d.name}
-        </h2>
-        <p className="m-0 mt-1 text-[13px]" style={{ color: NEXURA_INK }}>
-          {d.kind}, {d.id}
-        </p>
-      </div>
-      <DevicePill d={d} />
-      <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
-        {[
-          ["Kept at", d.place],
-          ["Given to", d.givenTo ?? "Nobody"],
-          ["App version", `v${d.version}`],
-          ["Last seen", fmtWhen(d.lastSeen)],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <dt style={{ color: INK }}>{k}</dt>
-            <dd className="m-0 font-semibold" style={{ color: TEXT }}>
-              {v}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {d.note && (
-        <p
-          className="m-0 rounded-[10px] px-3 py-2 text-[13px]"
-          style={{ backgroundColor: "#FDECEC", color: "#9B1C1C" }}
-        >
-          Last seen: {d.note}
-        </p>
-      )}
-      {can && (
-        <div className="flex flex-wrap gap-2">
-          {d.status === "In use" && (
-            <MainButton onClick={() => setAsk({ kind: "give", d })}>
-              {d.givenTo ? "Give to someone else" : "Give it out"}
-            </MainButton>
-          )}
-          {d.status === "In use" && (
-            <PlainButton danger onClick={() => setAsk({ kind: "lost", d })}>
-              Mark lost
-            </PlainButton>
-          )}
-          {d.status === "Lost" && (
-            <MainButton
-              onClick={() =>
-                run(
-                  markFound(d.id, by),
-                  `${d.name} found. It is back at ${d.place}.`,
-                )
-              }
-            >
-              Mark found
-            </MainButton>
-          )}
-          {d.status !== "Retired" && (
-            <PlainButton
-              onClick={() => setAsk({ kind: "retire", d })}
-            >
-              Retire it
-            </PlainButton>
-          )}
-        </div>
-      )}
-    </div>
-  );
+  const counts = (k: (typeof SHOW)[number]) => devices().filter((x) => {
+    const st = deviceState(x);
+    return k === "In use" ? st !== "Retired" : k === "Needs a look" ? ["Not seen", "Old version", "To collect"].includes(st) : st === k;
+  }).length;
   return (
     <div>
       <PageHead
         title="Devices"
-        sub={`Terminals, tablets, phones and printers. A device that hasn't reported for 15 minutes shows as not seen.`}
+        sub="Terminals, tablets, phones and printers. A device that hasn't reported for 15 minutes shows as not seen."
         actions={
           <>
-            <PlainButton className="h-10" onClick={exportList}>
-              Export to CSV
-            </PlainButton>
-            {can && (
-              <MainButton onClick={() => setAsk({ kind: "add" })}>
-                Add a device
-              </MainButton>
-            )}
+            {devices().length > 0 && <PlainButton className="h-10" onClick={exportList}>Export to CSV</PlainButton>}
+            {can && <MainButton onClick={() => setAsk({ kind: "add" })}>Add a device</MainButton>}
           </>
         }
       />
-      <SplitView
-        rows={rows}
-        rowKey={(x) => x.id}
-        selected={picked}
-        onSelect={setPicked}
-        detail={detail}
-        rowLabel={(x) => `${x.name}, ${deviceState(x)}`}
-        empty={
-          devices().length
-            ? "No devices match. Clear the search or choose All."
-            : "No devices yet. Add the hotel's terminals, tablets and phones."
-        }
-        toolbar={
-          <>
-            <input
-              aria-label="Search devices"
-              placeholder="Search by name, place or person"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              className={`${controlClass} h-10 max-w-[280px]`}
-              style={controlStyle()}
-            />
-            <Segmented
-              label="Show"
-              options={SHOW}
-              value={show}
-              onChange={setShow}
-            />
-          </>
-        }
+      <FilterBar query={q} onQuery={setQ} placeholder="Search by name, place or person"
+        chips={SHOW.map((k) => ({ id: k, label: k, count: counts(k) }))} chip={show} onChip={(c) => { setShow(c as (typeof SHOW)[number]); setPicked(undefined); }} />
+      <DataTable rows={rows} rowKey={(x) => x.id} rowLabel={(x) => `${x.name}, ${deviceState(x)}`} onRow={(x) => setPicked(x.id)}
+        empty={devices().length
+          ? { title: "No devices match", body: "Clear the search or choose another chip." }
+          : { title: "No devices yet", body: can ? "Add the hotel's terminals, tablets and phones with Add a device." : "IT adds the hotel's devices here." }}
         columns={[
-          {
-            label: "Device",
-            cell: (x) => (
-              <span>
-                <b className="block font-semibold">{x.name}</b>
-                <span className="text-xs" style={{ color: NEXURA_INK }}>
-                  {x.kind}
-                </span>
-              </span>
-            ),
-          },
-          { label: "With", cell: (x) => x.givenTo ?? x.place },
-          { label: "Version", cell: (x) => `v${x.version}` },
+          { label: "Device", cell: (x) => <span className="min-w-0"><b style={{ color: INK.primary }}>{x.name}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{x.kind}</span></span> },
+          { label: "With", cell: (x) => x.givenTo ?? x.place, phoneHide: true },
+          { label: "Version", cell: (x) => <span style={NUM}>v{x.version}</span>, phoneHide: true },
           { label: "State", cell: (x) => <DevicePill d={x} /> },
-        ]}
-      />
+        ]} />
+      {d && (
+        <Drawer eyebrow={`${d.kind}, ${d.id}`} title={d.name} onClose={() => setPicked(undefined)}
+          footer={can ? (
+            <>
+              {d.status !== "Retired" && <PlainButton onClick={() => setAsk({ kind: "retire", d })}>Retire it</PlainButton>}
+              {d.status === "In use" && <PlainButton danger onClick={() => setAsk({ kind: "lost", d })}>Mark lost</PlainButton>}
+              {d.status === "In use" && <MainButton onClick={() => setAsk({ kind: "give", d })}>{d.givenTo ? "Give to someone else" : "Give it out"}</MainButton>}
+              {d.status === "Lost" && <MainButton onClick={() => run(markFound(d.id, by), `${d.name} found. It is back at ${d.place}.`)}>Mark found</MainButton>}
+            </>
+          ) : undefined}>
+          <div className="space-y-4">
+            <DetailCard title="Now">
+              <div className="mb-2"><DevicePill d={d} /></div>
+              <Facts rows={[["Kept at", d.place], ["Given to", d.givenTo ?? "Nobody"], ["App version", `v${d.version}`], ["Last seen", fmtWhen(d.lastSeen)]]} />
+            </DetailCard>
+            {d.note && (
+              <p className="m-0 rounded-[10px] px-3 py-2 text-[13px]" style={{ backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>Last seen: {d.note}</p>
+            )}
+          </div>
+        </Drawer>
+      )}
       {ask && (
         <DeviceDialog
           ask={ask}
@@ -1234,71 +1079,20 @@ export function AuditLog({ add, role }: Props) {
           </MainButton>
         }
       />
-      <Panel>
-        <div className="mb-3 flex flex-wrap items-center gap-3">
-          <input
-            aria-label="Search the activity"
-            placeholder="Search by person, room or what happened"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            className={`${controlClass} h-10 max-w-[320px]`}
-            style={controlStyle()}
-          />
-          <Segmented
-            label="From"
-            options={SOURCES}
-            value={source}
-            onChange={setSource}
-          />
-          <span className="ml-auto text-[13px]" style={{ color: INK }}>
-            {lines.length} {lines.length === 1 ? "entry" : "entries"}
-            {lines.length > SHOWN_MAX ? `, newest ${SHOWN_MAX} shown` : ""}
-          </span>
-        </div>
-        {!lines.length ? (
-          <p className="m-0 text-[13px]" style={{ color: NEXURA_INK }}>
-            Nothing yet. Activity shows here as people work.
-          </p>
-        ) : (
-          <div className="max-h-[560px] overflow-auto">
-            <table className="w-full border-collapse">
-              <thead className="sticky top-0 bg-white">
-                <tr style={{ color: INK }}>
-                  <th className={th}>When</th>
-                  <th className={th}>Who</th>
-                  <th className={th}>What</th>
-                  <th className={th}>Where</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.slice(0, SHOWN_MAX).map((l, i) => (
-                  <tr
-                    key={i}
-                    style={{ borderTop: "1px solid #E6EEEC", color: TEXT }}
-                  >
-                    <td
-                      className={`${td} whitespace-nowrap`}
-                      style={{ color: NEXURA_INK }}
-                    >
-                      {fmtWhen(l.at)}
-                    </td>
-                    <td className={`${td} whitespace-nowrap font-semibold`}>
-                      {l.who}
-                    </td>
-                    <td className={td}>{l.what}</td>
-                    <td
-                      className={`${td} whitespace-nowrap`}
-                      style={{ color: NEXURA_INK }}
-                    >
-                      {l.where}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
+      <FilterBar query={text} onQuery={setText} placeholder="Search by person, room or what happened"
+        chips={SOURCES.map((k) => ({ id: k, label: k }))} chip={source} onChip={(c) => setSource(c as (typeof SOURCES)[number])} />
+      <p className="mb-2 mt-0 text-[13px]" style={{ color: INK.caption }}>
+        {lines.length} {lines.length === 1 ? "entry" : "entries"}
+        {lines.length > SHOWN_MAX ? `, newest ${SHOWN_MAX} shown` : ""}
+      </p>
+      <DataTable rows={lines.slice(0, SHOWN_MAX).map((l, n) => ({ ...l, n }))} rowKey={(l) => String(l.n)} rowLabel={(l) => `${l.who}: ${l.what}`}
+        empty={{ title: text || source !== "All" ? "Nothing matches" : "Nothing yet", body: text || source !== "All" ? "Clear the search or choose All." : "Activity shows here as people work." }}
+        columns={[
+          { label: "When", cell: (l) => <span className="whitespace-nowrap" style={{ ...NUM, color: INK.secondary }}>{fmtWhen(l.at)}</span> },
+          { label: "Who", cell: (l) => <b className="whitespace-nowrap" style={{ color: INK.primary }}>{l.who}</b> },
+          { label: "What", cell: (l) => l.what },
+          { label: "Where", cell: (l) => <span style={{ color: INK.secondary }}>{l.where}</span>, phoneHide: true },
+        ]} />
     </div>
   );
 }
@@ -1324,53 +1118,14 @@ export function ErrorLog({ add }: Props) {
           </MainButton>
         }
       />
-      <Panel>
-        {!lines.length ? (
-          <p className="m-0 text-[13px]" style={{ color: NEXURA_INK }}>
-            No screen errors. When a screen fails, it shows here with what
-            broke.
-          </p>
-        ) : (
-          <table className="w-full border-collapse">
-            <thead>
-              <tr style={{ color: INK }}>
-                <th className={th}>When</th>
-                <th className={th}>Screen</th>
-                <th className={th}>What broke</th>
-                <th className={th}>Who</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((e) => (
-                <tr
-                  key={e.id}
-                  style={{ borderTop: "1px solid #E6EEEC", color: TEXT }}
-                >
-                  <td
-                    className={`${td} whitespace-nowrap`}
-                    style={{ color: NEXURA_INK }}
-                  >
-                    {fmtWhen(e.at)}
-                  </td>
-                  <td className={`${td} font-semibold`}>{e.screen}</td>
-                  <td
-                    className={td}
-                    style={{
-                      fontFamily: "'JetBrains Mono', monospace",
-                      fontSize: 12.5,
-                    }}
-                  >
-                    {e.message}
-                  </td>
-                  <td className={td} style={{ color: NEXURA_INK }}>
-                    {e.who ?? "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Panel>
+      <DataTable rows={lines} rowKey={(e) => String(e.id)} rowLabel={(e) => `${e.screen}: ${e.message}`}
+        empty={{ title: "No screen errors", body: "When a screen fails, it shows here with what broke." }}
+        columns={[
+          { label: "When", cell: (e) => <span className="whitespace-nowrap" style={{ ...NUM, color: INK.secondary }}>{fmtWhen(e.at)}</span> },
+          { label: "Screen", cell: (e) => <b style={{ color: INK.primary }}>{e.screen}</b> },
+          { label: "What broke", cell: (e) => <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 12.5 }}>{e.message}</span> },
+          { label: "Who", cell: (e) => <span style={{ color: INK.secondary }}>{e.who ?? "Not signed in"}</span>, phoneHide: true },
+        ]} />
     </div>
   );
 }
