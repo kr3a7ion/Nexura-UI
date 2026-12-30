@@ -3,10 +3,10 @@
 import type React from "react";
 import { TEXT, display } from "../constants";
 import { NEXURA_DEEP, NEXURA_INK } from "../AuthFrame";
-import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, type Status } from "../tokens";
+import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, type Status, TONE } from "../tokens";
 import { NUM, StatusPill } from "./glass";
 
-export const LINE = "#E6EAF5";
+export const LINE = SURFACE.line;
 
 /** The one gradient action of a screen or drawer. `full` stretches it in a drawer footer. */
 export const MainButton = ({ full, className = "", type = "button", ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { full?: boolean }) =>
@@ -14,8 +14,8 @@ export const MainButton = ({ full, className = "", type = "button", ...p }: Reac
 
 /** Any other action: white with a hairline border. `danger` is for voids, removals and refunds. */
 export const PlainButton = ({ danger, full, className = "", type = "button", ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { danger?: boolean; full?: boolean }) =>
-  <button type={type} {...p} className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] border bg-white px-3.5 text-[13px] font-semibold hover:bg-[#F7F8FC] disabled:opacity-40 ${full ? "flex-1" : ""} ${className}`}
-    style={{ borderColor: danger ? "#FBCFE0" : "#D5DBEC", color: danger ? STATUS.vip.ink : NEXURA_DEEP }} />;
+  <button type={type} {...p} className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] border bg-white px-3.5 text-[13px] font-semibold hover:bg-[var(--bg-surface-subtle)] disabled:opacity-40 ${full ? "flex-1" : ""} ${className}`}
+    style={{ borderColor: danger ? TONE.danger.line : SURFACE.lineStrong, color: danger ? STATUS.vip.ink : NEXURA_DEEP }} />;
 
 export const PageHead = ({ title, sub, actions }: { title: string; sub: React.ReactNode; actions?: React.ReactNode }) =>
   <div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div>

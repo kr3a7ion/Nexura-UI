@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { CloudUpload, ServerCrash, Siren, WifiOff } from "lucide-react";
 import { onSaveProblem, saveProblem } from "../saved";
-import { DANGER, NET, type NetState } from "../tokens";
+import { DANGER, NET, type NetState, TONE, SHADOW, ON_DARK } from "../tokens";
 
 const NUM = { fontVariantNumeric: "tabular-nums" } as const;
 
@@ -14,7 +14,7 @@ export function NetPill({ state, syncing, onToggle }: { state: NetState; syncing
   return (
     <button onClick={onToggle} title="Show what working offline looks like (demo)"
       className="hidden h-9 items-center gap-2 whitespace-nowrap rounded-full border px-3 text-[12px] font-semibold sm:flex"
-      style={{ backgroundColor: t.bg, color: t.ink, borderColor: "rgba(255, 255, 255, 0.7)", boxShadow: "inset 0 0 0 1px rgba(17, 19, 40, 0.05)", ...NUM }}>
+      style={{ backgroundColor: t.bg, color: t.ink, borderColor: ON_DARK.glass, boxShadow: SHADOW.edge, ...NUM }}>
       <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ backgroundColor: t.dot }} />
       <span role="status">{label}</span>
     </button>
@@ -25,12 +25,12 @@ export function NetPill({ state, syncing, onToggle }: { state: NetState; syncing
 export function OfflineStrip({ queued, onReconnect }: { queued: number; onReconnect: () => void }) {
   const t = NET.offline;
   return (
-    <div role="status" className="flex flex-shrink-0 items-center gap-2.5 border-b px-4 py-2 text-[13px] font-medium lg:px-6" style={{ backgroundColor: t.bg, color: t.ink, borderColor: "#FDE68A" }}>
+    <div role="status" className="flex flex-shrink-0 items-center gap-2.5 border-b px-4 py-2 text-[13px] font-medium lg:px-6" style={{ backgroundColor: t.bg, color: t.ink, borderColor: TONE.warning.line }}>
       <WifiOff size={15} className="flex-none" aria-hidden="true" />
       <span className="min-w-0">Offline — working locally on the hotel server. {queued
         ? <><b style={NUM}>{queued}</b> {queued === 1 ? "change" : "changes"} queued for cloud backup.</>
         : "Nothing is waiting for cloud backup yet."}</span>
-      <button onClick={onReconnect} className="ml-auto flex-none rounded-[10px] border bg-white px-3 py-1 text-[12px] font-semibold" style={{ color: t.ink, borderColor: "#FDE68A" }}>
+      <button onClick={onReconnect} className="ml-auto flex-none rounded-[10px] border bg-white px-3 py-1 text-[12px] font-semibold" style={{ color: t.ink, borderColor: TONE.warning.line }}>
         <CloudUpload size={13} className="mr-1 inline" aria-hidden="true" />Reconnect
       </button>
     </div>
@@ -41,7 +41,7 @@ export function OfflineStrip({ queued, onReconnect }: { queued: number; onReconn
 export function ServerDownStrip() {
   const t = NET.lanError;
   return (
-    <div role="alert" className="flex flex-shrink-0 items-center gap-2.5 border-b px-4 py-2 text-[13px] font-semibold lg:px-6" style={{ backgroundColor: t.bg, color: t.ink, borderColor: "#FECACA" }}>
+    <div role="alert" className="flex flex-shrink-0 items-center gap-2.5 border-b px-4 py-2 text-[13px] font-semibold lg:px-6" style={{ backgroundColor: t.bg, color: t.ink, borderColor: TONE.danger.line }}>
       <ServerCrash size={15} className="flex-none" aria-hidden="true" />Local server unreachable. Call IT now; changes can't be saved until it is back.
     </div>
   );
@@ -53,10 +53,10 @@ export function SaveProblemStrip() {
   if (!problem) return null;
   const t = NET.lanError;
   return (
-    <div role="alert" className="fixed inset-x-0 top-0 z-[70] flex items-center gap-2.5 border-b px-4 py-2 text-[13px] font-semibold lg:px-6" style={{ backgroundColor: t.bg, color: t.ink, borderColor: "#FECACA" }}>
+    <div role="alert" className="fixed inset-x-0 top-0 z-[70] flex items-center gap-2.5 border-b px-4 py-2 text-[13px] font-semibold lg:px-6" style={{ backgroundColor: t.bg, color: t.ink, borderColor: TONE.danger.line }}>
       <ServerCrash size={15} className="flex-none" aria-hidden="true" />
       <span className="min-w-0">{problem === "other-tab" ? "This hotel is open in another tab, so nothing you do here is kept. Work in the other tab, or reload to carry on here." : "This browser has no room left to keep the hotel's records. Changes will be lost when the page is closed."}</span>
-      {problem === "other-tab" && <button onClick={() => window.location.reload()} className="ml-auto flex-none rounded-[10px] border bg-white px-3 py-1 text-[12px] font-semibold" style={{ color: t.ink, borderColor: "#FECACA" }}>Reload</button>}
+      {problem === "other-tab" && <button onClick={() => window.location.reload()} className="ml-auto flex-none rounded-[10px] border bg-white px-3 py-1 text-[12px] font-semibold" style={{ color: t.ink, borderColor: TONE.danger.line }}>Reload</button>}
     </div>
   );
 }

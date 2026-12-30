@@ -1,5 +1,6 @@
 // Older Fleet screens still routed: NewTripRequest (writes through mock/fleet requestTrip), and the parked
 // DriverRoster, DriverAccessLog and FleetCosting, which keep their own sample lists until they are rebuilt.
+import { SURFACE, BRAND_COLOR, TONE, INK, STATUS, AMBER, WASH, SCRIM, SHADOW, ON_DARK, DANGER, CARD_SHADOW } from "./tokens";
 import { originOfGuestTrip } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
 import { useState, useEffect, useRef, Fragment } from "react";
@@ -15,17 +16,18 @@ import {
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from "recharts";
 import {
-  type Toast, mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR,
+  type Toast, mono, PRIMARY, BLUE, ORANGE, SUCCESS, WARNING, ERROR,
   BORDER, TEXT, MUTED, SUBTLE,
   ShiftProposalStore, type ShiftProposal,
-fmtDate, BUSINESS_DATE, PROPERTY_PROFILE, stampNow, ORANGE_INK, TEAL_INK, WARNING_INK } from "./constants";
+  fmtDate, BUSINESS_DATE, PROPERTY_PROFILE, stampNow, BLUE_INK, WARNING_INK
+} from "./constants";
 import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 import { DateInput } from "./DateInput";
 
 // ─── Shared fleet data ────────────────────────────────────────────────────────
 
 import { staffRecord, levelOf } from "./mock/staff";
-import { trips as allTrips, nowStr as _nowStr, requestTrip, type ServiceLine, type ChargeType } from "./mock/fleet";
+import { trips as allTrips, requestTrip, type ServiceLine, type ChargeType } from "./mock/fleet";
 
 interface Vehicle {
   id: string; plate: string; make: string; model: string; type: string;
@@ -67,17 +69,17 @@ const DRIVERS: Driver[] = [
 
 const SL_COLOR: Record<ServiceLine, string> = {
   "Airport Transfer": PRIMARY,
-  "Charter":          TEAL,
+  "Charter":          BLUE,
   "Hotel Transport":  ORANGE,
   "Staff & Logistics":SUCCESS,
 };
 
 function VehicleStatusPill({ status }: { status: Vehicle["status"] }) {
   const map = {
-    available:   { bg:"#DCFCE7", text:"#166534", label:"Available"   },
-    "on-trip":   { bg:"#FEF3C7", text:"#92400E", label:"On Trip"     },
-    maintenance: { bg:"#FEE2E2", text:"#991B1B", label:"Maintenance" },
-    offline:     { bg:"#F1F5F9", text:"#475569", label:"Offline"     },
+    available:   { bg:TONE.success.bg, text:TONE.success.ink, label:"Available"   },
+    "on-trip":   { bg:TONE.warning.bg, text:TONE.warning.ink, label:"On Trip"     },
+    maintenance: { bg:TONE.danger.bg, text:TONE.danger.ink, label:"Maintenance" },
+    offline:     { bg:TONE.neutral.bg, text:INK.secondary, label:"Offline"     },
   };
   const s = map[status];
   return <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor: s.bg, color: s.text }}>{s.label}</span>;
@@ -85,22 +87,22 @@ function VehicleStatusPill({ status }: { status: Vehicle["status"] }) {
 
 function ExportBtn({ add, label }: { add: (t: Omit<Toast,"id">) => void; label: string }) {
   const [st, setSt] = useState<"idle"|"gen"|"ready">("idle");
-  if (st==="gen") return <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs" style={{ backgroundColor:"#EFF6FF", color:PRIMARY }}><div className="w-3 h-3 border-2 rounded-full animate-spin" style={{ borderColor:`${PRIMARY}40`, borderTopColor:PRIMARY }} />Generating…</div>;
-  if (st==="ready") return <button onClick={()=>{add({type:"success",title:`${label} exported`});setSt("idle");}} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold" style={{ backgroundColor:"#DCFCE7", color:"#166534" }}><Download size={12}/>Download ready</button>;
+  if (st==="gen") return <div className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs" style={{ backgroundColor:TONE.info.bg, color:PRIMARY }}><div className="w-3 h-3 border-2 rounded-full animate-spin" style={{ borderColor:`${PRIMARY}40`, borderTopColor:PRIMARY }} />Generating…</div>;
+  if (st==="ready") return <button onClick={()=>{add({type:"success",title:`${label} exported`});setSt("idle");}} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold" style={{ backgroundColor:TONE.success.bg, color:TONE.success.ink }}><Download size={12}/>Download ready</button>;
   return <button onClick={()=>{setSt("gen");setTimeout(()=>setSt("ready"),1600);}} className="flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs" style={{ borderColor:BORDER, color:MUTED }}><Download size={12}/>Export</button>;
 }
 
 function TH({ cols }: { cols: string[] }) {
   return (
-    <tr style={{ backgroundColor:"#F9FAFB" }}>
+    <tr style={{ backgroundColor:SURFACE.subtle }}>
       {cols.map((c,i) => <th key={i} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wider" style={{ color:MUTED }}>{c}</th>)}
     </tr>
   );
 }
 
 function ExpiryBadge({ days, label }: { days: number; label: string }) {
-  if (days < 0)   return <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:"#FEE2E2", color:"#991B1B" }}>{label}: EXPIRED</span>;
-  if (days <= 30) return <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:"#FEF3C7", color:"#92400E" }}>{label}: {days}d left</span>;
+  if (days < 0)   return <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:TONE.danger.bg, color:TONE.danger.ink }}>{label}: EXPIRED</span>;
+  if (days <= 30) return <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:TONE.warning.bg, color:TONE.warning.ink }}>{label}: {days}d left</span>;
   return <span className="text-xs" style={{ color:MUTED }}>{label}: {days}d</span>;
 }
 
@@ -193,9 +195,9 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
 
   const PriorityBtn = ({ p }: { p: Priority }) => {
     const colors: Record<Priority,{bg:string;border:string;text:string}> = {
-      Normal:    { bg:"#F1F5F9", border:BORDER,   text:MUTED },
-      Urgent:    { bg:"#FFF7ED", border:"#FED7AA", text:ORANGE },
-      Emergency: { bg:"#FEF2F2", border:"#FECACA", text:ERROR },
+      Normal:    { bg:TONE.neutral.bg, border:BORDER,   text:MUTED },
+      Urgent:    { bg:STATUS.dirty.pill, border:TONE.warning.line, text:ORANGE },
+      Emergency: { bg:TONE.danger.bg, border:TONE.danger.line, text:ERROR },
     };
     const c = colors[p];
     return (
@@ -216,12 +218,12 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
 
       {/* ── Group tabs ── */}
       {!isDept && (
-        <div className="flex gap-2 mb-5 p-1 rounded-xl inline-flex" style={{ backgroundColor:"#F1F5F9" }}>
+        <div className="flex gap-2 mb-5 p-1 rounded-xl inline-flex" style={{ backgroundColor:TONE.neutral.bg }}>
           {([["guest","Guest & Client Trips"],["dept","Department Request"]] as [TripGroup,string][]).map(([g,label]) => (
             <button key={g} onClick={() => setGroup(g)}
               className="px-5 py-2.5 rounded-lg text-sm font-bold transition-all"
               style={{ backgroundColor: group===g ? "white" : "transparent", color: group===g ? PRIMARY : MUTED,
-                boxShadow: group===g ? "0 1px 4px rgba(0,0,0,0.1)" : "none" }}>
+                boxShadow: group===g ? SHADOW.small : "none" }}>
               {label}
             </button>
           ))}
@@ -237,7 +239,7 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
           ]).map(({ t, icon: Icon, desc }) => (
             <button key={t} onClick={() => setGuestType(t)}
               className="p-4 rounded-xl border text-left transition-all"
-              style={{ borderColor:guestType===t?PRIMARY:BORDER, backgroundColor:guestType===t?"#F8FAFF":"white", boxShadow:"0 1px 3px rgba(0,0,0,0.06)" }}>
+              style={{ borderColor:guestType===t?PRIMARY:BORDER, backgroundColor:guestType===t?WASH.picked:"white", boxShadow:CARD_SHADOW }}>
               <Icon size={20} className="mb-1.5" style={{ color:guestType===t?PRIMARY:SUBTLE }} />
               <div className="text-sm font-bold" style={{ color:guestType===t?PRIMARY:TEXT }}>{t}</div>
               <div className="text-xs mt-0.5" style={{ color:MUTED }}>{desc}</div>
@@ -249,7 +251,7 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
           {DEPT_TRIP_TYPES.map(({ type: t, icon: Icon, desc }) => (
             <button key={t} onClick={() => setDeptType(t)}
               className="p-3.5 rounded-xl border text-left transition-all"
-              style={{ borderColor:deptType===t?PRIMARY:BORDER, backgroundColor:deptType===t?"#F8FAFF":"white", boxShadow:"0 1px 3px rgba(0,0,0,0.06)" }}>
+              style={{ borderColor:deptType===t?PRIMARY:BORDER, backgroundColor:deptType===t?WASH.picked:"white", boxShadow:CARD_SHADOW }}>
               <span className="mb-1.5 inline-flex"><Icon size={18} style={{ color:deptType===t?PRIMARY:SUBTLE }} /></span>
               <div className="text-sm font-bold leading-tight" style={{ color:deptType===t?PRIMARY:TEXT }}>{t}</div>
               <div className="text-xs mt-0.5 leading-tight" style={{ color:MUTED }}>{desc}</div>
@@ -264,7 +266,7 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
 
           {/* ── GUEST FORMS ── */}
           {group === "guest" && (
-            <div className="bg-white rounded-xl border p-4 space-y-3" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(0,0,0,0.06)" }}>
+            <div className="bg-white rounded-xl border p-4 space-y-3" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
               <div className="text-sm font-semibold" style={{ color:TEXT }}>{guestType === "Airport Transfer" ? "Transfer Details" : "Charter Details"}</div>
 
               {guestType === "Airport Transfer" && (
@@ -307,16 +309,16 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
           {group === "dept" && (
             <>
               {/* Requestor info */}
-              <div className="bg-white rounded-xl border p-4 space-y-3" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(0,0,0,0.06)" }}>
+              <div className="bg-white rounded-xl border p-4 space-y-3" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
                 <div className="text-sm font-semibold" style={{ color:TEXT }}>Request details</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Department</div>
-                    <div className={inp + " font-semibold"} style={{ borderColor:BORDER, backgroundColor:"#F9FAFB", color:TEXT }}>{myDept}</div>
+                    <div className={inp + " font-semibold"} style={{ borderColor:BORDER, backgroundColor:SURFACE.subtle, color:TEXT }}>{myDept}</div>
                   </div>
                   <div>
                     <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Requested by</div>
-                    <div className={inp + " font-semibold"} style={{ borderColor:BORDER, backgroundColor:"#F9FAFB", color:TEXT }}>{staffName}</div>
+                    <div className={inp + " font-semibold"} style={{ borderColor:BORDER, backgroundColor:SURFACE.subtle, color:TEXT }}>{staffName}</div>
                   </div>
                   <div>
                     <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Sign-off</div>
@@ -337,10 +339,10 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
               </div>
 
               {/* Trip info */}
-              <div className="bg-white rounded-xl border p-4 space-y-3" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(0,0,0,0.06)" }}>
+              <div className="bg-white rounded-xl border p-4 space-y-3" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
                 <div className="text-sm font-semibold flex items-center gap-2" style={{ color:TEXT }}>
                   Trip Information
-                  <span className="text-xs font-normal px-2 py-0.5 rounded-full" style={{ backgroundColor:"#F1F5F9", color:MUTED }}>{deptType}</span>
+                  <span className="text-xs font-normal px-2 py-0.5 rounded-full" style={{ backgroundColor:TONE.neutral.bg, color:MUTED }}>{deptType}</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -384,7 +386,7 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
 
         {/* ── Right panel ── */}
         <div className="space-y-4">
-          <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(0,0,0,0.06)" }}>
+          <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
             <div className="text-sm font-semibold mb-3" style={{ color:TEXT }}>Vehicle & {group==="dept"?"Class Preference":"Rate"}</div>
             <div className="mb-3">
               <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Vehicle class</div>
@@ -399,7 +401,7 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
                   <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Estimated distance (km)</div>
                   <input aria-label="Estimated distance (km)" type="number" value={estKm} onChange={e=>setEstKm(Number(e.target.value))} className="w-full px-3 py-2 border rounded-xl text-xs outline-none" style={{ borderColor:BORDER }} />
                 </div>
-                <div className="p-3 rounded-xl space-y-1.5 mb-3" style={{ backgroundColor:"#F9FAFB" }}>
+                <div className="p-3 rounded-xl space-y-1.5 mb-3" style={{ backgroundColor:SURFACE.subtle }}>
                   <div className="text-xs font-semibold mb-1" style={{ color:MUTED }}>Quote breakdown</div>
                   {[["Base rate",`₦${rate.baseRate.toLocaleString()}`],[`Per km (${estKm} km)`,`₦${(rate.perKm*estKm).toLocaleString()}`],["Waiting time","Metered at ₦"+rate.waiting+"/15min"]].map(([k,v])=>(
                     <div key={k} className="flex justify-between text-xs"><span style={{ color:MUTED }}>{k}</span><span style={{ color:TEXT }}>{v}</span></div>
@@ -413,7 +415,7 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
             )}
 
             {group === "dept" && (
-              <div className="mb-3 p-3 rounded-xl text-xs" style={{ backgroundColor:"#F0F9FF", border:"1px solid #BAE6FD", color:"#0369A1" }}>
+              <div className="mb-3 p-3 rounded-xl text-xs" style={{ backgroundColor:TONE.info.bg, border:`1px solid ${TONE.info.line}`, color:TONE.info.ink }}>
                 {iAmLead ? "Fleet approves it, then assigns a vehicle and driver." : `A ${myDept} supervisor or manager signs it off, then Fleet approves it.`} You are told the outcome.
               </div>
             )}
@@ -422,7 +424,7 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
               <div className="text-xs font-medium mb-1" style={{ color:MUTED }}>Charge type</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {(["folio","complimentary","cost-centre","cash"] as ChargeType[]).map(ct=>(
-                  <button key={ct} onClick={()=>setChargeType(ct)} className="py-1.5 rounded-lg text-xs font-medium border" style={{ borderColor:chargeType===ct?PRIMARY:BORDER, backgroundColor:chargeType===ct?"#F8FAFF":"white", color:chargeType===ct?PRIMARY:MUTED }}>
+                  <button key={ct} onClick={()=>setChargeType(ct)} className="py-1.5 rounded-lg text-xs font-medium border" style={{ borderColor:chargeType===ct?PRIMARY:BORDER, backgroundColor:chargeType===ct?WASH.picked:"white", color:chargeType===ct?PRIMARY:MUTED }}>
                     {ct==="cost-centre"?"Cost Centre":ct.charAt(0).toUpperCase()+ct.slice(1)}
                   </button>
                 ))}
@@ -436,7 +438,7 @@ export function NewTripRequest({ add, nav, deptRole, staffName }: { add: (t: Omi
 
           {group === "dept" && priority !== "Normal" && (
             <div className="flex items-center gap-2 p-3 rounded-xl text-xs font-semibold"
-              style={{ backgroundColor: priority==="Emergency"?"#FEF2F2":"#FFF7ED", color: priority==="Emergency"?ERROR:ORANGE, border:`1px solid ${priority==="Emergency"?"#FECACA":"#FED7AA"}` }}>
+              style={{ backgroundColor: priority==="Emergency"?TONE.danger.bg:STATUS.dirty.pill, color: priority==="Emergency"?ERROR:ORANGE, border:`1px solid ${priority==="Emergency"?TONE.danger.line:TONE.warning.line}` }}>
               <AlertTriangle size={13} />
               {priority} — supervisors and dispatch will be alerted immediately.
             </div>
@@ -469,10 +471,10 @@ const HR_DRIVER_SHIFTS: Record<string, HRShift> = {
 };
 
 const SHIFT_PILL: Record<HRShift,{bg:string;text:string}> = {
-  Morning: { bg:"#DCFCE7", text:"#166534" },
-  Evening: { bg:"#DBEAFE", text:"#1E40AF" },
-  Night:   { bg:"#EDE9FE", text:"#6D28D9" },
-  Off:     { bg:"#F3F4F6", text:"#52525B" },
+  Morning: { bg:TONE.success.bg, text:TONE.success.ink },
+  Evening: { bg:TONE.info.bg, text:TONE.info.ink },
+  Night:   { bg:TONE.violet.bg, text:TONE.violet.ink },
+  Off:     { bg:TONE.neutral.bg, text:INK.secondary },
 };
 
 const ROSTER_DAYS = ["Mon 13","Tue 14","Wed 15","Thu 16","Fri 17","Sat 18","Sun 19"] as const;
@@ -560,10 +562,10 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
   };
 
   const DRIVER_STATUS_PILL: Record<Driver["status"], { bg:string; text:string }> = {
-    available: { bg:"#DCFCE7", text:"#166534" },
-    "on-trip": { bg:"#FEF3C7", text:"#92400E" },
-    "off-duty":{ bg:"#F1F5F9", text:"#64748B" },
-    suspended: { bg:"#FEE2E2", text:"#991B1B" },
+    available: { bg:TONE.success.bg, text:TONE.success.ink },
+    "on-trip": { bg:TONE.warning.bg, text:TONE.warning.ink },
+    "off-duty":{ bg:TONE.neutral.bg, text:INK.caption },
+    suspended: { bg:TONE.danger.bg, text:TONE.danger.ink },
   };
 
   const toggleDuty = (id: string) => {
@@ -650,7 +652,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
 
       {/* ── Add Driver modal ── */}
       {showAddDriver && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" style={{ backgroundColor:"rgba(0,0,0,0.55)", backdropFilter:"blur(2px)" }}>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" style={{ backgroundColor:SCRIM.dialog, backdropFilter:"blur(2px)" }}>
           <div className="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden" style={{ maxHeight:"92vh" }}>
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor:BORDER }}>
@@ -658,7 +660,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                 <div className="text-sm font-bold" style={{ color:TEXT }}>Add driver to roster</div>
                 <div className="text-xs mt-0.5" style={{ color:MUTED }}>Step {addStep} of 2 — {addStep===1?"Select existing staff":"Enter driving credentials"}</div>
               </div>
-              <button aria-label="Close" onClick={closeModal} className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ color:MUTED, backgroundColor:"#F1F5F9" }}>
+              <button aria-label="Close" onClick={closeModal} className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ color:MUTED, backgroundColor:TONE.neutral.bg }}>
                 <XCircle size={15} />
               </button>
             </div>
@@ -684,7 +686,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                       {filteredStaff.map(s => (
                         <button key={s.id} onClick={() => setPickedStaff(pickedStaff?.id === s.id ? null : s)}
                           className="w-full flex items-center gap-3 p-3 rounded-xl border text-left transition-all"
-                          style={{ borderColor: pickedStaff?.id===s.id ? PRIMARY : BORDER, backgroundColor: pickedStaff?.id===s.id ? "#F8FAFF" : "white" }}>
+                          style={{ borderColor: pickedStaff?.id===s.id ? PRIMARY : BORDER, backgroundColor: pickedStaff?.id===s.id ? WASH.picked : "white" }}>
                           <div className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
                             style={{ backgroundColor: pickedStaff?.id===s.id ? PRIMARY : SUBTLE }}>
                             {s.name.split(" ").map(n=>n[0]).join("").slice(0,2)}
@@ -711,7 +713,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
               {addStep === 2 && pickedStaff && (
                 <div className="p-5 space-y-4">
                   {/* Selected staff display */}
-                  <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor:"#F8FAFF", border:`1px solid ${BORDER}` }}>
+                  <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor:WASH.picked, border:`1px solid ${BORDER}` }}>
                     <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white" style={{ backgroundColor:PRIMARY }}>
                       {pickedStaff.name.split(" ").map(n=>n[0]).join("").slice(0,2)}
                     </div>
@@ -792,19 +794,19 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
 
       {/* Shift proposal modal */}
       {shiftModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor:"rgba(0,0,0,0.55)", backdropFilter:"blur(2px)" }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor:SCRIM.dialog, backdropFilter:"blur(2px)" }}>
           <div className="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor:BORDER }}>
               <div>
                 <div className="text-sm font-bold" style={{ color:TEXT }}>Propose shift change</div>
                 <div className="text-xs mt-0.5" style={{ color:MUTED }}>{shiftModal.driverName} · {shiftModal.day}</div>
               </div>
-              <button aria-label="Close" onClick={() => { setShiftModal(null); setProposalReason(""); }} className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ color:MUTED, backgroundColor:"#F1F5F9" }}>
+              <button aria-label="Close" onClick={() => { setShiftModal(null); setProposalReason(""); }} className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ color:MUTED, backgroundColor:TONE.neutral.bg }}>
                 <XCircle size={15} />
               </button>
             </div>
             <div className="p-5 space-y-4">
-              <div className="p-3 rounded-xl" style={{ backgroundColor:"#F9FAFB", border:`1px solid ${BORDER}` }}>
+              <div className="p-3 rounded-xl" style={{ backgroundColor:SURFACE.subtle, border:`1px solid ${BORDER}` }}>
                 <div className="text-xs" style={{ color:MUTED }}>Current shift</div>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:SHIFT_PILL[shiftModal.current].bg, color:SHIFT_PILL[shiftModal.current].text }}>{shiftModal.current}</span>
@@ -830,7 +832,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                   className="w-full px-3 py-2 border rounded-xl text-xs outline-none resize-none"
                   style={{ borderColor:BORDER, color:TEXT }} />
               </div>
-              <div className="p-2.5 rounded-xl text-xs" style={{ backgroundColor:"#EFF6FF", color:"#1E40AF" }}>
+              <div className="p-2.5 rounded-xl text-xs" style={{ backgroundColor:TONE.info.bg, color:TONE.info.ink }}>
                 HR will review and approve or reject this request. You will be notified of the outcome.
               </div>
             </div>
@@ -853,7 +855,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
             {label}
             {tab==="shifts" && proposals.filter(p=>p.status==="pending").length>0 && (
               <span className="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full font-bold align-middle"
-                style={{ backgroundColor:activeTab==="shifts"?"rgba(255,255,255,0.3)":"#F59E0B", color:"white", fontSize: 12 }}>
+                style={{ backgroundColor:activeTab==="shifts"?ON_DARK.badge:AMBER, color:"white", fontSize: 12 }}>
                 {proposals.filter(p=>p.status==="pending").length}
               </span>
             )}
@@ -865,12 +867,12 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
       {activeTab === "roster" && (
         <>
           {drivers.some(d=>d.licDaysLeft<0||d.medDaysLeft<0||d.status==="suspended") && (
-            <div className="mb-4 p-3 rounded-xl" style={{ backgroundColor:"#FEF3C7", border:`1px solid #FDE68A` }}>
-              <div className="text-xs font-bold mb-1" style={{ color:"#92400E" }}>Compliance & status alerts</div>
+            <div className="mb-4 p-3 rounded-xl" style={{ backgroundColor:TONE.warning.bg, border:`1px solid ${TONE.warning.line}` }}>
+              <div className="text-xs font-bold mb-1" style={{ color:TONE.warning.ink }}>Compliance & status alerts</div>
               {drivers.filter(d=>d.status==="suspended").map(d=><div key={d.id+"s"} className="text-xs font-semibold" style={{ color:ERROR }}>🚫 {d.name} — SUSPENDED. Cannot be dispatched.</div>)}
-              {drivers.filter(d=>d.licDaysLeft<0).map(d=><div key={d.id+"l"} className="text-xs" style={{ color:"#92400E" }}>⚠ {d.name} — Licence EXPIRED ({d.licExpiry}). Remove from duty immediately.</div>)}
-              {drivers.filter(d=>d.medDaysLeft<0).map(d=><div key={d.id+"m"} className="text-xs" style={{ color:"#92400E" }}>⚠ {d.name} — Medical certificate EXPIRED ({d.medExpiry}).</div>)}
-              {drivers.filter(d=>d.licDaysLeft>=0&&d.licDaysLeft<=30).map(d=><div key={d.id+"lw"} className="text-xs" style={{ color:"#92400E" }}>⚠ {d.name} — Licence expires in {d.licDaysLeft} days.</div>)}
+              {drivers.filter(d=>d.licDaysLeft<0).map(d=><div key={d.id+"l"} className="text-xs" style={{ color:TONE.warning.ink }}>⚠ {d.name} — Licence EXPIRED ({d.licExpiry}). Remove from duty immediately.</div>)}
+              {drivers.filter(d=>d.medDaysLeft<0).map(d=><div key={d.id+"m"} className="text-xs" style={{ color:TONE.warning.ink }}>⚠ {d.name} — Medical certificate EXPIRED ({d.medExpiry}).</div>)}
+              {drivers.filter(d=>d.licDaysLeft>=0&&d.licDaysLeft<=30).map(d=><div key={d.id+"lw"} className="text-xs" style={{ color:TONE.warning.ink }}>⚠ {d.name} — Licence expires in {d.licDaysLeft} days.</div>)}
             </div>
           )}
 
@@ -878,10 +880,10 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
             <StatCard label="Total drivers"    value={String(drivers.length)}                                    sub="On roster"         icon={Users}         accent={PRIMARY} />
             <StatCard label="On duty"          value={String(drivers.filter(d=>d.onDuty).length)}                sub="Available/On trip" icon={UserCheck}     accent={SUCCESS} />
             <StatCard label="Suspended"        value={String(drivers.filter(d=>d.status==="suspended").length)}  sub="Cannot dispatch"   icon={XCircle}       accent={ERROR}   />
-            <StatCard label="Trips This Month" value={String(drivers.reduce((s,d)=>s+d.tripsMonth,0))}          sub="All drivers"       icon={Car}           accent={TEAL}    />
+            <StatCard label="Trips This Month" value={String(drivers.reduce((s,d)=>s+d.tripsMonth,0))}          sub="All drivers"       icon={Car}           accent={BLUE}    />
           </div>
 
-          <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.06)" }}>
+          <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
             <table className="w-full">
               <thead><TH cols={["Driver","Licence","Lic. Expiry","Med. Cert","Vehicle","Shift (HR)","Status","Trips (Mo)","Rating","Actions"]} /></thead>
               <tbody>
@@ -889,12 +891,12 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                   const sel = selected === d.id;
                   const isSuspended = d.status === "suspended";
                   const sp = DRIVER_STATUS_PILL[d.status];
-                  const rowBg = isSuspended ? "#FFFAF0" : "white";
+                  const rowBg = isSuspended ? TONE.warning.bg : "white";
                   return (
                     <Fragment key={d.id}>
                       <tr key={d.id} className="border-t cursor-pointer hover:bg-slate-50" style={{ borderColor:BORDER, backgroundColor:rowBg }} onClick={() => setSelected(sel ? null : d.id)}>
                         <td className="px-3 py-2.5">
-                          <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white mb-0.5" style={{ backgroundColor:isSuspended?"#DC2626":PRIMARY }}>
+                          <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white mb-0.5" style={{ backgroundColor:isSuspended?DANGER.solid:PRIMARY }}>
                             {d.name.split(" ").map(n=>n[0]).join("").slice(0,2)}
                           </div>
                           <div className="text-xs font-semibold" style={{ color:TEXT }}>{d.name}</div>
@@ -906,7 +908,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                         <td className="px-3 py-2.5">
                           <div className="flex flex-col gap-0.5">
                             <span className="px-2 py-0.5 rounded-full text-xs font-semibold w-fit" style={{ backgroundColor:SHIFT_PILL[d.hrShift].bg, color:SHIFT_PILL[d.hrShift].text }}>{d.hrShift}</span>
-                            {d.shiftOverride && <span className="text-xs" style={{ color:ORANGE_INK, fontSize: 12 }}>⚡ override</span>}
+                            {d.shiftOverride && <span className="text-xs" style={{ color:ORANGE, fontSize: 12 }}>⚡ override</span>}
                           </div>
                         </td>
                         <td className="px-3 py-2.5"><span className="px-2 py-0.5 rounded-full text-xs font-semibold capitalize" style={{ backgroundColor:sp.bg, color:sp.text }}>{d.status}</span></td>
@@ -925,16 +927,16 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                               </button>
                             )}
                             {isSuspended ? (
-                              <button onClick={e=>{e.stopPropagation();unsuspend(d.id);}} className="px-2 py-1 rounded-lg text-xs border font-semibold" style={{ borderColor:"#FCA5A5", color:SUCCESS, backgroundColor:"#F0FDF4" }} title="Lift suspension">
+                              <button onClick={e=>{e.stopPropagation();unsuspend(d.id);}} className="px-2 py-1 rounded-lg text-xs border font-semibold" style={{ borderColor:TONE.danger.line, color:SUCCESS, backgroundColor:TONE.success.bg }} title="Lift suspension">
                                 Lift
                               </button>
                             ) : (
-                              <button onClick={e=>{e.stopPropagation();setSuspendTarget(suspendTarget===d.id?null:d.id);setAssignTarget(null);setSuspendReason("");}} className="px-2 py-1 rounded-lg text-xs border hover:bg-red-50" style={{ borderColor:"#FCA5A5", color:ERROR }} title="Suspend driver">
+                              <button onClick={e=>{e.stopPropagation();setSuspendTarget(suspendTarget===d.id?null:d.id);setAssignTarget(null);setSuspendReason("");}} className="px-2 py-1 rounded-lg text-xs border hover:bg-red-50" style={{ borderColor:TONE.danger.line, color:ERROR }} title="Suspend driver">
                                 <XCircle size={11}/>
                               </button>
                             )}
                             {d.incidents > 0 && (
-                              <button onClick={e=>e.stopPropagation()} className="px-2 py-1 rounded-lg text-xs border" style={{ borderColor:"#FCA5A5", color:ERROR }} title={`${d.incidents} incident(s) on record`}>
+                              <button onClick={e=>e.stopPropagation()} className="px-2 py-1 rounded-lg text-xs border" style={{ borderColor:TONE.danger.line, color:ERROR }} title={`${d.incidents} incident(s) on record`}>
                                 <AlertTriangle size={11}/>
                               </button>
                             )}
@@ -943,7 +945,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                       </tr>
 
                       {suspendTarget === d.id && (
-                        <tr key={`${d.id}-suspend`} style={{ backgroundColor:"#FFF1F2" }}>
+                        <tr key={`${d.id}-suspend`} style={{ backgroundColor:TONE.danger.bg }}>
                           <td colSpan={10} className="px-4 py-3">
                             <div className="flex items-center gap-3">
                               <XCircle size={14} style={{ color:ERROR }} />
@@ -955,14 +957,14 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                                 onKeyDown={e => e.key === "Enter" && confirmSuspend(d.id)}
                               />
                               <button onClick={() => confirmSuspend(d.id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ backgroundColor:ERROR }}>Confirm suspend</button>
-                              <button onClick={() => { setSuspendTarget(null); setSuspendReason(""); }} className="px-3 py-1.5 rounded-lg text-xs" style={{ backgroundColor:"#F1F5F9", color:MUTED }}>Cancel</button>
+                              <button onClick={() => { setSuspendTarget(null); setSuspendReason(""); }} className="px-3 py-1.5 rounded-lg text-xs" style={{ backgroundColor:TONE.neutral.bg, color:MUTED }}>Cancel</button>
                             </div>
                           </td>
                         </tr>
                       )}
 
                       {assignTarget === d.id && (
-                        <tr key={`${d.id}-assign`} style={{ backgroundColor:"#EFF6FF" }}>
+                        <tr key={`${d.id}-assign`} style={{ backgroundColor:TONE.info.bg }}>
                           <td colSpan={10} className="px-4 py-3">
                             <div className="flex items-center gap-3">
                               <Car size={14} style={{ color:PRIMARY }} />
@@ -974,14 +976,14 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                                 ))}
                               </select>
                               <button onClick={() => confirmAssign(d.id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ backgroundColor:PRIMARY }}>Assign</button>
-                              <button onClick={() => { setAssignTarget(null); setAssignVehicleId(""); }} className="px-3 py-1.5 rounded-lg text-xs" style={{ backgroundColor:"#F1F5F9", color:MUTED }}>Cancel</button>
+                              <button onClick={() => { setAssignTarget(null); setAssignVehicleId(""); }} className="px-3 py-1.5 rounded-lg text-xs" style={{ backgroundColor:TONE.neutral.bg, color:MUTED }}>Cancel</button>
                             </div>
                           </td>
                         </tr>
                       )}
 
                       {sel && !suspendTarget && !assignTarget && (
-                        <tr key={`${d.id}-detail`} style={{ backgroundColor:"#F9FAFB" }}>
+                        <tr key={`${d.id}-detail`} style={{ backgroundColor:SURFACE.subtle }}>
                           <td colSpan={10} className="px-4 py-3 text-xs" style={{ color:MUTED }}>
                             <div className="flex gap-6 flex-wrap items-center">
                               <span>Permit: <strong style={{ fontFamily:mono, color:TEXT }}>{d.permitRef}</strong></span>
@@ -1007,7 +1009,7 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
       {/* ── Shift Schedule tab ── */}
       {activeTab === "shifts" && (
         <>
-          <div className="bg-white rounded-xl border overflow-x-auto mb-5" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.06)" }}>
+          <div className="bg-white rounded-xl border overflow-x-auto mb-5" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
             <div className="px-5 py-3 border-b flex items-center justify-between" style={{ borderColor:BORDER }}>
               <div>
                 <div className="text-sm font-bold" style={{ color:TEXT }}>Week of {ROSTER_WEEK}</div>
@@ -1020,14 +1022,14 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                   <th className="px-4 py-2.5 text-left text-xs font-semibold" style={{ color:MUTED, minWidth:150 }}>Driver</th>
                   {ROSTER_DAYS.map(day => (
                     <th key={day} className="px-2 py-2.5 text-center text-xs font-semibold" style={{ color:day==="Mon 13"?PRIMARY:MUTED, minWidth:88 }}>
-                      {day}{day==="Mon 13" && <span className="ml-1 font-normal" style={{ color:TEAL_INK, fontSize: 12 }}>today</span>}
+                      {day}{day==="Mon 13" && <span className="ml-1 font-normal" style={{ color:BLUE_INK, fontSize: 12 }}>today</span>}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {drivers.map((d, i) => (
-                  <tr key={d.id} className="border-t" style={{ borderColor:BORDER, backgroundColor:i%2===0?"white":"#FAFAFA" }}>
+                  <tr key={d.id} className="border-t" style={{ borderColor:BORDER, backgroundColor:i%2===0?"white":SURFACE.subtle }}>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2">
                         <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0" style={{ backgroundColor:PRIMARY }}>
@@ -1052,11 +1054,11 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                             style={{ backgroundColor:pill.bg, color:pill.text }}>
                             {shift}
                             {pending && (
-                              <span className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full flex items-center justify-center text-white" style={{ backgroundColor:"#F59E0B", fontSize: 12 }}>!</span>
+                              <span className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full flex items-center justify-center text-white" style={{ backgroundColor:AMBER, fontSize: 12 }}>!</span>
                             )}
                           </button>
                           {pending && (
-                            <div className="text-xs mt-0.5" style={{ color:"#92400E", fontSize: 12 }}>→ {pending.proposedShift}</div>
+                            <div className="text-xs mt-0.5" style={{ color:TONE.warning.ink, fontSize: 12 }}>→ {pending.proposedShift}</div>
                           )}
                         </td>
                       );
@@ -1068,11 +1070,11 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
           </div>
 
           {/* Proposals log */}
-          <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.06)" }}>
+          <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
             <div className="px-5 py-3 border-b flex items-center gap-2" style={{ borderColor:BORDER }}>
               <div className="text-sm font-bold" style={{ color:TEXT }}>Shift change proposals</div>
               {proposals.filter(p=>p.status==="pending").length>0 && (
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold text-white" style={{ backgroundColor:"#F59E0B" }}>
+                <span className="px-2 py-0.5 rounded-full text-xs font-bold text-white" style={{ backgroundColor:AMBER }}>
                   {proposals.filter(p=>p.status==="pending").length} pending HR review
                 </span>
               )}
@@ -1082,8 +1084,8 @@ export function DriverRoster({ add }: { add: (t: Omit<Toast,"id">) => void }) {
             ) : (
               <div>
                 {[...proposals].reverse().map((p, i) => {
-                  const statusColor = p.status==="pending" ? "#92400E" : p.status==="approved" ? "#166534" : "#991B1B";
-                  const statusBg = p.status==="pending" ? "#FEF3C7" : p.status==="approved" ? "#DCFCE7" : "#FEE2E2";
+                  const statusColor = p.status==="pending" ? TONE.warning.ink : p.status==="approved" ? TONE.success.ink : TONE.danger.ink;
+                  const statusBg = p.status==="pending" ? TONE.warning.bg : p.status==="approved" ? TONE.success.bg : TONE.danger.bg;
                   const statusLabel = p.status==="pending" ? "Pending HR" : p.status==="approved" ? "Approved" : "Rejected";
                   return (
                     <div key={p.id} className="px-5 py-3 flex items-start gap-4 border-t" style={{ borderColor:i===0?"transparent":BORDER }}>
@@ -1165,16 +1167,16 @@ export function FleetCosting({ add }: { add: (t: Omit<Toast,"id">) => void }) {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         <StatCard label="Total revenue (Jun)" value={`₦${(totalRev/1000000).toFixed(2)}M`} sub="All service lines" icon={DollarSign} accent={SUCCESS} delta="+7.5% vs Sep" deltaPositive />
         <StatCard label="Total costs (Jun)"   value={`₦${(totalCost/1000).toFixed(0)}K`}   sub="Fuel + maintenance" icon={Activity}  accent={ERROR}   />
-        <StatCard label="Net margin"           value={`${(((totalRev-totalCost)/totalRev)*100).toFixed(1)}%`} sub="Revenue - cost" icon={TrendingUp} accent={TEAL} />
+        <StatCard label="Net margin"           value={`${(((totalRev-totalCost)/totalRev)*100).toFixed(1)}%`} sub="Revenue - cost" icon={TrendingUp} accent={BLUE} />
         <StatCard label="Cost per km"          value={`₦${(totalCost/totalKm).toFixed(0)}`} sub="Fleet average"     icon={Fuel}      accent={ORANGE}  />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
-        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.06)" }}>
+        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
           <div className="text-sm font-semibold mb-3" style={{ color:TEXT }}>Revenue vs Cost — Monthly (₦M)</div>
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={REV_VS_COST.map(r=>({...r,rev:+(r.rev/1000000).toFixed(2),cost:+(r.cost/1000000).toFixed(2)}))} margin={{ left:-20 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#F4F4F5" />
+              <CartesianGrid strokeDasharray="3 3" stroke={SURFACE.line} />
               <XAxis dataKey="month" tick={{ fontSize: 12, fill:MUTED }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 12, fill:MUTED }} axisLine={false} tickLine={false} tickFormatter={v=>`₦${v}M`} />
               <Tooltip contentStyle={{ fontSize:12, borderRadius:8 }} formatter={(v:number)=>[`₦${v}M`]} />
@@ -1183,12 +1185,12 @@ export function FleetCosting({ add }: { add: (t: Omit<Toast,"id">) => void }) {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.06)" }}>
+        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
           <div className="text-sm font-semibold mb-3" style={{ color:TEXT }}>Fuel cost trend (₦)</div>
           <ResponsiveContainer width="100%" height={200}>
             <AreaChart data={FUEL_TREND} margin={{ left:-20 }}>
               <defs><linearGradient id="fuelGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor={ORANGE} stopOpacity={0.15}/><stop offset="95%" stopColor={ORANGE} stopOpacity={0}/></linearGradient></defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#F4F4F5" />
+              <CartesianGrid strokeDasharray="3 3" stroke={SURFACE.line} />
               <XAxis dataKey="month" tick={{ fontSize: 12, fill:MUTED }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 12, fill:MUTED }} axisLine={false} tickLine={false} tickFormatter={v=>`₦${(v/1000).toFixed(0)}K`} />
               <Tooltip contentStyle={{ fontSize:12, borderRadius:8 }} formatter={(v:number)=>[`₦${v.toLocaleString()}`]} />
@@ -1199,12 +1201,12 @@ export function FleetCosting({ add }: { add: (t: Omit<Toast,"id">) => void }) {
       </div>
 
       {/* Dimension toggle + table */}
-      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.06)" }}>
+      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
         <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor:BORDER }}>
           <div className="text-sm font-semibold" style={{ color:TEXT }}>Cost breakdown</div>
-          <div className="flex gap-1 p-1 rounded-xl" style={{ backgroundColor:"#F1F5F9" }}>
+          <div className="flex gap-1 p-1 rounded-xl" style={{ backgroundColor:TONE.neutral.bg }}>
             {(["vehicle","service-line"] as const).map(d=>(
-              <button key={d} onClick={()=>setDim(d)} className="px-3 py-1.5 rounded-lg text-xs font-medium capitalize" style={{ backgroundColor:dim===d?"white":"transparent", color:dim===d?TEXT:MUTED, boxShadow:dim===d?"0 1px 2px rgba(0,0,0,0.08)":"none" }}>{d==="service-line"?"Service Line":"By Vehicle"}</button>
+              <button key={d} onClick={()=>setDim(d)} className="px-3 py-1.5 rounded-lg text-xs font-medium capitalize" style={{ backgroundColor:dim===d?"white":"transparent", color:dim===d?TEXT:MUTED, boxShadow:dim===d?SHADOW.small:"none" }}>{d==="service-line"?"Service Line":"By Vehicle"}</button>
             ))}
           </div>
         </div>
@@ -1232,12 +1234,12 @@ export function FleetCosting({ add }: { add: (t: Omit<Toast,"id">) => void }) {
                       <td className="px-3 py-2.5 text-xs" style={{ color:MUTED, fontFamily:mono }}>{cpt==="—"?cpt:`₦${cpt}`}</td>
                       <td className="px-3 py-2.5 text-xs font-bold" style={{ color:parseFloat(margin)>=40?SUCCESS:parseFloat(margin)>=20?WARNING:ERROR }}>{margin==="—"?margin:`${margin}%`}</td>
                       <td className="px-3 py-2.5">
-                        <div className="flex items-center gap-2"><div className="w-12 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor:"#F4F4F5" }}><div className="h-full rounded-full" style={{ width:`${v.utilPct}%`, backgroundColor:v.utilPct>=70?SUCCESS:v.utilPct>=50?WARNING:ERROR }} /></div><span className="text-xs font-bold" style={{ color:TEXT }}>{v.utilPct}%</span></div>
+                        <div className="flex items-center gap-2"><div className="w-12 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor:SURFACE.line }}><div className="h-full rounded-full" style={{ width:`${v.utilPct}%`, backgroundColor:v.utilPct>=70?SUCCESS:v.utilPct>=50?WARNING:ERROR }} /></div><span className="text-xs font-bold" style={{ color:TEXT }}>{v.utilPct}%</span></div>
                       </td>
                       <td className="px-3 py-2.5 text-xs" style={{ color:SUBTLE }}>{drill===v.plate?"▲":"▼"}</td>
                     </tr>
                     {drill===v.plate && (
-                      <tr key={`${v.plate}-d`} style={{ backgroundColor:"#F9FAFB" }}>
+                      <tr key={`${v.plate}-d`} style={{ backgroundColor:SURFACE.subtle }}>
                         <td colSpan={12} className="px-4 py-2.5 text-xs" style={{ color:MUTED }}>
                           Idle hours: {v.idleHrs}h · Revenue per km: ₦{v.km>0?(v.revTotal/v.km).toFixed(0):"—"} · Total cost: ₦{(v.fuelCost+v.maintCost).toLocaleString()}
                           <button onClick={()=>setDrill(null)} className="ml-3" style={{ color:PRIMARY }}>Close</button>
@@ -1535,17 +1537,17 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
 
   const SyncBar = () => (
     <div className="px-4 py-3 rounded-xl flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-0 sm:justify-between"
-      style={{ backgroundColor: online ? "#F0FDF4" : "#FFF7ED", border: "1px solid " + (online ? "#BBF7D0" : "#FED7AA") }}>
+      style={{ backgroundColor: online ? TONE.success.bg : STATUS.dirty.pill, border: "1px solid " + (online ? TONE.success.line : TONE.warning.line) }}>
       <div className="flex items-center gap-2.5">
         {syncing
-          ? <div className="w-3.5 h-3.5 border-2 rounded-full animate-spin flex-shrink-0" style={{ borderColor: TEAL + "40", borderTopColor: TEAL }} />
-          : online ? <Wifi size={14} className="flex-shrink-0" style={{ color: SUCCESS }} /> : <WifiOff size={14} className="flex-shrink-0" style={{ color: ORANGE_INK }} />
+          ? <div className="w-3.5 h-3.5 border-2 rounded-full animate-spin flex-shrink-0" style={{ borderColor: BLUE + "40", borderTopColor: BLUE }} />
+          : online ? <Wifi size={14} className="flex-shrink-0" style={{ color: SUCCESS }} /> : <WifiOff size={14} className="flex-shrink-0" style={{ color: ORANGE }} />
         }
         <div>
-          <div className="text-xs font-bold" style={{ color: online ? "#166534" : "#9A3412" }}>
+          <div className="text-xs font-bold" style={{ color: online ? TONE.success.ink : STATUS.dirty.ink }}>
             {syncing ? "Syncing…" : online ? "Connected — auto-sync on" : "Offline — saved locally"}
           </div>
-          <div className="text-xs" style={{ color: online ? "#4ADE80" : ORANGE }}>
+          <div className="text-xs" style={{ color: online ? TONE.success.ink : ORANGE }}>
             {syncing
               ? "Uploading " + pending.length + " log" + (pending.length === 1 ? "" : "s") + "…"
               : online ? "All entries synced."
@@ -1573,10 +1575,10 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
       <div className="mb-4"><SyncBar /></div>
 
       {/* Start trip */}
-      <div className="bg-white rounded-2xl border mb-4" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.06)" }}>
+      <div className="bg-white rounded-2xl border mb-4" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
         <button onClick={() => setShowStart(!showStart)} className="w-full flex items-center justify-between px-4 py-3.5">
           <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ backgroundColor: "#EFF6FF" }}>
+            <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ backgroundColor: TONE.info.bg }}>
               <Plus size={14} style={{ color: PRIMARY }} />
             </div>
             <span className="text-sm font-bold" style={{ color: PRIMARY }}>Log a trip</span>
@@ -1642,10 +1644,10 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
   return (
     <div>
       {/* ── Driver / Vehicle Identity Card ──────────────────────────────────── */}
-      <div className="mb-5 rounded-2xl border overflow-hidden" style={{ borderColor: PRIMARY + "30", backgroundColor: "white", boxShadow: "0 2px 8px rgba(18,58,115,0.08)" }}>
+      <div className="mb-5 rounded-2xl border overflow-hidden" style={{ borderColor: PRIMARY + "30", backgroundColor: "white", boxShadow: CARD_SHADOW }}>
         <div className="px-5 py-2.5 flex items-center gap-2" style={{ backgroundColor: PRIMARY }}>
-          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: assignedVeh ? "#4ADE80" : "#FCA5A5" }} />
-          <span className="text-xs font-bold uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.65)" }}>Driver profile</span>
+          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: assignedVeh ? TONE.success.ink : TONE.danger.line }} />
+          <span className="text-xs font-bold uppercase tracking-widest" style={{ color: ON_DARK.glass }}>Driver profile</span>
         </div>
         <div className="p-5 flex flex-col sm:flex-row gap-5">
           {/* Driver side */}
@@ -1658,8 +1660,8 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
               <div className="text-xs mt-0.5" style={{ color: MUTED }}>{driverRecord?.id ?? "—"} · Class {driverRecord?.licClass ?? "—"} Licence · {driverRecord?.licNo}</div>
               <div className="flex flex-wrap gap-2 mt-2">
                 <span className="text-xs px-2 py-0.5 rounded-full font-semibold capitalize" style={{
-                  backgroundColor: driverRecord?.status === "available" ? "#DCFCE7" : driverRecord?.status === "on-trip" ? "#FEF3C7" : "#F1F5F9",
-                  color: driverRecord?.status === "available" ? "#166534" : driverRecord?.status === "on-trip" ? "#92400E" : "#475569",
+                  backgroundColor: driverRecord?.status === "available" ? TONE.success.bg : driverRecord?.status === "on-trip" ? TONE.warning.bg : TONE.neutral.bg,
+                  color: driverRecord?.status === "available" ? TONE.success.ink : driverRecord?.status === "on-trip" ? TONE.warning.ink : INK.secondary,
                 }}>{driverRecord?.status ?? "—"}</span>
                 <ExpiryBadge days={driverRecord?.licDaysLeft ?? 0} label={"Lic " + (driverRecord?.licExpiry ?? "—")} />
                 <ExpiryBadge days={driverRecord?.medDaysLeft ?? 0} label={"Med " + (driverRecord?.medExpiry ?? "—")} />
@@ -1674,7 +1676,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
             <div className="text-xs font-semibold uppercase tracking-wide mb-2.5" style={{ color: MUTED }}>Assigned vehicle</div>
             {assignedVeh ? (
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: "#EFF6FF" }}>
+                <div className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: TONE.info.bg }}>
                   <Car size={20} style={{ color: PRIMARY }} />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -1685,9 +1687,9 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                 <VehicleStatusPill status={assignedVeh.status} />
               </div>
             ) : (
-              <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor: "#FEF3C7", border: "1px solid #FDE68A" }}>
+              <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor: TONE.warning.bg, border: `1px solid ${TONE.warning.line}` }}>
                 <AlertTriangle size={16} style={{ color: WARNING_INK }} />
-                <span className="text-sm font-semibold" style={{ color: "#92400E" }}>No vehicle assigned — contact Fleet Manager</span>
+                <span className="text-sm font-semibold" style={{ color: TONE.warning.ink }}>No vehicle assigned — contact Fleet Manager</span>
               </div>
             )}
           </div>
@@ -1713,7 +1715,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
       </div>
 
       {/* ── Tab bar ──────────────────────────────────────────────────────────── */}
-      <div className="flex gap-1 mb-4 p-1 rounded-xl" style={{ backgroundColor: "#F1F5F9" }}>
+      <div className="flex gap-1 mb-4 p-1 rounded-xl" style={{ backgroundColor: TONE.neutral.bg }}>
         {([
           { key: "assignments", label: "My Assignments", badge: myAssigned.filter(t => acceptState[t.id] === "idle").length },
           { key: "logbook",     label: "My Logbook",     badge: activeTrips.length },
@@ -1723,11 +1725,11 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
             style={{
               backgroundColor: activeTab === tab.key ? "white" : "transparent",
               color: activeTab === tab.key ? TEXT : MUTED,
-              boxShadow: activeTab === tab.key ? "0 1px 3px rgba(13,27,46,0.1)" : "none",
+              boxShadow: activeTab === tab.key ? SHADOW.small : "none",
             }}>
             {tab.label}
             {tab.badge > 0 && (
-              <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ backgroundColor: tab.key === "assignments" ? ERROR : TEAL }}>{tab.badge}</span>
+              <span className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ backgroundColor: tab.key === "assignments" ? ERROR : BLUE }}>{tab.badge}</span>
             )}
           </button>
         ))}
@@ -1744,7 +1746,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
           <SyncBar />
 
           {/* Assigned trip requests */}
-          <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.06)" }}>
+          <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
             <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: BORDER }}>
               <div className="text-sm font-bold" style={{ color: TEXT }}>My assignments</div>
               {myAssigned.length > 0 && (
@@ -1781,11 +1783,11 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                         <ArrowRight size={10} className="flex-shrink-0" />
                         <span className="truncate">{t.dropoff}</span>
                       </div>
-                      {t.flight && <div className="text-xs mb-2" style={{ color: TEAL_INK }}>Flight: {t.flight}</div>}
+                      {t.flight && <div className="text-xs mb-2" style={{ color: BLUE_INK }}>Flight: {t.flight}</div>}
                       <div className="flex items-center gap-1.5 mb-3">
                         <span className="text-xs px-2 py-0.5 rounded-full font-semibold" style={{
-                          backgroundColor: st === "approved" ? "#DCFCE7" : st === "cancelled" ? "#FEE2E2" : st === "pending" ? "#FEF3C7" : "#EFF6FF",
-                          color: st === "approved" ? "#166534" : st === "cancelled" ? "#991B1B" : st === "pending" ? "#92400E" : "#1D4ED8",
+                          backgroundColor: st === "approved" ? TONE.success.bg : st === "cancelled" ? TONE.danger.bg : st === "pending" ? TONE.warning.bg : TONE.info.bg,
+                          color: st === "approved" ? TONE.success.ink : st === "cancelled" ? TONE.danger.ink : st === "pending" ? TONE.warning.ink : TONE.info.ink,
                         }}>
                           {st === "idle" ? "Awaiting your response" : st === "pending" ? "Sent — awaiting supervisor" : st === "approved" ? "Approved — dispatched" : "Cancelled by manager"}
                         </span>
@@ -1798,18 +1800,18 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                         </button>
                       )}
                       {st === "pending" && (
-                        <div className="flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs" style={{ backgroundColor: "#FEF3C7", color: "#92400E" }}>
-                          <div className="w-3.5 h-3.5 border-2 rounded-full animate-spin flex-shrink-0" style={{ borderColor: "#FDE68A", borderTopColor: "#D97706" }} />
+                        <div className="flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>
+                          <div className="w-3.5 h-3.5 border-2 rounded-full animate-spin flex-shrink-0" style={{ borderColor: TONE.warning.line, borderTopColor: TONE.warning.ink }} />
                           Waiting for supervisor…
                         </div>
                       )}
                       {st === "approved" && (
-                        <div className="flex items-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold" style={{ backgroundColor: "#DCFCE7", color: "#166534" }}>
+                        <div className="flex items-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>
                           <CheckCircle2 size={13} />Approved — proceed to pickup
                         </div>
                       )}
                       {st === "cancelled" && (
-                        <div className="flex items-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold" style={{ backgroundColor: "#FEE2E2", color: "#991B1B" }}>
+                        <div className="flex items-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>
                           <XCircle size={13} />Cancelled — check dispatch for updates
                         </div>
                       )}
@@ -1822,12 +1824,12 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
 
           {/* Quick stats for driver */}
           {driverRecord && (
-            <div className="bg-white rounded-2xl border p-4" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.06)" }}>
+            <div className="bg-white rounded-2xl border p-4" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
               <div className="text-xs font-semibold uppercase tracking-wide mb-3" style={{ color: MUTED }}>My stats</div>
               <div className="space-y-2.5">
                 {[
                   ["Trips Today",   String(driverRecord.tripsToday),   PRIMARY],
-                  ["Trips This Month", String(driverRecord.tripsMonth), TEAL],
+                  ["Trips This Month", String(driverRecord.tripsMonth), BLUE],
                   ["Total KM",      driverRecord.totalKm.toLocaleString() + " km", SUCCESS],
                   ["Avg Rating",    "★ " + driverRecord.avgRating,      WARNING],
                   ["Incidents",     String(driverRecord.incidents),     driverRecord.incidents > 0 ? ERROR : SUCCESS],
@@ -1847,15 +1849,15 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
 
           {/* Active trips */}
           {activeTrips.map(t => (
-            <div key={t.id} className="bg-white rounded-2xl border-2 p-4" style={{ borderColor: TEAL }}>
+            <div key={t.id} className="bg-white rounded-2xl border-2 p-4" style={{ borderColor: BLUE }}>
               <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    <div className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: TEAL }} />
-                    <span className="text-xs font-bold uppercase tracking-wide" style={{ color: TEAL_INK }}>Active trip</span>
+                    <div className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: BLUE }} />
+                    <span className="text-xs font-bold uppercase tracking-wide" style={{ color: BLUE_INK }}>Active trip</span>
                     <span className="text-xs font-bold" style={{ color: PRIMARY, fontFamily: mono }}>{t.id}</span>
                     {t.tripMode === "round-trip" && (
-                      <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ backgroundColor: "#EDE9FE", color: "#5B21B6" }}>⇄ Round Trip</span>
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ backgroundColor: TONE.violet.bg, color: TONE.violet.ink }}>⇄ Round Trip</span>
                     )}
                   </div>
                   <div className="text-sm font-bold" style={{ color: TEXT }}>{t.purpose}</div>
@@ -1881,13 +1883,13 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                     <div key={phase.label} className="flex items-center">
                       <div className="flex flex-col items-center">
                         <div className="w-2.5 h-2.5 rounded-full border-2 transition-all"
-                          style={{ backgroundColor: phase.active ? TEAL : "white", borderColor: phase.active ? TEAL : BORDER }} />
-                        <div className="text-xs mt-0.5 whitespace-nowrap" style={{ color: phase.active ? TEAL : MUTED, fontSize: 12, fontWeight: phase.active ? 700 : 400 }}>
+                          style={{ backgroundColor: phase.active ? BLUE : "white", borderColor: phase.active ? BLUE : BORDER }} />
+                        <div className="text-xs mt-0.5 whitespace-nowrap" style={{ color: phase.active ? BLUE : MUTED, fontSize: 12, fontWeight: phase.active ? 700 : 400 }}>
                           {phase.label}
                         </div>
                       </div>
                       {i < arr.length - 1 && (
-                        <div className="h-0.5 w-8 -mt-3 mx-0.5" style={{ backgroundColor: arr[i + 1].active ? TEAL : BORDER }} />
+                        <div className="h-0.5 w-8 -mt-3 mx-0.5" style={{ backgroundColor: arr[i + 1].active ? BLUE : BORDER }} />
                       )}
                     </div>
                   ))}
@@ -1896,9 +1898,9 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
 
               {/* Outbound stops */}
               {t.stops.filter(s => s.leg !== "return").length > 0 && (
-                <div className="mb-2 pl-3 border-l-2" style={{ borderColor: TEAL + "60" }}>
+                <div className="mb-2 pl-3 border-l-2" style={{ borderColor: BLUE + "60" }}>
                   {t.tripMode === "round-trip" && (
-                    <div className="text-xs font-semibold mb-1 flex items-center gap-1" style={{ color: TEAL_INK }}>
+                    <div className="text-xs font-semibold mb-1 flex items-center gap-1" style={{ color: BLUE_INK }}>
                       <ArrowRight size={10} />Outbound stops
                     </div>
                   )}
@@ -1918,11 +1920,11 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                 <>
                   <div className="flex items-center gap-2 mb-2">
                     <div className="flex-1 h-px" style={{ backgroundColor: BORDER }} />
-                    <span className="text-xs font-bold px-2" style={{ color: "#5B21B6" }}>↩ Return Journey</span>
+                    <span className="text-xs font-bold px-2" style={{ color: TONE.violet.ink }}>↩ Return Journey</span>
                     <div className="flex-1 h-px" style={{ backgroundColor: BORDER }} />
                   </div>
                   {t.stops.filter(s => s.leg === "return").length > 0 && (
-                    <div className="mb-2 pl-3 border-l-2" style={{ borderColor: "#A78BFA" }}>
+                    <div className="mb-2 pl-3 border-l-2" style={{ borderColor: BRAND_COLOR.violet }}>
                       {t.stops.filter(s => s.leg === "return").map(s => (
                         <div key={s.id} className="flex flex-wrap items-center gap-2 py-1 text-xs" style={{ color: MUTED }}>
                           <span className="font-bold" style={{ fontFamily: mono }}>{s.time}</span>
@@ -1938,7 +1940,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
 
               {/* Log stop form */}
               {showStop === t.id && (
-                <div className="mb-3 p-3 rounded-xl space-y-2.5" style={{ backgroundColor: "#F0F9FF", border: "1px solid #BAE6FD" }}>
+                <div className="mb-3 p-3 rounded-xl space-y-2.5" style={{ backgroundColor: TONE.info.bg, border: `1px solid ${TONE.info.line}` }}>
                   <div className="text-xs font-bold" style={{ color: PRIMARY }}>Log stop</div>
                   <div>
                     <div className="text-xs font-medium mb-1" style={{ color: MUTED }}>Location *</div>
@@ -1963,7 +1965,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
 
               {/* Complete form */}
               {showComplete === t.id && (
-                <div className="mb-3 p-3 rounded-xl space-y-2.5" style={{ backgroundColor: "#F0FDF4", border: "1px solid #BBF7D0" }}>
+                <div className="mb-3 p-3 rounded-xl space-y-2.5" style={{ backgroundColor: TONE.success.bg, border: `1px solid ${TONE.success.line}` }}>
                   <div className="text-xs font-bold" style={{ color: SUCCESS }}>Complete trip</div>
                   <div>
                     <div className="text-xs font-medium mb-1" style={{ color: MUTED }}>Odometer at Arrival *</div>
@@ -1999,7 +2001,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                   {t.tripMode === "round-trip" && !t.returnStarted && (
                     <button onClick={() => beginReturn(t.id)}
                       className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold border-2"
-                      style={{ borderColor: "#7C3AED", color: "#7C3AED", backgroundColor: "#F5F3FF" }}>
+                      style={{ borderColor: BRAND_COLOR.violet, color: BRAND_COLOR.violet, backgroundColor: TONE.violet.bg }}>
                       <ArrowRight size={14} />Begin Return Journey
                     </button>
                   )}
@@ -2034,16 +2036,16 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
 
           {/* Active trips */}
           {activeTrips.map(t => (
-            <div key={t.id} className="bg-white rounded-2xl border-2 p-4" style={{ borderColor: TEAL }}>
+            <div key={t.id} className="bg-white rounded-2xl border-2 p-4" style={{ borderColor: BLUE }}>
               {/* same active-trip card as assignments tab */}
               <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    <div className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: TEAL }} />
-                    <span className="text-xs font-bold uppercase tracking-wide" style={{ color: TEAL_INK }}>Active trip</span>
+                    <div className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: BLUE }} />
+                    <span className="text-xs font-bold uppercase tracking-wide" style={{ color: BLUE_INK }}>Active trip</span>
                     <span className="text-xs font-bold" style={{ color: PRIMARY, fontFamily: mono }}>{t.id}</span>
                     {t.tripMode === "round-trip" && (
-                      <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ backgroundColor: "#EDE9FE", color: "#5B21B6" }}>⇄ Round Trip</span>
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold" style={{ backgroundColor: TONE.violet.bg, color: TONE.violet.ink }}>⇄ Round Trip</span>
                     )}
                   </div>
                   <div className="text-sm font-bold" style={{ color: TEXT }}>{t.purpose}</div>
@@ -2065,12 +2067,12 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                 </button>
               </div>
               {t.tripMode === "round-trip" && !t.returnStarted && (
-                <button onClick={() => beginReturn(t.id)} className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold border-2" style={{ borderColor:"#7C3AED", color:"#7C3AED", backgroundColor:"#F5F3FF" }}>
+                <button onClick={() => beginReturn(t.id)} className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold border-2" style={{ borderColor:BRAND_COLOR.violet, color:BRAND_COLOR.violet, backgroundColor:TONE.violet.bg }}>
                   <ArrowRight size={14}/>Begin Return Journey
                 </button>
               )}
               {showStop === t.id && (
-                <div className="mt-3 p-3 rounded-xl space-y-2" style={{ backgroundColor: "#F0F9FF", border: "1px solid #BAE6FD" }}>
+                <div className="mt-3 p-3 rounded-xl space-y-2" style={{ backgroundColor: TONE.info.bg, border: `1px solid ${TONE.info.line}` }}>
                   <div className="text-xs font-bold" style={{ color: PRIMARY }}>Log stop</div>
                   <input value={pf.location} onChange={e => setPf(f => ({ ...f, location: e.target.value }))} placeholder="Stop location *" aria-label="Stop location *" className={inp} style={{ borderColor: BORDER }} />
                   <div className="grid grid-cols-2 gap-2">
@@ -2084,7 +2086,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                 </div>
               )}
               {showComplete === t.id && (
-                <div className="mt-3 p-3 rounded-xl space-y-2" style={{ backgroundColor: "#F0FDF4", border: "1px solid #BBF7D0" }}>
+                <div className="mt-3 p-3 rounded-xl space-y-2" style={{ backgroundColor: TONE.success.bg, border: `1px solid ${TONE.success.line}` }}>
                   <div className="text-xs font-bold" style={{ color: SUCCESS }}>Complete trip</div>
                   <input type="number" value={cf.odomEnd} onChange={e => setCf(f => ({ ...f, odomEnd: e.target.value }))} placeholder="Odometer at arrival *" aria-label="Odometer at arrival *" className={inp} style={{ borderColor: BORDER }} />
                   <input type="number" value={cf.fuelFilled} onChange={e => setCf(f => ({ ...f, fuelFilled: e.target.value }))} placeholder="Fuel filled (litres)" aria-label="Fuel filled (litres)" className={inp} style={{ borderColor: BORDER }} />
@@ -2099,10 +2101,10 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
           ))}
 
         {/* Start trip accordion */}
-          <div className="bg-white rounded-2xl border" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.06)" }}>
+          <div className="bg-white rounded-2xl border" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
             <button onClick={() => setShowStart(!showStart)} className="w-full flex items-center justify-between px-4 py-4">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: "#EFF6FF" }}>
+                <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ backgroundColor: TONE.info.bg }}>
                   <Plus size={15} style={{ color: PRIMARY }} />
                 </div>
                 <div className="text-left">
@@ -2111,14 +2113,14 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
                     <div className="text-xs" style={{ color: MUTED }}>{assignedVeh.plate} — {assignedVeh.make} {assignedVeh.model}</div>
                   )}
                 </div>
-                {!online && <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor: "#FFF7ED", color: ORANGE_INK }}>Offline — saves locally</span>}
+                {!online && <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor: STATUS.dirty.pill, color: ORANGE }}>Offline — saves locally</span>}
               </div>
               <ChevronDown size={18} style={{ color: MUTED, transform: showStart ? "rotate(180deg)" : "none", transition: "0.2s" }} />
             </button>
             {showStart && (
               <div className="px-4 pb-4 border-t space-y-3 pt-4" style={{ borderColor: BORDER }}>
                 {/* Read-only driver + vehicle */}
-                <div className="flex gap-3 p-3 rounded-xl" style={{ backgroundColor: "#F9FAFB", border: "1px solid " + BORDER }}>
+                <div className="flex gap-3 p-3 rounded-xl" style={{ backgroundColor: SURFACE.subtle, border: "1px solid " + BORDER }}>
                   <div className="flex-1">
                     <div className="text-xs" style={{ color: MUTED }}>Driver</div>
                     <div className="text-sm font-semibold" style={{ color: TEXT }}>{driverName}</div>
@@ -2216,10 +2218,10 @@ function LogbookList({ logs, expanded, setExpanded, isDrv }: {
     <div className="space-y-2">
       {logs.map(t => {
         const isExp = expanded === t.id;
-        const statusColor = t.status === "active" ? TEAL : t.synced ? SUCCESS : ORANGE;
+        const statusColor = t.status === "active" ? BLUE : t.synced ? SUCCESS : ORANGE;
         const statusLabel = t.status === "active" ? "Active" : t.synced ? "Synced" : "Pending";
         return (
-          <div key={t.id} className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 3px rgba(13,27,46,0.05)" }}>
+          <div key={t.id} className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
             <div onClick={() => setExpanded(isExp ? null : t.id)} className="px-4 py-3 flex items-start sm:items-center gap-3 cursor-pointer hover:bg-slate-50 active:bg-slate-100 select-none">
               <div className="shrink-0" style={{ minWidth: 52 }}>
                 <div className="text-xs font-bold" style={{ color: PRIMARY, fontFamily: mono }}>{t.id}</div>
@@ -2239,14 +2241,14 @@ function LogbookList({ logs, expanded, setExpanded, isDrv }: {
                   <span className="text-sm font-bold" style={{ color: TEXT, fontFamily: mono }}>{t.distanceKm} km</span>
                 )}
                 {t.stops.length > 0 && (
-                  <span className="text-xs px-1.5 py-0.5 rounded-full" style={{ backgroundColor: "#F1F5F9", color: MUTED }}>{t.stops.length} stop{t.stops.length > 1 ? "s" : ""}</span>
+                  <span className="text-xs px-1.5 py-0.5 rounded-full" style={{ backgroundColor: TONE.neutral.bg, color: MUTED }}>{t.stops.length} stop{t.stops.length > 1 ? "s" : ""}</span>
                 )}
                 <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: statusColor + "20", color: statusColor }}>{statusLabel}</span>
                 <ChevronDown size={13} style={{ color: MUTED, transform: isExp ? "rotate(180deg)" : "none", transition: "0.2s" }} />
               </div>
             </div>
             {isExp && (
-              <div className="border-t px-4 py-4" style={{ borderColor: BORDER, backgroundColor: "#FAFAFA" }}>
+              <div className="border-t px-4 py-4" style={{ borderColor: BORDER, backgroundColor: SURFACE.subtle }}>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                   {([
                     ["Date", t.date],
@@ -2274,14 +2276,14 @@ function LogbookList({ logs, expanded, setExpanded, isDrv }: {
                           return (
                             <div key={leg} className="mb-2">
                               <div className="text-xs font-semibold mb-1.5 flex items-center gap-1"
-                                style={{ color: leg === "return" ? "#5B21B6" : TEAL }}>
+                                style={{ color: leg === "return" ? TONE.violet.ink : BLUE }}>
                                 {leg === "return" ? "↩ Return stops" : "→ Outbound stops"}
                               </div>
                               <div className="relative pl-5">
-                                <div className="absolute left-2 top-0 bottom-0 w-px" style={{ backgroundColor: leg === "return" ? "#A78BFA" : TEAL + "50" }} />
+                                <div className="absolute left-2 top-0 bottom-0 w-px" style={{ backgroundColor: leg === "return" ? BRAND_COLOR.violet : BLUE + "50" }} />
                                 {legStops.map(s => (
                                   <div key={s.id} className="relative mb-2">
-                                    <div className="absolute -left-3.5 top-1 w-2 h-2 rounded-full" style={{ backgroundColor: leg === "return" ? "#7C3AED" : ORANGE }} />
+                                    <div className="absolute -left-3.5 top-1 w-2 h-2 rounded-full" style={{ backgroundColor: leg === "return" ? BRAND_COLOR.violet : ORANGE }} />
                                     <div className="flex flex-wrap items-start gap-2">
                                       <span className="text-xs font-bold shrink-0" style={{ color: TEXT, fontFamily: mono }}>{s.time}</span>
                                       <div>

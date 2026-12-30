@@ -1,11 +1,13 @@
+import { TONE } from "../../tokens";
 import { useOpens } from "../opens";
 import { useState, type ElementType } from "react";
 import { ArrowRight, BatteryWarning, CircleAlert, DoorOpen, Key, KeyRound, LockKeyhole, Plus, Search, Settings, ShieldCheck } from "lucide-react";
 import type { AddToast, Screen } from "../../constants";
 import { WelfareChecks } from "../roomSignals";
 import {
-  BG, BORDER, ERROR, MUTED, PRIMARY, SUBTLE, SUCCESS, TEXT, display, mono, propertyLabel } from "../../constants";
-import { Badge, BtnO, BtnP, EmptyState, PageHeader, Sel, StatCard } from "../../UIKit";
+  BG, BORDER, ERROR, MUTED, PRIMARY, SUBTLE, SUCCESS, TEXT, display, mono, propertyLabel
+} from "../../constants";
+import { Badge, BtnO, BtnP, EmptyState, PageHeader, StatCard } from "../../UIKit";
 import {
   accessExceptions, ACCESS_GATEWAY, accessQueue, accessKpis, type AccessQueueItem,
 } from "../../mock/access-securityHome";
@@ -19,15 +21,15 @@ type Nav = (screen: Screen, label: string, param?: string) => void;
 type ViewState = "Ready" | "Loading" | "Empty" | "Error";
 
 const statusColors: Record<AccessQueueItem["status"], { bg: string; text: string }> = {
-  Due: { bg: "#FFFBEB", text: "#B45309" },
-  Scheduled: { bg: "#EFF6FF", text: "#1D4ED8" },
-  Overdue: { bg: "#FEF2F2", text: ERROR },
+  Due: { bg: TONE.warning.bg, text: TONE.warning.ink },
+  Scheduled: { bg: TONE.info.bg, text: TONE.info.ink },
+  Overdue: { bg: TONE.danger.bg, text: ERROR },
 };
 
 const severityColors = {
-  Critical: { bg: "#FEF2F2", text: ERROR },
-  Warning: { bg: "#FFFBEB", text: "#B45309" },
-  Info: { bg: "#EFF6FF", text: "#1D4ED8" },
+  Critical: { bg: TONE.danger.bg, text: ERROR },
+  Warning: { bg: TONE.warning.bg, text: TONE.warning.ink },
+  Info: { bg: TONE.info.bg, text: TONE.info.ink },
 };
 
 export default function AccessSecurityHome({ nav, add, staffName }: { nav: Nav; add: AddToast; staffName: string }) {
@@ -68,7 +70,7 @@ export default function AccessSecurityHome({ nav, add, staffName }: { nav: Nav; 
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
           <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: BORDER, color: MUTED }}><DoorOpen size={14} style={{ color: accent }} />{propertyLabel()}</div>
-          <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: "#A7F3D0", backgroundColor: "#ECFDF5", color: SUCCESS }}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: SUCCESS }} />42 locks synced</div>
+          <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: TONE.success.line, backgroundColor: TONE.success.bg, color: SUCCESS }}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: SUCCESS }} />42 locks synced</div>
         </div>
       </section>
 
@@ -82,7 +84,7 @@ export default function AccessSecurityHome({ nav, add, staffName }: { nav: Nav; 
       <section className="mb-5 rounded-2xl border bg-white p-5" style={{ borderColor: BORDER }}>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
           <div className="flex h-11 w-11 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${accent}12`, color: accent }}><ShieldCheck size={21} /></div>
-          <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="text-sm font-bold" style={{ color: TEXT }}>Door-lock gateway</h2><Badge label={ACCESS_GATEWAY.status} colors={{ bg: "#ECFDF5", text: SUCCESS }} /></div><p className="mt-1 text-xs leading-relaxed" style={{ color: MUTED }}>The local gateway keeps issuing, validating and revoking keys even when the hotel internet is offline. Cloud events queue safely and sync when the connection returns.</p></div>
+          <div className="min-w-0 flex-1"><div className="flex items-center gap-2"><h2 className="text-sm font-bold" style={{ color: TEXT }}>Door-lock gateway</h2><Badge label={ACCESS_GATEWAY.status} colors={{ bg: TONE.success.bg, text: SUCCESS }} /></div><p className="mt-1 text-xs leading-relaxed" style={{ color: MUTED }}>The local gateway keeps issuing, validating and revoking keys even when the hotel internet is offline. Cloud events queue safely and sync when the connection returns.</p></div>
           <div className="grid grid-cols-3 gap-2 text-center"><div className="rounded-xl px-3 py-2" style={{ backgroundColor: BG }}><div className="text-xs uppercase" style={{ color: SUBTLE }}>Address</div><div className="mt-1 text-xs font-semibold" style={{ color: TEXT, fontFamily: mono }}>{ACCESS_GATEWAY.address}</div></div><div className="rounded-xl px-3 py-2" style={{ backgroundColor: BG }}><div className="text-xs uppercase" style={{ color: SUBTLE }}>Latency</div><div className="mt-1 text-xs font-semibold" style={{ color: TEXT, fontFamily: mono }}>{ACCESS_GATEWAY.latency}</div></div><div className="rounded-xl px-3 py-2" style={{ backgroundColor: BG }}><div className="text-xs uppercase" style={{ color: SUBTLE }}>Last sync</div><div className="mt-1 text-xs font-semibold" style={{ color: TEXT }}>{ACCESS_GATEWAY.lastSync}</div></div></div>
         </div>
       </section>

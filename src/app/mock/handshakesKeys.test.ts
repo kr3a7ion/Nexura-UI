@@ -9,7 +9,6 @@ import {
 import { keysHeldBy, signBackKey, staffKeys } from "./staffKeys";
 import { openItems } from "./teamHandover";
 import { ROUTES } from "./notify";
-import { updateRoom } from "./housekeeping";
 
 const SEC = { name: "Ibrahim Danladi", role: "SEC" };
 

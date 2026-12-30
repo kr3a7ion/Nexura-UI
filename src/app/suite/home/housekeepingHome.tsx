@@ -1,7 +1,7 @@
 import { useOpens } from "../opens";
 import { Bed, Brush, ClipboardList, Sparkles, User } from "lucide-react";
 import type { Screen } from "../../constants";
-import { BG, BORDER, ERROR, MUTED, TEXT, TEAL_INK } from "../../constants";
+import { BG, BORDER, ERROR, MUTED, TEXT, BLUE_INK } from "../../constants";
 import { Badge, BtnO, BtnP, PageHeader, StatCard } from "../../UIKit";
 import { hkRooms } from "../../mock/housekeeping";
 import { DEPARTMENTS } from "../departments";
@@ -32,7 +32,7 @@ export default function HousekeepingHome({ nav }: { nav: Nav }) {
     ...rooms.filter(r => !r.attendant).map(r => ({ id: `un-${r.id}`, text: `Room ${r.id} has no attendant${r.priority ? " and is a priority" : ""}.`, screen: "hk-schedule" as Screen, label: "Schedule" })),
     ...rooms.filter(r => r.note.startsWith("Re-clean")).map(r => ({ id: `re-${r.id}`, text: `Room ${r.id} failed inspection and is being cleaned again.`, screen: "hk-inspection" as Screen, label: "Inspection Log" })),
   ];
-  const guestColor = (g: string) => g === "Departure" ? ERROR : g === "Arrival" ? TEAL_INK : MUTED;
+  const guestColor = (g: string) => g === "Departure" ? ERROR : g === "Arrival" ? BLUE_INK : MUTED;
 
   return (
     <div>
@@ -81,7 +81,7 @@ export default function HousekeepingHome({ nav }: { nav: Nav }) {
           {attention.map((a, i) => (
             <div key={a.id} className="p-4" style={{ borderTop: i ? `1px solid ${BORDER}` : undefined }}>
               <p className="text-sm" style={{ color: TEXT }}>{a.text}</p>
-              {opens(a.screen) && <button onClick={() => nav(a.screen, a.label)} className="mt-1.5 text-sm font-medium" style={{ color: TEAL_INK }}>Open {a.label}</button>}
+              {opens(a.screen) && <button onClick={() => nav(a.screen, a.label)} className="mt-1.5 text-sm font-medium" style={{ color: BLUE_INK }}>Open {a.label}</button>}
             </div>
           ))}
         </section>

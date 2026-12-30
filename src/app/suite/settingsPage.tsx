@@ -2,7 +2,7 @@
 // that floats at the bottom only while something is changed. Department Setup and the hotel's own settings both use it.
 import { Lock } from "lucide-react";
 import { display } from "../constants";
-import { CARD_SHADOW, INK, SURFACE, TONE } from "../tokens";
+import { CARD_SHADOW, INK, SURFACE, TONE, SHADOW } from "../tokens";
 import { NUM } from "./glass";
 import { MainButton, PlainButton } from "./layouts";
 
@@ -126,7 +126,7 @@ export function SettingsShell({
           className="fixed bottom-4 left-1/2 z-30 flex w-[min(680px,calc(100vw-32px))] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl border bg-white px-5 py-3 lg:left-[calc(50%+120px)]"
           style={{
             borderColor: SURFACE.line,
-            boxShadow: "0 12px 32px -8px rgba(17, 19, 40, 0.28)",
+            boxShadow: SHADOW.bar,
           }}
         >
           <span

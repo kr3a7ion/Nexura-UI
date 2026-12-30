@@ -21,7 +21,7 @@ export function BoardColumn({ id, title, tone, count, hint, children }: { id: st
           <span className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-white px-2 text-[12px] font-bold" style={{ color: t.ink, ...NUM }}>{count}</span>
         </header>
         <div className="flex flex-1 flex-col gap-3">
-          {count === 0 ? <p className="m-0 flex h-20 items-center justify-center rounded-2xl border-2 border-dashed px-3 text-center text-[13px]" style={{ borderColor: "rgba(17, 19, 40, 0.08)", color: INK.caption }}>{hint ?? "Nothing here"}</p> : children}
+          {count === 0 ? <p className="m-0 flex h-20 items-center justify-center rounded-2xl border-2 border-dashed px-3 text-center text-[13px]" style={{ borderColor: SURFACE.line, color: INK.caption }}>{hint ?? "Nothing here"}</p> : children}
         </div>
       </section>
     </DropZone>
@@ -33,7 +33,7 @@ export function BoardColumn({ id, title, tone, count, hint, children }: { id: st
 /** A board card. `urgency` is guide v2.1's tactile time indicator: a 4 px bar down the left edge in the status colour,
  *  instead of flooding the whole card red. Pair it with an `ElapsedBadge` that says the time in words. */
 export function BoardCard({ id, label, drag = true, children, urgency, ring }: { id: string; label: string; drag?: boolean; children: React.ReactNode; urgency?: string; ring?: string }) {
-  const cls = "relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border bg-white p-5 transition-shadow duration-150 hover:shadow-[0_4px_14px_-4px_rgba(17,19,40,0.12)]";
+  const cls = "relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border bg-white p-5 transition-shadow duration-150 hover:shadow-[var(--shadow-hover)]";
   // `ring` marks a selected card (bulk actions); urgency never uses it.
   const style: React.CSSProperties = { borderColor: ring ?? SURFACE.line, boxShadow: ring ? `0 0 0 1px ${ring}` : undefined };
   const body = <>{urgency && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: urgency }} />}{children}</>;

@@ -268,7 +268,7 @@ export function TeamHandoverScreen({
                   <button
                     type="button"
                     onClick={() => setOpen(h.id)}
-                    className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3.5 text-left hover:bg-[rgba(45,91,255,0.04)]"
+                    className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5 px-5 py-3.5 text-left hover:bg-[var(--wash-hover)]"
                   >
                     <span
                       className="flex items-center gap-1.5 text-[13px] font-semibold"

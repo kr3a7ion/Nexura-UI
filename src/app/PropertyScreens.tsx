@@ -1,38 +1,13 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
 import { vatOf, withVat, vatLabel } from "./mock/tax";
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState } from "react";
 import {
-  LayoutDashboard, CalendarDays, KeyRound, BedDouble, Wrench,
-  UtensilsCrossed, MessageSquare, DollarSign, Package, Users,
-  Building2, BarChart3, Settings, ChevronLeft, ChevronRight,
-  Bell, LogOut, User, ChevronDown, ChevronUp, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle2, WifiOff, Plus, Search, Filter,
-  MoreHorizontal, ArrowRight, Home, Layers, X, Lock, Globe,
-  ClipboardList, CalendarCheck, Star, AlertCircle, Clock,
-  RefreshCw, Hash, FileText, CreditCard, Truck, Phone,
-  Edit3, Eye, Trash2, Download, Send, Menu as MenuIcon,
-  HelpCircle, Shield, Server, Cpu, Activity, Wifi,
-  MinusCircle, PlusCircle, ShoppingCart, MapPin, Mail,
-  UserCheck, BookOpen, Inbox, Zap,
-  ArrowDownToLine, ArrowUpFromLine, XCircle, Camera, Copy, CloudLightning,
+  CalendarDays, BedDouble, DollarSign, Users, Settings, ChevronLeft, User, ChevronDown, ChevronUp, TrendingUp, TrendingDown,
+  AlertTriangle, CheckCircle2, Plus, ArrowRight, Layers, X, Lock, Clock, FileText, Edit3, Download, Send, UserCheck
 } from "lucide-react";
-import {
-  AreaChart, Area, BarChart, Bar,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell,
-} from "recharts";
-import {
-  type Role, type Toast, type ToastType, type AddToast, fmtN, BUSINESS_DATE, fmtDate, uid, actC, actBg,
-  display, mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
-  hkC, woC, priC, tblC, stC, roomStC, resStC,
-  occData, revCat, deptKPIs, recentAct, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
-  ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
-  INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
-  USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
-  INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
-  DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel } from "./constants";
-import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "./tokens";
+import { type Toast, fmtN, BUSINESS_DATE, fmtDate, display, mono, PRIMARY, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, RATE_PLANS, PAYROLL_DATA, propertyLabel } from "./constants";
+import { BRAND_COLOR, CARD_SHADOW, CHIP, INK, STATUS, SURFACE, TONE } from "./tokens";
 import { DataTable, Drawer, Facts, FilterBar, FormCard, FormFooter, MainButton, PlainButton, isoDay } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
 import { Dialog, Field, controlClass, controlStyle } from "./ui";
@@ -40,15 +15,13 @@ import { Dialog, Field, controlClass, controlStyle } from "./ui";
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
 
-import { Badge, EmptyState, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
-import { Av } from "./AdminScreens";
+import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 import { DateInput, TextOrDate } from "./DateInput";
 import { ROOM_TYPES, planRate, roomPrice, roomTypeNames } from "./mock/property";
-import { GROUPS, type FolioLine, type Group, type RoomingGuest } from "./mock/groups";
+import { GROUPS, type Group, type RoomingGuest } from "./mock/groups";
 import { WAITLIST, type WLEntry } from "./mock/waitlist";
 import { useKept } from "./suite/useKept";
 import { hkRooms } from "./mock/housekeeping";
-import { reservations } from "./mock/frontOffice";
 import { ID_TYPES } from "./mock/guests";
 import { downloadCsv } from "./ui";
 import { lastReceipt } from "./mock/papers";
@@ -261,9 +234,9 @@ export function PayrollSummary({ add }: { add: (t: Omit<Toast, "id">) => void })
     <div>
       <PageHeader title="Payroll Summary" sub={`June 2026 · ${propertyLabel()}`} actions={<><BtnO label="Export for payroll" icon={Download} /><BtnP label="Process payroll" icon={DollarSign} onClick={() => add({ type: "success", title: "Payroll submitted for processing" })} /></>} />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-5"><StatCard label="Total gross pay" value={`₦${PAYROLL_DATA.reduce((s,p)=>s+p.baseSalary+p.overtime,0).toLocaleString()}`} sub="This pay period" icon={DollarSign} accent={PRIMARY} /><StatCard label="Total deductions" value={`₦${PAYROLL_DATA.reduce((s,p)=>s+p.deductions,0).toLocaleString()}`} sub="Tax + pension + misc" icon={TrendingDown} accent={ERROR} /><StatCard label="Net payroll" value={fmtN(total)} sub="To be disbursed" icon={CheckCircle2} accent={SUCCESS} /></div>
-      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 3px rgba(0,0,0,0.06)" }}>
-        <table className="w-full"><thead><tr style={{ backgroundColor: "#F9FAFB" }}>{["Staff member", "Department", "Base salary", "Overtime", "Deductions", "Net pay", ""].map((h, i) => <th key={i} className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
-          <tbody>{PAYROLL_DATA.map(p => <tr key={p.name} className="border-t hover:bg-[#F9FAFB]" style={{ borderColor: "#F4F4F5" }}><td className="px-5 py-3"><div className="flex items-center gap-2.5"><div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${PRIMARY}14` }}><User size={13} style={{ color: PRIMARY }} /></div><span className="text-sm font-medium" style={{ color: TEXT }}>{p.name}</span></div></td><td className="px-5 py-3 text-xs" style={{ color: MUTED }}>{p.dept}</td><td className="px-5 py-3 text-sm" style={{ color: TEXT }}>₦{p.baseSalary.toLocaleString()}</td><td className="px-5 py-3 text-sm" style={{ color: p.overtime > 0 ? TEAL : MUTED }}>{p.overtime > 0 ? `+₦${p.overtime.toLocaleString()}` : "—"}</td><td className="px-5 py-3 text-sm" style={{ color: ERROR }}>−₦{p.deductions.toLocaleString()}</td><td className="px-5 py-3 text-sm font-bold" style={{ color: SUCCESS }}>₦{p.net.toLocaleString()}</td><td className="px-5 py-3"><button className="text-xs px-2 py-1 rounded border" style={{ color: MUTED, borderColor: BORDER }}>Breakdown</button></td></tr>)}</tbody>
+      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
+        <table className="w-full"><thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["Staff member", "Department", "Base salary", "Overtime", "Deductions", "Net pay", ""].map((h, i) => <th key={i} className="px-5 py-3 text-left text-xs font-semibold uppercase tracking-wider" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
+          <tbody>{PAYROLL_DATA.map(p => <tr key={p.name} className="border-t hover:bg-[var(--bg-surface-subtle)]" style={{ borderColor: SURFACE.line }}><td className="px-5 py-3"><div className="flex items-center gap-2.5"><div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${PRIMARY}14` }}><User size={13} style={{ color: PRIMARY }} /></div><span className="text-sm font-medium" style={{ color: TEXT }}>{p.name}</span></div></td><td className="px-5 py-3 text-xs" style={{ color: MUTED }}>{p.dept}</td><td className="px-5 py-3 text-sm" style={{ color: TEXT }}>₦{p.baseSalary.toLocaleString()}</td><td className="px-5 py-3 text-sm" style={{ color: p.overtime > 0 ? BLUE : MUTED }}>{p.overtime > 0 ? `+₦${p.overtime.toLocaleString()}` : "—"}</td><td className="px-5 py-3 text-sm" style={{ color: ERROR }}>−₦{p.deductions.toLocaleString()}</td><td className="px-5 py-3 text-sm font-bold" style={{ color: SUCCESS }}>₦{p.net.toLocaleString()}</td><td className="px-5 py-3"><button className="text-xs px-2 py-1 rounded border" style={{ color: MUTED, borderColor: BORDER }}>Breakdown</button></td></tr>)}</tbody>
         </table>
       </div>
     </div>
@@ -282,7 +255,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
   const PASS_MUTED  = INK.secondary;
   const PASS_DASH   = TONE.neutral.line;
   // This screen was teal; it now takes the brand blue like the rest of the suite.
-  const TEAL = BRAND_COLOR.solid, TEAL_INK = BRAND_COLOR.solid;
+  const BLUE = BRAND_COLOR.solid, BLUE_INK = BRAND_COLOR.solid;
 
   const RATE_PLANS      = ["Group Rate", "Corporate Rate", "Negotiated", "Full Package"];
   const STATUS_PIPELINE = ["Tentative", "Contracted", "Confirmed", "Active", "Departed"];
@@ -532,7 +505,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                         <span className="text-xl font-bold w-6 text-center" style={{ color: TEXT, fontFamily: mono }}>{form.rooms[key] ?? 0}</span>
                         <button aria-label={`One more ${label} room`} onClick={() => setForm(p => ({ ...p, rooms: { ...p.rooms, [key]: (p.rooms[key] ?? 0) + 1 } }))}
                           className="w-7 h-7 rounded-full flex items-center justify-center font-bold"
-                          style={{ backgroundColor: TEAL_INK, color: "white", fontSize: 18, lineHeight: 1 }}>+</button>
+                          style={{ backgroundColor: BLUE_INK, color: "white", fontSize: 18, lineHeight: 1 }}>+</button>
                       </div>
                     </div>
                   ))}
@@ -548,12 +521,12 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                     {RATE_PLANS.map(r => <option key={r}>{r}</option>)}
                   </select>
                 </div>
-                <div className="rounded-xl p-4 flex flex-col justify-center" style={{ backgroundColor: `${TEAL}0D`, border: `1.5px solid ${TEAL}28` }}>
+                <div className="rounded-xl p-4 flex flex-col justify-center" style={{ backgroundColor: `${BLUE}0D`, border: `1.5px solid ${BLUE}28` }}>
                   <div className="flex justify-between text-xs mb-1">
                     <span style={{ color: PASS_MUTED }}>{createTotalRms} rooms · {createNights} nights</span>
-                    <span className="font-bold" style={{ color: TEAL_INK }}>{form.type}</span>
+                    <span className="font-bold" style={{ color: BLUE_INK }}>{form.type}</span>
                   </div>
-                  <p className="text-xl font-bold" style={{ color: TEAL_INK, fontFamily: mono }}>₦{createEstVal.toLocaleString()}</p>
+                  <p className="text-xl font-bold" style={{ color: BLUE_INK, fontFamily: mono }}>₦{createEstVal.toLocaleString()}</p>
                   <p className="text-xs mt-0.5" style={{ color: PASS_MUTED }}>Estimated value (excl. taxes)</p>
                 </div>
               </div>
@@ -582,7 +555,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
           {!selectedId && (
             <div className="grid grid-cols-2 gap-4 mb-5 lg:grid-cols-4">
               {([
-                ["Active Groups",  String(groups.length),                        "Confirmed & Tentative", Users,        TEAL   ],
+                ["Active Groups",  String(groups.length),                        "Confirmed & Tentative", Users,        BLUE   ],
                 ["Rooms Blocked",  String(totalBlock),                           "Across all groups",      BedDouble,    BRAND_COLOR.solid],
                 ["Guests Assigned",String(totalPickedUp),                        "Rooming list total",     UserCheck,    SUCCESS],
                 ["Est. Revenue",   fmtN(totalRevenue),    "Combined value",         DollarSign,   ORANGE ],
@@ -601,9 +574,9 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
 
           {/* Type manager panel */}
           {showTypeManager && (
-            <div className="rounded-xl mb-4 overflow-hidden" style={{ border: `1.5px solid ${TEAL}30`, backgroundColor: `${TEAL}06` }}>
-              <div className="flex items-center justify-between px-4 py-2.5" style={{ borderBottom: `1px solid ${TEAL}20` }}>
-                <p className="text-xs font-bold uppercase tracking-widest" style={{ color: TEAL_INK }}>Manage group types</p>
+            <div className="rounded-xl mb-4 overflow-hidden" style={{ border: `1.5px solid ${BLUE}30`, backgroundColor: `${BLUE}06` }}>
+              <div className="flex items-center justify-between px-4 py-2.5" style={{ borderBottom: `1px solid ${BLUE}20` }}>
+                <p className="text-xs font-bold uppercase tracking-widest" style={{ color: BLUE_INK }}>Manage group types</p>
                 <p className="text-xs" style={{ color: PASS_MUTED }}>Types in use appear as filter pills automatically</p>
               </div>
               <div className="p-3 flex flex-wrap gap-2">
@@ -612,7 +585,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                   const inConfig = groupTypes.includes(t);
                   return (
                     <div key={t} className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold"
-                      style={{ backgroundColor: "white", border: `1.5px solid ${inUse ? TEAL + "40" : PASS_BORDER}`, color: inUse ? TEAL : PASS_MUTED }}>
+                      style={{ backgroundColor: "white", border: `1.5px solid ${inUse ? BLUE + "40" : PASS_BORDER}`, color: inUse ? BLUE : PASS_MUTED }}>
                       {t}
                       {inUse && <span className="font-normal opacity-60" style={{ fontSize: 12 }}>in use</span>}
                       {!inUse && inConfig && (
@@ -629,7 +602,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                 <input value={newTypeName} onChange={e => setNewTypeName(e.target.value)}
                   placeholder="New type name (e.g. Sports Team)…" aria-label="New type name (e.g. Sports Team)"
                   className="flex-1 px-3 py-2 rounded-lg text-xs outline-none"
-                  style={{ border: `1.5px solid ${TEAL}40`, backgroundColor: "white" }}
+                  style={{ border: `1.5px solid ${BLUE}40`, backgroundColor: "white" }}
                   onKeyDown={e => {
                     if (e.key === "Enter" && newTypeName.trim() && !groupTypes.includes(newTypeName.trim())) {
                       setGroupTypes(prev => [...prev, newTypeName.trim()]);
@@ -641,7 +614,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                   if (t && !groupTypes.includes(t)) { setGroupTypes(prev => [...prev, t]); setNewTypeName(""); }
                 }}
                   className="px-4 py-2 rounded-lg text-xs font-bold text-white"
-                  style={{ backgroundColor: TEAL }}>
+                  style={{ backgroundColor: BLUE }}>
                   + Add
                 </button>
               </div>
@@ -686,7 +659,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                 const on = selectedId === g.id;
                 return <li key={g.id} style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
                   <button type="button" aria-current={on || undefined} onClick={() => { setSelectedId(on ? null : g.id); setDetailTab("overview"); setAssignSlot(null); }}
-                    className="block w-full px-4 py-3 text-left transition-colors duration-150 hover:bg-[rgba(45,91,255,0.04)]"
+                    className="block w-full px-4 py-3 text-left transition-colors duration-150 hover:bg-[var(--wash-hover)]"
                     style={{ backgroundColor: on ? TONE.info.bg : undefined, boxShadow: on ? `inset 3px 0 0 ${BRAND_COLOR.solid}` : undefined }}>
                     <span className="block text-[12px]" style={{ color: INK.caption, ...NUM }}>{g.id} · {g.type}</span>
                     <span className="block truncate text-[14px] font-semibold" style={{ color: INK.primary }}>{g.name}</span>
@@ -717,7 +690,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
             <div className="flex-1 rounded-2xl overflow-hidden bg-white flex flex-col" style={{ border: `1px solid ${SURFACE.line}`, boxShadow: CARD_SHADOW, minWidth: 0 }}>
 
               {/* Panel header */}
-              <div className="px-5 py-4" style={{ backgroundColor: "#FFFFFF", borderBottom: `1px solid ${SURFACE.line}` }}>
+              <div className="px-5 py-4" style={{ backgroundColor: SURFACE.card, borderBottom: `1px solid ${SURFACE.line}` }}>
                 <button type="button" onClick={() => { setSelectedId(null); setDetailTab("overview"); setAssignSlot(null); setEditingFolio(false); }}
                   className="mb-2 inline-flex items-center gap-1 text-[13px] font-semibold md:hidden" style={{ color: BRAND_COLOR.solid }}>
                   <ChevronLeft size={15} />All groups
@@ -734,7 +707,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                   <div className="flex items-center gap-2 flex-shrink-0 ml-3">
                     <span className="rounded-full px-2.5 py-1 text-[12px] font-semibold" style={{ backgroundColor: sc.bg, color: sc.text }}>{g.status}</span>
                     <button aria-label="Close" onClick={() => { setSelectedId(null); setDetailTab("overview"); setAssignSlot(null); setEditingFolio(false); }}
-                      className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[rgba(17,19,40,0.06)]" style={{ color: INK.secondary }}>
+                      className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[var(--bg-canvas)]" style={{ color: INK.secondary }}>
                       <X size={16} />
                     </button>
                   </div>
@@ -748,15 +721,15 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                     <React.Fragment key={s}>
                       <div className="flex flex-col items-center">
                         <div className="w-6 h-6 rounded-full flex items-center justify-center mb-1"
-                          style={{ backgroundColor: i <= stage ? TEAL : PASS_DASH }}>
+                          style={{ backgroundColor: i <= stage ? BLUE : PASS_DASH }}>
                           {i < stage
                             ? <CheckCircle2 size={12} color="white" />
                             : <span className="w-2 h-2 rounded-full block" style={{ backgroundColor: i === stage ? "white" : PASS_MUTED }} />}
                         </div>
-                        <p className="text-center font-bold" style={{ fontSize: 12, color: i <= stage ? TEAL : PASS_MUTED }}>{s}</p>
+                        <p className="text-center font-bold" style={{ fontSize: 12, color: i <= stage ? BLUE : PASS_MUTED }}>{s}</p>
                       </div>
                       {i < STATUS_PIPELINE.length - 1 && (
-                        <div className="flex-1 h-0.5 mx-1 mb-3.5" style={{ backgroundColor: i < stage ? TEAL : PASS_DASH }} />
+                        <div className="flex-1 h-0.5 mx-1 mb-3.5" style={{ backgroundColor: i < stage ? BLUE : PASS_DASH }} />
                       )}
                     </React.Fragment>
                   ))}
@@ -768,7 +741,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                 {(["overview", "rooming", "folio", "contract"] as const).map(t => (
                   <button key={t} onClick={() => setDetailTab(t)}
                     className="flex-1 py-3 text-[13px] font-semibold transition-colors"
-                    style={{ borderBottom: `2px solid ${detailTab === t ? TEAL : "transparent"}`, color: detailTab === t ? TEAL : PASS_MUTED }}>
+                    style={{ borderBottom: `2px solid ${detailTab === t ? BLUE : "transparent"}`, color: detailTab === t ? BLUE : PASS_MUTED }}>
                     {t === "rooming" ? `Rooming (${g.rooming.length}/${total})` : t.charAt(0).toUpperCase() + t.slice(1)}
                   </button>
                 ))}
@@ -844,7 +817,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                                     <span className="text-lg font-bold w-6 text-center" style={{ color: TEXT, fontFamily: mono }}>{val}</span>
                                     <button aria-label={`One more ${rt} room`} onClick={() => setEditForm(p => ({ ...p, rooms: { ...cur, [rt]: val + 1 } }))}
                                       className="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold"
-                                      style={{ backgroundColor: TEAL_INK, color: "white" }}>+</button>
+                                      style={{ backgroundColor: BLUE_INK, color: "white" }}>+</button>
                                   </div>
                                 </div>
                               );
@@ -874,7 +847,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                         <div className="flex gap-2 pt-1">
                           <button onClick={() => doSaveGroupEdit(g.id)}
                             className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white"
-                            style={{ backgroundColor: TEAL }}>Save changes</button>
+                            style={{ backgroundColor: BLUE }}>Save changes</button>
                           <button onClick={() => { setEditingGroup(null); setShowDeleteConfirm(false); }}
                             className="flex-1 py-2.5 rounded-xl text-xs font-bold"
                             style={{ border: `1.5px solid ${PASS_BORDER}`, color: PASS_MUTED, backgroundColor: "white" }}>Cancel</button>
@@ -914,8 +887,8 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                             ["Total Rooms", String(total),    BedDouble    ],
                           ] as [string, string, React.ElementType][]).map(([label, value, Icon]) => (
                             <div key={label} className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor: "white", border: `1px solid ${PASS_BORDER}` }}>
-                              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${TEAL}10` }}>
-                                <Icon size={15} style={{ color: TEAL_INK }} />
+                              <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${BLUE}10` }}>
+                                <Icon size={15} style={{ color: BLUE_INK }} />
                               </div>
                               <div className="min-w-0">
                                 <p className="font-bold uppercase" style={{ fontSize: 12, color: PASS_MUTED }}>{label}</p>
@@ -954,7 +927,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                         <div className="flex gap-2">
                           <button onClick={() => doAdvanceStatus(g)} disabled={stage >= 4}
                             className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5"
-                            style={{ backgroundColor: stage < 4 ? TEAL : PASS_DASH }}>
+                            style={{ backgroundColor: stage < 4 ? BLUE : PASS_DASH }}>
                             <ArrowRight size={13} />{nextBtnLabel}
                           </button>
                           <button onClick={() => {
@@ -987,7 +960,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                   <div>
                     <div className="flex items-center justify-between px-5 py-3 sticky top-0 z-10" style={{ backgroundColor: TONE.neutral.bg, borderBottom: `1px solid ${PASS_BORDER}` }}>
                       <p className="text-xs font-bold uppercase tracking-widest" style={{ color: PASS_MUTED }}>{g.rooming.length} of {total} slots assigned</p>
-                      <button onClick={() => downloadCsv(`rooming-list-${g.id}.csv`, [Object.keys(g.rooming[0] ?? {}), ...g.rooming.map(r => Object.values(r).map(v => String(v ?? "")))])} className="flex items-center gap-1 text-xs font-bold" style={{ color: TEAL_INK }}>
+                      <button onClick={() => downloadCsv(`rooming-list-${g.id}.csv`, [Object.keys(g.rooming[0] ?? {}), ...g.rooming.map(r => Object.values(r).map(v => String(v ?? "")))])} className="flex items-center gap-1 text-xs font-bold" style={{ color: BLUE_INK }}>
                         <Download size={11} />CSV
                       </button>
                     </div>
@@ -1011,8 +984,8 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                               <td className="px-4 py-3">
                                 {guest ? (
                                   <div className="flex items-center gap-2">
-                                    <div className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${TEAL}18` }}>
-                                      <User size={12} style={{ color: TEAL_INK }} />
+                                    <div className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0" style={{ backgroundColor: `${BLUE}18` }}>
+                                      <User size={12} style={{ color: BLUE_INK }} />
                                     </div>
                                     <span className="font-semibold" style={{ color: TEXT }}>{guest.name}</span>
                                   </div>
@@ -1033,15 +1006,15 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                                     <input value={assignName} onChange={e => setAssignName(e.target.value)}
                                       placeholder="Guest name…" aria-label="Guest name" autoFocus
                                       className="px-2 py-1.5 text-xs rounded-lg outline-none"
-                                      style={{ border: `1.5px solid ${TEAL}`, width: 120 }}
+                                      style={{ border: `1.5px solid ${BLUE}`, width: 120 }}
                                       onKeyDown={e => e.key === "Enter" && doAssign(g.id, idx)} />
-                                    <button onClick={() => doAssign(g.id, idx)} className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-white" style={{ backgroundColor: TEAL_INK }}>OK</button>
+                                    <button onClick={() => doAssign(g.id, idx)} className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-white" style={{ backgroundColor: BLUE_INK }}>OK</button>
                                     <button onClick={() => { setAssignSlot(null); setAssignName(""); }} className="px-2 py-1.5 rounded-lg text-xs" style={{ color: PASS_MUTED }}>✕</button>
                                   </div>
                                 ) : (
                                   <button onClick={() => { setAssignSlot(idx); setAssignName(""); }}
                                     className="text-xs px-3 py-1.5 rounded-lg font-bold"
-                                    style={{ border: `1.5px solid ${guest ? PASS_BORDER : TEAL}28`, color: guest ? PASS_MUTED : TEAL, backgroundColor: guest ? "transparent" : `${TEAL}08` }}>
+                                    style={{ border: `1.5px solid ${guest ? PASS_BORDER : BLUE}28`, color: guest ? PASS_MUTED : BLUE, backgroundColor: guest ? "transparent" : `${BLUE}08` }}>
                                     {guest ? "Reassign" : "Assign"}
                                   </button>
                                 )}
@@ -1059,18 +1032,18 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                   <div>
                     <div className="flex items-center justify-between px-5 py-3 sticky top-0 z-10" style={{ backgroundColor: TONE.neutral.bg, borderBottom: `1px solid ${PASS_BORDER}` }}>
                       <p className="text-xs font-bold uppercase tracking-widest" style={{ color: PASS_MUTED }}>Master Folio — {g.id}</p>
-                      <button onClick={() => setEditingFolio(v => !v)} className="flex items-center gap-1 text-xs font-bold" style={{ color: editingFolio ? ORANGE : TEAL }}>
+                      <button onClick={() => setEditingFolio(v => !v)} className="flex items-center gap-1 text-xs font-bold" style={{ color: editingFolio ? ORANGE : BLUE }}>
                         <Plus size={11} />{editingFolio ? "Done" : "Add Charge"}
                       </button>
                     </div>
                     {editingFolio && (
-                      <div className="px-5 py-3 flex items-center gap-2" style={{ backgroundColor: `${TEAL}08`, borderBottom: `1px solid ${PASS_BORDER}` }}>
+                      <div className="px-5 py-3 flex items-center gap-2" style={{ backgroundColor: `${BLUE}08`, borderBottom: `1px solid ${PASS_BORDER}` }}>
                         <input value={newCharge.description} onChange={e => setNewCharge(p => ({ ...p, description: e.target.value }))}
                           placeholder="Description (e.g. Welcome dinner)" aria-label="Description (e.g. Welcome dinner)"
-                          className="flex-1 px-3 py-2 rounded-lg text-xs outline-none" style={{ border: `1.5px solid ${TEAL}40`, backgroundColor: "white" }} />
+                          className="flex-1 px-3 py-2 rounded-lg text-xs outline-none" style={{ border: `1.5px solid ${BLUE}40`, backgroundColor: "white" }} />
                         <input value={newCharge.amount} onChange={e => setNewCharge(p => ({ ...p, amount: e.target.value }))}
                           placeholder="Amount (₦)" aria-label="Amount (₦)" type="number"
-                          className="w-28 px-3 py-2 rounded-lg text-xs outline-none" style={{ border: `1.5px solid ${TEAL}40`, backgroundColor: "white" }} />
+                          className="w-28 px-3 py-2 rounded-lg text-xs outline-none" style={{ border: `1.5px solid ${BLUE}40`, backgroundColor: "white" }} />
                         <button onClick={() => {
                           if (!newCharge.description || !newCharge.amount) return;
                           setGroups(prev => prev.map(x => x.id === g.id ? {
@@ -1078,7 +1051,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                           } : x));
                           setNewCharge({ description: "", amount: "" });
                           add({ type: "success", title: "Charge added to folio" });
-                        }} className="px-4 py-2 rounded-lg text-xs font-bold text-white" style={{ backgroundColor: TEAL_INK }}>Add</button>
+                        }} className="px-4 py-2 rounded-lg text-xs font-bold text-white" style={{ backgroundColor: BLUE_INK }}>Add</button>
                       </div>
                     )}
                     <table className="w-full text-sm">
@@ -1094,7 +1067,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                           <tr key={line.id} style={{ borderBottom: `1px solid ${PASS_DASH}`, backgroundColor: line.category === "payment" ? TONE.success.bg : "white" }}>
                             <td className="px-5 py-3">
                               <div className="flex items-center gap-2">
-                                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: line.category === "payment" ? SUCCESS : line.category === "room" ? TEAL : line.category === "fnb" ? ORANGE : BRAND_COLOR.solid }} />
+                                <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: line.category === "payment" ? SUCCESS : line.category === "room" ? BLUE : line.category === "fnb" ? ORANGE : BRAND_COLOR.solid }} />
                                 <span style={{ color: TEXT }}>{line.description}</span>
                               </div>
                             </td>
@@ -1151,7 +1124,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                   <div className="p-5 space-y-4">
                     <div className="rounded-xl p-4 flex items-center gap-3" style={{ backgroundColor: g.contractSigned ? TONE.success.bg : g.contractSent ? TONE.warning.bg : "white", border: `1.5px solid ${g.contractSigned ? SUCCESS + "30" : g.contractSent ? ORANGE + "30" : PASS_BORDER}` }}>
                       <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: g.contractSigned ? `${SUCCESS}15` : g.contractSent ? `${ORANGE}15` : PASS_BORDER }}>
-                        {g.contractSigned ? <CheckCircle2 size={20} style={{ color: SUCCESS }} /> : g.contractSent ? <Clock size={20} style={{ color: ORANGE_INK }} /> : <FileText size={20} style={{ color: PASS_MUTED }} />}
+                        {g.contractSigned ? <CheckCircle2 size={20} style={{ color: SUCCESS }} /> : g.contractSent ? <Clock size={20} style={{ color: ORANGE }} /> : <FileText size={20} style={{ color: PASS_MUTED }} />}
                       </div>
                       <div>
                         <p className="font-bold text-sm" style={{ color: TEXT }}>{g.contractSigned ? "Contract Signed" : g.contractSent ? "Contract Sent — Awaiting Signature" : "Contract Not Sent"}</p>
@@ -1201,7 +1174,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
                     <div className="flex gap-2">
                       {!g.contractSent && (
                         <button onClick={() => { setGroups(prev => prev.map(x => x.id === g.id ? { ...x, contractSent: true } : x)); add({ type: "success", title: "Contract marked as sent" }); }}
-                          className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: TEAL_INK }}>
+                          className="flex-1 py-2.5 rounded-xl text-xs font-bold text-white flex items-center justify-center gap-1.5" style={{ backgroundColor: BLUE_INK }}>
                           <Send size={13} />Mark contract as sent
                         </button>
                       )}
@@ -1576,8 +1549,6 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
 
 
 
-// StockTransactions → InventoryProcurementScreens.tsx
-export { StockTransactions } from "./InventoryProcurementScreens";
 
 // RP-05 Inventory Reports
 // InventoryReports → ReportsScreens.tsx

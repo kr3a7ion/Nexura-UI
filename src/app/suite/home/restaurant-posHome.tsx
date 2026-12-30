@@ -6,14 +6,7 @@ import { BedDouble, ChefHat, ChevronRight, Clock, Users } from "lucide-react";
 import { useOpens } from "../opens";
 import type { Screen } from "../../constants";
 import { display } from "../../constants";
-import {
-  BRAND_COLOR,
-  CARD_SHADOW,
-  INK,
-  STATUS,
-  SURFACE,
-  type Status,
-} from "../../tokens";
+import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, type Status, FREE_FILL } from "../../tokens";
 import { NUM, StatusPill } from "../glass";
 import { mealPlanBoard } from "../../mock/guestServices";
 import { eightySixed } from "../../mock/restaurant";
@@ -52,10 +45,10 @@ const LEGEND: Exclude<TableMood, "free">[] = [
 
 /** How the day's money came in: one stacked bar, then each method with its amount. */
 const METHODS = [
-  { key: "Cash", label: "Cash", color: "#00C9A7" },
+  { key: "Cash", label: "Cash", color: FREE_FILL.many },
   { key: "Card", label: "Card", color: BRAND_COLOR.solid },
   { key: "Transfer", label: "Transfer", color: BRAND_COLOR.violet },
-  { key: "Room", label: "To rooms", color: "#FF9F43" },
+  { key: "Room", label: "To rooms", color: FREE_FILL.few },
 ] as const;
 
 function TableTile({ t, onOpen }: { t: TableCard; onOpen?: () => void }) {
@@ -134,7 +127,7 @@ function TableTile({ t, onOpen }: { t: TableCard; onOpen?: () => void }) {
   const style = {
     "--c": (t.col + 1) / 2,
     "--r": (t.row + 1) / 2,
-    borderColor: free ? "#D5DBEC" : SURFACE.line,
+    borderColor: free ? SURFACE.lineStrong : SURFACE.line,
     backgroundColor: free ? SURFACE.subtle : SURFACE.card,
     boxShadow: free ? undefined : CARD_SHADOW,
   } as React.CSSProperties;

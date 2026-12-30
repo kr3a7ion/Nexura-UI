@@ -1,5 +1,5 @@
 // HR home, concept A ("roll call by department"): who is in today, department by department, and what HR has to do.
-import { BRAND_COLOR } from "../../tokens";
+import { BRAND_COLOR, SURFACE, TONE, INK } from "../../tokens";
 import type { Screen } from "../../constants";
 import { TEXT, display } from "../../constants";
 import { NEXURA_DEEP, NEXURA_INK } from "../../AuthFrame";
@@ -8,15 +8,15 @@ import { hrToday } from "../../mock/hrHome";
 import { useOpens } from "../opens";
 
 type Nav = (screen: Screen, label: string, param?: string) => void;
-const LINE = "#E6EAF5";
+const LINE = SURFACE.line;
 
 export const STATE_PILL: Record<AttendanceState, React.CSSProperties> = {
-  In: { backgroundColor: "#EFF4FF", color: NEXURA_DEEP },
-  Late: { backgroundColor: "#FFF4E0", color: "#8A4B00" },
-  Absent: { backgroundColor: "#FDECEC", color: "#9B1C1C" },
-  "On leave": { backgroundColor: "#EEF0F6", color: "#3D4566" },
-  "Not in yet": { backgroundColor: "#FFFFFF", color: NEXURA_INK, boxShadow: "inset 0 0 0 1px #D5DBEC" },
-  Off: { backgroundColor: "#F1F4F4", color: NEXURA_INK },
+  In: { backgroundColor: TONE.info.bg, color: NEXURA_DEEP },
+  Late: { backgroundColor: TONE.warning.bg, color: TONE.warning.ink },
+  Absent: { backgroundColor: TONE.danger.bg, color: TONE.danger.ink },
+  "On leave": { backgroundColor: TONE.neutral.bg, color: INK.secondary },
+  "Not in yet": { backgroundColor: SURFACE.card, color: NEXURA_INK, boxShadow: `inset 0 0 0 1px ${SURFACE.lineStrong}` },
+  Off: { backgroundColor: TONE.neutral.bg, color: NEXURA_INK },
 };
 export const StatePill = ({ state }: { state: AttendanceState }) =>
   <span className="whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold" style={STATE_PILL[state]}>{state}</span>;
@@ -51,7 +51,7 @@ export default function HrHome({ nav }: { nav: Nav }) {
                 <span className="text-xs" style={{ color: NEXURA_INK }}>{g.in} of {g.total} in</span>
               </div>
               {g.people.map(p => (
-                <div key={p.name} className="flex items-center justify-between gap-3 py-1.5 text-[13px]" style={{ borderTop: "1px solid #F1F4FA", color: TEXT }}>
+                <div key={p.name} className="flex items-center justify-between gap-3 py-1.5 text-[13px]" style={{ borderTop: `1px solid ${SURFACE.line}`, color: TEXT }}>
                   <span className="truncate">{p.name}</span><StatePill state={p.state} />
                 </div>
               ))}
@@ -62,8 +62,8 @@ export default function HrHome({ nav }: { nav: Nav }) {
       <aside aria-label="Needs doing" className="self-start rounded-2xl border bg-white px-5 py-4 xl:w-[300px] xl:shrink-0" style={{ borderColor: LINE }}>
         <h2 className="m-0 mb-1 text-[17px] font-bold" style={{ fontFamily: display, color: TEXT }}>Needs doing</h2>
         {todo.filter(x => opens(x.screen)).map(x => (
-          <button key={x.text} onClick={() => nav(x.screen, x.label)} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm hover:opacity-80" style={{ borderTop: "1px solid #F1F4FA", color: TEXT }}>
-            <span>{x.text}</span><b className="text-lg" style={{ fontFamily: display, color: x.n ? NEXURA_DEEP : "#9DB3B0" }}>{x.n}</b>
+          <button key={x.text} onClick={() => nav(x.screen, x.label)} className="flex w-full items-center justify-between gap-3 py-3 text-left text-sm hover:opacity-80" style={{ borderTop: `1px solid ${SURFACE.line}`, color: TEXT }}>
+            <span>{x.text}</span><b className="text-lg" style={{ fontFamily: display, color: x.n ? NEXURA_DEEP : INK.caption }}>{x.n}</b>
           </button>
         ))}
       </aside>

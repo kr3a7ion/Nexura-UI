@@ -19,8 +19,7 @@ import {
   CARD_SHADOW,
   INK,
   STATUS,
-  SURFACE,
-  type Status,
+  SURFACE
 } from "../../tokens";
 import { Initials, NUM, StatusPill } from "../glass";
 import { Figure, MainButton, PageHead, PlainButton } from "../kit";

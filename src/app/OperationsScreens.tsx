@@ -1,41 +1,12 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
-import { Dialog, DragArea, Field, SwipeRow, controlClass, controlStyle, downloadCsv, useIsPhone } from "./ui";
+import { Dialog, DragArea, Field, controlClass, controlStyle, downloadCsv, useIsPhone } from "./ui";
 import { AgendaHead, CalendarToolbar, DataTable, DayHead, Drawer, Facts, FilterBar, FreeBar, Legend, Segment, dayTint, freeTone, isoDay, shortDate } from "./suite/layouts";
-import { staffAll } from "./mock/staff";
-import { useState, useEffect, useCallback, useRef } from "react";
-import {
-  LayoutDashboard, CalendarDays, KeyRound, BedDouble, Wrench,
-  UtensilsCrossed, MessageSquare, DollarSign, Package, Users,
-  Building2, BarChart3, Settings, ChevronLeft, ChevronRight,
-  Bell, LogOut, User, ChevronDown, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle2, WifiOff, Plus, Search, Filter,
-  MoreHorizontal, ArrowRight, Home, Layers, X, Lock, Globe,
-  ClipboardList, CalendarCheck, Star, AlertCircle, Clock,
-  RefreshCw, Hash, FileText, CreditCard, Truck, Phone,
-  Edit3, Eye, Trash2, Download, Send, Menu as MenuIcon,
-  HelpCircle, Shield, Server, Cpu, Activity, Wifi,
-  MinusCircle, PlusCircle, ShoppingCart, MapPin, Mail,
-  UserCheck, BookOpen, Inbox, Zap,
-  ArrowDownToLine, ArrowUpFromLine, XCircle,
-} from "lucide-react";
-import {
-  AreaChart, Area, BarChart, Bar,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell,
-} from "recharts";
-import {
-  type Role, type Toast, type ToastType, type AddToast, fmtN, BUSINESS_DATE, fmtDate, uid, actC, actBg,
-  mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
-  hkC, woC, priC, tblC, stC, roomStC, resStC,
-  occData, occ30Data, revCat, deptKPIs, recentAct, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
-  ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
-  INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
-  USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
-  INV_CONS, STAFF_RPT, RATE_PLANS, sample, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
-  DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel, display } from "./constants";
+import { useState } from "react";
+import { CalendarDays, Wrench, ChevronRight, CheckCircle2, Plus, Search, X, Download, MinusCircle } from "lucide-react";
+import { type Toast, BUSINESS_DATE, fmtDate, BLUE, ORANGE, ROOMS, RATE_PLANS, sample, display } from "./constants";
 
-import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, Av } from "./UIKit";
+import { PageHeader } from "./UIKit";
 import { DateInput } from "./DateInput";
 import { hkRooms, updateRoom, hkAttendants, boardMove, vipRooms, TURNOVER, type HKStatus } from "./mock/housekeeping";
 import { BoardCard, BoardColumn, BoardProgress, BoardGrid, ElapsedBadge, fmtSpan, useTicker } from "./suite/board";
@@ -46,11 +17,11 @@ import { now } from "./mock/maintenance";
 import { PROPERTY_PROFILE } from "./constants";
 import { Initials, NUM, StatusPill } from "./suite/glass";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
-import { BOARD, BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
-import { inHouseGuests, gridBookings, reservations, bookedOn } from "./mock/frontOffice";
+import { BOARD, BRAND_COLOR, CARD_SHADOW, CHIP, INK, STATUS, SURFACE, TONE, type Status, WASH } from "./tokens";
+import { gridBookings, bookedOn } from "./mock/frontOffice";
 import { ROOM_TYPES, addRoom, planRate, replaceRoomTypes, roomPrice } from "./mock/property";
 import { removeRoom } from "./mock/hotel";
-import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
+import { roomState } from "./mock/rooms";
 import { ReportFaultDialog } from "./FaultScreens";
 
 
@@ -105,7 +76,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
       <PageHead title="Housekeeping board" sub={`${dirty} to clean · ${pri} priority · ${waiting} waiting for inspection. Drag a card to the next column, or use its button.`}
         actions={<><PlainButton onClick={() => window.print()} className="inline-flex items-center gap-1.5"><Download size={15} strokeWidth={1.75} />Print</PlainButton><MainButton onClick={() => nav?.("hk-schedule", "Schedule")} className="inline-flex items-center gap-1.5"><Plus size={16} strokeWidth={2} />Assign rooms</MainButton></>} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative"><Search size={15} strokeWidth={1.75} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: INK.caption }} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Room or attendant" aria-label="Room or attendant" className="h-9 w-52 rounded-full border bg-white pl-9 pr-3 text-sm outline-none focus:border-[#2D5BFF]" style={{ borderColor: SURFACE.line, color: INK.primary }} /></div>
+        <div className="relative"><Search size={15} strokeWidth={1.75} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: INK.caption }} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Room or attendant" aria-label="Room or attendant" className="h-9 w-52 rounded-full border bg-white pl-9 pr-3 text-sm outline-none focus:border-[var(--ring)]" style={{ borderColor: SURFACE.line, color: INK.primary }} /></div>
         <div className="flex items-center gap-1.5" role="group" aria-label="Floor">
           <span className="text-sm" style={{ color: INK.secondary }}>Floor</span>
           {FLOORS.map(f => <button key={f} onClick={() => setFloorFilter(f)} aria-pressed={floorFilter === f} className="h-9 min-w-9 rounded-full border px-3 text-[13px] font-semibold transition-colors duration-150" style={chip(floorFilter === f)}>{f}</button>)}
@@ -141,7 +112,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
                   if (col.id === "Inspected") return (
                     <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, Ready`} ring={sel ? BRAND_COLOR.solid : undefined}>
                       <label className="flex items-center gap-2" onPointerDown={e => e.stopPropagation()}>
-                        <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 accent-[#2D5BFF]" />
+                        <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 accent-[var(--ring)]" />
                         <span className="whitespace-nowrap text-[22px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{r.id}</span>
                       </label>
                       <div className="space-y-1.5">
@@ -157,7 +128,7 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
                     <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, ${col.label}, ${r.attendant ?? "unassigned"}${rush ? ", rush" : ""}`} ring={sel ? BRAND_COLOR.solid : undefined} urgency={rush ? STATUS.vip.ink : r.priority ? STATUS.dirty.ink : undefined}>
                       <div className="flex items-start justify-between gap-2">
                         <label className="flex items-baseline gap-2" onPointerDown={e => e.stopPropagation()}>
-                          <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 self-center accent-[#2D5BFF]" />
+                          <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 self-center accent-[var(--ring)]" />
                           <span className="text-[28px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{r.id}</span>
                         </label>
                         <div className="flex flex-wrap justify-end gap-1">{vip.has(r.id) && <StatusPill status="vip" />}<StatusPill status={GUEST[r.guestState]} label={r.guestState} /></div>
@@ -210,310 +181,8 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
   );
 }
 
-export function TableManagement({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string) => void }) {
-  type TblStatus = "Available" | "Occupied" | "Reserved" | "Dirty";
-  type TblRow = { id: string; seats: number; status: TblStatus; col: number; row: number; guest?: string; time?: string; server?: string; orderValue?: number; covers?: number };
-
-  const TABLES: TblRow[] = [
-    { id: "T01", seats: 2, status: "Available", col: 1, row: 1 },
-    { id: "T02", seats: 4, status: "Occupied", col: 3, row: 1, guest: "Okafor party", time: "34m", server: "Mike A.", orderValue: 18500, covers: 3 },
-    { id: "T03", seats: 4, status: "Occupied", col: 5, row: 1, guest: "Adeyemi ×4", time: "12m", server: "Bisi O.", orderValue: 9200, covers: 4 },
-    { id: "T04", seats: 6, status: "Reserved", col: 7, row: 1 },
-    { id: "T05", seats: 2, status: "Available", col: 1, row: 3 },
-    { id: "T06", seats: 4, status: "Occupied", col: 3, row: 3, guest: "Couple", time: "1h 5m", server: "Mike A.", orderValue: 14800, covers: 2 },
-    { id: "T07", seats: 4, status: "Dirty", col: 5, row: 3 },
-    { id: "T08", seats: 8, status: "Available", col: 7, row: 3 },
-    { id: "T09", seats: 2, status: "Occupied", col: 1, row: 5, guest: "Dr. Bello ×2", time: "22m", server: "Bisi O.", orderValue: 12000, covers: 2 },
-    { id: "T10", seats: 6, status: "Reserved", col: 3, row: 5 },
-    { id: "T11", seats: 4, status: "Available", col: 5, row: 5 },
-    { id: "T12", seats: 4, status: "Occupied", col: 7, row: 5, guest: "Eze family", time: "8m", server: "Mike A.", orderValue: 4500, covers: 3 },
-  ];
-
-  const [tables, setTables] = useState<TblRow[]>(TABLES);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [showSeat, setShowSeat] = useState(false);
-  const [showTransfer, setShowTransfer] = useState(false);
-  const [seatParty, setSeatParty] = useState({ size: "2", server: "Mike A." });
-  const [transferTo, setTransferTo] = useState("");
-
-  const sel = selected ? tables.find(t => t.id === selected) : null;
-  const c = sel ? (tblC[sel.status] ?? { bg: "#F4F4F5", border: "#CBD5E1", text: "#374151" }) : null;
-
-  const seat = () => {
-    setTables(p => p.map(t => t.id === selected ? { ...t, status: "Occupied" as TblStatus, guest: `Party of ${seatParty.size}`, time: "0m", server: seatParty.server, covers: parseInt(seatParty.size), orderValue: 0 } : t));
-    add({ type: "success", title: `Table ${selected} seated — party of ${seatParty.size}` });
-    setShowSeat(false);
-  };
-
-  const markClean = (id: string) => { setTables(p => p.map(t => t.id === id ? { ...t, status: "Available" as TblStatus, guest: undefined, time: undefined, server: undefined, orderValue: undefined, covers: undefined } : t)); add({ type: "success", title: `Table ${id} marked clean` }); };
-  const markDirty = (id: string) => { setTables(p => p.map(t => t.id === id ? { ...t, status: "Dirty" as TblStatus } : t)); add({ type: "info", title: `Table ${id} marked dirty` }); setSelected(null); };
-
-  const transferTable = () => {
-    if (!transferTo || !selected) return;
-    const from = tables.find(t => t.id === selected)!;
-    setTables(p => p.map(t => {
-      if (t.id === selected) return { ...t, status: "Dirty" as TblStatus, guest: undefined, time: undefined, server: undefined, orderValue: undefined };
-      if (t.id === transferTo) return { ...t, status: "Occupied" as TblStatus, guest: from.guest, time: from.time, server: from.server, orderValue: from.orderValue, covers: from.covers };
-      return t;
-    }));
-    add({ type: "success", title: `Order transferred ${selected} → ${transferTo}` });
-    setSelected(transferTo); setShowTransfer(false);
-  };
-
-  const SERVERS = ["Mike A.", "Bisi O.", "Tunde E."];
-
-  return (
-    <div>
-      <PageHeader title="Table Management" sub="Restaurant floor plan · Live status" actions={<><BtnO label="Dining Reservations" icon={CalendarDays} onClick={() => nav && nav("dining-reservations", "Dining Reservations")} /><BtnP label="Open POS" icon={UtensilsCrossed} onClick={() => nav && nav("pos-terminal", "POS Terminal")} /></>} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Occupied" value={String(tables.filter(t=>t.status==="Occupied").length)} sub="Currently serving" icon={UtensilsCrossed} accent={ORANGE} />
-        <StatCard label="Available" value={String(tables.filter(t=>t.status==="Available").length)} sub="Ready for seating" icon={CheckCircle2} accent={SUCCESS} />
-        <StatCard label="Reserved" value={String(tables.filter(t=>t.status==="Reserved").length)} sub="Upcoming bookings" icon={CalendarDays} accent={TEAL} />
-        <StatCard label="On floor" value={`₦${tables.filter(t=>t.status==="Occupied").reduce((s,t)=>s+(t.orderValue??0),0).toLocaleString()}`} sub="Open tab value" icon={DollarSign} accent={PRIMARY} />
-      </div>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Floor plan */}
-        <div className="lg:col-span-2 bg-white rounded-xl border p-5" style={{ borderColor: BORDER }}>
-          <h3 className="text-sm font-semibold mb-4" style={{ color: TEXT }}>Floor Plan — Main Dining Room</h3>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(9, 1fr)", gap: 10, minHeight: 300 }}>
-            {tables.map(t => {
-              const tc = tblC[t.status] ?? { bg: "#F4F4F5", border: "#CBD5E1", text: "#374151" };
-              const isSelected = selected === t.id;
-              return (
-                <div key={t.id} onClick={() => setSelected(isSelected ? null : t.id)} className="cursor-pointer rounded-xl border-2 flex flex-col items-center justify-center transition-all hover:shadow-md" style={{ gridColumn: `${t.col} / span 2`, gridRow: `${t.row} / span 2`, backgroundColor: isSelected ? `${tc.border}25` : tc.bg, borderColor: isSelected ? tc.border : `${tc.border}60`, padding: 8, minHeight: 80 }}>
-                  <div className="text-xs font-black" style={{ color: tc.text }}>{t.id}</div>
-                  <div className="text-xs" style={{ color: tc.text }}>{t.seats}p</div>
-                  {t.status === "Occupied" && t.time && <div className="text-xs font-bold mt-0.5" style={{ color: tc.text, fontFamily: mono }}>{t.time}</div>}
-                  {t.status === "Occupied" && t.orderValue != null && t.orderValue > 0 && <div className="text-xs mt-0.5 font-semibold" style={{ color: tc.text }}>₦{Math.round(t.orderValue/1000)}k</div>}
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex gap-4 mt-4 pt-4 border-t text-xs flex-wrap" style={{ borderColor: "#F4F4F5", color: MUTED }}>
-            {Object.entries(tblC).map(([s, tc]) => <span key={s} className="flex items-center gap-1.5"><span className="w-3 h-3 rounded inline-block border" style={{ backgroundColor: tc.bg, borderColor: tc.border }} />{s}</span>)}
-          </div>
-        </div>
-
-        {/* Action panel */}
-        <div className="bg-white rounded-xl border p-5" style={{ borderColor: BORDER }}>
-          {sel && c ? (
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <div className="text-base font-bold" style={{ color: TEXT }}>Table {sel.id}</div>
-                <Badge label={sel.status} colors={{ bg: c.bg, text: c.text }} />
-              </div>
-              <div className="space-y-2 text-xs mb-4 border-b pb-4" style={{ borderColor: BORDER }}>
-                {[["Seats", `${sel.seats} persons`], ...(sel.covers ? [["Covers", `${sel.covers}`]] : []), ...(sel.guest ? [["Party", sel.guest]] : []), ...(sel.time ? [["Seated", sel.time + " ago"]] : []), ...(sel.server ? [["Server", sel.server]] : []), ...(sel.orderValue != null && sel.orderValue > 0 ? [["Tab Value", `₦${sel.orderValue.toLocaleString()}`]] : [])].map(([k,v]) => (
-                  <div key={k} className="flex justify-between"><span style={{ color: MUTED }}>{k}</span><span className="font-semibold" style={{ color: TEXT }}>{v}</span></div>
-                ))}
-              </div>
-              <div className="space-y-2">
-                {sel.status === "Available" && <BtnP label="Seat party" icon={Users} onClick={() => setShowSeat(true)} />}
-                {sel.status === "Occupied" && <>
-                  <BtnP label="Open POS / Check" icon={FileText} onClick={() => nav && nav("pos-terminal", "POS")} />
-                  <BtnO label="Transfer table" icon={ArrowRight} onClick={() => { setShowTransfer(true); setTransferTo(""); }} />
-                  <BtnO label="Mark Dirty / Cleared" icon={AlertCircle} onClick={() => markDirty(sel.id)} />
-                </>}
-                {sel.status === "Dirty" && <BtnP label="Mark Clean ✓" icon={CheckCircle2} onClick={() => { markClean(sel.id); setSelected(null); }} color={SUCCESS} />}
-                {sel.status === "Reserved" && <BtnP label="Seat walk-in" icon={Users} onClick={() => setShowSeat(true)} />}
-                {/* Assign server */}
-                {sel.status === "Occupied" && (
-                  <div className="pt-2">
-                    <label className="text-xs font-semibold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Assign server</label>
-                    <select aria-label="Assign server" className="w-full px-3 py-2 text-xs rounded-xl border outline-none" style={{ borderColor: BORDER }} defaultValue={sel.server ?? ""} onChange={e => { setTables(p => p.map(t => t.id === sel.id ? { ...t, server: e.target.value } : t)); add({ type: "info", title: `Server updated — ${sel.id}` }); }}>
-                      {SERVERS.map(s => <option key={s}>{s}</option>)}
-                    </select>
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : <EmptyState icon={UtensilsCrossed} message="Click a table on the floor plan to view details and actions." />}
-        </div>
-      </div>
-
-      {/* Seat modal */}
-      {showSeat && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowSeat(false)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-sm" style={{ border: `1px solid ${BORDER}` }}>
-            <h3 className="text-base font-bold mb-4" style={{ color: TEXT }}>Seat Party — Table {selected}</h3>
-            <div className="space-y-3">
-              <div><label className="text-xs font-semibold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Party size</label>
-              <select aria-label="Party size" value={seatParty.size} onChange={e=>setSeatParty(p=>({...p,size:e.target.value}))} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }}>
-                {["1","2","3","4","5","6","7","8"].map(n=><option key={n}>{n}</option>)}
-              </select></div>
-              <div><label className="text-xs font-semibold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Server</label>
-              <select aria-label="Server" value={seatParty.server} onChange={e=>setSeatParty(p=>({...p,server:e.target.value}))} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }}>
-                {SERVERS.map(s=><option key={s}>{s}</option>)}
-              </select></div>
-            </div>
-            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowSeat(false)} /><button onClick={seat} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: SUCCESS }}>Seat party</button></div>
-          </div>
-        </>
-      )}
-
-      {/* Transfer modal */}
-      {showTransfer && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowTransfer(false)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-sm" style={{ border: `1px solid ${BORDER}` }}>
-            <h3 className="text-base font-bold mb-4" style={{ color: TEXT }}>Transfer Table {selected} →</h3>
-            <div><label className="text-xs font-semibold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Transfer to</label>
-            <select aria-label="Transfer to" value={transferTo} onChange={e=>setTransferTo(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }}>
-              <option value="">Select available table…</option>
-              {tables.filter(t=>t.status==="Available" && t.id !== selected).map(t=><option key={t.id}>{t.id} ({t.seats} seats)</option>)}
-            </select></div>
-            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowTransfer(false)} /><button disabled={!transferTo} onClick={transferTable} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: PRIMARY }}>Transfer</button></div>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
 
 
-export function StockDashboard({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const PRODUCTS_SD = [
-    { sku:"LIN-001", name:"Bath Towels",         cat:"Linen",      par:200, current:148, reorder:80,  reorderQty:100, cost:2800, perishable:false, expiry:"",         unit:"pcs",  fast:true  },
-    { sku:"TOI-001", name:"Shower Gel 300ml",    cat:"Toiletries", par:500, current:62,  reorder:100, reorderQty:200, cost:450,  perishable:true,  expiry:"28 Jun",   unit:"btl",  fast:true  },
-    { sku:"TOI-002", name:"Shampoo 250ml",       cat:"Toiletries", par:500, current:78,  reorder:100, reorderQty:200, cost:380,  perishable:true,  expiry:"13 Jul",   unit:"btl",  fast:true  },
-    { sku:"FB-001",  name:"Mineral Water 50cl",  cat:"F&B",        par:1000,current:240, reorder:300, reorderQty:500, cost:120,  perishable:true,  expiry:"Aug 2026", unit:"btl",  fast:true  },
-    { sku:"FB-002",  name:"Eggs (Crate)",        cat:"F&B",        par:80,  current:22,  reorder:25,  reorderQty:40,  cost:3800, perishable:true,  expiry:"28 Jun",   unit:"crate",fast:true  },
-    { sku:"CLN-001", name:"Floor Cleaner 5L",    cat:"Cleaning",   par:60,  current:18,  reorder:20,  reorderQty:30,  cost:2200, perishable:false, expiry:"",         unit:"jrn",  fast:false },
-    { sku:"CLN-002", name:"Disinfectant Spray",  cat:"Cleaning",   par:100, current:45,  reorder:30,  reorderQty:50,  cost:1800, perishable:false, expiry:"",         unit:"btl",  fast:false },
-    { sku:"KIT-001", name:"Cooking Gas (12.5kg)",cat:"Kitchen",    par:12,  current:3,   reorder:4,   reorderQty:6,   cost:12500,perishable:false, expiry:"",         unit:"cyl",  fast:true  },
-    { sku:"LIN-002", name:"Bed Sheets (King)",   cat:"Linen",      par:120, current:88,  reorder:50,  reorderQty:60,  cost:4500, perishable:false, expiry:"",         unit:"sets", fast:false },
-    { sku:"KIT-002", name:"Palm Oil (25L)",      cat:"Kitchen",    par:20,  current:14,  reorder:6,   reorderQty:10,  cost:42000,perishable:true,  expiry:"Nov 2026", unit:"drum", fast:true  },
-  ];
-  const SD_MOVEMENTS = [
-    { date:"24 Jun 14:22", item:"Bath Towels",         type:"Issue",      qty:-12, ref:"HK-TASK-0441", by:"Ada Okonkwo"  },
-    { date:"24 Jun 13:05", item:"Mineral Water 50cl",  type:"Receipt",    qty:500, ref:"PO-0451",      by:"Store Mgr"    },
-    { date:"24 Jun 11:30", item:"Eggs (Crate)",        type:"Issue",      qty:-5,  ref:"KITCHEN-DAILY", by:"Chef Emeka"  },
-    { date:"24 Jun 09:15", item:"Floor Cleaner 5L",    type:"Adjustment", qty:-2,  ref:"BREAKAGE-ADJ", by:"Mgr. Bello"  },
-    { date:"23 Jun 22:00", item:"Shower Gel 300ml",    type:"Issue",      qty:-24, ref:"HK-SHIFT-PM",  by:"HK Supervisor"},
-    { date:"23 Jun 16:40", item:"Cooking Gas (12.5kg)",type:"Receipt",    qty:6,   ref:"PO-0448",      by:"Store Mgr"    },
-  ];
-  const CAT_COLORS = [PRIMARY, TEAL, ORANGE, SUCCESS, "#6366F1"];
-  const cats = ["Linen","Toiletries","F&B","Cleaning","Kitchen"];
-  const CAT_VALS = cats.map(cat=>({ name:cat, value:PRODUCTS_SD.filter(p=>p.cat===cat).reduce((s,p)=>s+p.current*p.cost,0) }));
-  const pending  = PRODUCTS_SD.filter(p=>p.current<=p.reorder);
-  const expiring = PRODUCTS_SD.filter(p=>p.perishable&&p.expiry&&!p.expiry.includes("2026")&&!p.expiry.includes("Jul")&&!p.expiry.includes("Aug"));
-  const totalVal = PRODUCTS_SD.reduce((s,p)=>s+p.current*p.cost,0);
-  const typeColor: Record<string,{bg:string;text:string}> = { Receipt:{bg:"#DCFCE7",text:"#166534"}, Issue:{bg:"#FEF3C7",text:"#92400E"}, Adjustment:{bg:"#EDE9FE",text:"#5B21B6"} };
-  const critical = PRODUCTS_SD.filter(i => i.current === 0);
-  return (
-    <div>
-      <PageHeader title="Stock Dashboard" sub={`Live inventory overview · ${propertyLabel()}`} actions={
-        <div className="flex gap-2">
-          <BtnO label="Export" icon={Download} onClick={() => add({ type:"info", title:"Exporting inventory report" })} />
-          <BtnP label="Log transaction" icon={Plus} onClick={() => add({ type:"info", title:"New stock transaction" })} />
-        </div>
-      } />
-      {pending.length > 0 && (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-xl mb-5" style={{ backgroundColor:"#FEF2F2", border:"1px solid #FECACA" }}>
-          <AlertTriangle size={15} style={{ color: ERROR, flexShrink:0 }} />
-          <div className="flex-1 text-sm" style={{ color: ERROR }}><span className="font-semibold">{pending.length} items at or below reorder point</span><span className="ml-2 font-normal text-xs" style={{ color:"#991B1B" }}>{pending.map(p=>p.name).join(" · ")}</span></div>
-          <button onClick={() => add({ type:"info", title:"Creating reorder POs" })} className="text-xs font-semibold px-3 py-1.5 rounded-xl text-white flex-shrink-0" style={{ backgroundColor: ERROR }}>Create reorder POs</button>
-        </div>
-      )}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-5">
-        <StatCard label="Total stock value"   value={`₦${(totalVal/1000).toFixed(0)}K`}  sub="Current on-hand value"        icon={DollarSign}    accent={SUCCESS}  />
-        <StatCard label="Below reorder"       value={String(pending.length)}               sub="Need replenishment now"       icon={AlertTriangle} accent={ERROR}    />
-        <StatCard label="Out of stock"        value={String(critical.length)}              sub="Zero on-hand"                 icon={XCircle}       accent={ERROR}    />
-        <StatCard label="Expiring soon"       value={String(expiring.length)}              sub="Within 7 days"                icon={Clock}         accent={WARNING}  />
-        <StatCard label="Pending POs"         value="3"                                    sub="Awaiting delivery"            icon={Truck}         accent={TEAL}     />
-      </div>
-      <div className="grid grid-cols-3 gap-5 mb-5">
-        <div className="col-span-2 bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow:"0 1px 4px rgba(13,27,46,0.07)" }}>
-          <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: BORDER }}>
-            <h3 className="text-sm font-semibold" style={{ color: TEXT }}>Reorder suggestions</h3>
-            <span className="text-xs" style={{ color: MUTED }}>{pending.length} items</span>
-          </div>
-          <table className="w-full">
-            <thead><tr style={{ backgroundColor:"#F9FAFB" }}>{["Item","Cat","On hand","Reorder pt","Suggest qty","Est. cost",""].map((h,i)=><th key={i} className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
-            <tbody>
-              {pending.map(p => {
-                const pct   = Math.round((p.current/p.par)*100);
-                const col   = p.current===0?ERROR:p.current<=p.reorder?WARNING:SUCCESS;
-                return (
-                  <tr key={p.sku} className="border-t hover:bg-[#F8FAFC]" style={{ borderColor: BORDER }}>
-                    <td className="px-4 py-3"><div className="text-sm font-medium" style={{ color: TEXT }}>{p.name}</div><div className="text-xs mt-0.5" style={{ color: SUBTLE, fontFamily: mono }}>{p.sku}</div></td>
-                    <td className="px-4 py-3 text-xs" style={{ color: MUTED }}>{p.cat}</td>
-                    <td className="px-4 py-3"><div className="text-sm font-bold" style={{ color: col }}>{p.current} <span className="text-xs font-normal" style={{ color: SUBTLE }}>{p.unit}</span></div><div className="mt-1 h-1.5 w-20 rounded-full overflow-hidden" style={{ backgroundColor:"#F4F4F5" }}><div className="h-full rounded-full" style={{ width:`${Math.min(pct,100)}%`, backgroundColor: col }} /></div></td>
-                    <td className="px-4 py-3 text-sm" style={{ color: MUTED, fontFamily: mono }}>{p.reorder}</td>
-                    <td className="px-4 py-3 text-sm font-semibold" style={{ color: PRIMARY, fontFamily: mono }}>{p.reorderQty} {p.unit}</td>
-                    <td className="px-4 py-3 text-sm font-bold" style={{ color: TEXT, fontFamily: mono }}>₦{(p.reorderQty*p.cost).toLocaleString()}</td>
-                    <td className="px-4 py-3"><button onClick={() => add({ type:"info", title:`PO draft — ${p.name}` })} className="text-xs px-2.5 py-1.5 rounded border font-semibold whitespace-nowrap" style={{ color: TEAL_INK, borderColor:`${TEAL}30` }}>Draft PO</button></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className="bg-white rounded-xl border p-5" style={{ borderColor: BORDER, boxShadow:"0 1px 4px rgba(13,27,46,0.07)" }}>
-          <h3 className="text-sm font-semibold mb-4" style={{ color: TEXT }}>Value by category</h3>
-          <ResponsiveContainer width="100%" height={160}>
-            <PieChart>
-              <Pie data={CAT_VALS} dataKey="value" cx="50%" cy="50%" outerRadius={72} innerRadius={40}>
-                {CAT_VALS.map((_,i) => <Cell key={i} fill={CAT_COLORS[i%CAT_COLORS.length]} />)}
-              </Pie>
-              <Tooltip formatter={(v:any) => [`₦${Number(v).toLocaleString()}`]} contentStyle={{ border:`1px solid ${BORDER}`, borderRadius:8, fontSize: 12 }} />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="space-y-1.5 mt-2">
-            {CAT_VALS.map((c,i) => (
-              <div key={c.name} className="flex items-center gap-2 text-xs">
-                <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: CAT_COLORS[i%CAT_COLORS.length] }} />
-                <span className="flex-1" style={{ color: MUTED }}>{c.name}</span>
-                <span className="font-semibold" style={{ color: TEXT, fontFamily: mono }}>₦{c.value.toLocaleString()}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-5">
-        <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow:"0 1px 4px rgba(13,27,46,0.07)" }}>
-          <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: BORDER }}>
-            <h3 className="text-sm font-semibold" style={{ color: TEXT }}>Recent movements</h3>
-            <span className="text-xs" style={{ color: MUTED }}>Last 24h</span>
-          </div>
-          <div className="divide-y" style={{ borderColor: BORDER }}>
-            {SD_MOVEMENTS.map((m,i) => (
-              <div key={i} className="flex items-start gap-3 px-5 py-3 hover:bg-[#F8FAFC]">
-                <span className="text-xs px-2 py-0.5 rounded font-semibold mt-0.5 whitespace-nowrap" style={{ backgroundColor: typeColor[m.type]?.bg||"#F4F4F5", color: typeColor[m.type]?.text||TEXT }}>{m.type}</span>
-                <div className="flex-1 min-w-0"><div className="text-sm font-medium truncate" style={{ color: TEXT }}>{m.item}</div><div className="text-xs mt-0.5 truncate" style={{ color: MUTED }}>{m.ref} · {m.by}</div></div>
-                <div className="text-right flex-shrink-0"><div className="text-sm font-bold" style={{ color: m.qty<0?ERROR:SUCCESS, fontFamily: mono }}>{m.qty>0?"+":""}{m.qty}</div><div className="text-xs" style={{ color: SUBTLE }}>{m.date.split(" ")[1]}</div></div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="bg-white rounded-xl border p-5" style={{ borderColor: BORDER, boxShadow:"0 1px 4px rgba(13,27,46,0.07)" }}>
-          <h3 className="text-sm font-semibold mb-4" style={{ color: TEXT }}>Fast / Slow Movers</h3>
-          <div className="mb-3">
-            <div className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: SUCCESS }}>Fast movers</div>
-            {PRODUCTS_SD.filter(p=>p.fast).slice(0,4).map(p => (
-              <div key={p.sku} className="flex items-center gap-2 mb-1.5">
-                <div className="flex-1 text-xs" style={{ color: TEXT }}>{p.name}</div>
-                <div className="h-2 w-24 rounded-full overflow-hidden" style={{ backgroundColor:"#F4F4F5" }}><div className="h-full rounded-full" style={{ width:`${Math.min(Math.round((p.current/p.par)*100),100)}%`, backgroundColor: SUCCESS }} /></div>
-                <span className="text-xs font-semibold w-8 text-right" style={{ color: MUTED, fontFamily: mono }}>{Math.round((p.current/p.par)*100)}%</span>
-              </div>
-            ))}
-          </div>
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: SUBTLE }}>Slow movers</div>
-            {PRODUCTS_SD.filter(p=>!p.fast).slice(0,3).map(p => (
-              <div key={p.sku} className="flex items-center gap-2 mb-1.5">
-                <div className="flex-1 text-xs" style={{ color: TEXT }}>{p.name}</div>
-                <div className="h-2 w-24 rounded-full overflow-hidden" style={{ backgroundColor:"#F4F4F5" }}><div className="h-full rounded-full" style={{ width:`${Math.min(Math.round((p.current/p.par)*100),100)}%`, backgroundColor: SUBTLE }} /></div>
-                <span className="text-xs font-semibold w-8 text-right" style={{ color: MUTED, fontFamily: mono }}>{Math.round((p.current/p.par)*100)}%</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 
 export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => void }) {
@@ -568,7 +237,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
 
   const PRESETS = ["Room Service","Daily Housekeeping","Parking","Airport Shuttle","Pool Access","Gym Access","Spa Access","Business Centre","Laundry Service","Pet Friendly","Connecting Rooms","Sea View","City View","Butler Service","Kitchenette"];
 
-  const tC = (code: string) => code==="STE" ? ORANGE : code==="DLX" ? TEAL : BRAND_COLOR.solid;
+  const tC = (code: string) => code==="STE" ? ORANGE : code==="DLX" ? BLUE : BRAND_COLOR.solid;
 
   /* mutate helpers — keep roomTypes array + selected in sync */
   const patchType = (code: string, patch: Partial<RT>) => {
@@ -846,7 +515,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
       <button type="button" onClick={() => toggleCell(rt.code, d)} aria-pressed={isSel}
         aria-label={`${rt.name}, ${shortDate(d)}: ${isStop ? "closed, pick to open" : `₦${rate.toLocaleString()}, ${free} of ${rt.total} free${custom ? ", changed" : ""}`}`}
         className="relative flex h-full w-full flex-col justify-between p-2.5 text-left transition-colors duration-150"
-        style={{ backgroundColor: isStop ? TONE.danger.bg : isSel ? "rgba(45, 91, 255, 0.08)" : dayTint(d, TODAY),
+        style={{ backgroundColor: isStop ? TONE.danger.bg : isSel ? WASH.hover : dayTint(d, TODAY),
           boxShadow: isSel ? `inset 0 0 0 2px ${BRAND_COLOR.solid}` : undefined }}>
         {isStop ? (
           <span className="m-auto text-center text-[12px] font-bold" style={{ color: TONE.danger.ink }}>Closed<span className="block font-medium">pick to open</span></span>
@@ -930,7 +599,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
 
         {/* What to do with the picked nights */}
         {selectedCells.length > 0 && (
-          <div className="sticky bottom-0 flex flex-wrap items-end gap-3 px-5 py-4" style={{ borderTop: `1px solid ${SURFACE.line}`, backgroundColor: "rgba(45, 91, 255, 0.04)" }}>
+          <div className="sticky bottom-0 flex flex-wrap items-end gap-3 px-5 py-4" style={{ borderTop: `1px solid ${SURFACE.line}`, backgroundColor: WASH.hover }}>
             <div className="mr-2">
               <p className="m-0 text-[14px] font-bold" style={{ color: BRAND_COLOR.solid }}>{selectedCells.length} night{selectedCells.length!==1?"s":""} picked</p>
               <button type="button" onClick={()=>setSelectedCells([])} className="text-[12px] font-medium" style={{ color: INK.secondary }}>Clear</button>
@@ -1067,7 +736,7 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
     return (
       <button type="button" onClick={() => setDrill({ code: rt.code, day: n })}
         aria-label={`${rt.name}, ${shortDate(d)}: ${closed ? "closed" : `${free} of ${rt.total} free`}${held.length ? `, ${held.reduce((s,g)=>s+g.rooms,0)} held for groups` : ""}`}
-        className="flex h-full w-full flex-col justify-between p-2.5 text-left transition-colors duration-150 hover:bg-[rgba(45,91,255,0.05)]"
+        className="flex h-full w-full flex-col justify-between p-2.5 text-left transition-colors duration-150 hover:bg-[var(--wash-hover)]"
         style={{ backgroundColor: closed ? TONE.danger.bg : dayTint(d, TODAY),
           // A group block is a 3 px indigo edge along the top; the selected night is a brand outline.
           boxShadow: [picked && `inset 0 0 0 2px ${BRAND_COLOR.solid}`, held.length && `inset 0 3px 0 ${STATUS.group.ink}`].filter(Boolean).join(", ") || undefined }}>

@@ -15,12 +15,12 @@ import { StoreItems } from "./SetupScreens";
 import { AskStoreHouseDialog } from "./RequisitionScreens";
 import { storesICanAskFor } from "./mock/requisitions";
 import { suppliers } from "./mock/purchasing";
+import { STORES, STORE_DEPT, canKeep, storeHouseStaff, keepersOf, setKeepers, items, item, onHand, held, available, ledger, takeForJob, returnFromJob, takenFor, openCount, startCount, recordCount, countDifferences, postCount, cancelCount, type StoreName, type Line, type Item, receiveInto, returnToStoreHouse, sendToDepartment, lowStock, adjustAs } from "./mock/stores";
 
 const OTHER = "__other";
 /** A card with a line under its title saying what it holds. */
 const Card = ({ title, sub, actions, children }: { title: string; sub: string; actions?: React.ReactNode; children: React.ReactNode }) =>
   <DetailCard title={title} actions={actions}><p className="m-0 mb-3 text-[12px]" style={{ color: INK.caption }}>{sub}</p>{children}</DetailCard>;
-import { STORES, STORE_DEPT, canKeep, storeHouseStaff, keepersOf, setKeepers, items, item, onHand, held, available, ledger, takeForJob, returnFromJob, takenFor, openCount, startCount, recordCount, countDifferences, postCount, cancelCount, type StoreName, type Line, type Item, receiveInto, returnToStoreHouse, sendToDepartment, lowStock, adjustAs } from "./mock/stores";
 
 type Add = (t: Omit<Toast, "id">) => void;
 const naira = (n: number) => `₦${n.toLocaleString()}`;

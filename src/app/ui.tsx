@@ -4,24 +4,24 @@ import { toCsv } from "./mock/csv";
 import React from "react";
 import { createPortal } from "react-dom";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent } from "@dnd-kit/core";
-import { BORDER, ERROR, MUTED, PRIMARY, SUBTLE, TEXT, TEAL_INK, display } from "./constants";
-import { CARD_SHADOW, MAIN_FILL } from "./tokens";
+import { BORDER, ERROR, MUTED, SUBTLE, TEXT, BLUE_INK, display } from "./constants";
+import { CARD_SHADOW, MAIN_FILL, SURFACE, TONE, SCRIM, SHADOW } from "./tokens";
 
 export const UI = {
   controlHeight: 44,      // inputs, selects, main buttons
   radius: { control: 10, card: 16 },
   pad: { card: 24 },      // inside cards
   gap: { section: 28, field: 16 },
-  focus: "#1D4ED8",       // focus ring and selected outline (TEAL_INK)
-  selectedBg: "#EFF4FF",  // selected choice fill
-  surface: "#F8FAFC",     // quiet panels inside cards
+  focus: TONE.info.ink,       // focus ring and selected outline (BLUE_INK)
+  selectedBg: TONE.info.bg,  // selected choice fill
+  surface: SURFACE.subtle,     // quiet panels inside cards
 } as const;
 
 // Inputs and selects share one look.
-export const controlClass = "w-full px-3.5 text-sm outline-none bg-white transition-shadow focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]";
+export const controlClass = "w-full px-3.5 text-sm outline-none bg-white transition-shadow focus:shadow-[var(--focus-ring)]";
 export const controlStyle = (error?: boolean): React.CSSProperties => ({
   height: UI.controlHeight, borderRadius: UI.radius.control, color: TEXT,
-  border: `1px solid ${error ? ERROR : "#CBD5E1"}`,
+  border: `1px solid ${error ? ERROR : SURFACE.lineStrong}`,
 });
 
 export function Field({ label, htmlFor, hint, error, required, children }: {
@@ -80,12 +80,12 @@ export function Stepper({ steps, current, onStep }: { steps: string[]; current: 
               aria-label={done ? `${label}, done. Go back to this step` : label}
               className="flex items-center gap-2 min-w-0 rounded-lg disabled:cursor-default">
               <span className="flex items-center justify-center rounded-full text-sm font-semibold flex-shrink-0"
-                style={{ width: 28, height: 28, ...(active ? MAIN_FILL : {}), backgroundColor: active ? undefined : done ? "#DBE4FF" : "white", color: active ? "white" : done ? TEAL_INK : MUTED, border: active || done ? "none" : `1px solid #CBD5E1` }}>
+                style={{ width: 28, height: 28, ...(active ? MAIN_FILL : {}), backgroundColor: active ? undefined : done ? TONE.info.bg : "white", color: active ? "white" : done ? BLUE_INK : MUTED, border: active || done ? "none" : `1px solid ${SURFACE.lineStrong}` }}>
                 {done ? "✓" : n}
               </span>
               <span className="text-sm whitespace-nowrap truncate" style={{ color: active ? TEXT : done ? TEXT : MUTED, fontWeight: active ? 600 : 400 }}>{label}</span>
             </button>
-            {n < steps.length && <span className="flex-1 h-px min-w-4" style={{ backgroundColor: done ? "#A5B8FF" : BORDER }} />}
+            {n < steps.length && <span className="flex-1 h-px min-w-4" style={{ backgroundColor: done ? TONE.info.line : BORDER }} />}
           </li>
         );
       })}
@@ -99,7 +99,7 @@ export function Choice({ selected, onSelect, title, sub, aside, badge, name }: {
 }) {
   return (
     <label className="flex items-center gap-4 p-4 cursor-pointer transition-colors"
-      style={{ borderRadius: UI.radius.control + 2, border: `${selected ? 2 : 1}px solid ${selected ? UI.focus : "#CBD5E1"}`, backgroundColor: selected ? UI.selectedBg : "white", margin: selected ? 0 : 1 }}>
+      style={{ borderRadius: UI.radius.control + 2, border: `${selected ? 2 : 1}px solid ${selected ? UI.focus : SURFACE.lineStrong}`, backgroundColor: selected ? UI.selectedBg : "white", margin: selected ? 0 : 1 }}>
       <input type="radio" name={name} checked={selected} onChange={onSelect} className="sr-only" />
       <span className="flex-shrink-0 rounded-full flex items-center justify-center" aria-hidden
         style={{ width: 18, height: 18, border: `2px solid ${selected ? UI.focus : SUBTLE}` }}>
@@ -117,11 +117,11 @@ export function Choice({ selected, onSelect, title, sub, aside, badge, name }: {
 // A row of options where exactly one is on (filters, small choices).
 export function Segmented<T extends string>({ options, value, onChange, label }: { options: readonly T[]; value: T; onChange: (v: T) => void; label: string }) {
   return (
-    <div role="group" aria-label={label} className="inline-flex p-1 rounded-[10px]" style={{ backgroundColor: "#F1F5F9" }}>
+    <div role="group" aria-label={label} className="inline-flex p-1 rounded-[10px]" style={{ backgroundColor: TONE.neutral.bg }}>
       {options.map(o => (
         <button key={o} type="button" aria-pressed={value === o} onClick={() => onChange(o)}
           className="px-3 rounded-lg text-sm transition-colors whitespace-nowrap"
-          style={{ height: 32, backgroundColor: value === o ? "white" : "transparent", color: value === o ? TEXT : MUTED, fontWeight: value === o ? 600 : 400, boxShadow: value === o ? "0 1px 2px rgba(15,23,42,0.08)" : undefined }}>
+          style={{ height: 32, backgroundColor: value === o ? "white" : "transparent", color: value === o ? TEXT : MUTED, fontWeight: value === o ? 600 : 400, boxShadow: value === o ? SHADOW.small : undefined }}>
           {o}
         </button>
       ))}
@@ -151,7 +151,7 @@ export function Dialog({ title, sub, onClose, children, footer, danger, wide }: 
   return createPortal(
     <>
       {/* Above the side drawer (z-50), so a dialog opened from a drawer is never hidden behind it; toasts stay on top (z-60). */}
-      <div className="fixed inset-0 z-[55]" style={{ backgroundColor: "rgba(15,23,42,0.45)" }} onClick={onClose} />
+      <div className="fixed inset-0 z-[55]" style={{ backgroundColor: SCRIM.dialog }} onClick={onClose} />
       <div role="dialog" aria-modal="true" aria-label={title}
         className={`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[56] bg-white w-[calc(100%-32px)] ${wide ? "max-w-xl" : "max-w-md"} max-h-[90vh] overflow-y-auto`}
         style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
@@ -207,7 +207,7 @@ export function DragArea({ onDrop, children, overlay }: { onDrop: (item: string,
   return <DndContext sensors={sensors} collisionDetection={dropTarget} onDragStart={e => setActive(String(e.active.id))} onDragCancel={() => setActive(null)}
     onDragEnd={(e: DragEndEvent) => { setActive(null); if (e.over) onDrop(String(e.active.id), String(e.over.id)); }}>
     <FloatingDrag.Provider value={!!overlay}>{children}</FloatingDrag.Provider>
-    {overlay && <DragOverlay dropAnimation={null}>{active ? <div className="cursor-grabbing" style={{ boxShadow: "0 12px 28px rgba(15,23,42,0.18)", borderRadius: 12 }}>{overlay(active)}</div> : null}</DragOverlay>}
+    {overlay && <DragOverlay dropAnimation={null}>{active ? <div className="cursor-grabbing" style={{ boxShadow: SHADOW.lifted, borderRadius: 12 }}>{overlay(active)}</div> : null}</DragOverlay>}
   </DndContext>;
 }
 
@@ -218,7 +218,7 @@ export function DragCard({ id, label, children, className = "", style }: { id: s
   const moving = floating
     ? { opacity: isDragging ? 0.4 : 1, transition: "opacity 150ms" }
     : { transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, zIndex: isDragging ? 40 : undefined,
-      boxShadow: isDragging ? "0 12px 28px rgba(15,23,42,0.18)" : style?.boxShadow, transition: isDragging ? "box-shadow 150ms" : "transform 180ms ease-out, box-shadow 150ms" };
+      boxShadow: isDragging ? SHADOW.lifted : style?.boxShadow, transition: isDragging ? "box-shadow 150ms" : "transform 180ms ease-out, box-shadow 150ms" };
   return <div ref={setNodeRef} {...listeners} {...attributes} aria-roledescription="draggable card" aria-label={label}
     className={`touch-manipulation ${isDragging ? "cursor-grabbing" : "cursor-grab"} ${className}`}
     style={{ ...style, ...moving }}>
@@ -276,17 +276,6 @@ export function SwipeRow({ left, right, children, className = "", style, onClick
   </div>;
 }
 
-/** A row of cards that scrolls sideways: swipe on touch, scroll or Shift+wheel with a mouse, Tab through by keyboard.
- *  Native scroll with snap points, so it costs nothing on slow machines. */
-export function CardRail({ title, count, empty, children, more }: { title: string; count: number; empty: string; children: React.ReactNode; more?: { label: string; run: () => void } }) {
-  return <div className="mb-4 last:mb-0">
-    <div className="mb-2 flex items-center gap-2"><h3 className="text-xs font-semibold" style={{ color: MUTED }}>{title}</h3>
-      <span className="rounded-full px-2 text-xs font-semibold" style={{ backgroundColor: "#F1F5F9", color: TEXT }}>{count}</span>
-      {more && <button onClick={more.run} className="ml-auto text-xs font-semibold" style={{ color: PRIMARY }}>{more.label}</button>}</div>
-    {React.Children.count(children) ? <div role="list" aria-label={title} className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">{React.Children.map(children, c => <div role="listitem" className="contents">{c}</div>)}</div>
-      : <p className="text-xs" style={{ color: MUTED }}>{empty}</p>}
-  </div>;
-}
 
 // ─── Keyboard shortcuts (PRD B3): "/" search, "n" new, Escape close. Ignored while typing in a field.
 export function useShortcuts(map: Partial<Record<"/" | "n" | "Escape", () => void>>) {
@@ -319,56 +308,3 @@ export function useIsPhone() {
 }
 
 // ─── Split view (PRD B2): a list with the selected record's detail beside it. The list keeps its place when the panel opens.
-export type SplitColumn<T> = { label: string; cell: (row: T) => React.ReactNode; width?: string };
-export function SplitView<T>({ rows, rowKey, columns, selected, onSelect, detail, toolbar, empty, rowLabel }: {
-  rows: T[]; rowKey: (row: T) => string; columns: SplitColumn<T>[]; selected?: string; onSelect: (key: string | undefined) => void;
-  detail?: React.ReactNode; toolbar?: React.ReactNode; empty: string; rowLabel: (row: T) => string;
-}) {
-  const phone = useIsPhone();
-  // Phone (guide v2.1, 7): the list is stacked cards; a tapped card opens its record full width with a Back link.
-  if (phone) {
-    if (detail && selected) return (
-      <div className="overflow-hidden bg-white" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
-        <button type="button" onClick={() => onSelect(undefined)} className="flex h-11 w-full items-center gap-1.5 px-4 text-sm font-semibold" style={{ color: TEAL_INK, borderBottom: `1px solid ${BORDER}` }}>← Back</button>
-        <div aria-label="Details">{detail}</div>
-      </div>
-    );
-    return (
-      <div>
-        {toolbar && <div className="mb-3 flex flex-wrap items-center gap-3">{toolbar}</div>}
-        {rows.length === 0 ? <p className="rounded-2xl border bg-white px-4 py-6 text-sm" style={{ borderColor: BORDER, color: MUTED }}>{empty}</p> :
-        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">{rows.map(r => {
-          const key = rowKey(r), [first, ...rest] = columns;
-          return <li key={key}><button type="button" aria-label={rowLabel(r)} onClick={() => onSelect(key)} className="block w-full rounded-2xl border bg-white p-4 text-left" style={{ borderColor: BORDER }}>
-            <div className="text-[15px]" style={{ color: TEXT }}>{first.cell(r)}</div>
-            <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">{rest.map(c => <div key={c.label} className="contents">
-              <dt style={{ color: MUTED }}>{c.label}</dt><dd className="m-0 min-w-0 break-words" style={{ color: TEXT }}>{c.cell(r)}</dd></div>)}</dl>
-          </button></li>;
-        })}</ul>}
-      </div>
-    );
-  }
-  return (
-    <div className="flex min-h-[420px] overflow-hidden bg-white" style={{ border: `1px solid ${BORDER}`, borderRadius: UI.radius.card }}>
-      <div className="flex min-w-0 flex-1 flex-col">
-        {toolbar && <div className="flex flex-wrap items-center gap-3 px-4 py-3" style={{ borderBottom: `1px solid ${BORDER}` }}>{toolbar}</div>}
-        <div className="min-h-0 flex-1 overflow-auto">
-          {rows.length === 0 ? <p className="px-6 py-6 text-sm" style={{ color: MUTED }}>{empty}</p> :
-          <table className="w-full">
-            <thead className="sticky top-0 bg-white"><tr className="text-left text-[13px]" style={{ color: MUTED }}>{columns.map(c => <th key={c.label} className="px-3 py-2.5 font-medium" style={{ width: c.width }}>{c.label}</th>)}</tr></thead>
-            <tbody>{rows.map(r => {
-              const key = rowKey(r), on = key === selected;
-              return (
-                <tr key={key} aria-selected={on} tabIndex={0} aria-label={rowLabel(r)} onClick={() => onSelect(on ? undefined : key)} onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(on ? undefined : key); } }}
-                  className="cursor-pointer outline-none focus-visible:bg-[#EFF4FF]" style={{ borderTop: `1px solid ${BORDER}`, backgroundColor: on ? "#EFF4FF" : undefined, boxShadow: on ? `inset 3px 0 0 ${TEAL_INK}` : undefined }}>
-                  {columns.map(c => <td key={c.label} className="px-3 py-2.5 text-sm" style={{ color: TEXT }}>{c.cell(r)}</td>)}
-                </tr>
-              );
-            })}</tbody>
-          </table>}
-        </div>
-      </div>
-      {detail && <aside aria-label="Details" className="w-[400px] shrink-0 overflow-auto" style={{ borderLeft: `1px solid ${BORDER}` }}>{detail}</aside>}
-    </div>
-  );
-}

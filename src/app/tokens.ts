@@ -51,7 +51,6 @@ export const STATUS: Record<Status, { name: string; pill: string; ink: string; b
   outOfOrder: { name: "Out of order", pill: "#F1F5F9", ink: "#475569", bar: "linear-gradient(90deg, #475569 0%, #64748B 100%)", label: "#FFFFFF" },
 };
 
-export const RADIUS = { card: 16, control: 10, pill: 9999 } as const;
 
 /** The four columns of a work board (design guide Screen 3): to do, under way, being checked, done.
  *  `tint` is the column's 6–8% background, `ink` its heading and count, `bar` the cards' progress bar. */
@@ -72,8 +71,6 @@ export const CHIP = {
   off: { backgroundColor: SURFACE.card, color: INK.secondary, borderColor: SURFACE.line },
 } as const;
 
-/** The focus ring on inputs and selects, in the brand blue. */
-export const FOCUS_RING = "0 0 0 3px rgba(45, 91, 255, 0.18)";
 
 /** Plain tones for notes, pills and banners that are not a room status: a soft background, a border and a text colour
  *  that reads on that background at 4.5:1 or better. Screens use these names, never a raw colour code (PRD F2). */
@@ -98,5 +95,57 @@ export const NET: Record<NetState, { dot: string; bg: string; ink: string; label
   lanError: { dot: "#DC2626", bg: "#FEF2F2", ink: "#991B1B", label: "Local Server Unreachable" },
 };
 
-/** Colours that tell categories apart in a chart or a list (folio lines, room types): not statuses, just distinct. */
-export const CATEGORY = ["#2D5BFF", "#00A389", "#C2410C", "#7C3AED", "#0E7490", "#B45309"] as const;
+
+/** A warning's fill: dots, bars and flags. Never text; words use TONE.warning.ink. */
+export const AMBER = "#F59E0B";
+
+/** Soft brand washes behind something picked, hovered or due today, lightest first. */
+export const WASH = { hover: "rgba(45, 91, 255, 0.05)", picked: "#F5F7FF", today: "#E8F0FF", todayColumn: "#F3F7FF" } as const;
+
+/** The dimmed page behind a drawer (light) or a dialog (darker). */
+export const SCRIM = { drawer: "rgba(17, 19, 40, 0.3)", dialog: "rgba(17, 19, 40, 0.5)" } as const;
+
+/** Shadows, tinted with the sidebar navy. Cards use CARD_SHADOW. */
+export const SHADOW = {
+  small: "0 1px 3px rgba(17, 19, 40, 0.12)",
+  lifted: "0 12px 28px rgba(17, 19, 40, 0.18)",
+  popover: "0 8px 24px rgba(17, 19, 40, 0.08)",
+  /** A stay's bar on the tape chart. */ stay: "0 4px 12px -4px rgba(17, 19, 40, 0.25)",
+  bar: "0 12px 32px -8px rgba(17, 19, 40, 0.28)",
+  drawer: "-12px 0 40px -8px rgba(17, 19, 40, 0.25)",
+  footer: "0 -8px 24px -12px rgba(17, 19, 40, 0.18)",
+  edge: "inset 0 0 0 1px rgba(17, 19, 40, 0.05)",
+} as const;
+
+/** White at part strength, for lines, counts and small text that sit on the dark sidebar or on a gradient. */
+export const ON_DARK = {
+  line: "rgba(255, 255, 255, 0.08)", border: "rgba(255, 255, 255, 0.14)", badge: "rgba(255, 255, 255, 0.25)", ring: "rgba(255, 255, 255, 0.4)",
+  glass: "rgba(255, 255, 255, 0.7)", soft: "rgba(255, 255, 255, 0.9)", heading: "#93C5FD", accent: "#7DD3FC", mark: "#7C9BFF",
+} as const;
+
+/** A free-rooms bar: sold out, nearly gone, filling up, plenty. */
+export const FREE_FILL = { none: DANGER.solid, few: "#FF6B35", some: AMBER, many: "#00C9A7" } as const;
+
+/** Where a room stands now, as the small dot beside its number. */
+export const ROOM_DOT = { occupied: "#1D4ED8", arriving: "#0369A1", outOfOrder: DANGER.solid, cleaning: "#B45309", ready: "#16A34A" } as const;
+
+/** Each department's own colour, on its icon in the sidebar and search. */
+export const DEPARTMENT_ACCENT = {
+  "front-office": "#0369A1", "access-security": "#4F46E5", housekeeping: "#7C3AED", maintenance: "#EA580C", "restaurant-pos": "#C2410C",
+  finance: "#047857", inventory: "#B45309", hr: "#BE185D", communications: "#2563EB", fleet: "#0E7490", reports: "#6D28D9",
+  "it-system": "#334155", "properties-settings": "#475569",
+} as const;
+
+/** Printed paper is black on white. */
+export const PAPER = { ink: "#000000", line: "#CCCCCC" } as const;
+
+/** Special gradients: the guest's card in check-in, the stay progress line and the sign-in wordmark. */
+export const GRADIENT = {
+  guestCard: "linear-gradient(135deg, #111328 0%, #1E2142 60%, #2A2470 100%)",
+  progress: "linear-gradient(90deg, #00C9A7 0%, #2D5BFF 55%, #7C3AED 100%)",
+  wordmark: "linear-gradient(90deg, #00D2FF 0%, #2D5BFF 45%, #7C3AED 100%)",
+  hatch: "rgba(100, 116, 139, 0.22)",
+} as const;
+/** The two ends of the logo gradient, for SVG strokes, and the "now" line on the tape chart. */
+export const LOGO_STOPS = { from: "#00D2FF", to: "#7C3AED" } as const;
+export const NOW_LINE = "#06B6D4";

@@ -1,40 +1,29 @@
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import { closedOn } from "./mock/roomSignals";
 import {
-  CalendarDays, KeyRound, ChevronLeft, ChevronRight,
-  Bell, LogOut, User, ChevronDown, TrendingUp, AlertTriangle, CheckCircle2, Plus, Search, Filter,
-  X, Lock,
-  ClipboardList, CalendarCheck, Clock,
-  RefreshCw, FileText, CreditCard, Truck, Phone,
-  Edit3, Eye, Trash2, Download, Send, MessageSquare, Star,
-  Server, MinusCircle, PlusCircle, ShoppingCart, MapPin, Mail,
-  UserCheck, BookOpen,
-  ArrowDownToLine, ArrowUpFromLine, XCircle, Archive, Info,
-  DollarSign, BedDouble, Zap, GripVertical, Users, Layers,
-  SlidersHorizontal,
+  CalendarDays, ChevronRight, AlertTriangle, CheckCircle2, Plus, X, RefreshCw, Download, Send, XCircle, Zap, GripVertical, Users, Layers,
+  SlidersHorizontal
 } from "lucide-react";
 import {
   BarChart, Bar,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell,
+  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from "recharts";
 import {
-  type Toast, fmtN, uid,
-  mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
-  stC, roomStC, resStC,
-  STAFF, BRANCHES, FOLIO_CHARGES,
-  INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, REV_DATA,
-  USERS_DATA, DEVICES, RATE_PLANS, PAYROLL_DATA,
-  ShiftProposalStore, type ShiftProposal,
-stampNow, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel, ROOMS, BUSINESS_DATE, fmtDate, display } from "./constants";
-import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
+  type Toast, mono, PRIMARY, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, ShiftProposalStore, type ShiftProposal, BLUE_INK, WARNING_INK, BUSINESS_DATE, fmtDate, display
+} from "./constants";
+import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, TONE, type Status, AMBER, SCRIM } from "./tokens";
 import { CalendarToolbar, DataTable, Drawer, Facts, FilterBar, Legend, MainButton, PlainButton, shortDate } from "./suite/layouts";
 import { Initials, NUM, StatusPill, TapeChart } from "./suite/glass";
 import { initialsOf, tapeStays } from "./mock/front-officeHome";
 import { useIsPhone } from "./ui";
-import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp } from "./UIKit";
+import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 import { absences, parseDay, today } from "./mock/roster";
-import { Card, Dialog, Row, DragArea, DragCard, DropZone, downloadCsv } from "./ui";
+import { Card, DragArea, DragCard, DropZone, downloadCsv } from "./ui";
+import { ARRIVALS as FO_ARRIVALS, STAYS, reservations } from "./mock/frontOffice";
+import { roomTypeNames } from "./mock/property";
+import { hkRooms } from "./mock/housekeeping";
+import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
+import { assignRoom, roomsForBooking } from "./mock/hotel";
 
 // Absences set on department rosters (with the reason the supervisor gave) and leave HR recorded, in one list.
 function RosterAbsences() {
@@ -50,29 +39,7 @@ function RosterAbsences() {
     </Card></div>
   );
 }
-import { DateInput } from "./DateInput";
-import { ARRIVALS as FO_ARRIVALS, STAYS, reservations } from "./mock/frontOffice";
-import { roomTypeNames } from "./mock/property";
-import { hkRooms } from "./mock/housekeeping";
-import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
-import { assignRoom, roomsForBooking } from "./mock/hotel";
 
-export function Av({ gender = "M", size = 36 }: { gender?: "M" | "F"; size?: number }) {
-  const isFemale = gender === "F";
-  const bg = isFemale ? "#FDF4FF" : "#EFF6FF";
-  const fg = isFemale ? "#A855F7" : "#3B82F6";
-  const border = isFemale ? "#E9D5FF" : "#BFDBFE";
-  return (
-    <div className="flex-shrink-0 rounded-full flex items-center justify-center"
-      style={{ width: size, height: size, backgroundColor: bg, border: `2px solid ${border}` }}>
-      <svg width={Math.round(size * 0.58)} height={Math.round(size * 0.58)} viewBox="0 0 24 24" fill={fg}>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
-        {isFemale && <path d="M8.5 6 C9 3.5 15 3.5 15.5 6" fill="none" stroke={fg} strokeWidth="1.5" strokeLinecap="round" />}
-      </svg>
-    </div>
-  );
-}
 
 export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   type ShiftType = "Morning"|"Evening"|"Night"|"Off";
@@ -117,10 +84,10 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
   ];
 
   const shiftC: Record<ShiftType,{bg:string;text:string}> = {
-    Morning: { bg:"#DCFCE7", text:"#166534" },
-    Evening: { bg:"#DBEAFE", text:"#1E40AF" },
-    Night:   { bg:"#EDE9FE", text:"#6D28D9" },
-    Off:     { bg:"#F3F4F6", text:"#52525B" },
+    Morning: { bg:TONE.success.bg, text:TONE.success.ink },
+    Evening: { bg:TONE.info.bg, text:TONE.info.ink },
+    Night:   { bg:TONE.violet.bg, text:TONE.violet.ink },
+    Off:     { bg:TONE.neutral.bg, text:INK.secondary },
   };
 
   const [schedule, setSchedule] = useState(INIT_SCHEDULE);
@@ -178,10 +145,10 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
   };
 
   const shiftPillC: Record<string,{bg:string;text:string}> = {
-    Morning: { bg:"#DCFCE7", text:"#166534" },
-    Evening: { bg:"#DBEAFE", text:"#1E40AF" },
-    Night:   { bg:"#EDE9FE", text:"#6D28D9" },
-    Off:     { bg:"#F3F4F6", text:"#52525B" },
+    Morning: { bg:TONE.success.bg, text:TONE.success.ink },
+    Evening: { bg:TONE.info.bg, text:TONE.info.ink },
+    Night:   { bg:TONE.violet.bg, text:TONE.violet.ink },
+    Off:     { bg:TONE.neutral.bg, text:INK.secondary },
   };
 
   return (
@@ -196,17 +163,17 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
 
       {/* Driver Shift Change Requests from Fleet Manager */}
       {(driverProposals.length > 0 || ShiftProposalStore.getAll().filter(p=>p.status!=="pending").length > 0) && (
-        <div className="bg-white rounded-xl border mb-5 overflow-hidden" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.06)" }}>
-          <div className="px-5 py-3 border-b flex items-center gap-2" style={{ borderColor:BORDER, backgroundColor:"#FFFBEB" }}>
-            <AlertTriangle size={14} style={{ color:"#92400E" }} />
-            <div className="text-sm font-bold" style={{ color:"#92400E" }}>Driver shift change requests</div>
+        <div className="bg-white rounded-xl border mb-5 overflow-hidden" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
+          <div className="px-5 py-3 border-b flex items-center gap-2" style={{ borderColor:BORDER, backgroundColor:TONE.warning.bg }}>
+            <AlertTriangle size={14} style={{ color:TONE.warning.ink }} />
+            <div className="text-sm font-bold" style={{ color:TONE.warning.ink }}>Driver shift change requests</div>
             {driverProposals.length > 0 && (
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold text-white" style={{ backgroundColor:"#F59E0B" }}>
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold text-white" style={{ backgroundColor:AMBER }}>
                 {driverProposals.length} pending your review
               </span>
             )}
             {driverProposals.length === 0 && (
-              <span className="text-xs" style={{ color:"#92400E" }}>All requests reviewed</span>
+              <span className="text-xs" style={{ color:TONE.warning.ink }}>All requests reviewed</span>
             )}
           </div>
           {driverProposals.length === 0 ? (
@@ -225,7 +192,7 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
                         onKeyDown={e => e.key==="Enter" && confirmReject()}
                       />
                       <button onClick={confirmReject} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white flex-shrink-0" style={{ backgroundColor:ERROR }}>Confirm reject</button>
-                      <button onClick={() => { setRejectTarget(null); setRejectReason(""); }} className="px-3 py-1.5 rounded-lg text-xs flex-shrink-0" style={{ backgroundColor:"#F1F5F9", color:MUTED }}>Cancel</button>
+                      <button onClick={() => { setRejectTarget(null); setRejectReason(""); }} className="px-3 py-1.5 rounded-lg text-xs flex-shrink-0" style={{ backgroundColor:TONE.neutral.bg, color:MUTED }}>Cancel</button>
                     </div>
                   ) : (
                     <div className="flex items-start gap-4 flex-wrap">
@@ -249,7 +216,7 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
                         </button>
                         <button onClick={() => openReject(p.id)}
                           className="px-3 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1"
-                          style={{ borderColor:"#FCA5A5", color:ERROR, backgroundColor:"#FFF1F2" }}>
+                          style={{ borderColor:TONE.danger.line, color:ERROR, backgroundColor:TONE.danger.bg }}>
                           <XCircle size={12} /> Reject
                         </button>
                       </div>
@@ -264,23 +231,23 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Staff on roster"   value={String(ROSTER.length)}                          sub="This week"          icon={Users}         accent={PRIMARY} />
-        <StatCard label="Shifts assigned"   value={String(Object.values(schedule).flatMap(d=>Object.values(d)).filter(s=>s!=="Off").length)} sub="7-day period" icon={CalendarDays}  accent={TEAL}    />
+        <StatCard label="Shifts assigned"   value={String(Object.values(schedule).flatMap(d=>Object.values(d)).filter(s=>s!=="Off").length)} sub="7-day period" icon={CalendarDays}  accent={BLUE}    />
         <StatCard label="Coverage warnings" value={String(totalWarnings)}                           sub="Under-staffed slots" icon={AlertTriangle} accent={totalWarnings>0?WARNING:SUCCESS} />
         <StatCard label="Published"         value={published?"Yes":"Not yet"}                       sub={published?"Staff notified":"Pending publish"} icon={Send} accent={published?SUCCESS:ORANGE} />
       </div>
 
       {totalWarnings > 0 && (
-        <div className="px-4 py-3 rounded-xl mb-4 text-xs" style={{ backgroundColor:"#FFFBEB", border:"1px solid #FDE68A" }}>
-          <div className="font-semibold mb-1" style={{ color:"#92400E" }}>Coverage warnings — {totalWarnings} slots understaffed</div>
+        <div className="px-4 py-3 rounded-xl mb-4 text-xs" style={{ backgroundColor:TONE.warning.bg, border:`1px solid ${TONE.warning.line}` }}>
+          <div className="font-semibold mb-1" style={{ color:TONE.warning.ink }}>Coverage warnings — {totalWarnings} slots understaffed</div>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {coverage.filter(c=>c.warnings.length).map(c=>c.warnings.map((w,i)=><span key={`${c.day}-${i}`} style={{ color:"#B45309" }}>{c.day}: {w}</span>))}
+            {coverage.filter(c=>c.warnings.length).map(c=>c.warnings.map((w,i)=><span key={`${c.day}-${i}`} style={{ color:TONE.warning.ink }}>{c.day}: {w}</span>))}
           </div>
         </div>
       )}
 
-      <div className="bg-white rounded-xl border overflow-auto mb-5" style={{ borderColor: BORDER, boxShadow:"0 1px 4px rgba(13,27,46,0.07)" }}>
+      <div className="bg-white rounded-xl border overflow-auto mb-5" style={{ borderColor: BORDER, boxShadow:CARD_SHADOW }}>
         {/* Header */}
-        <div className="flex border-b" style={{ borderColor: BORDER, backgroundColor:"#F9FAFB" }}>
+        <div className="flex border-b" style={{ borderColor: BORDER, backgroundColor:SURFACE.subtle }}>
           <div className="w-44 flex-shrink-0 px-4 py-3 text-xs font-semibold uppercase tracking-wider" style={{ color: MUTED }}>Staff</div>
           {DAYS.map(d => {
             const warn = coverage.find(c=>c.day===d)?.warnings.length||0;
@@ -295,7 +262,7 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
 
         {/* Rows */}
         {ROSTER.map(r => (
-          <div key={r.id} className="flex items-center border-t hover:bg-[#F8FAFC]" style={{ borderColor: BORDER, minHeight:52 }}>
+          <div key={r.id} className="flex items-center border-t hover:bg-[var(--bg-surface-subtle)]" style={{ borderColor: BORDER, minHeight:52 }}>
             <div className="w-44 flex-shrink-0 px-4 py-2">
               <div className="text-sm font-medium" style={{ color: TEXT }}>{r.name.split(" ")[0]} {r.name.split(" ")[1]?.[0]}.</div>
               <div className="text-xs" style={{ color: MUTED }}>{r.dept}</div>
@@ -306,7 +273,7 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
               const isSel = selected?.emp===r.id && selected?.day===day;
               return (
                 <div key={day} className="flex-1 flex justify-center py-2 min-w-[90px] relative">
-                  <button onClick={() => setSelected(isSel?null:{emp:r.id,day})} className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all" style={{ backgroundColor: isSel?"#EFF6FF":c.bg, color: isSel?PRIMARY:c.text, borderColor: isSel?PRIMARY:"transparent" }}>
+                  <button onClick={() => setSelected(isSel?null:{emp:r.id,day})} className="px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-all" style={{ backgroundColor: isSel?TONE.info.bg:c.bg, color: isSel?PRIMARY:c.text, borderColor: isSel?PRIMARY:"transparent" }}>
                     {shift}
                   </button>
                   {isSel && (
@@ -322,7 +289,7 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
           </div>
         ))}
 
-        <div className="px-5 py-3 border-t flex gap-6 items-center" style={{ borderColor: BORDER, backgroundColor:"#F9FAFB" }}>
+        <div className="px-5 py-3 border-t flex gap-6 items-center" style={{ borderColor: BORDER, backgroundColor:SURFACE.subtle }}>
           {(Object.entries(shiftC) as [ShiftType,{bg:string;text:string}][]).map(([s,c])=>(
             <span key={s} className="flex items-center gap-1.5 text-xs" style={{ color: MUTED }}>
               <span className="w-3 h-3 rounded inline-block" style={{ backgroundColor: c.bg, border:`1px solid ${c.text}30` }} />{s}
@@ -334,19 +301,19 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
 
       {/* Shift templates */}
       <div className="grid grid-cols-2 gap-5">
-        <div className="bg-white rounded-xl border p-5" style={{ borderColor: BORDER, boxShadow:"0 1px 4px rgba(13,27,46,0.07)" }}>
+        <div className="bg-white rounded-xl border p-5" style={{ borderColor: BORDER, boxShadow:CARD_SHADOW }}>
           <h3 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: MUTED }}>Shift templates</h3>
           <div className="space-y-2">
             {SHIFT_TEMPLATES.map(t=>(
-              <div key={t.name} className="flex items-center justify-between px-3 py-2.5 rounded-xl border hover:bg-[#F8FAFC] cursor-pointer" style={{ borderColor: BORDER }}>
+              <div key={t.name} className="flex items-center justify-between px-3 py-2.5 rounded-xl border hover:bg-[var(--bg-surface-subtle)] cursor-pointer" style={{ borderColor: BORDER }}>
                 <div><div className="text-sm font-medium" style={{ color: TEXT }}>{t.name}</div><div className="text-xs" style={{ color: MUTED }}>{t.desc}</div></div>
-                <button onClick={()=>add({type:"info",title:`Template applied: ${t.name}`})} className="text-xs px-2.5 py-1.5 rounded-lg border font-semibold" style={{ color: TEAL_INK, borderColor:`${TEAL}30` }}>Apply</button>
+                <button onClick={()=>add({type:"info",title:`Template applied: ${t.name}`})} className="text-xs px-2.5 py-1.5 rounded-lg border font-semibold" style={{ color: BLUE_INK, borderColor:`${BLUE}30` }}>Apply</button>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="bg-white rounded-xl border p-5" style={{ borderColor: BORDER, boxShadow:"0 1px 4px rgba(13,27,46,0.07)" }}>
+        <div className="bg-white rounded-xl border p-5" style={{ borderColor: BORDER, boxShadow:CARD_SHADOW }}>
           <h3 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: MUTED }}>Swap requests</h3>
           <div className="space-y-2">
             {[
@@ -356,7 +323,7 @@ export function ShiftScheduler({ add }: { add: (t: Omit<Toast, "id">) => void })
               <div key={i} className="px-3 py-2.5 rounded-xl border" style={{ borderColor: BORDER }}>
                 <div className="flex items-center justify-between mb-1">
                   <div className="text-xs font-semibold" style={{ color: TEXT }}>{req.from} → {req.to}</div>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded" style={{ backgroundColor:req.status==="Approved"?"#DCFCE7":"#FEF3C7", color:req.status==="Approved"?SUCCESS:WARNING }}>{req.status}</span>
+                  <span className="text-xs font-semibold px-2 py-0.5 rounded" style={{ backgroundColor:req.status==="Approved"?TONE.success.bg:TONE.warning.bg, color:req.status==="Approved"?SUCCESS:WARNING }}>{req.status}</span>
                 </div>
                 <div className="text-xs" style={{ color: MUTED }}>{req.day} · {req.shift} shift</div>
                 {req.status==="Pending" && (
@@ -617,17 +584,17 @@ const COMPLAINTS = [
 // ─── ComplaintManagement ──────────────────────────────────────────────────────
 export function ComplaintManagement({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   const SEV_COLORS: Record<CmpSeverity, {bg:string;text:string}> = {
-    Low:      { bg:"#F1F5F9", text:"#475569" },
-    Medium:   { bg:"#FEF3C7", text:"#92400E" },
-    High:     { bg:"#FEE2E2", text:"#991B1B" },
-    Critical: { bg:"#7F1D1D", text:"#FFFFFF" },
+    Low:      { bg:TONE.neutral.bg, text:INK.secondary },
+    Medium:   { bg:TONE.warning.bg, text:TONE.warning.ink },
+    High:     { bg:TONE.danger.bg, text:TONE.danger.ink },
+    Critical: { bg:TONE.danger.ink, text:SURFACE.card },
   };
   const ST_COLORS: Record<CmpStatus, {bg:string;text:string}> = {
-    Open:        { bg:"#EFF6FF", text:PRIMARY   },
-    "In Progress":{ bg:"#FEF3C7", text:"#92400E" },
-    Resolved:    { bg:"#DCFCE7", text:"#166534" },
-    Closed:      { bg:"#F1F5F9", text:"#475569" },
-    Escalated:   { bg:"#FEE2E2", text:"#991B1B" },
+    Open:        { bg:TONE.info.bg, text:PRIMARY   },
+    "In Progress":{ bg:TONE.warning.bg, text:TONE.warning.ink },
+    Resolved:    { bg:TONE.success.bg, text:TONE.success.ink },
+    Closed:      { bg:TONE.neutral.bg, text:INK.secondary },
+    Escalated:   { bg:TONE.danger.bg, text:TONE.danger.ink },
   };
 
   const [sevF, setSevF]     = useState<"All"|CmpSeverity>("All");
@@ -648,8 +615,8 @@ export function ComplaintManagement({ add }: { add: (t: Omit<Toast, "id">) => vo
 
   // Row background escalates based on SLA and severity
   const rowBg = (c: typeof COMPLAINTS[number]) => {
-    if (c.severity==="Critical") return "#FFF1F2";
-    if (c.slaRemMins < 0 && c.status !== "Resolved" && c.status !== "Closed") return "#FEF9C3";
+    if (c.severity==="Critical") return TONE.danger.bg;
+    if (c.slaRemMins < 0 && c.status !== "Resolved" && c.status !== "Closed") return TONE.warning.bg;
     return "transparent";
   };
 
@@ -666,7 +633,7 @@ export function ComplaintManagement({ add }: { add: (t: Omit<Toast, "id">) => vo
           { label:"Escalated",  val:COMPLAINTS.filter(c=>c.escalated).length,                                 color:WARNING_INK },
           { label:"Resolved Today",val:COMPLAINTS.filter(c=>c.status==="Resolved").length,                   color:SUCCESS },
         ].map(k=>(
-          <div key={k.label} className="bg-white rounded-xl border px-4 py-3" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.07)" }}>
+          <div key={k.label} className="bg-white rounded-xl border px-4 py-3" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
             <div className="text-xs mb-1" style={{ color:MUTED }}>{k.label}</div>
             <div className="text-2xl font-bold" style={{ color:k.color, fontFamily:mono }}>{k.val}</div>
           </div>
@@ -688,14 +655,14 @@ export function ComplaintManagement({ add }: { add: (t: Omit<Toast, "id">) => vo
           </div>
 
           <table className="w-full">
-            <thead><tr style={{ backgroundColor:"#F9FAFB" }}>{["ID","Guest","Category","Severity","Raised","Owner","SLA","Status",""].map((h,i)=><th key={i} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wider" style={{ color:MUTED }}>{h}</th>)}</tr></thead>
+            <thead><tr style={{ backgroundColor:SURFACE.subtle }}>{["ID","Guest","Category","Severity","Raised","Owner","SLA","Status",""].map((h,i)=><th key={i} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wider" style={{ color:MUTED }}>{h}</th>)}</tr></thead>
             <tbody>
               {filtered.map(c=>(
                 <tr key={c.id} className="border-t cursor-pointer" style={{ borderColor:BORDER, backgroundColor:rowBg(c) }} onClick={()=>setSelected(c)}>
                   <td className="px-3 py-2.5 text-xs font-semibold" style={{ color:PRIMARY, fontFamily:mono }}>{c.id}</td>
                   <td className="px-3 py-2.5 text-xs font-medium" style={{ color:TEXT }}>
                     {c.guest}
-                    {c.repeat && <span className="ml-1.5 px-1.5 py-0.5 rounded text-xs" style={{ backgroundColor:"#FEE2E2", color:"#991B1B" }}>Repeat</span>}
+                    {c.repeat && <span className="ml-1.5 px-1.5 py-0.5 rounded text-xs" style={{ backgroundColor:TONE.danger.bg, color:TONE.danger.ink }}>Repeat</span>}
                   </td>
                   <td className="px-3 py-2.5 text-xs" style={{ color:MUTED }}>{c.category}</td>
                   <td className="px-3 py-2.5"><span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor: SEV_COLORS[c.severity].bg, color: SEV_COLORS[c.severity].text }}>{c.severity}</span></td>
@@ -712,7 +679,7 @@ export function ComplaintManagement({ add }: { add: (t: Omit<Toast, "id">) => vo
 
         {/* Detail panel */}
         {selected && (
-          <div className="w-80 bg-white rounded-xl border p-4 shrink-0 self-start sticky top-4 space-y-4" style={{ borderColor:BORDER, boxShadow:"0 1px 4px rgba(13,27,46,0.08)" }}>
+          <div className="w-80 bg-white rounded-xl border p-4 shrink-0 self-start sticky top-4 space-y-4" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
             <div className="flex justify-between items-start">
               <div>
                 <div className="text-sm font-bold" style={{ color:TEXT }}>{selected.id}</div>
@@ -724,19 +691,19 @@ export function ComplaintManagement({ add }: { add: (t: Omit<Toast, "id">) => vo
             <div className="flex gap-2 flex-wrap">
               <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor: SEV_COLORS[selected.severity].bg, color: SEV_COLORS[selected.severity].text }}>{selected.severity}</span>
               <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor: ST_COLORS[selected.status].bg, color: ST_COLORS[selected.status].text }}>{selected.status}</span>
-              {selected.escalated && <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:"#FEE2E2", color:"#991B1B" }}>Escalated</span>}
+              {selected.escalated && <span className="px-2 py-0.5 rounded-full text-xs font-semibold" style={{ backgroundColor:TONE.danger.bg, color:TONE.danger.ink }}>Escalated</span>}
             </div>
 
-            <div className="text-xs leading-relaxed p-3 rounded-xl" style={{ backgroundColor:"#F9FAFB", color:TEXT }}>{selected.description}</div>
+            <div className="text-xs leading-relaxed p-3 rounded-xl" style={{ backgroundColor:SURFACE.subtle, color:TEXT }}>{selected.description}</div>
 
             <div className="space-y-1.5 text-xs">
               {([["Category",selected.category],["Channel",selected.channel],["Owner",selected.owner],["Dept",selected.dept],["Raised",selected.raised],["SLA Due",selected.slaDue]] as [string,string][]).map(([k,v])=>(
-                <div key={k} className="flex justify-between border-b py-1" style={{ borderColor:"#F4F4F5" }}>
+                <div key={k} className="flex justify-between border-b py-1" style={{ borderColor:SURFACE.line }}>
                   <span style={{ color:MUTED }}>{k}</span><span className="font-medium" style={{ color:TEXT }}>{v}</span>
                 </div>
               ))}
               {selected.compensation > 0 && (
-                <div className="flex justify-between border-b py-1" style={{ borderColor:"#F4F4F5" }}>
+                <div className="flex justify-between border-b py-1" style={{ borderColor:SURFACE.line }}>
                   <span style={{ color:MUTED }}>Compensation</span>
                   <span className="font-bold" style={{ color:SUCCESS }}>₦{selected.compensation.toLocaleString()}</span>
                 </div>
@@ -752,7 +719,7 @@ export function ComplaintManagement({ add }: { add: (t: Omit<Toast, "id">) => vo
 
             {/* Actions */}
             <div className="space-y-2">
-              <button onClick={()=>setShowComp(true)} className="w-full py-2.5 rounded-xl text-xs font-semibold border" style={{ color:TEAL_INK, borderColor:`${TEAL}30` }}>Post compensation to folio</button>
+              <button onClick={()=>setShowComp(true)} className="w-full py-2.5 rounded-xl text-xs font-semibold border" style={{ color:BLUE_INK, borderColor:`${BLUE}30` }}>Post compensation to folio</button>
               <button onClick={()=>add({type:"warning",title:`${selected.id} escalated to management`})} className="w-full py-2.5 rounded-xl text-xs font-semibold border" style={{ color:ERROR, borderColor:`${ERROR}30` }}>Escalate</button>
               <button onClick={()=>add({type:"success",title:`${selected.id} resolved`})} className="w-full py-2.5 rounded-xl text-xs font-semibold text-white" style={{ backgroundColor:SUCCESS }}>Mark resolved</button>
             </div>
@@ -763,7 +730,7 @@ export function ComplaintManagement({ add }: { add: (t: Omit<Toast, "id">) => vo
       {/* Compensation modal */}
       {showComp && selected && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor:"rgba(13,27,46,0.45)" }} onClick={()=>setShowComp(false)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor:SCRIM.dialog }} onClick={()=>setShowComp(false)} />
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-80" style={{ border:`1px solid ${BORDER}` }}>
             <h3 className="text-sm font-bold mb-1" style={{ color:TEXT }}>Post compensation</h3>
             <p className="text-xs mb-4" style={{ color:MUTED }}>Amount will be posted as a credit to Room {selected.room} folio and deducted from the guest's bill.</p>
@@ -779,7 +746,7 @@ export function ComplaintManagement({ add }: { add: (t: Omit<Toast, "id">) => vo
             </div>
             <div className="flex gap-3 mt-4">
               <button onClick={()=>setShowComp(false)} className="flex-1 py-2.5 rounded-xl text-sm border font-semibold" style={{ color:MUTED, borderColor:BORDER }}>Cancel</button>
-              <button onClick={()=>{ add({type:"success",title:`₦${Number(compAmt).toLocaleString()} compensation posted to folio`}); setShowComp(false); setCompAmt(""); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: TEAL_INK }}>Post credit</button>
+              <button onClick={()=>{ add({type:"success",title:`₦${Number(compAmt).toLocaleString()} compensation posted to folio`}); setShowComp(false); setCompAmt(""); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white" style={{ backgroundColor: BLUE_INK }}>Post credit</button>
             </div>
           </div>
         </>
@@ -822,10 +789,10 @@ export function ComplaintDashboard() {
         {[
           { label:"Open Complaints",  val:openCount,                           color:PRIMARY, suffix:"" },
           { label:"SLA At Risk / Breached",val:slaBreached,                   color:ERROR,   suffix:"" },
-          { label:"Avg. Resolution",  val:avgResolution,                       color:TEAL_INK,    suffix:"h" },
+          { label:"Avg. Resolution",  val:avgResolution,                       color:BLUE_INK,    suffix:"h" },
           { label:"Compensation (Jun)",val:`₦${(totalComp/1000).toFixed(0)}K`,color:WARNING_INK, suffix:"" },
         ].map(k=>(
-          <div key={k.label} className="bg-white rounded-xl border px-4 py-3" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.07)" }}>
+          <div key={k.label} className="bg-white rounded-xl border px-4 py-3" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
             <div className="text-xs mb-1" style={{ color:MUTED }}>{k.label}</div>
             <div className="text-2xl font-bold" style={{ color:k.color, fontFamily:mono }}>{k.val}{k.suffix}</div>
           </div>
@@ -834,15 +801,15 @@ export function ComplaintDashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
         {/* Trend by severity */}
-        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.07)" }}>
+        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
           <div className="text-sm font-semibold mb-3" style={{ color:TEXT }}>Complaints by month & severity</div>
           <ResponsiveContainer width="100%" height={180}>
             <BarChart data={TREND} barSize={14}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#F4F4F5" />
+              <CartesianGrid strokeDasharray="3 3" stroke={SURFACE.line} />
               <XAxis dataKey="month" tick={{ fontSize: 12, fill:MUTED }} axisLine={false} tickLine={false} />
               <YAxis tick={{ fontSize: 12, fill:MUTED }} axisLine={false} tickLine={false} />
               <Tooltip contentStyle={{ fontSize:12 }} />
-              <Bar dataKey="Low"      stackId="a" fill="#64748B" radius={[0,0,0,0]} />
+              <Bar dataKey="Low"      stackId="a" fill={INK.caption} radius={[0,0,0,0]} />
               <Bar dataKey="Medium"   stackId="a" fill={WARNING}  radius={[0,0,0,0]} />
               <Bar dataKey="High"     stackId="a" fill={ORANGE}   radius={[0,0,0,0]} />
               <Bar dataKey="Critical" stackId="a" fill={ERROR}    radius={[4,4,0,0]} />
@@ -851,13 +818,13 @@ export function ComplaintDashboard() {
         </div>
 
         {/* By category */}
-        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.07)" }}>
+        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
           <div className="text-sm font-semibold mb-3" style={{ color:TEXT }}>By category</div>
           <div className="space-y-2">
             {byCat.map(b=>(
               <div key={b.cat} className="flex items-center gap-3">
                 <div className="text-xs w-36 truncate" style={{ color:TEXT }}>{b.cat}</div>
-                <div className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ backgroundColor:"#F4F4F5" }}>
+                <div className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ backgroundColor:SURFACE.line }}>
                   <div className="h-full rounded-full" style={{ width:`${Math.round((b.count/COMPLAINTS.length)*100)}%`, backgroundColor:PRIMARY }} />
                 </div>
                 <div className="text-xs font-bold w-4 text-right" style={{ color:TEXT }}>{b.count}</div>
@@ -869,11 +836,11 @@ export function ComplaintDashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* By department */}
-        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.07)" }}>
+        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
           <div className="text-sm font-semibold mb-3" style={{ color:TEXT }}>Open vs resolved by department</div>
           <div className="space-y-2">
             {byDept.filter(d=>d.open+d.resolved>0).map(d=>(
-              <div key={d.dept} className="flex items-center justify-between text-xs py-1.5 border-b" style={{ borderColor:"#F4F4F5" }}>
+              <div key={d.dept} className="flex items-center justify-between text-xs py-1.5 border-b" style={{ borderColor:SURFACE.line }}>
                 <span className="font-medium" style={{ color:TEXT }}>{d.dept}</span>
                 <div className="flex items-center gap-3">
                   <span style={{ color:ERROR }}>{d.open} open</span>
@@ -885,19 +852,19 @@ export function ComplaintDashboard() {
         </div>
 
         {/* Repeat guests */}
-        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:"0 1px 3px rgba(13,27,46,0.07)" }}>
+        <div className="bg-white rounded-xl border p-4" style={{ borderColor:BORDER, boxShadow:CARD_SHADOW }}>
           <div className="text-sm font-semibold mb-3" style={{ color:TEXT }}>Repeat-complaint guests</div>
           {REPEAT_GUESTS.length === 0
             ? <div className="text-xs text-center mt-6" style={{ color:SUBTLE }}>No repeat complaint guests this period.</div>
             : REPEAT_GUESTS.map((g,i)=>(
-              <div key={i} className="flex items-center justify-between py-2.5 border-b text-sm" style={{ borderColor:"#F4F4F5" }}>
+              <div key={i} className="flex items-center justify-between py-2.5 border-b text-sm" style={{ borderColor:SURFACE.line }}>
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ backgroundColor:ERROR }}>
                     {g.name.split(" ").map((n:string)=>n[0]).join("").slice(0,2)}
                   </div>
                   <div><div className="font-medium text-xs" style={{ color:TEXT }}>{g.name}</div><div className="text-xs" style={{ color:MUTED }}>Room {g.room}</div></div>
                 </div>
-                <span className="text-xs font-bold px-2 py-1 rounded-full" style={{ backgroundColor:"#FEE2E2", color:"#991B1B" }}>{g.count} complaints</span>
+                <span className="text-xs font-bold px-2 py-1 rounded-full" style={{ backgroundColor:TONE.danger.bg, color:TONE.danger.ink }}>{g.count} complaints</span>
               </div>
             ))
           }

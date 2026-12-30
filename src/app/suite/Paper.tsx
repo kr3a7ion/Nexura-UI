@@ -4,7 +4,7 @@
 import { useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Mail, Printer } from "lucide-react";
-import { INK } from "../tokens";
+import { INK, SURFACE, PAPER } from "../tokens";
 import { Drawer, MainButton, PlainButton } from "./layouts";
 import { hotelHeader, paper, paperText, type Paper, type PaperKind } from "../mock/papers";
 
@@ -22,7 +22,7 @@ export const printWith = (className: string) => {
 };
 
 const naira = (n: number) => `${n < 0 ? "−" : ""}₦${Math.abs(n).toLocaleString("en-NG")}`;
-const RULE: CSSProperties = { borderBottom: "1px solid #000" };
+const RULE: CSSProperties = { borderBottom: `1px solid ${PAPER.ink}` };
 
 export function PaperSheet({ doc }: { doc: Paper }) {
   const h = hotelHeader(), size = doc.narrow ? "text-[12px]" : "text-[13px]";
@@ -37,13 +37,13 @@ export function PaperSheet({ doc }: { doc: Paper }) {
         <dl className="m-0">{doc.facts.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-0.5"><dt className="flex-shrink-0">{k}</dt><dd className="m-0 text-right font-semibold">{v}</dd></div>)}</dl>
       </div>
       {doc.lines && <table className="w-full border-collapse">
-        <thead><tr style={{ ...RULE, borderTop: "1px solid #000" }}><th className="py-1.5 text-left">Item</th><th className="py-1.5 text-right">Amount</th></tr></thead>
-        <tbody>{doc.lines.map((l, i) => <tr key={i} style={{ borderBottom: "1px solid #ccc" }}><td className="py-1.5 pr-4">{l.date && <span className="mr-3 inline-block w-14 whitespace-nowrap">{l.date}</span>}{l.desc}</td><td className="py-1.5 text-right tabular-nums">{naira(l.amount)}</td></tr>)}</tbody>
+        <thead><tr style={{ ...RULE, borderTop: `1px solid ${PAPER.ink}` }}><th className="py-1.5 text-left">Item</th><th className="py-1.5 text-right">Amount</th></tr></thead>
+        <tbody>{doc.lines.map((l, i) => <tr key={i} style={{ borderBottom: `1px solid ${PAPER.line}` }}><td className="py-1.5 pr-4">{l.date && <span className="mr-3 inline-block w-14 whitespace-nowrap">{l.date}</span>}{l.desc}</td><td className="py-1.5 text-right tabular-nums">{naira(l.amount)}</td></tr>)}</tbody>
       </table>}
       {doc.totals && <dl className={`m-0 mt-3 ${doc.narrow ? "" : "ml-auto w-[320px] max-w-full"}`}>{doc.totals.map((t, i) =>
-        <div key={i} className={`flex justify-between gap-4 py-1 ${t.strong ? "mt-1 text-[15px] font-bold" : ""}`} style={t.strong ? { ...RULE, borderTop: "1px solid #000" } : undefined}><dt>{t.label}</dt><dd className="m-0 tabular-nums">{naira(t.amount)}</dd></div>)}</dl>}
+        <div key={i} className={`flex justify-between gap-4 py-1 ${t.strong ? "mt-1 text-[15px] font-bold" : ""}`} style={t.strong ? { ...RULE, borderTop: `1px solid ${PAPER.ink}` } : undefined}><dt>{t.label}</dt><dd className="m-0 tabular-nums">{naira(t.amount)}</dd></div>)}</dl>}
       {doc.notes.map(n => <p key={n} className="m-0 mt-4">{n}</p>)}
-      {doc.sign && <div className="mt-16 grid grid-cols-2 gap-12">{doc.sign.map(s => <div key={s} className="pt-1.5" style={{ borderTop: "1px solid #000" }}>{s}</div>)}</div>}
+      {doc.sign && <div className="mt-16 grid grid-cols-2 gap-12">{doc.sign.map(s => <div key={s} className="pt-1.5" style={{ borderTop: `1px solid ${PAPER.ink}` }}>{s}</div>)}</div>}
     </article>
   );
 }
@@ -64,7 +64,7 @@ export function PaperHost() {
       <Drawer eyebrow={doc.number} title={doc.title} onClose={() => show(null)}
         footer={<><MainButton onClick={() => printWith("printing-paper")}><Printer size={15} />Print</MainButton>
           <PlainButton onClick={() => { window.location.href = mailPaper(doc); }}><Mail size={15} />Write an email</PlainButton></>}>
-        <div className="rounded-lg border bg-white p-4" style={{ borderColor: "#D5DBEC" }}><PaperSheet doc={{ ...doc, narrow: true }} /></div>
+        <div className="rounded-lg border bg-white p-4" style={{ borderColor: SURFACE.lineStrong }}><PaperSheet doc={{ ...doc, narrow: true }} /></div>
         <p className="m-0 mt-3 text-[12px]" style={{ color: INK.caption }}>{doc.email ? `The email opens in your mail app, addressed to ${doc.email}.` : "No email address is saved for this guest. The email opens in your mail app for you to address."} You send it from there.</p>
       </Drawer>
       <PrintCopy doc={doc} />

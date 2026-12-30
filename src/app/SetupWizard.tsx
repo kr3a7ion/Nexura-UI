@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Check, Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { AuthChrome, NEXURA_INK } from "./AuthFrame";
 import { Field, controlClass, controlStyle } from "./ui";
-import { BORDER, ERROR, MUTED, TEAL, TEAL_INK, TEXT, display } from "./constants";
+import { BORDER, ERROR, MUTED, BLUE, BLUE_INK, TEXT, display } from "./constants";
 import { CORE_DEPARTMENTS, DEPARTMENTS } from "./suite/departments";
 import { finishSetup, ownerRecoveryCode, roomNumbers, setupDraft, saveDepartments, saveOwner, saveProperty, saveRooms } from "./mock/hotelSetup";
 import { createAccount, newAccounts, removeNewAccount, roleOptions } from "./mock/accounts";
@@ -109,7 +109,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
       </nav>
 
       <section aria-label={`Step ${step} of 5`} className="min-w-0 rounded-2xl border bg-white p-5 sm:p-8" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
-            <p className="text-[13px] font-semibold" style={{ color: TEAL_INK }}>Step {step} of 5</p>
+            <p className="text-[13px] font-semibold" style={{ color: BLUE_INK }}>Step {step} of 5</p>
             <h2 className="mt-1 text-[22px] font-bold" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.01em" }}>{["Who owns this hotel", "About the property", "Room types and rooms", "Departments and shifts", "First staff accounts"][step - 1]}</h2>
             <p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{[
               "The owner signs in as the hotel manager and can add everyone else.",
@@ -176,7 +176,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
                   <legend className="mb-2 text-sm font-medium" style={{ color: TEXT }}>Departments</legend>
                   <div className="grid grid-cols-2 gap-2">
                     {DEPARTMENTS.filter(d => !CORE_DEPARTMENTS.includes(d.id)).map(d => (
-                      <label key={d.id} className="flex h-10 cursor-pointer items-center gap-2.5 rounded-[10px] border bg-white px-3 text-sm" style={{ borderColor: depts.includes(d.id) ? TEAL : BORDER, color: TEXT }}>
+                      <label key={d.id} className="flex h-10 cursor-pointer items-center gap-2.5 rounded-[10px] border bg-white px-3 text-sm" style={{ borderColor: depts.includes(d.id) ? BLUE : BORDER, color: TEXT }}>
                         <input type="checkbox" checked={depts.includes(d.id)} onChange={e => setDepts(e.target.checked ? [...depts, d.id] : depts.filter(x => x !== d.id))} />
                         {d.name}
                       </label>

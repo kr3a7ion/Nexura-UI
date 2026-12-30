@@ -12,7 +12,7 @@ import {
   display,
   fmtDate,
 } from "../constants";
-import { BRAND_COLOR, INK, STATUS, SURFACE } from "../tokens";
+import { BRAND_COLOR, INK, STATUS, SURFACE, WASH, SCRIM, SHADOW, ON_DARK, GRADIENT } from "../tokens";
 import { Initials, NUM, StatusPill } from "./glass";
 import { LINE, MainButton, PlainButton } from "./kit";
 import { setBookingDetails } from "../mock/frontOffice";
@@ -196,14 +196,14 @@ export function CheckInDrawer({
       style={{
         borderColor: on ? BRAND_COLOR.solid : LINE,
         color: INK.primary,
-        backgroundColor: on ? "#F5F7FF" : "white",
+        backgroundColor: on ? WASH.picked : "white",
       }}
     >
       <input
         type="checkbox"
         checked={on}
         onChange={toggle}
-        className="h-4 w-4 accent-[#2D5BFF]"
+        className="h-4 w-4 accent-[var(--ring)]"
       />
       {text}
     </label>
@@ -232,7 +232,7 @@ export function CheckInDrawer({
     </button>
   );
   const input =
-    "h-10 w-full rounded-[10px] border bg-white px-3 text-sm outline-none focus:border-[#2D5BFF] focus:ring-2 focus:ring-[#2D5BFF]/20";
+    "h-10 w-full rounded-[10px] border bg-white px-3 text-sm outline-none focus:border-[var(--ring)] focus:ring-2 focus:ring-[var(--ring)]/20";
 
   return (
     <>
@@ -241,7 +241,7 @@ export function CheckInDrawer({
         onClick={onClose}
         className="fixed inset-0 z-40 transition-opacity duration-200"
         style={{
-          backgroundColor: "rgba(17, 19, 40, 0.3)",
+          backgroundColor: SCRIM.drawer,
           backdropFilter: "blur(2px)",
           opacity: shown ? 1 : 0,
         }}
@@ -256,7 +256,7 @@ export function CheckInDrawer({
         style={{
           borderTopLeftRadius: 20,
           borderBottomLeftRadius: 20,
-          boxShadow: "-12px 0 40px -8px rgba(17, 19, 40, 0.25)",
+          boxShadow: SHADOW.drawer,
           transform: shown ? "translateX(0)" : "translateX(24px)",
         }}
       >
@@ -558,7 +558,7 @@ export function CheckInDrawer({
                                 boxShadow: on
                                   ? `0 0 0 2px ${BRAND_COLOR.solid}33`
                                   : undefined,
-                                backgroundColor: on ? "#F5F7FF" : "white",
+                                backgroundColor: on ? WASH.picked : "white",
                               }}
                             >
                               <span
@@ -936,7 +936,7 @@ function KeyCard({
       className="relative overflow-hidden rounded-2xl px-5 py-4"
       style={{
         backgroundImage:
-          "linear-gradient(135deg, #111328 0%, #1E2142 60%, #2A2470 100%)",
+          GRADIENT.guestCard,
         color: INK.onDark,
       }}
     >
@@ -966,7 +966,7 @@ function KeyCard({
         <Nfc
           size={22}
           strokeWidth={1.75}
-          style={{ color: "#7DD3FC" }}
+          style={{ color: ON_DARK.accent }}
           aria-hidden="true"
         />
       </div>

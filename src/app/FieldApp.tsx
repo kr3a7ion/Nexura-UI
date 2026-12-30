@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Bed, Bell, Camera, Car, Check, CircleCheck, Clock, Fuel, House, LogOut, MapPin, Minus, Package, Plus, RotateCw, Send, Siren, SprayCan, Timer, TriangleAlert, Wifi, WifiOff } from "lucide-react";
 import {
-  PRIMARY, NAV_BG, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, BG,
-  mono, sans, display, WARNING_INK } from "./constants";
+  PRIMARY, BLUE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, BG,
+  mono, sans, display, WARNING_INK
+} from "./constants";
 import { Badge, EmptyState } from "./UIKit";
 import {
   DRIVER_FIELD_IDENTITY, DRIVER_TRIPS, FIELD_IDENTITY, FIELD_MESSAGES, FIELD_TASKS, ISSUE_CATEGORIES,
@@ -55,7 +56,7 @@ function PinPad({ onSuccess, online, driver, onToggleRole }: { onSuccess: () => 
     <div className="min-h-full flex flex-col bg-white">
       <div className="absolute right-4 top-4"><SyncBadge pending={0} online={online} /></div>
       <div className="p-5 text-center">
-        <div className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-white" style={{ backgroundColor: NAV_BG }}><SprayCan size={30} /></div>
+        <div className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-white" style={{ backgroundColor: PRIMARY }}><SprayCan size={30} /></div>
         <div className="text-2xl font-bold mt-4" style={{ color: TEXT, fontFamily: display }}>{identity.name}</div>
         <div className="text-base mt-1" style={{ color: MUTED }}>{identity.role}</div>
         <div className="mt-3"><Badge label={`${identity.device} · Paired`} colors={{ bg: BG, text: SUCCESS }} /></div>
@@ -86,7 +87,7 @@ function TaskList({ onOpen, pending, online }: { onOpen: (task: FieldTask) => vo
       <div className="p-4 pb-24">
         <button onClick={refresh} className="w-full min-h-14 rounded-xl border flex items-center justify-center gap-2 text-base font-semibold mb-4" style={{ borderColor: BORDER, color: MUTED }}><RotateCw size={20} className={refreshing ? "animate-spin" : ""} />{refreshing ? "Refreshing…" : "Pull to refresh"}</button>
         <div className="flex items-center gap-4 p-4 rounded-2xl border mb-4" style={{ borderColor: BORDER }}>
-          <div className="w-20 h-20 rounded-full flex items-center justify-center border-8" style={{ borderColor: TEAL }}><div className="text-center"><div className="text-xl font-black" style={{ color: TEXT, fontFamily: mono }}>4</div><div className="text-xs" style={{ color: MUTED }}>of 11</div></div></div>
+          <div className="w-20 h-20 rounded-full flex items-center justify-center border-8" style={{ borderColor: BLUE }}><div className="text-center"><div className="text-xl font-black" style={{ color: TEXT, fontFamily: mono }}>4</div><div className="text-xs" style={{ color: MUTED }}>of 11</div></div></div>
           <div><div className="text-lg font-bold" style={{ color: TEXT }}>Today’s progress</div><div className="text-base mt-1" style={{ color: MUTED }}>7 tasks remaining · 2h 28m estimated</div></div>
         </div>
         {state === "loading" && <div className="space-y-3">{[1, 2, 3].map(item => <div key={item} className="h-36 rounded-2xl animate-pulse" style={{ backgroundColor: BG }} />)}</div>}

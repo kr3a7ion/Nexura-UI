@@ -23,7 +23,7 @@ import {
   openOrder,
   outOfStock,
 } from "./restaurant";
-import { receive, removeItem } from "./stores";
+import { receive } from "./stores";
 import { vehicle } from "./vehicles";
 
 const KUNLE = { name: "Kunle Bello", role: "FLT" };

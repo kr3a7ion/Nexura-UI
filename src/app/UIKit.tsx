@@ -1,31 +1,16 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
 import { vatOf, withVat, vatLabel } from "./mock/tax";
-import { useState, useEffect, useCallback, useRef } from "react";
-import { Banknote, Bed, ChevronLeft, CircleAlert, CircleCheck, CircleMinus, CircleX, Download, FileText, Lock, LogOut, Mail, Phone, Plus, Receipt, Search, Star, TrendingDown, TrendingUp, TriangleAlert, Users } from "lucide-react";
-import {
-  AreaChart, Area, BarChart, Bar,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell,
-} from "recharts";
-import {
-  type Role, type Toast, type ToastType, type AddToast, fmtN, BUSINESS_DATE, fmtDate, uid, actC, actBg,
-  mono, display, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
-  PROPERTY_PROFILE,
-  hkC, woC, priC, tblC, stC, roomStC, resStC,
-  occData, occ30Data, revCat, deptKPIs, recentAct, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
-  ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
-  INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
-  USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
-  INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
-  DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK } from "./constants";
+import { useState, useEffect } from "react";
+import { Banknote, ChevronLeft, CircleAlert, CircleCheck, CircleMinus, CircleX, Download, FileText, Lock, LogOut, Mail, Plus, Receipt, Search, Star, TrendingDown, TrendingUp, TriangleAlert, Users } from "lucide-react";
+import { type Toast, type ToastType, type AddToast, BUSINESS_DATE, fmtDate, mono, display, PRIMARY, BLUE, SUCCESS, ERROR, BORDER, TEXT, MUTED, PROPERTY_PROFILE, ROOMS } from "./constants";
 import { TextOrDate } from "./DateInput";
 import { originOfCharge } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
 import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
 import { approvalFor, approvalsForStay } from "./mock/approvals";
 import { accounts, askRefund, billCompany } from "./mock/finance";
-import { refundsToPay, CHARGES, endedStays, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, leavesToday, gridBookings, unassignedArrivals, type GridBooking, reservations, stayDates, unassignedFuture } from "./mock/frontOffice";
+import { refundsToPay, CHARGES, endedStays, checkoutGuests, inHouseGuests, STAYS, balanceOf, leavesToday, gridBookings, unassignedArrivals, type GridBooking, stayDates, unassignedFuture } from "./mock/frontOffice";
 import { UI, Dialog, downloadCsv, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row, useIsPhone } from "./ui";
 import { ROOM_TYPES, planRate, plansFor, roomPrice, roomTypeNames } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
@@ -46,14 +31,14 @@ import { GuestStayPanel } from "./suite/GuestStayPanel";
 import { GuestRequestDialog } from "./GuestRequestsScreen";
 import { openRequestsFor } from "./mock/guestRequests";
 import { MainButton, PlainButton } from "./suite/kit";
-import { AgendaHead, CalendarToolbar, DataTable, DetailCard, DetailLayout, Drawer, Facts, FilterBar, FormCard, FormFooter, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
+import { AgendaHead, CalendarToolbar, DataTable, DetailCard, DetailLayout, Drawer, Facts, FormCard, FormFooter, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
 import { Initials, NUM, OUT_OF_ORDER_HATCH, StatusPill, TapeChart } from "./suite/glass";
 import { clockAt, closedOn, setDnd } from "./mock/roomSignals";
 import { fmtWhen } from "./mock/maintenance";
 import { DIET_MAX, MEAL_PLANS, setGuestPlan, type MealPlan } from "./mock/guestServices";
 import { HeldItemsStrip, OutOfOrderConflicts } from "./suite/roomSignals";
 import { initialsOf, tapeStays } from "./mock/front-officeHome";
-import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
+import { BRAND_COLOR, CARD_SHADOW, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status, SCRIM, SHADOW, ON_DARK } from "./tokens";
 
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
@@ -139,21 +124,6 @@ export function ToastC({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: str
   );
 }
 
-export function LiveClock() {
-  const [t, setT] = useState(new Date());
-  useEffect(() => { const id = setInterval(() => setT(new Date()), 1000); return () => clearInterval(id); }, []);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return (
-    <div className="text-right">
-      <div className="text-sm font-semibold text-white leading-none tracking-wide" style={{ fontFamily: mono }}>
-        {p(t.getHours())}:{p(t.getMinutes())}:{p(t.getSeconds())}
-      </div>
-      <div className="text-xs mt-0.5" style={{ color: "#A1A1AA", fontFamily: mono }}>
-        {t.toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" })}
-      </div>
-    </div>
-  );
-}
 
 /** A figure card (PRD F1/F2): the label with a small icon, one big number, and a line saying what it means.
  *  Same look as the suite's Figure, so old and new screens match. `delta` is an optional up/down change pill. */
@@ -205,8 +175,8 @@ export function BtnP({ label, icon: Icon, onClick, color }: { label: string; ico
 export function BtnO({ label, icon: Icon, onClick }: { label: string; icon?: React.ElementType; onClick?: () => void }) {
   return (
     <button onClick={onClick}
-      className="flex items-center justify-center gap-1.5 px-4 text-sm font-semibold border bg-white hover:bg-[#F8FAFC] transition-colors whitespace-nowrap"
-      style={{ color: INK.primary, borderColor: "#D5DBEC", height: 40, borderRadius: 10 }}>
+      className="flex items-center justify-center gap-1.5 px-4 text-sm font-semibold border bg-white hover:bg-[var(--bg-surface-subtle)] transition-colors whitespace-nowrap"
+      style={{ color: INK.primary, borderColor: SURFACE.lineStrong, height: 40, borderRadius: 10 }}>
       {Icon && <Icon size={14} />}{label}
     </button>
   );
@@ -253,23 +223,6 @@ export function Sel({ label, options, value, onChange }: {
   );
 }
 
-// Gender-coded SVG avatar: blue for male, purple for female
-export function Av({ gender = "M", size = 36 }: { gender?: "M" | "F"; size?: number }) {
-  const isFemale = gender === "F";
-  const bg = isFemale ? "#FDF4FF" : "#EFF6FF";
-  const fg = isFemale ? "#A855F7" : "#3B82F6";
-  const border = isFemale ? "#E9D5FF" : "#BFDBFE";
-  return (
-    <div className="flex-shrink-0 rounded-full flex items-center justify-center"
-      style={{ width: size, height: size, backgroundColor: bg, border: `2px solid ${border}` }}>
-      <svg width={Math.round(size * 0.58)} height={Math.round(size * 0.58)} viewBox="0 0 24 24" fill={fg}>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
-        {isFemale && <path d="M8.5 6 C9 3.5 15 3.5 15.5 6" fill="none" stroke={fg} strokeWidth="1.5" strokeLinecap="round" />}
-      </svg>
-    </div>
-  );
-}
 // Bars run from the afternoon of check-in to the morning of check-out (half a day in from each
 // edge), so a guest leaving and a guest arriving on the same day sit side by side.
 // The status of a booking on the grid, in the guide's status colours, with its word in the key and the drawer.
@@ -741,7 +694,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
                     placeholder="Search guests" className={controlClass} style={{ ...controlStyle(), paddingLeft: 40 }} />
                 </div>
                 {showGuestResults && GUEST_SUGGESTIONS.length > 0 && (
-                  <div className="mt-1 overflow-hidden bg-white" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: UI.radius.control, boxShadow: "0 8px 24px rgba(15,23,42,0.08)" }}>
+                  <div className="mt-1 overflow-hidden bg-white" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: UI.radius.control, boxShadow: SHADOW.popover }}>
                     {GUEST_SUGGESTIONS.map(g => (
                       <button key={g.id} type="button" className="w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-slate-50 text-left"
                         onClick={() => {
@@ -779,7 +732,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
               </div>
               <Field label="Special requests" htmlFor="nr-notes">
                 <textarea id="nr-notes" value={form.specialNotes} onChange={e => upd("specialNotes", e.target.value)} placeholder="High floor, anniversary, allergies…" rows={3}
-                  className="w-full px-3.5 py-2.5 text-sm outline-none resize-none focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]" style={{ border: `1px solid ${TONE.neutral.line}`, borderRadius: UI.radius.control, color: INK.primary }} />
+                  className="w-full px-3.5 py-2.5 text-sm outline-none resize-none focus:shadow-[var(--focus-ring)]" style={{ border: `1px solid ${TONE.neutral.line}`, borderRadius: UI.radius.control, color: INK.primary }} />
               </Field>
               <div className="px-4" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: UI.radius.control + 2 }}>
                 <ToggleRow title="VIP guest" sub="Flags the booking for priority service and amenities." on={form.vip as boolean} toggle={() => upd("vip", !form.vip)} />
@@ -1342,7 +1295,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
     const mf = ihFilter === "All" ? true : ihFilter === "VIP" ? g.vip : ihFilter === "Outstanding" ? g.balance > 0 : ihFilter === "DND" ? g.dnd : ihFilter === "Attention" ? g.requests > 0 || g.complaints > 0 : g.nightsLeft === 0;
     return ms && mf;
   });
-  const typeColors: Record<string, string> = { Suite: PRIMARY, Deluxe: TEAL, Standard: MUTED };
+  const typeColors: Record<string, string> = { Suite: PRIMARY, Deluxe: BLUE, Standard: MUTED };
   const actionGuest = guests.find(g => g.id === guestAction?.guestId);
   const [selId, setSelId] = useState<string | null>(null);
   // The selected guest stays selected while the filter keeps them; otherwise the first guest in the list is shown.
@@ -1372,9 +1325,9 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
       {guests.length === 0 ? <EmptyState icon={Users} message="Nobody is checked in. Guests appear here once they check in." cta="Go to Check-In" onCta={() => nav?.("check-in", "Check-In")} /> : (
         <div className="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
           <section aria-label="Guests" className="rounded-2xl border bg-white p-3 lg:sticky lg:top-0" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
-            <div className="relative mb-2"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: INK.caption }} /><input value={ihSearch} onChange={e => setIhSearch(e.target.value)} placeholder="Guest name or room" aria-label="Search guests by name or room" className="h-10 w-full rounded-[10px] border pl-9 pr-3 text-[13px] outline-none focus:border-[#2D5BFF]" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle }} /></div>
+            <div className="relative mb-2"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: INK.caption }} /><input value={ihSearch} onChange={e => setIhSearch(e.target.value)} placeholder="Guest name or room" aria-label="Search guests by name or room" className="h-10 w-full rounded-[10px] border pl-9 pr-3 text-[13px] outline-none focus:border-[var(--ring)]" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle }} /></div>
             <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Show">
-              {["All", "VIP", "Outstanding", "Departing", "Attention", "DND"].map(f => <button key={f} onClick={() => setIhFilter(f)} aria-pressed={ihFilter === f} className="h-7 rounded-full px-3 text-[12px] font-semibold" style={ihFilter === f ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF" } : { backgroundColor: SURFACE.subtle, color: INK.secondary }}>{f}</button>)}
+              {["All", "VIP", "Outstanding", "Departing", "Attention", "DND"].map(f => <button key={f} onClick={() => setIhFilter(f)} aria-pressed={ihFilter === f} className="h-7 rounded-full px-3 text-[12px] font-semibold" style={ihFilter === f ? { backgroundImage: BRAND_COLOR.gradient, color: "white" } : { backgroundColor: SURFACE.subtle, color: INK.secondary }}>{f}</button>)}
             </div>
             <p className="m-0 mb-1.5 px-1 text-[12px]" style={{ color: INK.caption }}>{filtered.length} of {guests.length}</p>
             {filtered.length === 0 && <p className="m-0 px-1 py-6 text-center text-[13px]" style={{ color: INK.secondary }}>No guests match.</p>}
@@ -1382,13 +1335,13 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
               {filtered.map(g => { const on = g.id === selected?.id; return (
                 <button key={g.id} type="button" onClick={() => setSelId(g.id)} aria-current={on ? "true" : undefined}
                   className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-shadow duration-150 motion-reduce:transition-none"
-                  style={on ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF", boxShadow: BRAND_COLOR.shadow } : { border: `1px solid ${SURFACE.line}`, color: INK.primary }}>
-                  <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[12px] font-bold" style={on ? { backgroundColor: "rgba(255, 255, 255, 0.25)" } : { backgroundColor: "#EEF2FF", color: "#3730A3" }}>{g.av}</span>
+                  style={on ? { backgroundImage: BRAND_COLOR.gradient, color: "white", boxShadow: BRAND_COLOR.shadow } : { border: `1px solid ${SURFACE.line}`, color: INK.primary }}>
+                  <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[12px] font-bold" style={on ? { backgroundColor: ON_DARK.badge } : { backgroundColor: STATUS.group.pill, color: STATUS.group.ink }}>{g.av}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{g.guest}</span>{g.vip && <span className="rounded-full px-1.5 text-[10px] font-bold" style={on ? { backgroundColor: "rgba(255, 255, 255, 0.25)" } : { backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>VIP</span>}</span>
-                    <span className="block truncate text-[12px]" style={{ color: on ? "rgba(255, 255, 255, 0.9)" : INK.caption, fontVariantNumeric: "tabular-nums" }}>Rm {g.room} · {g.nightsLeft === 0 ? "Departs today" : `${g.nightsLeft} night${g.nightsLeft === 1 ? "" : "s"} left`}{g.dnd ? " · DND" : ""}</span>
+                    <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{g.guest}</span>{g.vip && <span className="rounded-full px-1.5 text-[10px] font-bold" style={on ? { backgroundColor: ON_DARK.badge } : { backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>VIP</span>}</span>
+                    <span className="block truncate text-[12px]" style={{ color: on ? ON_DARK.soft : INK.caption, fontVariantNumeric: "tabular-nums" }}>Rm {g.room} · {g.nightsLeft === 0 ? "Departs today" : `${g.nightsLeft} night${g.nightsLeft === 1 ? "" : "s"} left`}{g.dnd ? " · DND" : ""}</span>
                   </span>
-                  {g.balance > 0 && <span className="flex-none text-[12px] font-semibold" style={{ color: on ? "#FFFFFF" : STATUS.vip.ink, fontVariantNumeric: "tabular-nums" }}>₦{g.balance.toLocaleString("en-NG")}</span>}
+                  {g.balance > 0 && <span className="flex-none text-[12px] font-semibold" style={{ color: on ? "white" : STATUS.vip.ink, fontVariantNumeric: "tabular-nums" }}>₦{g.balance.toLocaleString("en-NG")}</span>}
                 </button>); })}
             </div>
           </section>
@@ -1405,9 +1358,9 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
       {requestFor && <GuestRequestDialog stayId={requestFor} add={add} staffName={staffName} onClose={() => { setRequestFor(null); setGuests(inHouseGuests()); }} />}
       {guestAction && actionGuest && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setGuestAction(null)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setGuestAction(null)} />
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-[calc(100%-2rem)] max-w-lg overflow-hidden" style={{ border: `1.5px solid ${BORDER}` }}>
-            <div className="px-6 pt-5 pb-4" style={{ borderBottom: "1px solid #E2E8F0" }}>
+            <div className="px-6 pt-5 pb-4" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
               <p className="text-base font-semibold" style={{ color: TEXT, fontFamily: display }}>
                 {guestAction.type === "charge" ? "Post a charge" : guestAction.type === "extend" ? "Extend the stay" : guestAction.type === "move" ? "Move to another room" : "End room access"}
               </p>
@@ -1433,7 +1386,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
                     <input value={chargeForm.description} onChange={e => setChargeForm(form => ({ ...form, description: e.target.value }))} placeholder="e.g. Room service order #RS-055" aria-label="e.g. Room service order #RS-055" className="w-full px-4 py-3 rounded-xl text-sm outline-none" style={{ border: `1.5px solid ${BORDER}` }} />
                   </div>
                   {(parseInt(chargeForm.amount) || 0) > 0 && (
-                    <div className="flex justify-between p-3 rounded-xl text-sm" style={{ backgroundColor: "#EFF6FF", color: PRIMARY }}>
+                    <div className="flex justify-between p-3 rounded-xl text-sm" style={{ backgroundColor: TONE.info.bg, color: PRIMARY }}>
                       <span>Charge + {vatLabel()}</span>
                       <span className="font-black" style={{ fontFamily: mono }}>₦{withVat((parseInt(chargeForm.amount) || 0)).toLocaleString()}</span>
                     </div>
@@ -1443,11 +1396,11 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
 
               {guestAction.type === "extend" && (
                 <>
-                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold" style={{ backgroundColor: "#F0FDF4", color: "#065F46", border: "1px solid #BBF7D0" }}>
+                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink, border: `1px solid ${TONE.success.line}` }}>
                     <CircleCheck size={14} />Room {actionGuest.room} is available for the selected extension.
                   </div>
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3 rounded-xl" style={{ backgroundColor: "#F8FAFC", border: `1px solid ${BORDER}` }}>
+                    <div className="p-3 rounded-xl" style={{ backgroundColor: SURFACE.subtle, border: `1px solid ${BORDER}` }}>
                       <p className="text-xs font-bold uppercase tracking-wider" style={{ color: MUTED }}>Current checkout</p>
                       <p className="text-sm font-bold mt-1" style={{ color: TEXT }}>{actionGuest.checkout} · {PROPERTY_PROFILE.checkOutTime}</p>
                     </div>
@@ -1462,7 +1415,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
                     <label className="text-xs font-bold uppercase tracking-wider block mb-1.5" style={{ color: MUTED }}>Reason *</label>
                     <textarea value={extendReason} onChange={e => setExtendReason(e.target.value)} rows={2} placeholder="Guest request, flight change, business extension…" aria-label="Guest request, flight change, business extension" className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none" style={{ border: `1.5px solid ${BORDER}` }} />
                   </div>
-                  <div className="flex justify-between p-3 rounded-xl text-sm" style={{ backgroundColor: "#F8FAFC", border: `1px solid ${BORDER}` }}>
+                  <div className="flex justify-between p-3 rounded-xl text-sm" style={{ backgroundColor: SURFACE.subtle, border: `1px solid ${BORDER}` }}>
                     <span style={{ color: MUTED }}>New checkout</span>
                     <span className="font-bold" style={{ color: SUCCESS }}>{addDaysLabel(actionGuest.checkout, parseInt(extendNights) || 1)} · {PROPERTY_PROFILE.checkOutTime}</span>
                   </div>
@@ -1472,7 +1425,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
 
               {guestAction.type === "move" && (
                 <>
-                  <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor: "#F8FAFC", border: `1px solid ${BORDER}` }}>
+                  <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor: SURFACE.subtle, border: `1px solid ${BORDER}` }}>
                     <div className="w-11 h-11 rounded-xl flex items-center justify-center text-sm font-black text-white" style={{ backgroundColor: typeColors[actionGuest.type] ?? PRIMARY }}>{actionGuest.room}</div>
                     <div><p className="text-sm font-bold" style={{ color: TEXT }}>Current room</p><p className="text-xs" style={{ color: MUTED }}>{actionGuest.type} · Floor {Math.floor(Number(actionGuest.room) / 100)}</p></div>
                   </div>
@@ -1488,7 +1441,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
                     <textarea value={moveReason} onChange={e => setMoveReason(e.target.value)} rows={2} placeholder="Maintenance issue, guest request, service recovery…" aria-label="Maintenance issue, guest request, service recovery" className="w-full px-4 py-3 rounded-xl text-sm outline-none resize-none" style={{ border: `1.5px solid ${BORDER}` }} />
                   </div>
                   {moveRoom && <PriceNote stayId={actionGuest.id} room={moveRoom} />}
-                  <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: "#FFFBEB", color: "#92400E", border: "1px solid #FDE68A" }}>
+                  <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink, border: `1px solid ${TONE.warning.line}` }}>
                     <TriangleAlert size={14} className="flex-shrink-0" />Room access will be reissued for the new room and housekeeping will be notified about both rooms.
                   </div>
                 </>
@@ -1496,7 +1449,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
 
               {guestAction.type === "revoke" && (
                 <>
-                  <div className="flex items-start gap-3 p-3 rounded-xl" style={{ backgroundColor: "#FEF2F2", color: ERROR }}>
+                  <div className="flex items-start gap-3 p-3 rounded-xl" style={{ backgroundColor: TONE.danger.bg, color: ERROR }}>
                     <Lock size={18} className="flex-shrink-0" />
                     <div><p className="text-sm font-bold">Stop every key for room {actionGuest.room}</p><p className="text-xs mt-1 leading-relaxed">Every card and the door passcode stop now. Managers and the front desk are told.</p></div>
                   </div>

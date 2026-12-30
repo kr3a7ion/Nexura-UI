@@ -5,7 +5,7 @@
 // Seeds use the business date and the stays in mock/frontOffice.ts; nothing here calls back into another department
 // while loading.
 import { keep } from "../saved";
-import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
+import { EMPTY_HOTEL } from "../constants";
 import { STAYS, stayDates } from "./frontOffice";
 import { notify } from "./notify";
 import { leadsOf } from "./staff";

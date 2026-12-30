@@ -3,13 +3,11 @@
 // This is a completely separate app layer from the hotel-facing HMS.
 import { useState } from "react";
 import {
-  Building2, Users, Package, BarChart3, Settings, Bell, LogOut,
-  Plus, Search, MoreHorizontal, CheckCircle2, AlertTriangle,
-  RefreshCw, Shield, DollarSign, ChevronDown, X, Eye, Edit3,
-  Server, Zap, Download, TrendingUp, Clock, Globe, Activity,
+  Building2, Bell, LogOut,
+  Plus, Search, CheckCircle2, RefreshCw, Shield, DollarSign, ChevronDown, X, Server, Download, Globe, Activity
 } from "lucide-react";
 import { BranchProvisioning, FleetRelease, SupportTools } from "./PlatformAdminExtensions";
-import { BRAND_COLOR, INK, STATUS, SURFACE, TONE } from "./tokens";
+import { BRAND_COLOR, INK, SURFACE, TONE, SCRIM, ON_DARK } from "./tokens";
 import { mono, sans } from "./constants";
 
 
@@ -92,7 +90,7 @@ export default function AdminConsole({ onLogout }: { onLogout: () => void }) {
     <div className="min-h-screen flex flex-col" style={{ fontFamily: sans, backgroundColor: SURFACE.subtle }}>
 
       {/* Header */}
-      <header className="h-14 flex items-center px-6 gap-4 shadow-sm" style={{ backgroundColor: SURFACE.sidebar, borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+      <header className="h-14 flex items-center px-6 gap-4 shadow-sm" style={{ backgroundColor: SURFACE.sidebar, borderBottom: `1px solid ${ON_DARK.line}` }}>
         <div className="flex items-center gap-3 flex-1">
           <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ backgroundColor: BRAND_COLOR.solid }}>
             <Shield size={14} color="white" />
@@ -394,7 +392,7 @@ export default function AdminConsole({ onLogout }: { onLogout: () => void }) {
       {/* Create Org Modal */}
       {showCreate && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(0,0,0,0.5)" }} onClick={() => setShowCreate(false)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setShowCreate(false)} />
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-full max-w-lg p-6" style={{ border: `1px solid ${SURFACE.line}` }}>
             <div className="flex items-center justify-between mb-5">
               <h3 className="text-base font-semibold" style={{ color: INK.primary }}>New organization</h3>
