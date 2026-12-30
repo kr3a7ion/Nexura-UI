@@ -233,7 +233,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   // Finance — Batch 11
   if (screen === "night-audit") return <NightAuditScreen add={add} nav={nav} staffName={staffName} role={role} />;
   if (screen === "city-ledger") return <CityLedger add={add} staffName={staffName} role={role} />;
-  if (screen === "tax-config") return <TaxConfiguration add={add} />;
+  if (screen === "tax-config") return <TaxConfiguration add={add} role={role} />;
   if (screen === "refund-processing") return <RefundsAndWriteOffs />;
   // Finance
   if (screen === "invoices") return <InvoiceReceipts />;
@@ -241,7 +241,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "daily-summary") return <PaymentsToday />;
   if (screen === "rp-revenue" || screen === "revenue-reports") return <RevenueReports add={add} />;
   if (screen === "rp-daily") return <DailyReport add={add} />;
-  if (screen === "accounting-export") return <AccountingExport add={add} />;
+  if (screen === "accounting-export") return <AccountingExport add={add} staffName={staffName} role={role} />;
   if (screen === "credit-notes") return <CreditNotes />;
   // Inventory
   if (screen === "stock-dashboard") return <StockDashboard add={add} />;

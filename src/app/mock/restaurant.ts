@@ -2,6 +2,7 @@
 // as tickets; the bill closes by payment or by a charge to a guest's room, which lands on their folio as one line.
 // Voids above the desk limit and every comp wait for approval. Items sold as they are (drinks, bottled water) come off
 // their store when the bill closes, and an open bill holds them so two bills never promise the same bottle.
+import { vatOf } from "./tax";
 import { MENU_ITEMS, TABLE_LAYOUT } from "../constants";
 import { STAYS, DESK_LIMIT, postCharge } from "./frontOffice";
 import { item, onHand, registerItemUse, sellFromStore, setBillHolds, available, type StoreName } from "./stores";
@@ -187,7 +188,7 @@ export function compBill(orderId: string, by: string, reason: string): "Asked" |
 export function orderTotals(orderId: string) {
   const o = order(orderId); if (!o || o.compBill?.done) return { subtotal: 0, vat: 0, total: 0 };
   const subtotal = o.lines.filter(l => l.state !== "Voided" && l.state !== "Comped").reduce((n, l) => n + l.qty * l.price, 0);
-  const vat = Math.round(subtotal * 0.075);
+  const vat = vatOf(subtotal);
   return { subtotal, vat, total: subtotal + vat };
 }
 

@@ -1,6 +1,7 @@
 // The slide-in check-in (design guide Screen 4): the three steps the desk needs to put a guest in a room without
 // leaving the page it is on: Guest, Room and key, Payment. It uses the same rules and the same checkIn() as the
 // full seven-step Check-In screen, so both always agree on rooms, prices and keys.
+import { vatOf } from "./tax";
 import { BUSINESS_DATE } from "../constants";
 import { ARRIVALS, type Arrival } from "./frontOffice";
 import { hkRooms, type HKRoom } from "./housekeeping";
@@ -36,7 +37,7 @@ export const suggestedRoom = (a: Arrival) => {
 export const quote = (a: Arrival, roomType?: string) => {
   const nightly = roomType && roomPrice(roomType) > a.rate ? roomPrice(roomType) : a.rate;
   const rooms = nightly * a.nights;
-  const vat = Math.round(rooms * 0.075);
+  const vat = vatOf(rooms);
   return { nightly, upgrade: nightly > a.rate, rooms, vat, total: rooms + vat, deposit: a.rate };
 };
 

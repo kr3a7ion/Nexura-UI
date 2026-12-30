@@ -1,6 +1,7 @@
 // Front Office made-up data. Every Front Office screen reads guests, charges and
 // arrivals from here, so one guest shows the same booking, room, stay and balance
 // everywhere. When the hotel server is wired, this file is the one that changes.
+import { vatOf } from "./tax";
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import { businessDay, dayNo } from "./day";
 import { roomPrice, ROOMS } from "./property";
@@ -96,7 +97,7 @@ export const CHARGES: Record<string, ChargeRow[]> = EMPTY ? {} : {
 
 for (const st of moreStays) {
   const unit = roomPrice(st.type), amount = unit * st.nights;
-  CHARGES[st.id] = [{ date: st.checkin, cat: "Room", desc: `${st.type} Room ${st.room} × ${st.nights} night${st.nights === 1 ? "" : "s"}`, qty: st.nights, unit, amount, by: "System", tax: Math.round(amount * 0.075), reversed: false }];
+  CHARGES[st.id] = [{ date: st.checkin, cat: "Room", desc: `${st.type} Room ${st.room} × ${st.nights} night${st.nights === 1 ? "" : "s"}`, qty: st.nights, unit, amount, by: "System", tax: vatOf(amount), reversed: false }];
 }
 export const chargesTotal = (id: string) => (CHARGES[id] ?? []).filter(c => !c.reversed && !c.movedTo).reduce((s, c) => s + c.amount + c.tax, 0);
 export const balanceOf = (s: Stay) => chargesTotal(s.id) - s.paid - discountOf(s.id);
@@ -226,7 +227,7 @@ export const arrivalToStay = (arrivalId: string, room: string, rate: number, pai
     nights: a.nights, vip: a.vip, phone: "", visits: 1, paid, method: "Cash", checkoutTime: "11:00", lateCheckout: false, dnd: false,
     requests: a.requests ? 1 : 0, complaints: 0, lastActivity: "Just now", creditLimit: false, unposted: false,
     notes: [...(a.requests ? [{ kind: "Request", text: a.requests, by: "Booking", at: TODAY }] : []), ...(a.notes ?? [])] };
-  CHARGES[a.id] = [{ date: TODAY, cat: "Room", desc: `${type} Room ${room} × ${a.nights} night${a.nights === 1 ? "" : "s"}`, qty: a.nights, unit: rate, amount, by: "System", tax: Math.round(amount * 0.075), reversed: false }];
+  CHARGES[a.id] = [{ date: TODAY, cat: "Room", desc: `${type} Room ${room} × ${a.nights} night${a.nights === 1 ? "" : "s"}`, qty: a.nights, unit: rate, amount, by: "System", tax: vatOf(amount), reversed: false }];
   STAYS.push(stay);
   return stay;
 };
@@ -234,21 +235,21 @@ export const arrivalToStay = (arrivalId: string, room: string, rate: number, pai
 // Both return false once the guest has left: a closed bill is settled at Finance, not changed here.
 export const setRoomRate = (stayId: string, rate: number) => {
   const row = CHARGES[stayId]?.find(c => c.cat === "Room" && !c.reversed); if (!row || !STAYS.some(s => s.id === stayId)) return false;
-  Object.assign(row, { unit: rate, amount: rate * row.qty, tax: Math.round(rate * row.qty * 0.075) });
+  Object.assign(row, { unit: rate, amount: rate * row.qty, tax: vatOf(rate * row.qty) });
   return true;
 };
 /** A charge on a guest's bill, with VAT. The bill only grows: a wrong line is reversed, never edited. */
 export const postCharge = (stayId: string, cat: string, desc: string, unit: number, qty: number, by: string) => {
   if (!STAYS.some(s => s.id === stayId)) return false;
   const amount = unit * qty;
-  (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc, qty, unit, amount, by, tax: Math.round(amount * 0.075), reversed: false, day: dayNo() });
+  (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc, qty, unit, amount, by, tax: vatOf(amount), reversed: false, day: dayNo() });
   return true;
 };
 /** A charge that arrives after the guest has left (an airport drop-off finished after check-out). It goes on the closed
  *  bill as a late charge for Finance to collect. Only for a booking that checked out. */
 export const postLateCharge = (stayId: string, cat: string, desc: string, unit: number, by: string) => {
   if (!DEPARTED.some(d => d.id === stayId)) return false;
-  (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc: `${desc}, after check-out`, qty: 1, unit, amount: unit, by, tax: Math.round(unit * 0.075), reversed: false, day: dayNo() });
+  (CHARGES[stayId] ??= []).push({ date: TODAY, cat, desc: `${desc}, after check-out`, qty: 1, unit, amount: unit, by, tax: vatOf(unit), reversed: false, day: dayNo() });
   return true;
 };
 /** More nights on the same room, charged at the stay's own nightly rate. Availability is checked in hotel.ts. */

@@ -1,5 +1,6 @@
 // The right side of In-house guests (design guide Screen 2, PRD B4.2): the selected guest, their stay overview and
 // room, how far through the stay they are, and the bill in brief with its next steps.
+import { vatLabel } from "../mock/tax";
 import { CalendarDays, CreditCard, DoorOpen, KeyRound, MessageSquare, Phone, Receipt, UserRound } from "lucide-react";
 import { display, PROPERTY_PROFILE } from "../constants";
 import { STAYS, folioSummary, stayProgress } from "../mock/frontOffice";
@@ -104,7 +105,7 @@ export function GuestStayPanel({ stayId, actions }: { stayId: string; actions: P
             <span className="text-[22px] font-extrabold" style={{ fontFamily: display, color: bill.balance > 0 ? STATUS.vip.ink : INK.primary, ...NUM }}>{naira(Math.abs(bill.balance))}</span>
           </div>
         </div>
-        <p className="m-0 mt-1 text-[12px]" style={{ color: INK.caption }}>Includes VAT at 7.5%. {PROPERTY_PROFILE.name} bills in naira.</p>
+        <p className="m-0 mt-1 text-[12px]" style={{ color: INK.caption }}>Includes {vatLabel()}. {PROPERTY_PROFILE.name} bills in naira.</p>
         <div className="mt-4 flex flex-wrap gap-2">
           {actions.checkOut && <MainButton onClick={actions.checkOut} className="inline-flex items-center gap-1.5"><CreditCard {...ICON} />{leaving ? "Check out" : "Check out early"}</MainButton>}
           <PlainButton onClick={actions.charge}>Post a charge</PlainButton>

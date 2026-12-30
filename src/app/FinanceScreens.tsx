@@ -1,5 +1,6 @@
 // Finance screens on mock/finance.ts (PRD E2, F): the night audit, the day's payments, the city ledger, guest folios,
 // and refunds and write-offs. Lists use the shared List layout (suite/layouts.tsx); a row opens its record in a drawer.
+import { vatLabel } from "./mock/tax";
 import { useState } from "react";
 import { Circle, CircleCheck } from "lucide-react";
 import type { Screen, Toast } from "./constants";
@@ -89,7 +90,7 @@ export function Totals({ t }: { t: DayTotals }) {
             ...Object.entries(t.revenue)
               .sort()
               .map(([k, v]): Row => [k, money(v)]),
-            ["VAT 7.5%", money(t.vat)],
+            [vatLabel(), money(t.vat)],
             [
               "Revenue with VAT",
               <b key="r">{money(sum(t.revenue) + t.vat)}</b>,
