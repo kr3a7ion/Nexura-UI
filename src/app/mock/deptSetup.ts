@@ -6,6 +6,7 @@
 import { keep } from "../saved";
 import type { Screen } from "../constants";
 import { PROPERTY_PROFILE } from "../constants";
+import { airportLineProblem, airportLines, extraLineProblem, extraLines, setAirportLines, setExtraLines } from "./extras";
 import { lostCardFee, setLostCardFee } from "./access";
 import { CHECKLIST } from "./housekeeping";
 import {
@@ -136,6 +137,47 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
           ...num("card.fee", "Lost card fee", "₦", 0, 100000, "Before VAT. The desk is asked to add it when it replaces a lost card. 0 means no fee."),
           get: lostCardFee,
           set: (v) => setLostCardFee(v as number),
+        },
+      ],
+    },
+    {
+      title: "Extras sold with a booking",
+      sub: "What the desk offers in New Reservation, before VAT.",
+      settings: [
+        {
+          key: "extras",
+          label: "Extras and prices",
+          kind: "list",
+          optional: true,
+          hint: "One per line, ending with its price in naira: Fruit basket 3500. Add \"a night\" for a nightly price: Breakfast 4500 a night. 0 means free.",
+          lineProblem: extraLineProblem,
+          get: extraLines,
+          set: (v) => setExtraLines(v as string[]),
+        },
+      ],
+    },
+    {
+      title: "Airport pickup",
+      sub: "The airports your drivers go to. The fare goes on the guest's bill when the trip is done.",
+      settings: [
+        {
+          key: "airports",
+          label: "Airports and fares",
+          kind: "list",
+          optional: true,
+          hint: "One per line, ending with the fare in naira, before VAT.",
+          lineProblem: airportLineProblem,
+          get: airportLines,
+          set: (v) => setAirportLines(v as string[]),
+        },
+      ],
+    },
+    {
+      title: "Leaving early",
+      settings: [
+        {
+          ...num("early.pct", "Fee for leaving early", "% of one night", 0, 100, "The unused nights come off the bill and this is added. 0 means no fee."),
+          ...policy("earlyPct"),
         },
       ],
     },

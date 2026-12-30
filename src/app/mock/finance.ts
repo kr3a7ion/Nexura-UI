@@ -4,7 +4,8 @@
 import { keep } from "../saved";
 import { sample } from "../constants";
 import type { Screen } from "../constants";
-import { ARRIVALS, CHARGES, STAYS, allPayments, paymentsFor, bookRoomNights, bringInArrivals, reservations, roomNightsToday, balanceOf, leavesToday, moveCharges, movePaidOff, postAdjustment, refundPayment } from "./frontOffice";
+import { ARRIVALS, CHARGES, STAYS, allPayments, paymentsFor, bookRoomNights, bringInArrivals, reservations, type Stay, roomNightsToday, balanceOf, leavesToday, moveCharges, movePaidOff, markRefundPaid, oweRefund, postAdjustment, refundsToPay } from "./frontOffice";
+import { methodName } from "./settle";
 import { closedOrders, openOrders } from "./restaurant";
 import { approvable, requestApproval, waitingFor } from "./approvals";
 import { staffRecord } from "./staff";
@@ -53,7 +54,7 @@ export function billCompany(by: string, stayId: string, accountId: string): stri
   const s = STAYS.find(x => x.id === stayId); if (!s) return "That guest is no longer in house";
   const a = ACCOUNTS.find(x => x.id === accountId); if (!a) return "Choose an account";
   const rows = CHARGES[stayId] ?? [];
-  const open = rows.map((r, i) => ({ r, i })).filter(({ r }) => !r.reversed && !r.movedTo && r.amount > 0);
+  const open = rows.map((r, i) => ({ r, i })).filter(({ r }) => !r.reversed && !r.movedTo && (r.amount > 0 || r.cat === "Room"));
   const due = balanceOf(s);
   if (!open.length || due <= 0) return "Nothing left to move";
   const total = open.reduce((n, { r }) => n + r.amount + r.tax, 0);
@@ -77,20 +78,30 @@ export function receiveOnAccount(by: string, role: string, accountId: string, am
 
 // ── Refunds and write-offs: always approved, by someone else.
 const inHouse = (id: string) => STAYS.find(s => s.id === id);
-const refundIt = approvable("stay.refund", (approver, stayId: string, amount: number, reason: string) => { const s = inHouse(stayId); return !!s && -balanceOf(s) >= amount && refundPayment(stayId, amount, approver, reason); });
+/** What a guest in house paid over the bill, less refunds already approved and waiting to be paid. */
+const overpaid = (s: Stay) => -balanceOf(s) - refundsToPay(s.id).reduce((n, r) => n + r.amount, 0);
+const refundIt = approvable("stay.refund", (approver, stayId: string, amount: number, reason: string) => { const s = inHouse(stayId); return !!s && overpaid(s) >= amount && oweRefund(stayId, amount, approver, reason); });
 const writeOffIt = approvable("stay.write-off", (_, stayId: string, amount: number, reason: string, by: string) => { const s = inHouse(stayId); return !!s && balanceOf(s) >= amount && postAdjustment(stayId, "Write-off", reason, amount, by); });
 export const refund = (by: string, role: string, stayId: string, amount: number, reason: string): "Asked" | string =>
   finance(by, role) ? askRefund(by, stayId, amount, reason, "Finance") : "Only Finance asks for refunds";
 /** Asks for money the guest paid over the bill to go back. The desk may ask at check-out; someone else always approves. */
 export function askRefund(by: string, stayId: string, amount: number, reason: string, dept: "Finance" | "Front Office"): "Asked" | string {
   const s = STAYS.find(x => x.id === stayId); if (!s) return "That guest is no longer in house";
-  const over = -balanceOf(s);
+  const over = overpaid(s);
   if (!(Number.isInteger(amount) && amount > 0)) return "Enter the amount to refund";
   if (amount > over) return `You can refund at most ${money(Math.max(over, 0))}`;
   if (reason.trim().length < 3) return "Say why";
   requestApproval({ kind: "Refund", dept, ref: `${stayId}/refund/${dept === "Finance" ? now().getTime() : "desk"}`, title: `${s.guest}, room ${s.room}`, detail: `${money(amount)} back to the guest`,
     reason: reason.trim(), requestedBy: by, change: refundIt(stayId, amount, reason.trim()) });
   return "Asked";
+}
+
+/** Records that an approved refund was handed over. Finance and managers pay any; the desk pays guests still in house. */
+export function payRefund(by: string, role: string, id: string, method: string, ref: string): string | null {
+  const r = refundsToPay().find(x => x.id === id); if (!r) return "This refund was already paid";
+  if (!finance(by, role) && !(role === "FD" && inHouse(r.booking))) return "Finance pays this refund";
+  if (method !== "Cash" && !ref.trim()) return "Enter the reference, so the payment can be matched";
+  return markRefundPaid(id, method, by, ref) ? null : "This refund was already paid";
 }
 
 export function writeOff(by: string, role: string, stayId: string, amount: number, reason: string): "Asked" | string {
@@ -109,13 +120,13 @@ export function writeOff(by: string, role: string, stayId: string, amount: numbe
 export type DayPayment = { source: string; amount: number; method: string; by: string };
 export const paymentsToday = (): DayPayment[] => {
   const d = dayNo(), guest = (id: string) => reservations().find(r => r.id === id)?.guest ?? id;
-  return [
+  return ([
     // The demo's own guests who came in today: their deposit sits on the stay itself, not in the payments list.
     ...STAYS.filter(s => s.checkin === TODAY_LABEL()).flatMap(s => paymentsFor(s.id).filter(p => p.ref === "Paid at check-in").map(p => ({ source: `Check-in, ${s.guest}`, amount: p.amount, method: p.method, by: p.by }))),
     ...allPayments().filter(p => p.day === d).map(p => ({ source: `Front desk, ${guest(p.stayId)}`, amount: p.amount, method: p.method, by: p.by })),
     ...closedOrders().filter(o => o.day === d && o.status === "Paid").map(o => ({ source: `Restaurant, ${o.id}`, amount: o.amount ?? 0, method: o.method!, by: o.closedBy ?? "" })),
     ...RECEIPTS.filter(r => r.day === d && !r.fromGuest).map(r => ({ source: `City ledger, ${ACCOUNTS.find(a => a.id === r.accountId)!.name}`, amount: r.amount, method: r.method, by: r.by })),
-  ];
+  ] as DayPayment[]).map(p => ({ ...p, method: methodName(p.method) }));
 };
 
 export type DayTotals = { revenue: Record<string, number>; vat: number; payments: Record<string, number>; roomCharges: number; balancesDue: number };

@@ -43,12 +43,13 @@ import { Dialog, Field, controlClass, controlStyle } from "./ui";
 import { Badge, EmptyState, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
 import { Av } from "./AdminScreens";
 import { DateInput, TextOrDate } from "./DateInput";
-import { planRate, roomPrice, roomTypeNames } from "./mock/property";
+import { ROOM_TYPES, planRate, roomPrice, roomTypeNames } from "./mock/property";
 import { GROUPS, type FolioLine, type Group, type RoomingGuest } from "./mock/groups";
 import { WAITLIST, type WLEntry } from "./mock/waitlist";
 import { useKept } from "./suite/useKept";
 import { hkRooms } from "./mock/housekeeping";
 import { reservations } from "./mock/frontOffice";
+import { ID_TYPES } from "./mock/guests";
 import { downloadCsv } from "./ui";
 import { lastReceipt } from "./mock/papers";
 import { openPaper } from "./suite/Paper";
@@ -85,6 +86,8 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
   const total = subtotal + vat;
   const deposit = form.deposit ? parseInt(form.deposit.replace(/,/g, ""), 10) || 0 : policy.walkInFull ? total : withVat((effectiveRate ?? 0) * Math.min(nights, policy.depositNights));
   const guestName = `${form.firstName.trim()} ${form.lastName.trim()}`.trim();
+  const most = ROOM_TYPES.find(t => t.name === selRoom?.type)?.maxOcc, guestsN = (parseInt(form.adults, 10) || 0) + (parseInt(form.children, 10) || 0);
+  const tooMany = most && guestsN > most ? `Room ${selRoom?.id} takes up to ${most} guest${most === 1 ? "" : "s"}.` : "";
   // The same checks registerWalkIn makes, in words under the field each belongs to.
   const errors: Partial<Record<"room" | "firstName" | "lastName" | "contact" | "idNumber" | "dates" | "adults" | "deposit" | "paymentRef" | "reason", string>> = {
     ...(!selRoom && { room: "Choose a room." }),
@@ -94,6 +97,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
     ...(!form.idNumber.trim() && { idNumber: "Record the ID number before check-in." }),
     ...(nights < 1 && { dates: "Check-out must be after check-in." }),
     ...((parseInt(form.adults, 10) || 0) < 1 && { adults: "At least one adult." }),
+    ...(tooMany && { adults: tooMany }),
     ...((deposit < 0 || deposit > total) && { deposit: "The deposit can't be more than the stay costs." }),
     ...(form.paymentMethod !== "Cash" && deposit > 0 && !form.paymentRef.trim() && { paymentRef: `Enter the ${form.paymentMethod} reference.` }),
     ...(asksOverride && !overrideReason.trim() && { reason: "Say why. The approver sees this." }),
@@ -187,7 +191,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
               <Field label="Email" htmlFor="wi-email">{input("email", undefined, { type: "email", placeholder: "guest@email.com" })}</Field>
               <Field label="Nationality" htmlFor="wi-nationality">{select("nationality", ["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "American", "Other"])}</Field>
               <Field label="Address" htmlFor="wi-address">{input("address", undefined, { placeholder: "12 Murtala Mohammed Way, Abuja" })}</Field>
-              <Field label="ID type" htmlFor="wi-idType" required>{select("idType", ["International Passport", "NIN", "National ID", "Driver's Licence", "Voter's Card"])}</Field>
+              <Field label="ID type" htmlFor="wi-idType" required>{select("idType", ID_TYPES)}</Field>
               <Field label="ID number" htmlFor="wi-idNumber" required error={err("idNumber")}>{input("idNumber", err("idNumber"), { placeholder: "A12345678" })}</Field>
             </div>
           </FormCard>

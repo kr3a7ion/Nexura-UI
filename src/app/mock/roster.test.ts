@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { addWorkOrder, moveWorkOrder, workOrder, assignable, escalate, VENDOR } from "./maintenance";
-import { markDay, paintDay, publish, fillPattern, rosterDay, presentToday, weekStart, addDays, today as todayKey } from "./roster";
+import { markDay, paintDay, publish, fillPattern, rosterDay, presentToday, weekStart, addDays, daysBetween, today as todayKey } from "./roster";
 import { noticesFor } from "./notify";
 
 const job = (priority: "P1" | "P3" = "P1") => addWorkOrder({ title: `Job ${Math.random()}`, location: "Room 210", cat: "Electrical", priority, reportedBy: "Amaka Osei", desc: "" });
@@ -30,11 +30,12 @@ describe("roster (FacilityFlow rules)", () => {
 
   test("a marked day is never repainted; a fill rotates people through shifts and leaves rest days off", () => {
     expect(paintDay("Chidi Ike", todayKey(), null)).toMatch(/already marked/);
-    const r = fillPattern({ from: NEXT, to: addDays(NEXT, 6), people: ["Chidi Ike", "Musa Danladi"], restDays: [6], shifts: ["SP-1", "SP-2"] });
-    expect(r.written).toBe(14);
+    const people = ["Chidi Ike", "Musa Danladi"], onLeave = daysBetween(NEXT, addDays(NEXT, 6)).filter(x => x.source === "HR" && people.includes(x.staff)).length;
+    const r = fillPattern({ from: NEXT, to: addDays(NEXT, 6), people, restDays: [6], shifts: ["SP-1", "SP-2"] });
+    expect(r.written).toBe(14 - onLeave); // HR's leave is never painted over
     expect(rosterDay("Chidi Ike", NEXT)?.shift).toBe("SP-1");
     expect(rosterDay("Musa Danladi", NEXT)?.shift).toBe("SP-2");
-    expect(rosterDay("Chidi Ike", addDays(NEXT, 6))?.status).toBe("Off");
+    expect(rosterDay("Musa Danladi", addDays(NEXT, 6))?.status).toBe("Off");
     expect(fillPattern({ from: NEXT, to: addDays(NEXT, 20), people: ["Chidi Ike"], restDays: [], shifts: ["SP-1"] }).refused).toMatch(/two weeks/);
   });
 

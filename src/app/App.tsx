@@ -169,7 +169,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "availability-board") return <AvailabilityBoard add={add} nav={nav} />;
   // Front Desk
   if (screen === "check-in") return <CheckInWizard add={add} initialReservationId={navParam} staffName={staffName} />;
-  if (screen === "check-out") return <CheckOut add={add} initialReservationId={navParam} staffName={staffName} />;
+  if (screen === "check-out") return <CheckOut add={add} initialReservationId={navParam} staffName={staffName} role={role} />;
   if (screen === "in-house-guests") return <InHouseGuests add={add} nav={nav} staffName={staffName} />;
   if (screen === "guest-profiles") return <GuestProfiles add={add} nav={nav} staffName={staffName} initialId={navParam} />;
   if (screen === "folio") return <FolioScreen add={add} nav={nav} stayId={navParam} staffName={staffName} />;
@@ -232,7 +232,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "night-audit") return <NightAuditScreen add={add} nav={nav} staffName={staffName} role={role} />;
   if (screen === "city-ledger") return <CityLedger add={add} staffName={staffName} role={role} />;
   if (screen === "tax-config") return <TaxConfiguration add={add} role={role} />;
-  if (screen === "refund-processing") return <RefundsAndWriteOffs />;
+  if (screen === "refund-processing") return <RefundsAndWriteOffs add={add} staffName={staffName} role={role} />;
   // Finance
   if (screen === "invoices") return <InvoiceReceipts />;
   if (screen === "accounts-payable") return <AccountsPayable add={add} staffName={staffName} role={role} />;
@@ -340,7 +340,7 @@ export default function App() {
 }
 
 function AppRoutes() {
-  const [authState, setAuthState] = useState<AuthState>(window.location.hash.startsWith("#guest-access") ? "guest-access" : "login");
+  const [authState, setAuthState] = useState<AuthState>(/^#(guest|portal)/.test(window.location.hash) ? "guest-access" : "login");
   const [loggedRole, setLoggedRole] = useState<Role>("MGT");
   const [staffName, setStaffName]   = useState("Adaeze Okonkwo");
   const [account, setAccount] = useState<LoginAccount | null>(null);
@@ -449,7 +449,7 @@ function PermissionsChangedDialog({ onReLogin }: { onReLogin: () => void }) {
 
 // ─── Department suite shell ───────────────────────────────────────────────────
 type SuiteScreen = Screen | "suite-home" | Department["home"];
-type SuitePortal = "field-app" | "org-portal" | "admin-console";
+type SuitePortal = "field-app";
 
 // Which department a person reports from, shown on their fault reports.
 const DEPT_OF: Partial<Record<Role, string>> = { HK: "Housekeeping", FD: "Front Office", RSV: "Front Office", MX: "Maintenance", RT: "Restaurant", MGT: "Management", SEC: "Security", STH: "Store house" };

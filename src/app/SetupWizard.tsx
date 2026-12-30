@@ -4,7 +4,7 @@ import { Check, Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { AuthChrome, NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
 import { Field, controlClass, controlStyle } from "./ui";
 import { BORDER, ERROR, MUTED, PRIMARY, TEAL, TEAL_INK, TEXT, display } from "./constants";
-import { CORE_DEPARTMENTS, DEPARTMENTS, departmentOfRole } from "./suite/departments";
+import { CORE_DEPARTMENTS, DEPARTMENTS } from "./suite/departments";
 import { finishSetup, ownerRecoveryCode, roomNumbers, setupDraft, saveDepartments, saveOwner, saveProperty, saveRooms } from "./mock/hotelSetup";
 import { createAccount, newAccounts, removeNewAccount, roleOptions } from "./mock/accounts";
 import { RecoveryCode } from "./AuthScreens";
@@ -38,7 +38,9 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
   const [shifts, setShifts] = useState(d.shifts ?? [{ name: "Morning", start: "07:00", end: "15:00" }, { name: "Afternoon", start: "15:00", end: "23:00" }, { name: "Night", start: "23:00", end: "07:00" }]);
   const [staff, setStaff] = useState<StaffRow>({ name: "", username: "", role: "FD" });
   const [copied, setCopied] = useState("");
-  const made = newAccounts(), roles = roleOptions().filter(r => { const dept = departmentOfRole(r.code); return !dept || depts.includes(dept.id); });
+  const made = newAccounts(), roles = roleOptions(depts);
+  // The default role may belong to a department this hotel does not use.
+  const staffRole = roles.some(r => r.code === staff.role) ? staff.role : roles[0].code;
   const by = { name: owner.name, role: "MGT" };
 
   const save = (): string | null => {
@@ -55,10 +57,10 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
     if (step === 5) setCode(ownerRecoveryCode()); else setStep(step + 1);
   };
   const addStaff = () => {
-    const result = createAccount(by, staff);
+    const result = createAccount(by, { ...staff, role: staffRole });
     if ("reason" in result) { setError(`${result.reason}.`); return; }
     setError("");
-    setStaff({ name: "", username: "", role: staff.role });
+    setStaff({ name: "", username: "", role: staffRole });
   };
   /** Takes a new account back; to correct one, its details go into the form again. */
   const takeBack = (a: StaffRow, edit: boolean) => {
@@ -198,7 +200,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
                   <Input id="staff-name" label="Full name" value={staff.name} onChange={v => setStaff({ ...staff, name: v })} />
                   <Input id="staff-username" label="Username" value={staff.username} onChange={v => setStaff({ ...staff, username: v })} />
                   <Field label="Role" htmlFor="staff-role">
-                    <select id="staff-role" aria-label="Role" value={staff.role} onChange={e => setStaff({ ...staff, role: e.target.value })} className={`${controlClass} h-11`} style={controlStyle()}>
+                    <select id="staff-role" aria-label="Role" value={staffRole} onChange={e => setStaff({ ...staff, role: e.target.value })} className={`${controlClass} h-11`} style={controlStyle()}>
                       {roles.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
                     </select>
                   </Field>

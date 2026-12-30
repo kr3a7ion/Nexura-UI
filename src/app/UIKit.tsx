@@ -2,7 +2,7 @@
 // Imported by App.tsx — no circular dependencies.
 import { vatOf, withVat, vatLabel } from "./mock/tax";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Banknote, Bed, CalendarPlus, Car, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleMinus, CircleX, ClipboardList, Clock, Coffee, Download, FileText, Gift, Globe, Layers, Lock, LogOut, Mail, Package, Phone, Plus, Receipt, Search, Star, TrendingDown, TrendingUp, TriangleAlert, User, Users, Wine } from "lucide-react";
+import { Banknote, Bed, ChevronLeft, CircleAlert, CircleCheck, CircleMinus, CircleX, Download, FileText, Lock, LogOut, Mail, Phone, Plus, Receipt, Search, Star, TrendingDown, TrendingUp, TriangleAlert, Users } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -25,16 +25,19 @@ import { HandshakeChip } from "./suite/handshake";
 import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
 import { approvalFor, approvalsForStay } from "./mock/approvals";
 import { accounts, askRefund, billCompany } from "./mock/finance";
-import { CHARGES, endedStays, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, leavesToday, gridBookings, unassignedArrivals, type GridBooking, reservations, stayDates, unassignedFuture } from "./mock/frontOffice";
+import { refundsToPay, CHARGES, endedStays, type ChargeRow, checkoutGuests, inHouseGuests, folios, STAYS, balanceOf, leavesToday, gridBookings, unassignedArrivals, type GridBooking, reservations, stayDates, unassignedFuture } from "./mock/frontOffice";
 import { UI, Dialog, downloadCsv, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row, useIsPhone } from "./ui";
 import { ROOM_TYPES, planRate, plansFor, roomPrice, roomTypeNames } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
 import { activeKeysFor, keysFor, stopAllKeys } from "./mock/access";
-import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, voidItemOrAsk, itemsOnCharge, deskMayDiscount, LATE_CHECKOUT_EXTRA, discountChange } from "./mock/hotel";
+import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, voidItemOrAsk, itemsOnCharge, deskMayDiscount, discountChange, earlyLeaving, leaveEarly, mealToBill, openMeals } from "./mock/hotel";
 import { requestApproval } from "./mock/approvals";
 import { addDiscount, discountParts, nightlyRate as rateOfStay, postCharge, moveCharges, takePayment, paymentsFor, DESK_LIMIT } from "./mock/frontOffice";
-import { findGuest, guestOfBooking, guests } from "./mock/guests";
-import { lastReceipt } from "./mock/papers";
+import { ID_TYPES, findGuest, guestOfBooking, guests } from "./mock/guests";
+import { airports, extraPrice, extras } from "./mock/extras";
+import { bookingPolicy } from "./mock/bookingPolicy";
+import { receiptsFor } from "./mock/invoices";
+import { RefundsToPay } from "./suite/RefundsToPay";
 import { openPaper } from "./suite/Paper";
 import { BillToDrawer } from "./suite/BillToDrawer";
 import { ReportFaultDialog } from "./FaultScreens";
@@ -45,9 +48,9 @@ import { openRequestsFor } from "./mock/guestRequests";
 import { MainButton, PlainButton } from "./suite/kit";
 import { AgendaHead, CalendarToolbar, DataTable, DetailCard, DetailLayout, Drawer, Facts, FilterBar, FormCard, FormFooter, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
 import { Initials, NUM, OUT_OF_ORDER_HATCH, StatusPill, TapeChart } from "./suite/glass";
-import { closedOn, nextAt, setDnd } from "./mock/roomSignals";
+import { clockAt, closedOn, setDnd } from "./mock/roomSignals";
 import { fmtWhen } from "./mock/maintenance";
-import { DIET_MAX, MEAL_PLANS, PICKUP_FARE, setGuestPlan, type MealPlan } from "./mock/guestServices";
+import { DIET_MAX, MEAL_PLANS, setGuestPlan, type MealPlan } from "./mock/guestServices";
 import { HeldItemsStrip, OutOfOrderConflicts } from "./suite/roomSignals";
 import { initialsOf, tapeStays } from "./mock/front-officeHome";
 import { BRAND_COLOR, CARD_SHADOW, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, type Status } from "./tokens";
@@ -492,7 +495,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
     idType: "International Passport", idNum: "",
     specialNotes: "", mealPlan: "Room only", diet: "",
     extras: [] as string[], transfer: false, flightNum: "",
-    depositPct: "50", depositAmount: "", payMethod: "POS / Card",
+    depositPct: "policy", depositAmount: "", payMethod: "POS / Card",
     payRef: "",
   });
 
@@ -509,16 +512,6 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
     .slice(0, Math.max(0, typeAvailable(t, stayFrom, Math.max(1, Math.round((stayTo.getTime() - stayFrom.getTime()) / 86400000)))));
   const ROOM_DESC = (t: string) => { const rt = ROOM_TYPES.find(x => x.name === t); return rt ? `${rt.beds} · ${rt.size} · up to ${rt.maxOcc} guests` : ""; };
 
-  const EXTRAS_CATALOG = [
-    { name: "Champagne on arrival",  price: 8500,  icon: Wine      },
-    { name: "Fruit basket",          price: 3500,  icon: Gift      },
-    { name: "Extra pillows",         price: 0,     icon: Bed },
-    { name: "Breakfast included",    price: 4500,  icon: Coffee    },
-    { name: LATE_CHECKOUT_EXTRA, price: 15000, icon: Clock     },
-    { name: "Welcome flowers",       price: 4000,  icon: Star      },
-    { name: "Laundry package",       price: 6000,  icon: Package   },
-  ];
-
   const query = guestSearchQ.trim().toLowerCase();
   const GUEST_SUGGESTIONS = query.length < 2 ? [] : guests().filter(g => [g.name, g.phone, g.email, ...g.bookings].some(v => v.toLowerCase().includes(query))).slice(0, 4);
   const known = findGuest(form.guestName, { phone: form.phone, idNumber: form.idNum });
@@ -530,15 +523,16 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
     ? Number(form.manualRateVal)
     : Number(form.nightlyRate) || roomPrice(form.roomType);
   const extrasTotal = form.extras.reduce((s, ex) => {
-    const cat = EXTRAS_CATALOG.find(e => e.name === ex);
-    return s + (cat ? (cat.name === "Breakfast included" ? cat.price * nights : cat.price) : 0);
+    return s + extraPrice(ex, nights);
   }, 0);
   const subtotal = baseRate * nights + extrasTotal;
   const vat = vatOf(subtotal);
   const total = subtotal + vat;
+  // What the hotel's terms ask for up front: so many nights with VAT, never more than the stay.
+  const depositNights = Math.min(bookingPolicy().depositNights, nights), policyDeposit = Math.min(total, withVat(baseRate * depositNights));
   const depositAmt = form.depositAmount
     ? Number(form.depositAmount)
-    : Math.round(total * Number(form.depositPct) / 100);
+    : form.depositPct === "policy" ? policyDeposit : Math.round(total * Number(form.depositPct) / 100);
 
   const STEPS = ["Stay", "Rate", "Guest", "Extras", "Deposit", "Review"];
   const STEP_SUB = ["When they arrive, how many guests and which room.", "The price per night for this stay.", "Who is staying. Search first to reuse a returning guest.", "Anything to prepare before they arrive.", "What the guest pays now to hold the room.", "Check everything, then confirm the booking."];
@@ -551,6 +545,8 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
       if (!form.checkout) errs.checkout = "Choose a check-out date";
       if (form.checkin && form.checkout && form.checkout <= form.checkin)
         errs.checkout = "Check-out must be after check-in";
+      const most = ROOM_TYPES.find(t => t.name === form.roomType)?.maxOcc;
+      if (most && Number(form.adults) + Number(form.children) > most) errs.roomType = `A ${form.roomType} room takes up to ${most} guest${most === 1 ? "" : "s"}. Choose a bigger room, or make a second booking.`;
       else if (freeRooms(form.roomType).length === 0) errs.roomType = "No rooms of this type are free";
     }
     if (step === 3) {
@@ -575,7 +571,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
     if (step === 6) {
       const id = addBooking({ guest: form.guestName.trim(), room: form.roomNumber, type: form.roomType, checkin: new Date(`${form.checkin}T00:00:00`), nights,
         rate: baseRate, source: form.source, vip: form.vip, by: staffName,
-        extras: form.extras.map(name => ({ name, price: extraPrice(name) })),
+        extras: form.extras.map(name => ({ name, price: extraPrice(name, nights) })),
         details: { phone: form.phone.trim(), email: form.email.trim(), nationality: form.nationality, idType: form.idType, idNumber: form.idNum.trim(), address: form.address.trim(), eta: form.eta,
           company: form.company.trim(), companyAddress: form.companyAddress.trim(), companyTin: form.companyTin.trim(),
           adults: Number(form.adults), children: Number(form.children), requests: form.specialNotes.trim() },
@@ -629,7 +625,6 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
     </div>
   );
   const naira = (n: number) => `₦${n.toLocaleString()}`;
-  const extraPrice = (name: string) => { const c = EXTRAS_CATALOG.find(e => e.name === name); return c ? (c.name === "Breakfast included" ? c.price * nights : c.price) : 0; };
 
   // ── After confirming ──────────────────────────────────────────────────────
   if (confirmed) return (
@@ -645,7 +640,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
           <p className="text-sm" style={{ color: INK.secondary }}>{fmtDate(form.checkin)} to {fmtDate(form.checkout)} · {nights} night{nights === 1 ? "" : "s"} · {naira(total)} with VAT</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <PlainButton onClick={() => openPaper("confirmation", confirmedId)}><Mail size={15} />Confirmation</PlainButton>
-            {lastReceipt(confirmedId) && <PlainButton onClick={() => openPaper("receipt", lastReceipt(confirmedId)!)}><Receipt size={15} />Receipt</PlainButton>}
+            {receiptsFor(confirmedId).length > 0 && <PlainButton onClick={() => openPaper("receipt", receiptsFor(confirmedId).at(-1)!.id)}><Receipt size={15} />Receipt</PlainButton>}
             <PlainButton onClick={() => openPaper("registration", confirmedId)}><FileText size={15} />Registration card</PlainButton>
           </div>
           <p className="m-0 mt-2 text-[12px]" style={{ color: INK.caption }}>Open one to print it or write an email to the guest. Nothing has been sent yet.</p>
@@ -768,7 +763,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
                 <Field label="Phone" htmlFor="nr-phone" required error={errors.phone}><Input id="nr-phone" value={form.phone} onChange={v => upd("phone", v)} placeholder="+234 80x xxx xxxx" err={!!errors.phone} /></Field>
                 <Field label="Email" htmlFor="nr-email" hint="For the confirmation and receipt"><Input id="nr-email" type="email" value={form.email} onChange={v => upd("email", v)} placeholder="guest@example.com" /></Field>
                 <Field label="Nationality" htmlFor="nr-nat"><Select id="nr-nat" value={form.nationality} onChange={v => upd("nationality", v)} options={["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "American", "Other"]} /></Field>
-                <Field label="ID type" htmlFor="nr-idt"><Select id="nr-idt" value={form.idType} onChange={v => upd("idType", v)} options={["International Passport", "NIN", "National ID", "Driver's Licence", "Voter's Card"]} /></Field>
+                <Field label="ID type" htmlFor="nr-idt"><Select id="nr-idt" value={form.idType} onChange={v => upd("idType", v)} options={ID_TYPES} /></Field>
                 <Field label="ID number" htmlFor="nr-idn" required error={errors.idNum}><Input id="nr-idn" value={form.idNum} onChange={v => upd("idNum", v)} placeholder="Document number" err={!!errors.idNum} /></Field>
                 <Field label="Expected arrival time" htmlFor="nr-eta"><Input id="nr-eta" type="time" value={form.eta} onChange={v => upd("eta", v)} /></Field>
                 <Field label="Home address" htmlFor="nr-addr"><Input id="nr-addr" value={form.address} onChange={v => upd("address", v)} /></Field>
@@ -793,30 +788,34 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
 
             {step === 4 && (<>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                {EXTRAS_CATALOG.map(ex => {
-                  const on = form.extras.includes(ex.name), price = extraPrice(ex.name);
+                {extras().map(ex => {
+                  const on = form.extras.includes(ex.name), price = extraPrice(ex.name, nights);
                   return (
                     <label key={ex.name} className="flex items-center gap-3 p-3.5 cursor-pointer" style={{ borderRadius: UI.radius.control + 2, border: `${on ? 2 : 1}px solid ${on ? UI.focus : TONE.neutral.line}`, backgroundColor: on ? UI.selectedBg : "white", margin: on ? 0 : 1 }}>
-                      <input type="checkbox" checked={on} onChange={() => upd("extras", on ? form.extras.filter(e => e !== ex.name) : [...form.extras, ex.name])} className="w-4 h-4 accent-[var(--primary)]" />
+                      <input type="checkbox" checked={on} onChange={() => {
+                        upd("extras", on ? form.extras.filter(e => e !== ex.name) : [...form.extras, ex.name]);
+                        // Breakfast sold as an extra must reach the restaurant too, which reads the meal plan.
+                        if (!on && /^breakfast/i.test(ex.name) && form.mealPlan === "Room only") upd("mealPlan", "Bed & breakfast");
+                      }} className="w-4 h-4 accent-[var(--primary)]" />
                       <span className="flex-1 text-sm font-medium" style={{ color: INK.primary }}>{ex.name}</span>
-                      <span className="text-sm" style={{ color: INK.secondary }}>{price === 0 ? "Free" : naira(price)}</span>
+                      <span className="text-sm" style={{ color: INK.secondary }}>{price === 0 ? "Free" : naira(price)}{ex.nightly && nights > 1 ? ` for ${nights} nights` : ""}</span>
                     </label>
                   );
                 })}
               </div>
-              <p className="m-0 text-sm" style={{ color: INK.secondary }}>Airport pickup is booked from Arrivals, so Fleet gets the flight and time. {naira(PICKUP_FARE)} goes on the bill when the trip is back.</p>
+              <p className="m-0 text-sm" style={{ color: INK.secondary }}>{extras().length === 0 && "The hotel has no extras yet. A manager adds them, with prices, in Front Office Setup. "}{airports().length > 0 && "Airport pickup is booked from Arrivals, so Fleet gets the flight and time."}</p>
             </>)}
 
             {step === 5 && (<>
               <div>
                 <SectionTitle>How much to take now</SectionTitle>
                 <Pills label="Deposit" value={form.depositPct} onChange={v => { upd("depositPct", v); upd("depositAmount", ""); }}
-                  options={[{ v: "0", l: "No deposit" }, { v: "25", l: "25%" }, { v: "50", l: "50%" }, { v: "100", l: "Full amount" }]} />
+                  options={[{ v: "policy", l: depositNights ? `Hotel terms: ${depositNights} night${depositNights === 1 ? "" : "s"}` : "Hotel terms: nothing" }, { v: "0", l: "No deposit" }, { v: "25", l: "25%" }, { v: "50", l: "50%" }, { v: "100", l: "Full amount" }]} />
               </div>
               <div className="p-5" style={{ backgroundColor: UI.surface, borderRadius: UI.radius.control + 2 }}>
                 <p className="text-sm" style={{ color: INK.secondary }}>Deposit due now</p>
                 <p className="mt-1" style={{ color: INK.primary, fontSize: 28, fontWeight: 600 }}>{naira(depositAmt)}</p>
-                <p className="text-sm" style={{ color: INK.secondary }}>{form.depositAmount ? "Amount entered by hand" : `${form.depositPct}% of ${naira(total)}`}</p>
+                <p className="text-sm" style={{ color: INK.secondary }}>{form.depositAmount ? "Amount entered by hand" : form.depositPct === "policy" ? `What the hotel's terms ask for, out of ${naira(total)}` : `${form.depositPct}% of ${naira(total)}`}</p>
               </div>
               <Field label="Different amount (₦)" htmlFor="nr-dep" hint="Leave empty to use the percentage above." error={errors.depositAmount}><Input id="nr-dep" type="number" value={form.depositAmount} onChange={v => upd("depositAmount", v)} err={!!errors.depositAmount} /></Field>
               {depositAmt > 0 && (<>
@@ -837,8 +836,8 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
                 ["Stay", 1, [["Dates", `${fmtDate(form.checkin)} to ${fmtDate(form.checkout)}`], ["Nights", String(nights)], ["Room", `${form.roomType}${form.roomNumber ? `, room ${form.roomNumber}` : ", assigned at check-in"}`], ["Guests", `${form.adults} adult${form.adults === "1" ? "" : "s"}, ${form.children} child${form.children === "1" ? "" : "ren"}`], ["Booked by", form.source]]],
                 ["Rate", 2, [["Plan", manualRate ? "Agreed price" : form.ratePlan], ["Per night", naira(baseRate)]]],
                 ["Guest", 3, [["Name", form.guestName], ["Phone", form.phone], ["Email", form.email || "Not given"], ["ID", `${form.idType} ${form.idNum}`], ...(form.company ? [["Company", form.company]] : []), ...(form.vip ? [["VIP", "Yes"]] : []), ...(form.specialNotes ? [["Requests", form.specialNotes]] : [])]],
-                ["Extras", 4, form.extras.length ? form.extras.map(e => [e, extraPrice(e) ? naira(extraPrice(e)) : "Free"]) : [["Extras", "None"]]],
-                ["Deposit", 5, [["Due now", naira(depositAmt)], ["Paid by", Number(form.depositPct) > 0 ? form.payMethod : "No deposit"], ...(form.payRef ? [["Reference", form.payRef]] : [])]],
+                ["Extras", 4, form.extras.length ? form.extras.map(e => [e, extraPrice(e, nights) ? naira(extraPrice(e, nights)) : "Free"]) : [["Extras", "None"]]],
+                ["Deposit", 5, [["Due now", naira(depositAmt)], ["Paid by", depositAmt > 0 ? form.payMethod : "No deposit"], ...(form.payRef ? [["Reference", form.payRef]] : [])]],
               ] as [string, number, string[][]][]).map(([title, n, rows]) => (
                 <div key={title} style={{ borderBottom: `1px solid ${SURFACE.line}` }} className="pb-4">
                   <div className="flex items-center justify-between mb-1"><h3 className="text-sm font-semibold" style={{ color: INK.primary }}>{title}</h3><button type="button" onClick={() => setStep(n)} className="text-sm font-medium h-8" style={{ color: BRAND_COLOR.solid }}>Change</button></div>
@@ -865,7 +864,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
               <Row label={vatLabel()} value={naira(vat)} />
               <div className="mt-1 pt-1" style={{ borderTop: `1px solid ${SURFACE.line}` }}><Row label="Total" value={naira(total)} strong /></div>
             </div>
-            {Number(form.depositPct) > 0 && (
+            {depositAmt > 0 && (
               <div className="mt-3 px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: TONE.info.bg, borderRadius: UI.radius.control }}>
                 <span className="text-sm" style={{ color: BRAND_COLOR.solid }}>Deposit due now</span>
                 <span className="text-sm font-semibold" style={{ color: BRAND_COLOR.solid }}>{naira(depositAmt)}</span>
@@ -878,7 +877,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
   );
 }
 
-export function CheckOut({ add, initialReservationId = "", staffName }: { add: (t: Omit<Toast, "id">) => void; initialReservationId?: string; staffName: string }) {
+export function CheckOut({ add, initialReservationId = "", staffName, role }: { add: (t: Omit<Toast, "id">) => void; initialReservationId?: string; staffName: string; role: string }) {
   useApprovalsLive();
 
   // The list as the screen opened, so a guest just checked out stays on screen with their receipt.
@@ -897,7 +896,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const [corporateRef, setCorporateRef]      = useState("");
   const [voidLine, setVoidLine]             = useState<number | null>(null);
   const [voidReason, setVoidReason]         = useState("");
-  const [voidItem, setVoidItem]             = useState<number | null>(null); // one item of a food order, or the whole line
+  const [voidItem, setVoidItem]             = useState<ItemPick | null>(null); // part of a food order, or the whole line
   const [showDiscount, setShowDiscount]     = useState(false);
   const [discountAmt, setDiscountAmt]       = useState("");
   const [discountReason, setDiscountReason] = useState("");
@@ -923,8 +922,6 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const [showExtendStay, setShowExtendStay] = useState(false);
   const [extensionNights, setExtensionNights] = useState("1");
   const [extensionReason, setExtensionReason] = useState("");
-  const [extensionMap, setExtensionMap] = useState<Record<string, number>>({});
-  const [checkoutOverrides, setCheckoutOverrides] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const [reservationId] = initialReservationId.split("|");
@@ -935,17 +932,16 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
 
   // A quiet day has nobody to check out; the placeholder keeps the hooks below in order.
   const baseGuest = ALL_GUESTS.find(d => d.id === selectedId) ?? ALL_GUESTS[0] ?? { id: "", guest: "", av: "", room: "", type: "", nights: 0, checkin: "", checkout: "", deposit: 0, vip: false, phone: "", visits: 0, dueToday: false };
-  const addedNights = extensionMap[selectedId] ?? 0;
-  const g = {
-    ...baseGuest,
-    nights: baseGuest.nights + addedNights,
-    checkout: checkoutOverrides[selectedId] ?? baseGuest.checkout,
-    dueToday: addedNights > 0 ? false : baseGuest.dueToday,
+  // An extension or an early leaving changes the stay after the list was made, so its dates are read afresh.
+  const datesNow = <T extends { id: string; nights: number; checkout: string; dueToday: boolean }>(d: T): T => {
+    const s = STAYS.find(x => x.id === d.id) ?? endedStays().find(x => x.id === d.id);
+    return s ? { ...d, nights: s.nights, checkout: s.checkout, dueToday: leavesToday(s) } : d;
   };
+  const g = datesNow(baseGuest);
   const charges    = CHARGES[selectedId] ?? [];
   /** Small voids are done at the desk; above DESK_LIMIT a manager approves (mock/hotel.ts voidOrAsk). */
   const askVoid = (line: number, reason: string) => {
-    const c = charges[line], r = voidItem === null ? voidOrAsk(selectedId, line, staffName, reason) : voidItemOrAsk(selectedId, line, voidItem, staffName, reason);
+    const c = charges[line], r = voidItem === null ? voidOrAsk(selectedId, line, staffName, reason) : voidItemOrAsk(selectedId, line, voidItem.n, staffName, reason, voidItem.qty);
     if (r === "Voided") { redrawBill(n => n + 1); add({ type: "success", title: "Charge voided", body: `${c?.desc}. ${reason}` }); return; }
     if (r !== "Asked") { add({ type: "error", title: r }); return; }
     add({ type: "info", title: "Void sent for approval", body: `${c?.desc}. Above ₦${DESK_LIMIT.toLocaleString()}, a manager approves it from their dashboard.` });
@@ -966,17 +962,21 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const balance      = Math.max(0, grand - paid);
   const owedBack     = Math.max(0, paid - grand); // the guest paid more than the bill
   const refundAsked  = approvalFor("Refund", `${selectedId}/refund/desk`);
+  const toAsk        = owedBack - refundsToPay(selectedId).reduce((n, r) => n + r.amount, 0); // not yet approved by a manager
+  const meals        = openMeals(selectedId); // room service still open, so not on the bill yet
+  const early        = stay && !g.dueToday ? earlyLeaving(selectedId) : null;
   const discountNum  = parseInt(discountAmt || "0") || 0;
   const needsManager = discountNum > 0 && !deskMayDiscount(selectedId, discountNum); // every discount on the stay counts
   const cashNum      = parseInt(cashAmt.replace(/,/g, "")) || 0;
   const cardNum      = parseInt(cardAmt.replace(/,/g, "")) || 0;
+  const transferPart = Math.max(0, balance - cashNum); // cash and transfer: the transfer is the rest
   const totalReceived =
     payMethod === "Cash"       ? cashNum :
     payMethod === "POS / Card" ? cardNum :
     payMethod === "Cash + POS" ? cashNum + cardNum : balance;
   const changeAmt    = Math.max(0, totalReceived - balance);
   const balanceCovered = paymentCovers(payMethod, balance, { cash: cashNum, card: cardNum, cardRef, bankRef, account: corporateAccount, accountRef: corporateRef });
-  const canCheckOut  = !!stay && balanceCovered && owedBack === 0 && gKey && !isCheckedOut;
+  const canCheckOut  = !!stay && balanceCovered && owedBack === 0 && meals.length === 0 && gKey && !isCheckedOut;
   const releaseConfirmed = g.dueToday || !!earlyDepartureReason.trim();
   const splitTotal = splitLines.reduce((sum, index) => {
     const charge = charges[index];
@@ -989,7 +989,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
   const leaves = stay ? stayDates(stay).checkout : BUSINESS_DATE;
   const extensionCheckout = new Date(leaves.getFullYear(), leaves.getMonth(), leaves.getDate() + extensionCount).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-  const money = (n: number) => `₦${n.toLocaleString()}`;
+  const money = (n: number) => `${n < 0 ? "−" : ""}₦${Math.abs(n).toLocaleString()}`;
   const amountInput = (id: string, label: string, value: string, set: (v: string) => void, opts: { placeholder?: string; required?: boolean; mono?: boolean; type?: string } = {}) => (
     <Field label={label} htmlFor={id} required={opts.required}>
       <input id={id} type={opts.type ?? "text"} value={value} onChange={e => set(e.target.value)} placeholder={opts.placeholder} className={controlClass} style={{ ...controlStyle(), ...(opts.mono ? NUM : {}) }} />
@@ -1008,7 +1008,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
 
   // ── MAIN CHECKOUT VIEW ──────────────────────────────────────────────────
   const q = guestSearch.toLowerCase();
-  const leavingToday = (d: typeof ALL_GUESTS[0]) => d.dueToday && !(extensionMap[d.id] > 0);
+  const leavingToday = (d: typeof ALL_GUESTS[0]) => datesNow(d).dueToday;
   const LIST: [string, (d: typeof ALL_GUESTS[0]) => boolean][] = [["Leaving today", leavingToday], ["Leaving later", d => !leavingToday(d)], ["All", () => true]];
   const inList = LIST.find(([l]) => l === listFilter)?.[1] ?? (() => true);
   const shown = ALL_GUESTS.filter(d => inList(d) && (!q || d.guest.toLowerCase().includes(q) || d.room.includes(q)));
@@ -1019,13 +1019,13 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
     setShowSplitFolio(false); setSplitLines([]); setShowTransferCharge(false); setTransferLine(null); setShowExtendStay(false);
   };
   const steps: [boolean, string][] = [[balanceCovered && owedBack === 0, owedBack > 0 ? "Refund due" : balance === 0 ? "Nothing to pay" : "Bill settled"], [gKey, "Key cards back"]];
-  const mainLabel = isCheckedOut ? "Checked out" : owedBack > 0 ? "Deal with the refund first" : !gKey ? "Confirm the keys are back" : !balanceCovered ? "Settle the bill first" : "Check out and release the room";
+  const mainLabel = isCheckedOut ? "Checked out" : meals.length ? "Bill the open meal first" : owedBack > 0 ? "Deal with the refund first" : !gKey ? "Confirm the keys are back" : !balanceCovered ? "Settle the bill first" : "Check out and release the room";
 
   return (
     <div>
       <PageHeader title="Check-Out" sub="Settle the bill, take the keys back and close the stay. The room then goes to Housekeeping to be cleaned." />
       <DetailLayout label="Guests in house" items={shown.map(d => ({ key: d.id, title: d.guest, initials: initialsOf(d.guest), vip: d.vip,
-          sub: `Rm ${d.room} · ${checkedOutIds.includes(d.id) ? "Checked out" : `leaves ${checkoutOverrides[d.id] ?? d.checkout}${!d.dueToday ? ", early" : ""}`}` }))}
+          sub: `Rm ${d.room} · ${checkedOutIds.includes(d.id) ? "Checked out" : `leaves ${datesNow(d).checkout}`}` }))}
         selected={selectedId} onSelect={pick} total={ALL_GUESTS.length}
         query={guestSearch} onQuery={setGuestSearch} placeholder="Name or room"
         chips={LIST.map(([l, f]) => ({ id: l, label: l, count: ALL_GUESTS.filter(f).length }))} chip={listFilter} onChip={setListFilter}
@@ -1040,7 +1040,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
             <div className="mt-6 flex flex-wrap gap-2">
               {ALL_GUESTS.some(d => !checkedOutIds.includes(d.id)) && <MainButton onClick={() => { const next = ALL_GUESTS.find(d => !checkedOutIds.includes(d.id)); if (next) pick(next.id); }}>Next guest</MainButton>}
               <PlainButton onClick={() => openPaper("bill", selectedId)}><FileText size={15} />Invoice</PlainButton>
-              {lastReceipt(selectedId) && <PlainButton onClick={() => openPaper("receipt", lastReceipt(selectedId)!)}><Receipt size={15} />Receipt</PlainButton>}
+              {receiptsFor(selectedId).map(r => <PlainButton key={r.id} onClick={() => openPaper("receipt", r.id)}><Receipt size={15} />Receipt, {money(r.amount)}</PlainButton>)}
               <PlainButton onClick={() => setBillTo(true)}>Bill to a company</PlainButton>
             </div>
           </DetailCard>
@@ -1049,7 +1049,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
             <div className="flex flex-wrap items-center gap-4">
               <Initials text={initialsOf(g.guest)} size={52} />
               <div className="min-w-0 flex-1">
-                <p className="m-0 flex flex-wrap items-center gap-2 text-[20px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{g.guest}{g.vip && <StatusPill status="vip" label="VIP" />}{!g.dueToday && <StatusPill status="inspect" label="Leaving early" />}</p>
+                <p className="m-0 flex flex-wrap items-center gap-2 text-[20px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{g.guest}{g.vip && <StatusPill status="vip" label="VIP" />}{!g.dueToday && <StatusPill status="group" label={`Booked to ${g.checkout}`} />}</p>
                 <p className="m-0 mt-0.5 text-[13px]" style={{ color: INK.secondary, ...NUM }}>{g.id} · Room {g.room}, {g.type} · {g.checkin} to {g.checkout} · {g.visits === 1 ? "First stay" : `${g.visits} stays with us`}</p>
               </div>
             </div>
@@ -1066,6 +1066,18 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
           </DetailCard>
           {openRequestsFor(selectedId).length > 0 && <p role="status" className="m-0 mb-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.dirty.pill, color: STATUS.dirty.ink }}>
             Not finished yet: {openRequestsFor(selectedId).map(r => r.kind.toLowerCase()).join(", ")}. Ask the guest before they leave. Laundry is charged when it is marked done in Guest Requests.</p>}
+          {meals.map(m => <div key={m.id} role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3" style={{ backgroundColor: TONE.warning.bg }}>
+            <p className="m-0 min-w-0 flex-1 text-[13px]" style={{ color: TONE.warning.ink }}><b>Room service {m.id} is not on the bill: {money(m.total)}.</b> Put it on the bill, or ask the restaurant to void it if it never came.</p>
+            <PlainButton onClick={() => {
+              const why = mealToBill(m, staffName); if (why) { add({ type: "error", title: why }); return; }
+              redrawBill(n => n + 1); add({ type: "success", title: `${m.id} is on the bill`, body: money(m.total) });
+            }}>Put it on the bill</PlainButton></div>)}
+          {early && <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3" style={{ backgroundColor: TONE.info.bg }}>
+            <p className="m-0 min-w-0 flex-1 text-[13px]" style={{ color: TONE.info.ink }}><b>Leaving today instead of {g.checkout}?</b> {early.nights} unused night{early.nights === 1 ? "" : "s"} come{early.nights === 1 ? "s" : ""} off the bill, {money(early.off)}{early.fee > 0 ? `, and the hotel's fee of ${money(early.fee)} goes on` : ""}. Both with VAT.</p>
+            <PlainButton onClick={() => {
+              const why = leaveEarly(selectedId, staffName); if (why) { add({ type: "error", title: why }); return; }
+              redrawBill(n => n + 1); add({ type: "success", title: "The stay now ends today", body: `${money(early.off - early.fee)} came off the bill.` });
+            }}>End the stay today</PlainButton></div>}
           <BillApprovals stayId={selectedId} />
 
           <FormCard title="1. Check the bill" sub="A posted charge is never edited: a wrong one is voided and stays on the bill.">
@@ -1086,31 +1098,32 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
             <dl className="m-0 ml-auto max-w-[300px] space-y-1.5 text-[13px]">
               {([["Charges", money(subtotal)], ...(off.net > 0 ? [["Discount", `−${money(off.net)}`]] : []), [vatLabel(), money(taxTotal)], ["Total", money(grand)], ["Paid so far", `−${money(paid)}`]] as [string, string][]).map(([k, v]) => (
                 <div key={k} className="flex justify-between"><dt style={{ color: INK.secondary }}>{k}</dt><dd className="m-0" style={{ color: INK.primary, ...NUM }}>{v}</dd></div>))}
-              <div className="flex justify-between border-t pt-2 text-[15px] font-bold" style={{ borderColor: SURFACE.line, color: balance > 0 ? TONE.danger.ink : STATUS.ready.ink }}>
+              <div className="flex justify-between border-t pt-2 text-[15px] font-bold" style={{ borderColor: SURFACE.line, color: balance > 0 || owedBack > 0 ? TONE.danger.ink : STATUS.ready.ink }}>
                 <dt>{owedBack > 0 ? "Refund due" : "Balance to pay"}</dt><dd className="m-0" style={NUM}>{money(owedBack || balance)}</dd></div>
             </dl>
           </FormCard>
 
           <FormCard title="2. Take payment" sub={balance === 0 ? undefined : `${money(balance)} to pay after what was already paid.`}>
-            {owedBack > 0 ? <div className="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3" style={{ backgroundColor: TONE.warning.bg }}>
-              <p className="m-0 min-w-0 flex-1 text-[13px]" style={{ color: TONE.warning.ink }}><b>Refund due: {money(owedBack)}.</b> The guest has paid more than the bill. {refundAsked?.status === "Waiting" ? "A manager has been asked to approve it; the guest can check out once they do." : "A manager approves it, then the guest can check out."}</p>
+            {owedBack > 0 ? <><RefundsToPay booking={selectedId} staffName={staffName} role={role} add={add} onPaid={() => redrawBill(n => n + 1)} />
+            {toAsk > 0 && <div className="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3" style={{ backgroundColor: TONE.warning.bg }}>
+              <p className="m-0 min-w-0 flex-1 text-[13px]" style={{ color: TONE.warning.ink }}><b>Refund due: {money(toAsk)}.</b> The guest has paid more than the bill. {refundAsked?.status === "Waiting" ? "A manager has been asked to approve it. Then you pay it here." : refundAsked?.status === "Declined" ? `${refundAsked.decidedBy} declined the last request${refundAsked.note ? `: ${refundAsked.note}` : ""}. Ask again, or speak to them.` : "A manager approves it, then you pay it here."}</p>
               {refundAsked?.status !== "Waiting" && <PlainButton onClick={() => {
-                const r = askRefund(staffName, selectedId, owedBack, "Paid more than the bill", "Front Office");
+                const r = askRefund(staffName, selectedId, toAsk, "Paid more than the bill", "Front Office");
                 if (r !== "Asked") { add({ type: "error", title: r }); return; }
-                redrawBill(n => n + 1); add({ type: "info", title: `Refund of ${money(owedBack)} sent for approval` });
-              }}>Ask to refund {money(owedBack)}</PlainButton>}
-            </div> : balance === 0 ? <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}>Nothing to pay. The guest can leave by express check-out.</p> : <>
+                redrawBill(n => n + 1); add({ type: "info", title: `Refund of ${money(toAsk)} sent for approval` });
+              }}>Ask to refund {money(toAsk)}</PlainButton>}
+            </div>}</> : balance === 0 ? <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}>Nothing to pay. The guest can leave by express check-out.</p> : <>
               <div role="radiogroup" aria-label="Paid by" className="flex flex-wrap gap-2">
                 {PAY_METHODS.filter(m => m.value !== "Corporate Account" || accounts().length > 0).map(m => <button key={m.value} type="button" role="radio" aria-checked={payMethod === m.value} onClick={() => setPayMethod(m.value)}
                   className="h-10 rounded-[10px] border px-3.5 text-[13px] font-semibold" style={payMethod === m.value ? CHIP.on : CHIP.off}>{m.label}</button>)}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-                {(payMethod === "Cash" || payMethod === "Cash + POS") && amountInput("co-cash", "Cash received (₦)", cashAmt, setCashAmt, { type: "number", placeholder: String(balance), mono: true })}
+                {(payMethod === "Cash" || payMethod === "Cash + POS" || payMethod === "Cash + Transfer") && amountInput("co-cash", "Cash received (₦)", cashAmt, setCashAmt, { type: "number", placeholder: String(balance), mono: true })}
                 {(payMethod === "POS / Card" || payMethod === "Cash + POS") && <>
                   {amountInput("co-card", "Card amount (₦)", cardAmt, setCardAmt, { type: "number", placeholder: String(balance), mono: true })}
                   {amountInput("co-card-ref", "POS receipt number", cardRef, setCardRef, { placeholder: "POS-00124381", required: true, mono: true })}
                 </>}
-                {payMethod === "Bank Transfer" && amountInput("co-bank-ref", "Transfer reference", bankRef, setBankRef, { placeholder: "NGBT-20260624-0042", required: true, mono: true })}
+                {(payMethod === "Bank Transfer" || payMethod === "Cash + Transfer") && amountInput("co-bank-ref", payMethod === "Bank Transfer" ? "Transfer reference" : `Reference for the ${money(transferPart)} transfer`, bankRef, setBankRef, { placeholder: "NGBT-20260624-0042", required: true, mono: true })}
                 {payMethod === "Corporate Account" && <>
                   <Field label="Company account" htmlFor="co-account"><select id="co-account" value={corporateAccount} onChange={e => setCorporateAccount(e.target.value)} className={controlClass} style={controlStyle()}>
                     {accounts().map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
@@ -1133,7 +1146,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
               <span><span className="block text-[14px] font-semibold" style={{ color: INK.primary }}>Key cards are back</span>
                 <span className="block text-[13px]" style={{ color: INK.secondary }}>{keysEnded ? "Every key is already stopped." : `${liveKeys.map(k => k.kind === "Card" ? `Card ${k.serial}` : "Door passcode").join(", ")} for room ${g.room}. They stop at check-out.`}</span></span>
             </label>
-            {!g.dueToday && <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}><b>Leaving early.</b> Check the unused nights against the policy; you give the reason when you release the room.</p>}
+            {!g.dueToday && <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}><b>Booked to {g.checkout}.</b> {early ? "If you check out now without ending the stay today, the guest pays for the unused nights." : "There are no unused nights to take off this bill."}</p>}
           </FormCard>
 
           <FormFooter summary={<span className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -1199,8 +1212,6 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
             const why = extendStay(selectedId, extensionCount, staffName);
             if (why) { add({ type: "error", title: why }); return; }
             redrawBill(n => n + 1);
-            setExtensionMap(map => ({ ...map, [selectedId]: (map[selectedId] ?? 0) + extensionCount }));
-            setCheckoutOverrides(map => ({ ...map, [selectedId]: STAYS.find(x => x.id === selectedId)?.checkout ?? extensionCheckout }));
             setShowExtendStay(false);
             add({ type: "success", title: "Stay extended", body: `Room ${g.room}. New check-out ${STAYS.find(x => x.id === selectedId)?.checkout} ${PROPERTY_PROFILE.checkOutTime}; the guest's keys now run to then.` });
           }}>Extend to {extensionCheckout}</MainButton><PlainButton onClick={() => setShowExtendStay(false)}>Cancel</PlainButton></>}>
@@ -1232,16 +1243,19 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
                   const card = Math.min(cardNum, balance);
                   takePayment(selectedId, card, "POS / Card", staffName, cardRef);
                   if (balance > card) takePayment(selectedId, balance - card, "Cash", staffName);
+                } else if (payMethod === "Cash + Transfer") {
+                  takePayment(selectedId, cashNum, "Cash", staffName);
+                  takePayment(selectedId, transferPart, "Bank Transfer", staffName, bankRef);
                 } else takePayment(selectedId, balance, payMethod, staffName, payMethod === "Bank Transfer" ? bankRef : payMethod === "POS / Card" ? cardRef : undefined);
               }
-              if (!checkOut(selectedId, staffName)) { setShowReleaseConfirm(false); add({ type: "error", title: `${g.guest} was not checked out`, body: "Try again, or open the stay from In-House Guests." }); return; }
+              if (!checkOut(selectedId, staffName)) { setShowReleaseConfirm(false); add({ type: "error", title: `${g.guest} was not checked out`, body: "Something changed on this stay. Check the bill for an open meal, then try again." }); return; }
               setCheckedOutIds(p => p.includes(selectedId) ? p : [...p, selectedId]);
               setShowReleaseConfirm(false);
               add({ type: "success", title: "Check-out complete", body: `Room ${g.room} is on the Housekeeping board to be cleaned.` });
             }}>Check out</MainButton></>}>
           <Facts rows={[["Final balance", money(balance)], ["Paid by", balance === 0 ? "Nothing to pay" : PAY_METHODS.find(m => m.value === payMethod)?.label ?? payMethod], ["Keys", "Stop now"]]} />
-          {!g.dueToday && <div className="mt-4"><Field label="Why the guest is leaving early" htmlFor="co-early" required hint="This goes on the booking's history.">
-            <textarea id="co-early" rows={3} value={earlyDepartureReason} onChange={e => setEarlyDepartureReason(e.target.value)} placeholder="The guest's reason, and that the unused nights were checked" className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
+          {!g.dueToday && <div className="mt-4"><Field label="Why the guest is leaving early" htmlFor="co-early" required>
+            <textarea id="co-early" rows={3} value={earlyDepartureReason} onChange={e => setEarlyDepartureReason(e.target.value)} placeholder="For example, their flight moved" className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} />
           </Field></div>}
         </Dialog>
       )}
@@ -1260,7 +1274,7 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
 
       {showDiscount && (
         <Drawer eyebrow={`${g.guest} · room ${g.room}`} title="Give a discount" onClose={closeDiscount}
-          footer={<><MainButton full disabled={!discountReason || discountNum <= 0 || discountNum > balance} onClick={() => {
+          footer={<><MainButton full disabled={!discountReason || discountNum <= 0 || discountNum > grand} onClick={() => {
             const amt = discountNum;
             if (needsManager) {
               requestApproval({ kind: "Discount", dept: "Front Office", ref: selectedId, title: `${g.guest}, room ${g.room}`, detail: `₦${amt.toLocaleString()} off the bill`,
@@ -1273,9 +1287,9 @@ export function CheckOut({ add, initialReservationId = "", staffName }: { add: (
             closeDiscount();
           }}>{needsManager ? "Send for approval" : "Give discount"}</MainButton><PlainButton onClick={closeDiscount}>Cancel</PlainButton></>}>
           <div className="space-y-4">
-            <Field label="Amount (₦)" htmlFor="co-disc" required error={discountNum > balance ? `It can't be more than the ${money(balance)} still to pay.` : undefined}
+            <Field label="Amount (₦)" htmlFor="co-disc" required error={discountNum > grand ? `It can't be more than the whole bill, ${money(grand)}.` : undefined}
               hint={needsManager ? `Above ${money(DESK_LIMIT)} for the whole stay, a manager approves it from their dashboard; the bill changes once they do.` : `The desk gives up to ${money(DESK_LIMIT)} on one stay.`}>
-              <input id="co-disc" type="number" min={0} value={discountAmt} onChange={e => setDiscountAmt(e.target.value)} className={controlClass} style={{ ...controlStyle(discountNum > balance), ...NUM }} /></Field>
+              <input id="co-disc" type="number" min={0} value={discountAmt} onChange={e => setDiscountAmt(e.target.value)} className={controlClass} style={{ ...controlStyle(discountNum > grand), ...NUM }} /></Field>
             <Field label="Why" htmlFor="co-disc-why" required><textarea id="co-disc-why" rows={2} value={discountReason} onChange={e => setDiscountReason(e.target.value)} placeholder="Guest complaint, loyalty benefit" className={`${controlClass} resize-none py-2.5`} style={{ ...controlStyle(), height: "auto" }} /></Field>
           </div>
         </Drawer>
@@ -1541,9 +1555,10 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
   const [charge, setCharge] = useState({ cat: "Restaurant", desc: "", qty: "1", amount: "" });
   const [payAmt, setPayAmt] = useState("");
   const [payMethod, setPayMethod] = useState("Cash");
+  const [payRef, setPayRef] = useState("");
   const [voidId, setVoidId] = useState<number | null>(null);
   const [voidReason, setVoidReason] = useState("");
-  const [voidItem, setVoidItem] = useState<number | null>(null);
+  const [voidItem, setVoidItem] = useState<ItemPick | null>(null);
   const closeVoid = () => { setVoidId(null); setVoidReason(""); setVoidItem(null); };
   const lines = (CHARGES[id] ?? []).map((c, i) => ({ ...c, id: i })).filter(l => !l.movedTo);
   const PAYMENTS = paymentsFor(id).map((p, i) => ({ date: p.at, desc: p.ref ?? "Payment", method: p.method, amount: p.amount, by: p.by, id: `P${i}` }));
@@ -1555,9 +1570,9 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
   const grand = chargesTotal + taxTotal;
   const paidTotal = PAYMENTS.reduce((s, p) => s + p.amount, 0);
   const balance = grand - paidTotal;
-  // Payments less the charges so far, line by line from the top: below zero is what the guest owes. A reversed line has none.
+  // Payments less the charges so far, line by line from the top: below zero is what the guest owes. A reversed line counts for nothing.
   let running = paidTotal;
-  const after = new Map(visibleLines.map(l => { running += l.reversed ? l.amount + l.tax : -(l.amount + l.tax); return [l.id, l.reversed ? null : running]; }));
+  const after = new Map(visibleLines.map(l => { if (!l.reversed) running -= l.amount + l.tax; return [l.id, l.reversed ? null : running]; }));
   const leaving = leavesToday;
   const LIST: [typeof listFilter, (s: (typeof STAYS)[number]) => boolean][] = [["All", () => true], ["To pay", s => balanceOf(s) > 0], ["Leaving today", leaving]];
   const shown = STAYS.filter(s => (LIST.find(([f]) => f === listFilter)?.[1] ?? (() => true))(s)
@@ -1572,12 +1587,12 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
   };
   const submitPayment = () => {
     const amt = parseInt(payAmt || "0");
-    if (!takePayment(id, amt, payMethod, staffName)) { add({ type: "error", title: "Enter an amount above zero." }); return; }
-    setPanel(null); setPayAmt(""); redraw(n => n + 1);
+    if (!takePayment(id, amt, payMethod, staffName, payRef.trim() || undefined)) { add({ type: "error", title: "Enter an amount above zero." }); return; }
+    setPanel(null); setPayAmt(""); setPayRef(""); redraw(n => n + 1);
     add({ type: "success", title: "Payment posted", body: `₦${amt.toLocaleString()} ${payMethod}` });
   };
   const voiding = voidId !== null ? lines.find(l => l.id === voidId) : undefined;
-  const money = (n: number) => `₦${n.toLocaleString()}`;
+  const money = (n: number) => `${n < 0 ? "−" : ""}₦${Math.abs(n).toLocaleString()}`;
 
   if (STAYS.length === 0) return (
     <div>
@@ -1608,7 +1623,7 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
               </div>
             </div>
             <dl className="m-0 mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {([["Charges with VAT", money(grand), INK.primary], ["Paid", money(paidTotal), STATUS.ready.ink], ["Balance to pay", money(Math.max(0, balance)), balance > 0 ? TONE.danger.ink : STATUS.ready.ink], ["Nightly rate", money(roomLine?.unit ?? 0), INK.primary]] as const).map(([k, v, c]) => (
+              {([["Charges with VAT", money(grand), INK.primary], ["Paid", money(paidTotal), STATUS.ready.ink], [balance < 0 ? "Refund due" : "Balance to pay", money(Math.abs(balance)), balance ? TONE.danger.ink : STATUS.ready.ink], ["Nightly rate", money(roomLine?.unit ?? 0), INK.primary]] as const).map(([k, v, c]) => (
                 <div key={k} className="rounded-xl px-4 py-3" style={{ backgroundColor: SURFACE.subtle }}>
                   <dt className="text-[12px] font-semibold" style={{ color: INK.secondary }}>{k}</dt>
                   <dd className="m-0 mt-0.5 text-[18px] font-bold" style={{ color: c, fontFamily: display, ...NUM }}>{v}</dd>
@@ -1646,8 +1661,8 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
             <dl className="m-0 mt-4 ml-auto max-w-[300px] space-y-1.5 border-t pt-4 text-[13px]" style={{ borderColor: SURFACE.line }}>
               {[["Charges", money(chargesTotal)], [vatLabel(), money(taxTotal)], ["Total", money(grand)], ["Paid", `−${money(paidTotal)}`]].map(([k, v]) => (
                 <div key={k} className="flex justify-between"><dt style={{ color: INK.secondary }}>{k}</dt><dd className="m-0" style={{ color: INK.primary, ...NUM }}>{v}</dd></div>))}
-              <div className="flex justify-between border-t pt-2 text-[15px] font-bold" style={{ borderColor: SURFACE.line, color: balance > 0 ? TONE.danger.ink : STATUS.ready.ink }}>
-                <dt>Balance to pay</dt><dd className="m-0" style={NUM}>{money(Math.max(0, balance))}</dd></div>
+              <div className="flex justify-between border-t pt-2 text-[15px] font-bold" style={{ borderColor: SURFACE.line, color: balance ? TONE.danger.ink : STATUS.ready.ink }}>
+                <dt>{balance < 0 ? "Refund due" : "Balance to pay"}</dt><dd className="m-0" style={NUM}>{money(Math.abs(balance))}</dd></div>
             </dl>
           </DetailCard>
         </>}
@@ -1669,10 +1684,12 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
       )}
       {panel === "payment" && stay && (
         <Drawer eyebrow={`${stay.guest} · room ${stay.room}`} title="Take a payment" onClose={() => setPanel(null)}
-          footer={<><MainButton full disabled={!(parseInt(payAmt) > 0)} onClick={submitPayment}>Take payment</MainButton><PlainButton onClick={() => setPanel(null)}>Cancel</PlainButton></>}>
+          footer={<><MainButton full disabled={!(parseInt(payAmt) > 0) || (payMethod !== "Cash" && !payRef.trim())} onClick={submitPayment}>Take payment</MainButton><PlainButton onClick={() => setPanel(null)}>Cancel</PlainButton></>}>
           <div className="space-y-4">
             <Field label="Amount (₦)" htmlFor="fo-pay" required hint={`Balance to pay: ${money(Math.max(0, balance))}`}><input id="fo-pay" type="number" min="0" value={payAmt} onChange={e => setPayAmt(e.target.value)} placeholder={String(Math.max(0, balance))} className={controlClass} style={{ ...controlStyle(), ...NUM }} /></Field>
-            <Field label="Paid by" htmlFor="fo-method"><select id="fo-method" value={payMethod} onChange={e => setPayMethod(e.target.value)} className={controlClass} style={controlStyle()}>{["Cash", "POS / Card", "Bank Transfer", "Corporate Account"].map(m => <option key={m}>{m}</option>)}</select></Field>
+            <Field label="Paid by" htmlFor="fo-method"><select id="fo-method" value={payMethod} onChange={e => setPayMethod(e.target.value)} className={controlClass} style={controlStyle()}>{["Cash", "POS / Card", "Bank Transfer"].map(m => <option key={m}>{m}</option>)}</select></Field>
+            {payMethod !== "Cash" && <Field label={payMethod === "POS / Card" ? "POS receipt number" : "Transfer reference"} htmlFor="fo-ref" required><input id="fo-ref" value={payRef} onChange={e => setPayRef(e.target.value)} className={controlClass} style={{ ...controlStyle(), ...NUM }} /></Field>}
+            {parseInt(payAmt) > Math.max(0, balance) && <p role="status" className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>This is {money(parseInt(payAmt) - Math.max(0, balance))} more than the bill. It stays as credit for later charges, or is refunded at check-out.</p>}
           </div>
         </Drawer>
       )}
@@ -1680,7 +1697,7 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
         <Dialog danger title="Reverse this charge?" sub={`${voiding.desc}, ${money(voiding.amount + voiding.tax)}. The line stays on the bill, marked reversed. Above ${money(DESK_LIMIT)} a manager approves it first.`}
           onClose={closeVoid}
           footer={<><PlainButton onClick={closeVoid}>Cancel</PlainButton>
-            <PlainButton danger disabled={!voidReason} onClick={() => { const c = CHARGES[id]?.[voidId!], r = voidItem === null ? voidOrAsk(id, voidId!, staffName, voidReason) : voidItemOrAsk(id, voidId!, voidItem, staffName, voidReason); add(r === "Voided" ? { type: "success", title: "Charge reversed", body: `${c?.desc}. ${voidReason}` } : r === "Asked" ? { type: "info", title: "Reversal sent for approval", body: `${c?.desc}. Above ₦${DESK_LIMIT.toLocaleString()}, a manager approves it from their dashboard.` } : { type: "error", title: r }); redraw(n => n + 1); setVoidId(null); setVoidReason(""); }}>Reverse charge</PlainButton></>}>
+            <PlainButton danger disabled={!voidReason} onClick={() => { const c = CHARGES[id]?.[voidId!], r = voidItem === null ? voidOrAsk(id, voidId!, staffName, voidReason) : voidItemOrAsk(id, voidId!, voidItem.n, staffName, voidReason, voidItem.qty); add(r === "Voided" ? { type: "success", title: "Charge reversed", body: `${c?.desc}. ${voidReason}` } : r === "Asked" ? { type: "info", title: "Reversal sent for approval", body: `${c?.desc}. Above ₦${DESK_LIMIT.toLocaleString()}, a manager approves it from their dashboard.` } : { type: "error", title: r }); redraw(n => n + 1); setVoidId(null); setVoidReason(""); }}>Reverse charge</PlainButton></>}>
           <VoidWhat stayId={id} line={voidId!} item={voidItem} onItem={setVoidItem} />
           <fieldset className="m-0 border-0 p-0">
             <legend className="mb-2 text-[13px] font-semibold" style={{ color: INK.primary }}>Why</legend>
@@ -1712,31 +1729,38 @@ function PriceNote({ stayId, nights, room }: { stayId: string; nights?: number; 
 
 /** The guest asks not to be disturbed, with a time it ends if they gave one. */
 function DndDialog({ stayId, add, onClose }: { stayId: string; add: AddToast; onClose: () => void }) {
-  const s = STAYS.find(x => x.id === stayId), [until, setUntil] = useState("");
+  const s = STAYS.find(x => x.id === stayId), [until, setUntil] = useState(""), [daysOn, setDaysOn] = useState(0);
   if (!s) return null;
+  const ends = until ? clockAt(until, daysOn) : undefined; // null once that time has passed
   const save = (on: boolean) => {
-    setDnd(s.room, on, on && until ? nextAt(until) : undefined);
+    if (on && ends === null) return;
+    setDnd(s.room, on, on ? ends ?? undefined : undefined);
     add({ type: "success", title: on ? `Room ${s.room}: do not disturb${s.dndUntil ? ` until ${fmtWhen(s.dndUntil)}` : ""}` : `Room ${s.room}: do not disturb lifted`, body: on ? "Housekeeping sees it on their board and leaves the room alone." : "Housekeeping can clean the room again." });
     onClose();
   };
   return (
     <Dialog title={s.dnd ? "Lift do not disturb?" : "Do not disturb"} sub={`${s.guest}, room ${s.room}`} onClose={onClose}
-      footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton onClick={() => save(!s.dnd)}>{s.dnd ? "Lift it" : "Turn it on"}</MainButton></>}>
-      {!s.dnd && <Field label="Until" htmlFor="dnd-until" hint="Leave empty if the guest gave no time. It then stays on until someone lifts it.">
-        <input id="dnd-until" type="time" value={until} onChange={e => setUntil(e.target.value)} className={controlClass} style={controlStyle()} /></Field>}
+      footer={<><PlainButton onClick={onClose}>Cancel</PlainButton><MainButton disabled={!s.dnd && ends === null} onClick={() => save(!s.dnd)}>{s.dnd ? "Lift it" : "Turn it on"}</MainButton></>}>
+      {!s.dnd && <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Until" htmlFor="dnd-until" hint="Leave empty if the guest gave no time. It then stays on until someone lifts it." error={ends === null ? "That time has passed. Choose a later time or another day." : undefined}>
+          <input id="dnd-until" type="time" value={until} onChange={e => setUntil(e.target.value)} className={controlClass} style={controlStyle(ends === null)} /></Field>
+        <Field label="Day" htmlFor="dnd-day"><select id="dnd-day" value={daysOn} disabled={!until} onChange={e => setDaysOn(Number(e.target.value))} className={controlClass} style={controlStyle()}>
+          {["Today", "Tomorrow", "In 2 days", "In 3 days"].map((l, i) => <option key={l} value={i}>{l}</option>)}</select></Field>
+      </div>}
     </Dialog>
   );
 }
 
-/** A food order is one line on the bill; this lets the desk take off a single item instead of the whole order. */
-function VoidWhat({ stayId, line, item, onItem }: { stayId: string; line: number; item: number | null; onItem: (n: number | null) => void }) {
+type ItemPick = { n: number; qty: number };
+/** A food order is one line on the bill; this lets the desk take off one item, or some of it, instead of the whole order. */
+function VoidWhat({ stayId, line, item, onItem }: { stayId: string; line: number; item: ItemPick | null; onItem: (p: ItemPick | null) => void }) {
   const items = itemsOnCharge(stayId, line);
   if (!items.length) return null;
   return (
     <div className="mb-4"><Field label="What to take off" htmlFor="void-what">
-      <select id="void-what" value={item ?? ""} onChange={e => onItem(e.target.value ? Number(e.target.value) : null)} className={controlClass} style={controlStyle()}>
+      <select id="void-what" value={item ? `${item.n}/${item.qty}` : ""} onChange={e => { const [n, qty] = e.target.value.split("/").map(Number); onItem(qty ? { n, qty } : null); }} className={controlClass} style={controlStyle()}>
         <option value="">The whole order</option>
-        {items.map(i => <option key={i.n} value={i.n}>{i.label}, ₦{i.total.toLocaleString()} with VAT</option>)}
+        {items.map(i => <option key={`${i.n}/${i.qty}`} value={`${i.n}/${i.qty}`}>{i.label}, ₦{i.total.toLocaleString()} with VAT</option>)}
       </select></Field></div>
   );
 }

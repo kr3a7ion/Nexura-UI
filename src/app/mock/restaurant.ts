@@ -71,9 +71,12 @@ export const canChangeMenu = isLead;
 export function setMenuItem(by: string, role: string, id: string, patch: Partial<Pick<MenuItem, "price" | "available">>): string | null {
   if (!isLead(by, role)) return "Only the restaurant's supervisors and managers change the menu";
   const m = menuItem(id); if (!m) return "There is no such item";
-  if (patch.price != null && !(Number.isInteger(patch.price) && patch.price > 0)) return "Set a price above zero";
+  if (patch.price != null && !(Number.isInteger(patch.price) && patch.price > 0)) return "Set a price in whole naira, above zero";
   Object.assign(m, patch); return null;
 }
+
+/** Reads a typed price: "1,500" and "1500.00" are both 1500. NaN when it is not a whole naira amount above zero. */
+export const readPrice = (typed: string) => /^\s*[\d,]+(\.0{1,2})?\s*$/.test(typed) ? Number(typed.replace(/,/g, "")) || NaN : NaN;
 
 /** Adds a dish or drink to the menu. Something sold as it is (a bottle, a can) comes off its store. */
 export function addMenuItem(by: string, role: string, x: { name: string; cat: string; price: number; stock?: { store: StoreName; sku: string } }): string | null {
@@ -82,7 +85,7 @@ export function addMenuItem(by: string, role: string, x: { name: string; cat: st
   if (!name) return "Name the dish or drink";
   if (MENU.some(m => m.name.toLowerCase() === name.toLowerCase())) return `${name} is already on the menu`;
   if (!cat) return "Choose or type a category";
-  if (!(Number.isInteger(x.price) && x.price > 0)) return "Set a price above zero";
+  if (!(Number.isInteger(x.price) && x.price > 0)) return "Set a price in whole naira, above zero";
   const last = Math.max(0, ...MENU.map(m => Number(m.id.slice(1))));
   MENU.push({ id: `M${String(last + 1).padStart(2, "0")}`, name, cat, price: x.price, available: true, stock: x.stock && { ...x.stock, qty: 1 } });
   return null;
@@ -251,6 +254,9 @@ export function payOrder(orderId: string, method: PayMethod, by: string): string
   return close(o, by, { status: "Paid", method });
 }
 
+/** The dishes on an order in words, as the guest reads them on the bill. */
+export const orderLines = (o: Order) => o.lines.filter(l => l.state !== "Voided" && l.state !== "Comped").map(l => `${l.qty} × ${menuItem(l.itemId)?.name ?? "item"}`).join(", ");
+
 export function chargeToRoom(orderId: string, room: string, confirmGuest: string, by: string): string | null {
   const o = openOne(orderId); if (typeof o === "string") return o;
   if (waitingApproval(o)) return "A comp on this bill is waiting for approval";
@@ -263,7 +269,7 @@ export function chargeToRoom(orderId: string, room: string, confirmGuest: string
   const { subtotal, total } = orderTotals(o.id);
   const err = close(o, by, { status: "Charged to room", stayId: stay.id, guest: stay.guest });
   if (err) return err;
-  if (subtotal > 0) postCharge(stay.id, "Restaurant", `${o.id}, ${o.table ? `table ${o.table}` : "room service"}`, subtotal, 1, by);
+  if (subtotal > 0) postCharge(stay.id, "Restaurant", `${o.id}, ${o.table ? `table ${o.table}` : "room service"}: ${orderLines(o)}`, subtotal, 1, by);
   notify("restaurant.roomCharge", { title: `₦${total.toLocaleString()} charged to room ${stay.room}`, body: `${o.id} for ${stay.guest}, ${where(o)}.`, by });
   return null;
 }

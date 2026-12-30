@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   accountBalance, accounts, auditBlockers, closedDays, dayTotals, moveToAccount, paymentsToday,
-  receiveOnAccount, refund, runNightAudit, writeOff,
+  payRefund, receiveOnAccount, refund, runNightAudit, writeOff,
 } from "./finance";
-import { ARRIVALS, STAYS, balanceOf, leavesToday, takePayment } from "./frontOffice";
+import { ARRIVALS, STAYS, balanceOf, leavesToday, takePayment, refundsToPay } from "./frontOffice";
 import { checkOut, markNoShow } from "./hotel";
 import { openOrders, payOrder } from "./restaurant";
 import { seedDemoBills } from "./restaurant";
@@ -48,7 +48,15 @@ describe("finance", () => {
     expect(balanceOf(s)).toBe(-20000);
     const ask = waitingFor("MGT", MANAGER).find(a => a.kind === "Refund")!;
     expect(decide(ask.id, true, MANAGER, "MGT")).toBeNull();
+    // Approved is not paid: the bill changes only when someone records how the money went back.
+    expect(balanceOf(s)).toBe(-20000);
+    expect(refund(...NGOZI, s.id, 20000, "Overpaid at check-out")).toBe("You can refund at most ₦0");
+    const [due2] = refundsToPay(s.id);
+    expect(payRefund("Biodun Adeyemi", "RT", due2.id, "Cash", "")).toBe("Finance pays this refund");
+    expect(payRefund("Chioma Nwosu", "FD", due2.id, "Bank Transfer", " ")).toMatch(/reference/);
+    expect(payRefund("Chioma Nwosu", "FD", due2.id, "Bank Transfer", "TRF-9")).toBeNull();
     expect(balanceOf(s)).toBe(0);
+    expect(payRefund("Chioma Nwosu", "FD", due2.id, "Cash", "")).toBe("This refund was already paid");
   });
 
   it("a write-off waits for approval and is declined if the balance was paid meanwhile", () => {
@@ -80,8 +88,8 @@ describe("finance", () => {
 
   it("only Finance and managers run the audit; after it the day moves on, totals are kept, and takings start again", () => {
     [...ARRIVALS].forEach(a => markNoShow(a.id, "Did not arrive"));
+    openOrders().forEach(o => payOrder(o.id, "Cash", "Biodun Adeyemi")); // a guest can't leave while a meal is off their bill
     STAYS.filter(leavesToday).forEach(s => checkOut(s.id));
-    openOrders().forEach(o => payOrder(o.id, "Cash", "Biodun Adeyemi"));
     approveAll();
     expect(auditBlockers()).toEqual([]);
     expect(restaurantToday().takings.Cash).toBeGreaterThan(0);

@@ -219,6 +219,22 @@ export const contractEndLabel = (v: Vendor) =>
     year: "numeric",
   });
 
+/** Adds a contractor. Its rate card, service terms and rating fill in as Maintenance works with them. */
+export const addVendor = (v: Pick<Vendor, "company" | "cat" | "contact" | "phone" | "email" | "services" | "contractEnds">): string | null => {
+  const company = v.company.trim();
+  if (!company) return "Enter the company's name.";
+  if (LIST.some((x) => x.company.toLowerCase() === company.toLowerCase())) return `${company} is already on the list.`;
+  if (!v.cat.trim()) return "Say what they do, for example Plumbing.";
+  if (v.phone.replace(/\D/g, "").length < 7) return "Enter a phone number.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.contractEnds)) return "Choose the day the contract ends.";
+  const last = Math.max(0, ...LIST.map((x) => Number(x.id.slice(4))));
+  LIST.push({
+    id: `VND-${String(last + 1).padStart(3, "0")}`, company, cat: v.cat.trim(), contact: v.contact.trim() || company, phone: v.phone.trim(), email: v.email.trim(),
+    address: "Not given", services: v.services.trim() || v.cat.trim(), rateCard: "Not given", sla: "Not agreed", contractEnds: v.contractEnds, rating: 0, jobsThisYear: 0, avgResponse: "No jobs yet",
+  });
+  return null;
+};
+
 /** A call to the vendor, with what came of it. A note is needed unless nobody answered. */
 export const logCall = (
   id: string,

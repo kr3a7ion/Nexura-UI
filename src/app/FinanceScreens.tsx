@@ -22,10 +22,12 @@ import {
   balanceOf,
   chargesTotal,
   paymentsFor,
+  refundsToPay,
   takePayment,
   type Stay,
 } from "./mock/frontOffice";
-import { approvalsOf, type Approval } from "./mock/approvals";
+import { approvalsOf, askAgain, type Approval } from "./mock/approvals";
+import { RefundsToPay } from "./suite/RefundsToPay";
 import { businessDay } from "./mock/day";
 import {
   addAccount,
@@ -1170,7 +1172,9 @@ const ASK_TONE: Record<Approval["status"], Status> = {
   Approved: "ready",
   Declined: "vip",
 } as Record<Approval["status"], Status>;
-export function RefundsAndWriteOffs() {
+export function RefundsAndWriteOffs({ add, staffName, role }: { add: Add; staffName: string; role: string }) {
+  const [, refresh] = useState(0);
+  const [again, setAgain] = useState("");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<AskChip>("Waiting");
   const [openId, setOpenId] = useState<string>();
@@ -1189,6 +1193,13 @@ export function RefundsAndWriteOffs() {
         title="Refunds and write-offs"
         sub="Every refund and write-off asked for, and what the manager decided. Ask for one from a guest's folio."
       />
+      {refundsToPay().length > 0 && (
+        <div className="mb-5">
+          <DetailCard title="Approved, still to pay back">
+            <RefundsToPay staffName={staffName} role={role} add={add} onPaid={() => refresh((n) => n + 1)} />
+          </DetailCard>
+        </div>
+      )}
       <FilterBar
         query={q}
         onQuery={setQ}
@@ -1210,7 +1221,7 @@ export function RefundsAndWriteOffs() {
         rows={rows}
         rowKey={(a) => a.id}
         rowLabel={(a) => `${a.kind}, ${a.title}`}
-        onRow={(a) => setOpenId(a.id)}
+        onRow={(a) => { setOpenId(a.id); setAgain(""); }}
         empty={{
           title:
             status === "Waiting"
@@ -1260,6 +1271,19 @@ export function RefundsAndWriteOffs() {
               ],
             ]}
           />
+          {open.status === "Declined" && (
+            <div className="mt-5 space-y-3">
+              <Field label="What changed since it was declined" htmlFor="rf-again">
+                <input id="rf-again" value={again} onChange={(e) => setAgain(e.target.value)} className={controlClass} style={controlStyle()} />
+              </Field>
+              <MainButton full disabled={again.trim().length < 3} onClick={() => {
+                const why = askAgain(open.id, staffName, again);
+                if (why) { add({ type: "error", title: why }); return; }
+                add({ type: "success", title: "Sent for approval again" });
+                setAgain(""); setOpenId(undefined);
+              }}>Ask again</MainButton>
+            </div>
+          )}
         </Drawer>
       )}
     </div>

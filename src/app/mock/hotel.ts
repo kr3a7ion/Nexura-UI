@@ -4,7 +4,7 @@
 import { BUSINESS_DATE } from "../constants";
 import { CHARGES, DESK_LIMIT, addDiscount, discountOf, setRoomRate, voidCharge, type ChargeRow } from "./frontOffice";
 import { approvable, requestApproval } from "./approvals";
-import { ARRIVALS, STAYS, gridBookings, bookedOn, nextBookingId, initials, addFutureBooking, addArrival, arrivalToStay, endStay, setBookingRoom, setLateCheckout, stayDates, addNights, setStayRoom, takePayment, type BookingDetails, type BookingExtra } from "./frontOffice";
+import { ARRIVALS, STAYS, gridBookings, bookedOn, nextBookingId, initials, addFutureBooking, addArrival, arrivalToStay, endStay, setBookingRoom, setLateCheckout, stayDates, addNights, nightlyRate, postCharge, setStayRoom, takeOffNights, takePayment, type BookingDetails, type BookingExtra } from "./frontOffice";
 import { endBooking } from "./cancellation";
 import { updateRoom, hkStatus, hkRooms } from "./housekeeping";
 import { notify } from "./notify";
@@ -13,8 +13,11 @@ import { workOrder, workOrders, isOpen, moveWorkOrder, isOutOfOrder } from "./ma
 import { issueStayKeys, cancelStayKeys, rekeyStay, type KeyChoice } from "./access";
 import { roomState } from "./rooms";
 import { recordGuest, visitNumber } from "./guests";
-import { closedOrders, menuItem, type OrderLine } from "./restaurant";
+import { chargeToRoom, closedOrders, menuItem, openOrders, orderLines, orderTotals, type OrderLine } from "./restaurant";
 import { vatOf, withVat } from "./tax";
+import { isLateCheckout } from "./extras";
+import { bookingPolicy } from "./bookingPolicy";
+import { closeRequestsOf } from "./guestRequests";
 import { postWaitingTrips } from "./guestServices";
 
 const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -35,8 +38,6 @@ export const typeAvailable = (type: string, checkin: Date, nights: number) => {
 
 /** Money the guest hands over: how much, how, and the terminal or transfer reference. */
 export type PaymentIn = { amount: number; method: string; ref?: string };
-/** The extra that also moves the check-out time. */
-export const LATE_CHECKOUT_EXTRA = "Late check-out (2 pm)";
 export type NewBooking = { guest: string; room: string; type: string; checkin: Date; nights: number; rate: number; source: string; vip?: boolean; status?: "Confirmed" | "Pending"; extras?: BookingExtra[]; details?: BookingDetails; payment?: PaymentIn; by?: string };
 // Saves a booking, or returns null when the room is already taken on one of those nights.
 // A booking starting today joins today's arrivals, so Check-In offers it.
@@ -54,18 +55,21 @@ export const addBooking = (b: NewBooking) => {
   return id;
 };
 
+/** Someone is still in the room, even if they are due to leave today. */
+const occupied = (room: string) => STAYS.some(s => s.room === room);
+
 // Turns today's arrival into a guest in the room; Housekeeping then sees a stayover. `payment` is what the desk takes
 // now; what was paid on the booking is already on it.
 export const checkIn = (arrivalId: string, room: string, rate: number, payment: PaymentIn | null, by = "Front desk", keys?: KeyChoice) => {
-  // The room must be free for every night of the stay, not just tonight, and not out of order.
+  // The room must be empty now, free for every night of the stay, and not out of order.
   const a = ARRIVALS.find(x => x.id === arrivalId);
-  if (!a || isOutOfOrder(room) || !roomFree(room, BUSINESS_DATE, a.nights, a.id)) return null;
+  if (!a || occupied(room) || isOutOfOrder(room) || !roomFree(room, BUSINESS_DATE, a.nights, a.id)) return null;
   const stay = arrivalToStay(arrivalId, room, rate);
   if (stay) {
     recordGuest(stay.guest, stay.details ?? {}, stay.id, stay.vip); // the ID checked at the desk goes on the profile
     stay.visits = visitNumber(stay.id);
     if (payment) takePayment(stay.id, payment.amount, payment.method, by, payment.ref);
-    if (a.extras?.some(e => e.name === LATE_CHECKOUT_EXTRA)) setLateCheckout(stay.id, "14:00");
+    if (a.extras?.some(e => isLateCheckout(e.name))) setLateCheckout(stay.id, "14:00");
     issueStayKeys(stay.id, by, keys); // the cards and passcode chosen at the desk, valid to the departure check-out time
     postWaitingTrips(stay.id); // an airport pickup that came back before the guest was in goes on the new bill
     notify("guest.checkedIn", { title: `${stay.guest} checked in to room ${room}`, body: "Now a stayover on the Housekeeping board." });
@@ -75,14 +79,42 @@ export const checkIn = (arrivalId: string, room: string, rate: number, payment: 
 
 // A walk-in is a booking for tonight checked in straight away.
 export const walkIn = (b: Omit<NewBooking, "checkin" | "status" | "payment">, payment: PaymentIn | null, by = "Front desk") => {
+  if (occupied(b.room)) return null;
   const id = addBooking({ ...b, checkin: BUSINESS_DATE });
   return id ? checkIn(id, b.room, b.rate, payment, by) : null;
 };
 
+/** Room service bills still open for this guest's room. They must be charged or closed before the guest leaves. */
+export const openMeals = (stayId: string) => {
+  const s = STAYS.find(x => x.id === stayId);
+  return s ? openOrders().filter(o => o.room === s.room && o.lines.length).map(o => ({ id: o.id, total: orderTotals(o.id).total, room: s.room, guest: s.guest })) : [];
+};
+export const mealToBill = (m: ReturnType<typeof openMeals>[number], by: string) => chargeToRoom(m.id, m.room, m.guest, by);
+
+/** What leaving today does to the bill: the nights not used, their price, and the hotel's fee, all with VAT. The first
+ *  night is always paid. Null when there is nothing to take off, or the room is on a company's account. */
+export const earlyLeaving = (stayId: string) => {
+  const s = STAYS.find(x => x.id === stayId); if (!s) return null;
+  const left = Math.round((day(stayDates(s).checkout).getTime() - day(BUSINESS_DATE).getTime()) / 86400000), nights = Math.min(left, s.nights - 1);
+  const room = (CHARGES[stayId] ?? []).filter(c => c.cat === "Room" && !c.reversed && !c.movedTo).reduce((n, c) => n + c.amount, 0), off = nightlyRate(s) * nights;
+  if (nights < 1 || room < off) return null;
+  const fee = Math.round(nightlyRate(s) * bookingPolicy().earlyPct / 100);
+  return { nights, off: withVat(off), feeNet: fee, fee: withVat(fee) };
+};
+/** Takes the unused nights off, adds the fee and ends the stay today. Check-out follows. */
+export const leaveEarly = (stayId: string, by: string): string | null => {
+  const q = earlyLeaving(stayId);
+  if (!q || !takeOffNights(stayId, q.nights, by)) return "There are no unused nights to take off.";
+  if (q.feeNet > 0) postCharge(stayId, "Extras", "Fee for leaving early", q.feeNet, 1, by);
+  return null;
+};
+
 // Ends the stay and puts the room on the Housekeeping board to be cleaned.
 export const checkOut = (stayId: string, by = "Front desk") => {
+  if (openMeals(stayId).length) return null;
   const s = endStay(stayId);
   if (s) {
+    closeRequestsOf(s.id, by); // nothing more to do for a guest who has gone
     cancelStayKeys(s.id, by); // no key outlives the stay
     updateRoom(s.room, { hkSt: "Dirty", awaitingInspection: false, note: "", dirtiedBy: s.id });
     notify("guest.checkedOut", { title: `Room ${s.room} is free to clean`, body: `${s.guest} checked out.`, people: [attendantOf(s.room)], link: { screen: "hk-board", label: "Housekeeping Board" } });
@@ -115,6 +147,7 @@ export const moveStay = (stayId: string, room: string, by: string, reason: strin
   if (!roomsToMoveTo(stayId).some(r => r.id === room)) return `Room ${room} is not ready and free for the rest of this stay.`;
   const old = s.room;
   setStayRoom(stayId, room);
+  for (const o of openOrders()) if (o.room === old) o.room = room; // a meal on its way follows the guest
   rekeyStay(stayId, by, `Moved to room ${room}`);
   updateRoom(old, { hkSt: "Dirty", awaitingInspection: false, note: "" });
   notify("guest.moved", { title: `${s.guest} moved from room ${old} to ${room}`, body: `Room ${old} is free to clean. ${reason.trim()}`, people: [attendantOf(old)], link: { screen: "hk-board", label: "Housekeeping Board" } });
@@ -133,31 +166,37 @@ export const deskMayDiscount = (stayId: string, amount: number) => discountOf(st
 // of the order posted again in its place, on the same day.
 const foodOrder = (stayId: string, c?: ChargeRow) => c?.cat === "Restaurant" && !c.reversed && !c.movedTo ? closedOrders().find(o => o.stayId === stayId && c.desc.startsWith(`${o.id},`)) : undefined;
 const counted = (l: OrderLine) => l.state !== "Voided" && l.state !== "Comped";
-/** The items behind a food charge that can still come off one by one; none when the line is for a single item. */
+/** What can come off a food charge short of the whole of it: an item, or some of its quantity. */
 export const itemsOnCharge = (stayId: string, line: number) => {
   const items = foodOrder(stayId, CHARGES[stayId]?.[line])?.lines.filter(counted) ?? [];
-  return items.length < 2 ? [] : items.map(l => ({ n: l.n, label: `${l.qty} × ${menuItem(l.itemId)?.name ?? "item"}`, total: withVat(l.qty * l.price) }));
+  return items.flatMap(l => Array.from({ length: l.qty }, (_, i) => l.qty - i)
+    .filter(qty => items.length > 1 || qty < l.qty)
+    .map(qty => ({ n: l.n, qty, label: `${qty}${qty < l.qty ? ` of ${l.qty}` : ""} × ${menuItem(l.itemId)?.name ?? "item"}`, total: withVat(qty * l.price) })));
 };
-const takeOffItem = (stayId: string, orderId: string, n: number, by: string, reason: string) => {
+const takeOffItem = (stayId: string, orderId: string, n: number, by: string, reason: string, qty?: number) => {
   const line = (CHARGES[stayId] ?? []).findIndex(c => foodOrder(stayId, c)?.id === orderId), c = CHARGES[stayId]?.[line];
   const o = foodOrder(stayId, c), l = o?.lines.find(x => x.n === n);
-  if (!c || !o || !l || !counted(l) || !voidCharge(stayId, line, by, reason)) return false;
-  Object.assign(l, { state: "Voided", reason });
-  const rest = c.amount - l.qty * l.price, tax = vatOf(rest);
-  if (rest > 0) CHARGES[stayId].push({ ...c, unit: rest, amount: rest, tax, reversed: false, voidedBy: undefined, voidReason: undefined });
+  const off = qty ?? l?.qty ?? 0;
+  if (!c || !o || !l || !counted(l) || off < 1 || off > l.qty || !voidCharge(stayId, line, by, reason)) return false;
+  if (off < l.qty) { // the ones taken off become a voided line of their own
+    l.qty -= off;
+    o.lines.push({ ...l, n: Math.max(...o.lines.map(x => x.n)) + 1, qty: off, state: "Voided", reason });
+  } else Object.assign(l, { state: "Voided", reason });
+  const rest = c.amount - off * l.price, tax = vatOf(rest);
+  if (rest > 0) CHARGES[stayId].push({ ...c, desc: `${c.desc.split(": ")[0]}: ${orderLines(o)}`, unit: rest, amount: rest, tax, reversed: false, voidedBy: undefined, voidReason: undefined });
   Object.assign(o, { amount: rest + tax, vat: tax });
   return true;
 };
-const itemChange = approvable("stay.void-item", (_, stayId: string, orderId: string, n: number, by: string, reason: string) => takeOffItem(stayId, orderId, n, by, reason));
-/** Takes one item off a food charge, under the same limit as a void. Items taken off one order add up. */
-export const voidItemOrAsk = (stayId: string, line: number, n: number, by: string, reason: string): "Voided" | "Asked" | string => {
+const itemChange = approvable("stay.void-item", (_, stayId: string, orderId: string, n: number, by: string, reason: string, qty?: number) => takeOffItem(stayId, orderId, n, by, reason, qty));
+/** Takes one item, or `qty` of it, off a food charge, under the same limit as a void. Items taken off one order add up. */
+export const voidItemOrAsk = (stayId: string, line: number, n: number, by: string, reason: string, qty?: number): "Voided" | "Asked" | string => {
   const s = STAYS.find(x => x.id === stayId), o = foodOrder(stayId, CHARGES[stayId]?.[line]), l = o?.lines.find(x => x.n === n);
   if (!s || !o || !l || !counted(l)) return "That item can no longer be taken off.";
   if (reason.trim().length < 3) return "Say why the item is taken off.";
-  const total = withVat(l.qty * l.price), before = o.lines.filter(x => x.state === "Voided").reduce((t, x) => t + withVat(x.qty * x.price), 0);
-  if (before + total <= DESK_LIMIT) return takeOffItem(stayId, o.id, n, by, reason) ? "Voided" : "That item can no longer be taken off.";
-  requestApproval({ kind: "Void", dept: "Front Office", ref: `${stayId}/${o.id}/${n}`, title: `${s.guest}, room ${s.room}`, detail: `₦${total.toLocaleString()} off: ${l.qty} × ${menuItem(l.itemId)?.name}`,
-    reason: reason.trim(), requestedBy: by, change: itemChange(stayId, o.id, n, by, reason.trim()) });
+  const off = qty ?? l.qty, total = withVat(off * l.price), before = o.lines.filter(x => x.state === "Voided").reduce((t, x) => t + withVat(x.qty * x.price), 0);
+  if (before + total <= DESK_LIMIT) return takeOffItem(stayId, o.id, n, by, reason, off) ? "Voided" : "That item can no longer be taken off.";
+  requestApproval({ kind: "Void", dept: "Front Office", ref: `${stayId}/${o.id}/${n}`, title: `${s.guest}, room ${s.room}`, detail: `₦${total.toLocaleString()} off: ${off} × ${menuItem(l.itemId)?.name}`,
+    reason: reason.trim(), requestedBy: by, change: itemChange(stayId, o.id, n, by, reason.trim(), off) });
   return "Asked";
 };
 

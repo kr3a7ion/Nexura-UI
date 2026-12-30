@@ -49,6 +49,7 @@ export function saveOwner(input: Owner): string | null {
   if (!input.name.trim() || !input.username.trim()) return "Enter the owner's name and a username";
   if (input.password.length < 8) return "Use at least 8 characters";
   if (draft.owner) releaseUsername(draft.owner.username);
+  if (!/^[a-z0-9]+([._-][a-z0-9]+)*$/i.test(input.username.trim())) return "Use only letters, numbers and dots in a username, for example tola.bello";
   if (accountExists(input.username)) return "That username is taken";
   reserveUsername(input.username);
   draft.owner = { ...input, name: input.name.trim() };
@@ -66,6 +67,9 @@ export function saveProperty(input: Property, today = new Date()): string | null
   if (input.depositNights !== undefined && !(Number.isInteger(input.depositNights) && input.depositNights >= 0 && input.depositNights <= 7)) return "Enter a deposit of 0 to 7 nights";
   const accountNo = input.bankAccountNo?.trim();
   if (accountNo && !/^\d{10}$/.test(accountNo)) return "Enter the 10-digit bank account number, or leave it empty";
+  if (input.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email.trim())) return "Enter an email like info@hotel.com, or leave it empty";
+  if (input.phone?.trim() && !(/^[+\d][\d\s()-]*$/.test(input.phone.trim()) && input.phone.replace(/\D/g, "").length >= 7)) return "Enter a phone number like 0803 123 4567, or leave it empty";
+  if (input.tin?.trim() && !/^\d[\d\s-]{7,16}$/.test(input.tin.trim())) return "Enter the tax number as digits, like 12345678-0001, or leave it empty";
   draft.property = { ...input, name: input.name.trim(), address: input.address.trim() };
   return null;
 }
@@ -94,6 +98,7 @@ export function saveDepartments(ids: string[], shifts: Shift[]): string | null {
   // Someone given an account already must still have a department to open.
   for (const a of newAccounts()) { const d = departmentOfRole(a.role); if (d && !ids.includes(d.id)) return `${a.name} works in ${d.name}. Turn it on, or remove their account in the staff step`; }
   if (shifts.some(s => !s.name.trim() || !TIME.test(s.start) || !TIME.test(s.end))) return "Enter shift times as HH:MM";
+  const still = shifts.find(s => s.start === s.end); if (still) return `The ${still.name.trim()} shift starts and ends at the same time`;
   draft.departments = [...ids];
   draft.shifts = shifts;
   return null;

@@ -5,6 +5,7 @@ import { keep } from "../saved";
 import { bookingPolicy } from "./bookingPolicy";
 import { vatOf, vatRate, withVat } from "./tax";
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
+import { methodName } from "./settle";
 import { businessDay, dayNo } from "./day";
 import { roomPrice, ROOMS } from "./property";
 
@@ -134,10 +135,14 @@ export const inHouseGuests = () => STAYS.map(s => ({
 }));
 
 // Departures List
-export const departures = () => STAYS.filter(leavesToday).map(s => ({
+const departure = (s: Stay, status: "Pending" | "Departed") => ({
   id: s.id, room: s.room, guest: s.guest, checkout: s.checkoutTime, nights: s.nights, balance: balanceOf(s),
-  method: s.method as string, hkSt: "Occupied", lateFlag: s.lateCheckout, overstay: false, status: "Pending",
-}));
+  method: s.method as string, hkSt: "Occupied", lateFlag: s.lateCheckout, overstay: false, status: status as string,
+});
+/** Guests still to leave today. */
+export const departures = () => STAYS.filter(leavesToday).map(s => departure(s, "Pending"));
+/** Guests who have already left today, whichever screen checked them out. */
+export const departedToday = () => ENDED.filter(s => s.endedDay === dayNo()).map(s => departure(s, "Departed"));
 
 // Folio Management
 export const folios = () => STAYS.map(s => {
@@ -246,7 +251,7 @@ export const bookedOn = (type: string, night: Date) =>
 
 // Every booking in one list for Reservation Search, Cancellations and the dashboards.
 // Built from the lists above, so it can never disagree with Front Office.
-export type Reservation = { id: string; guest: string; room: string; type: string; checkin: string; checkout: string; status: string; source: string; nights: number; rate: number };
+export type Reservation = { /** Paid before a booking was cancelled or missed. */ paid?: number; id: string; guest: string; room: string; type: string; checkin: string; checkout: string; status: string; source: string; nights: number; rate: number };
 export const reservations = (): Reservation[] => [
   ...gridBookings().map(b => ({ id: b.id, guest: b.guest, room: b.room, type: b.type ?? roomType(b.room), checkin: short(b.checkin), checkout: short(b.checkout),
     status: b.status === "Checked in" ? "Checked In" : b.status, source: b.source, nights: Math.round((b.checkout.getTime() - b.checkin.getTime()) / 86400000), rate: b.rate })),
@@ -298,15 +303,23 @@ export const postLateCharge = (stayId: string, cat: string, desc: string, unit: 
   (CHARGES[stayId] ??= []).push({ date: today(), cat, desc: `${desc}, after check-out`, qty: 1, unit, amount: unit, by, tax: vatOf(unit), reversed: false, day: dayNo() });
   return true;
 };
-/** More nights on the same room, charged at the stay's own nightly rate. Availability is checked in hotel.ts. */
 /** The stay's nightly rate: its room charge's rate, else the room type's price. */
-export const nightlyRate = (s: Stay) => CHARGES[s.id]?.find(c => c.cat === "Room" && !c.reversed)?.unit ?? roomPrice(s.type);
+export const nightlyRate = (s: Stay) => CHARGES[s.id]?.find(c => c.cat === "Room" && !c.reversed && c.unit > 0)?.unit ?? roomPrice(s.type);
+/** More nights on the same room, charged at the stay's own nightly rate. Availability is checked in hotel.ts. */
 export const addNights = (stayId: string, n: number, by: string) => {
   const s = STAYS.find(x => x.id === stayId); if (!s) return null;
   const rate = nightlyRate(s);
-  postCharge(stayId, "Room", `${s.type} Room ${s.room} × ${n} more night${n === 1 ? "" : "s"}`, rate, n, by);
+  postCharge(stayId, "Room", `${s.type} room, ${n} more night${n === 1 ? "" : "s"}`, rate, n, by);
   Object.assign(s, { checkout: short(addDays(stayDates(s).checkout, n)), nights: s.nights + n });
   return s;
+};
+/** Takes nights the guest will not use off the bill, and moves the stay's end to today. The first charge stays as posted. */
+export const takeOffNights = (stayId: string, n: number, by: string) => {
+  const s = STAYS.find(x => x.id === stayId); if (!s || !(n > 0 && n < s.nights)) return false;
+  const off = nightlyRate(s) * n;
+  (CHARGES[stayId] ??= []).push({ date: today(), cat: "Room", desc: `${n} unused night${n === 1 ? "" : "s"}, left early`, qty: n, unit: -nightlyRate(s), amount: -off, by, tax: -vatOf(off), reversed: false, day: dayNo() });
+  Object.assign(s, { checkout: today(), nights: s.nights - n });
+  return true;
 };
 export const setStayRoom = (stayId: string, room: string) => {
   const s = STAYS.find(x => x.id === stayId); if (s) Object.assign(s, { room, type: roomType(room) });
@@ -337,13 +350,26 @@ const payer = (id: string): { paid?: number } | undefined => STAYS.find(x => x.i
 export const takePayment = (id: string, amount: number, method: string, by: string, ref?: string) => {
   const p = payer(id);
   if (!p || !Number.isFinite(amount) || amount <= 0) return false;
-  p.paid = (p.paid ?? 0) + amount; PAYMENTS.push({ stayId: id, amount, method, ref: ref?.trim() || undefined, by, at: today(), day: dayNo() }); return true;
+  p.paid = (p.paid ?? 0) + amount; PAYMENTS.push({ stayId: id, amount, method: methodName(method), ref: ref?.trim() || undefined, by, at: today(), day: dayNo() }); return true;
 };
-/** Money given back to a guest (an approved refund): a payment the other way, kept with the rest. */
-export const refundPayment = (stayId: string, amount: number, by: string, ref: string) => {
-  const s = STAYS.find(x => x.id === stayId);
-  if (!s || !(amount > 0)) return false;
-  s.paid -= amount; PAYMENTS.push({ stayId, amount: -amount, method: "Refund", ref, by, at: today(), day: dayNo() }); return true;
+// Money going back to a guest. A manager approves it, then someone hands it over: only then does it count as paid.
+export type RefundDue = { id: string; booking: string; guest: string; amount: number; why: string; approvedBy: string; at: string; paid?: { method: string; ref?: string; by: string; at: string } };
+const REFUNDS: RefundDue[] = [];
+/** Approved refunds, newest first, paid or still to pay. */
+export const refunds = (): readonly RefundDue[] => REFUNDS;
+export const refundsToPay = (booking?: string) => REFUNDS.filter(r => !r.paid && (!booking || r.booking === booking));
+/** An approved refund joins the list of money to pay back. */
+export const oweRefund = (booking: string, amount: number, approvedBy: string, why: string) => {
+  const b = [...STAYS, ...CANCELLED, ...NO_SHOWS].find(x => x.id === booking);
+  if (!b || !(amount > 0)) return false;
+  REFUNDS.unshift({ id: `RF-${String(REFUNDS.length + 1).padStart(3, "0")}`, booking, guest: b.guest, amount, why, approvedBy, at: today() }); return true;
+};
+/** The money has been handed over: a payment the other way, kept with the rest. Who may do it is checked in finance.ts. */
+export const markRefundPaid = (id: string, method: string, by: string, ref?: string) => {
+  const r = REFUNDS.find(x => x.id === id); if (!r || r.paid) return false;
+  const s = STAYS.find(x => x.id === r.booking); if (s) s.paid -= r.amount;
+  r.paid = { method: methodName(method), ref: ref?.trim() || undefined, by, at: today() };
+  PAYMENTS.push({ stayId: r.booking, amount: -r.amount, method: r.paid.method, ref: [r.why, r.paid.ref].filter(Boolean).join(", "), by, at: today(), day: dayNo() }); return true;
 };
 /** A line with no tax that takes money off the bill (an approved write-off). Never edits another line. */
 export const postAdjustment = (stayId: string, cat: string, desc: string, amount: number, by: string) => {
@@ -365,9 +391,11 @@ export const paidByGuest = (s: Stay) => s.paid + (MOVED_OFF[s.id] ?? 0);
 /** Every payment on a booking or stay, oldest first. */
 export const paymentsFor = (id: string): (Omit<Payment, "day"> & { day?: number })[] => {
   const s = STAYS.find(x => x.id === id) ?? ENDED.find(x => x.id === id), recorded = PAYMENTS.filter(p => p.stayId === id);
-  const paid = s?.paid ?? payer(id)?.paid ?? 0;
-  const before = paid + (MOVED_OFF[id] ?? 0) - recorded.reduce((n, p) => n + p.amount, 0);
-  if (before <= 0 || (!s && !payer(id))) return recorded;
+  const closed = [...CANCELLED, ...NO_SHOWS].find(x => x.id === id);
+  // A closed booking keeps what had been paid when it closed; refunds after that are lines of their own.
+  const paid = closed ? closed.paid ?? 0 : s?.paid ?? payer(id)?.paid ?? 0;
+  const before = paid + (MOVED_OFF[id] ?? 0) - recorded.reduce((n, p) => n + (closed ? Math.max(p.amount, 0) : p.amount), 0);
+  if (before <= 0 || (!s && !closed && !payer(id))) return recorded;
   return [{ stayId: id, amount: before, method: s?.method ?? "Deposit", by: "Front desk", at: s?.checkin ?? "", ref: !s || s.prepaid ? "Paid when booking" : "Paid at check-in" }, ...recorded];
 };
 export const setLateCheckout = (stayId: string, time: string) => {
@@ -397,7 +425,7 @@ export const setBookingRoom = (id: string, room: string) => {
 export const unassignedFuture = () => LATER.filter(b => !b.room);
 export const addArrivalNote = (arrivalId: string, note: ArrivalNote) => { const a = ARRIVALS.find(x => x.id === arrivalId); if (a) a.notes = [...(a.notes ?? []), note]; };
 // ── Bookings that end without a stay (mock/cancellation.ts works out the fee and the refund).
-const asReservation = (b: OpenBooking, status: string): Reservation => ({ id: b.id, guest: b.guest, room: "", type: b.type, checkin: short(b.checkin), checkout: short(addDays(b.checkin, b.nights)), status, source: b.source, nights: b.nights, rate: b.rate });
+const asReservation = (b: OpenBooking, status: string): Reservation => ({ paid: b.paid, id: b.id, guest: b.guest, room: "", type: b.type, checkin: short(b.checkin), checkout: short(addDays(b.checkin, b.nights)), status, source: b.source, nights: b.nights, rate: b.rate });
 /** Takes a booking off the arrivals and the grid, so its room can be sold again. It stays in Reservation Lookup. */
 export const closeBooking = (id: string, status: "Cancelled" | "No Show", reason: string): OpenBooking | null => {
   const b = openBooking(id); if (!b) return null;
@@ -409,11 +437,6 @@ export const closeBooking = (id: string, status: "Cancelled" | "No Show", reason
 export const postFee = (id: string, cat: "Cancellation" | "No-show", desc: string, fee: number, by: string) => {
   const amount = Math.round(fee / (1 + vatRate()));
   (CHARGES[id] ??= []).push({ date: today(), cat, desc, qty: 1, unit: amount, amount, by, tax: fee - amount, reversed: false, day: dayNo() });
-};
-/** Gives a closed booking's money back, once approved. */
-export const refundClosedBooking = (id: string, amount: number, by: string, ref: string) => {
-  if (!(amount > 0) || ![...CANCELLED, ...NO_SHOWS].some(b => b.id === id)) return false;
-  PAYMENTS.push({ stayId: id, amount: -amount, method: "Refund", ref, by, at: today(), day: dayNo() }); return true;
 };
 /** Takes a waived fee off again: a line the other way today, so a day already closed keeps its figures. */
 export const waiveFee = (id: string, by: string) => {
@@ -483,4 +506,4 @@ export const bookRoomNights = () => {
   for (const r of roomNightsToday()) { const had = EARNED[r.stayId] ?? { amount: 0, tax: 0 }; EARNED[r.stayId] = { amount: had.amount + r.amount, tax: had.tax + r.tax }; }
 };
 
-keep("frontOffice", { STAYS, ARRIVALS, LATER, CHARGES, DEPARTED, NO_SHOWS, CANCELLED, PAYMENTS, MOVED_OFF, ENDED, EARNED });
+keep("frontOffice", { STAYS, ARRIVALS, LATER, CHARGES, DEPARTED, NO_SHOWS, CANCELLED, PAYMENTS, REFUNDS, MOVED_OFF, ENDED, EARNED });

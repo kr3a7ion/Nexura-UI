@@ -2,7 +2,7 @@
 // Imported by App.tsx — no circular dependencies.
 import { vatOf, withVat, vatLabel } from "./mock/tax";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Activity, AlertCircle, AlertTriangle, Archive, ArrowDownToLine, ArrowRight, ArrowUpFromLine, BarChart3, BedDouble, Bell, BookOpen, Building2, Car, CalendarCheck, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, Cpu, CreditCard, Download, Edit3, Eye, FileText, Filter, Globe, HelpCircle, Home, Inbox, Info, Key, KeyRound, Layers, LayoutDashboard, Lock, LogOut, Mail, MapPin, Menu as MenuIcon, MessageSquare, MinusCircle, MoreHorizontal, NotebookPen, Package, PencilLine, Phone, Plus, PlusCircle, RefreshCw, Search, Send, Server, Settings, Shield, ShieldCheck, ShoppingCart, SquareCheck, Star, Trash2, TrendingDown, TrendingUp, TriangleAlert, Truck, User, UserCheck, Users, UtensilsCrossed, Wifi, WifiOff, Wrench, X, XCircle, Zap } from "lucide-react";
+import { Activity, AlertCircle, AlertTriangle, Archive, ArrowDownToLine, ArrowRight, ArrowUpFromLine, BarChart3, BedDouble, Bell, BookOpen, Building2, Car, CalendarCheck, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, Cpu, CreditCard, Download, Edit3, Eye, FileText, Filter, Globe, HelpCircle, Home, Inbox, Info, Key, KeyRound, Layers, LayoutDashboard, Lock, LogOut, Mail, MapPin, Menu as MenuIcon, MessageSquare, MinusCircle, MoreHorizontal, NotebookPen, Package, PencilLine, Phone, Plus, PlusCircle, RefreshCw, Search, Send, Server, Settings, Shield, ShieldCheck, ShoppingCart, SquareCheck, Star, Trash2, TrendingDown, TrendingUp, TriangleAlert, Truck, User, UserCheck, Users, UtensilsCrossed, WifiOff, Wrench, X, XCircle, Zap } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -29,7 +29,7 @@ import { GuestCell, bookingTone } from "./suite/guest";
 
 import { Badge, EmptyState, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
 import { TextOrDate } from "./DateInput";
-import { ARRIVALS as FO_ARRIVALS, departures, STAYS, setLateCheckout, checkedInToday, noShowsToday, addArrivalNote, balanceOf, bookingBalance, nightlyRate as rateOfStay, openBooking, postCharge, setBookingDetails, type ArrivalNote } from "./mock/frontOffice";
+import { ARRIVALS as FO_ARRIVALS, departedToday, departures, STAYS, setLateCheckout, checkedInToday, noShowsToday, addArrivalNote, balanceOf, bookingBalance, nightlyRate as rateOfStay, openBooking, postCharge, setBookingDetails, type ArrivalNote } from "./mock/frontOffice";
 import { isManagerLogin } from "./mock/accounts";
 import { FOUND_ITEMS, logFoundItem, hkRooms } from "./mock/housekeeping";
 import { UI, controlClass, controlStyle, SectionTitle, Stepper, Row, Dialog, Field } from "./ui";
@@ -40,12 +40,15 @@ import { notify } from "./mock/notify";
 import { activeKeysFor, newPasscode } from "./mock/access";
 import { paymentAtCheckIn, quote } from "./mock/quickCheckIn";
 import { accounts } from "./mock/finance";
+import { airports } from "./mock/extras";
+import { ID_TYPES, NO_EXPIRY } from "./mock/guests";
+import { locksConnected } from "./mock/doors";
 import { endQuote } from "./mock/cancellation";
 import { bookingPolicy } from "./mock/bookingPolicy";
-import { checkIn, checkOut, assignRoom, roomsForBooking, markNoShow, roomFree } from "./mock/hotel";
+import { checkIn, checkOut, openMeals, assignRoom, roomsForBooking, markNoShow, roomFree } from "./mock/hotel";
 import { requestRush, rushOf, rushDue, dndHours, dndSince, recordWelfareCheck, welfareChecks, WELFARE_OUTCOMES, type WelfareOutcome } from "./mock/roomSignals";
 import { WelfareChecks } from "./suite/roomSignals";
-import { AIRPORT, MEAL_PLANS, PICKUP_FARE, TRIP_WORD, bookPickup, livePickup, planOf, setGuestPlan, type MealPlan } from "./mock/guestServices";
+import { MEAL_PLANS, TRIP_WORD, bookPickup, livePickup, pickupFare, planOf, setGuestPlan, type MealPlan } from "./mock/guestServices";
 import { originOfPickup } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
 import { fmtWhen, isOutOfOrder } from "./mock/maintenance";
@@ -87,9 +90,6 @@ const CkSl = ({ val, set, opts, label }: { val: string; set: (v: string) => void
   </select>
 );
 
-const ID_TYPES = ["International Passport", "NIN", "National ID", "Driver's Licence", "Voter's Card"];
-// A NIN slip and a voter's card carry no expiry date.
-const NO_EXPIRY = ["NIN", "Voter's Card"];
 export function CheckInWizard({ add, initialReservationId = "", staffName }: { add: (t: Omit<Toast, "id">) => void; initialReservationId?: string; staffName: string }) {
   const [step, setStep] = useState(1);
   const [selRes, setSelRes] = useState<string | null>(null);
@@ -422,9 +422,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               {step === 6 && selData && (<>
                 <section>
                   <SecLabel>Credential type</SecLabel>
-                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg mb-4 text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, border: `1px solid ${TONE.success.line}`, color: TONE.success.ink }}>
-                    <Wifi size={13} />Connected — TTLock API reachable · Encoder: USB active
-                  </div>
+                  {!locksConnected() && <p className="m-0 mb-4 rounded-lg px-3 py-2.5 text-xs font-semibold" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>The door locks are not connected to Nexura. Set the key on the lock's own encoder; it is recorded here.</p>}
                   <div className="grid grid-cols-3 gap-3">
                     {(["card", "pin", "both"] as const).map(ct => (
                       <button key={ct} onClick={() => setCredType(ct)}
@@ -653,7 +651,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
   // H3 and H4: the meal plan and the airport pickup the desk books for the guest.
   const [plan, setPlan] = useState<MealPlan>("Room only");
   const [diet, setDiet] = useState("");
-  const [pickup, setPickup] = useState({ time: "", flight: "", pax: "1" });
+  const [pickup, setPickup] = useState({ airport: "", time: "", flight: "", pax: "1" });
   const [selectedRoom, setSelectedRoom] = useState("");
   const [noteType, setNoteType] = useState("Internal note");
   const [noteText, setNoteText] = useState("");
@@ -686,7 +684,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
   const openAs = (a: Arrival, m: typeof mode) => {
     setOpenId(a.id); setMode(m);
     setSelectedRoom(a.room); setNoteType("Internal note"); setNoteText(""); setNoShowReason("");
-    setPlan(planOf(a.id).plan); setDiet(planOf(a.id).diet); setPickup({ time: a.eta && /^\d{2}:\d{2}$/.test(a.eta) ? a.eta : "", flight: "", pax: "1" });
+    setPlan(planOf(a.id).plan); setDiet(planOf(a.id).diet); setPickup({ airport: airports()[0]?.item ?? "", time: a.eta && /^\d{2}:\d{2}$/.test(a.eta) ? a.eta : "", flight: "", pax: "1" });
   };
   const close = () => { setOpenId(null); setMode("view"); };
   const done = () => { setMode("view"); refresh(n => n + 1); };
@@ -781,10 +779,10 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
             {mode === "plan" && <MainButton full onClick={() => {
               const why = setGuestPlan(open.id, plan, diet); if (why) { add({ type: "error", title: why }); return; }
               add({ type: "success", title: `${plan} saved for ${open.guest}`, body: "Restaurant sees it on the till and on its home." }); done(); }}>Save meal plan</MainButton>}
-            {mode === "pickup" && <MainButton full onClick={() => {
-              const t = bookPickup({ booking: open.id, direction: "To the hotel", time: pickup.time, flight: pickup.flight, pax: Number(pickup.pax) }, staffName, "FD");
+            {mode === "pickup" && <MainButton full disabled={!airports().length} onClick={() => {
+              const t = bookPickup({ booking: open.id, airport: pickup.airport, direction: "To the hotel", time: pickup.time, flight: pickup.flight, pax: Number(pickup.pax) }, staffName, "FD");
               if (typeof t === "string") { add({ type: "error", title: t }); return; }
-              add({ type: "success", title: `Pickup ${t.id} sent to Fleet`, body: `₦${PICKUP_FARE.toLocaleString()} goes on ${open.guest}'s bill when the trip is back.` }); done(); }}>Book the pickup</MainButton>}
+              add({ type: "success", title: `Pickup ${t.id} sent to Fleet`, body: `₦${pickupFare(pickup.airport).toLocaleString()} goes on ${open.guest}'s bill when the trip is back.` }); done(); }}>Book the pickup</MainButton>}
             {mode === "noshow" && <PlainButton danger full disabled={!noShowReason.trim()} onClick={() => {
               const ended = markNoShow(open.id, noShowReason.trim(), staffName);
               if (typeof ended === "string") { add({ type: "error", title: ended }); return; }
@@ -816,7 +814,8 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
             </Field>
           </div>}
           {mode === "pickup" && <div className="space-y-4">
-            <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>From {AIRPORT} to the hotel. Fleet gives it a car and driver; the fare of ₦{PICKUP_FARE.toLocaleString()} goes on the guest's bill when the trip is back.</p>
+            <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>{airports().length ? `Fleet gives it a car and driver. The fare of ₦${pickupFare(pickup.airport).toLocaleString()} goes on the guest's bill when the trip is back.` : "No airport fare is set yet. A manager adds the airports and their fares in Front Office Setup."}</p>
+            {airports().length > 0 && <Field label="From" htmlFor="ar-airport"><select id="ar-airport" value={pickup.airport} onChange={e => setPickup(p => ({ ...p, airport: e.target.value }))} className={controlClass} style={controlStyle()}>{airports().map(a => <option key={a.item} value={a.item}>{a.item}, ₦{a.price.toLocaleString()}</option>)}</select></Field>}
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Flight" htmlFor="ar-flight" required><input id="ar-flight" value={pickup.flight} onChange={e => setPickup(p => ({ ...p, flight: e.target.value }))} placeholder="ET902" className={controlClass} style={controlStyle()} /></Field>
               <Field label="Pickup time" htmlFor="ar-ptime" required><input id="ar-ptime" type="time" value={pickup.time} onChange={e => setPickup(p => ({ ...p, time: e.target.value }))} className={controlClass} style={controlStyle()} /></Field>
@@ -840,7 +839,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
 }
 
 export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; staffName: string }) {
-  const [dep, setDep] = useState(departures);
+  const [dep, setDep] = useState(() => [...departures(), ...departedToday()]);
   type Departure = typeof dep[number];
   const [depSearch, setDepSearch] = useState("");
   const [depFilter, setDepFilter] = useState("Still here");
@@ -855,6 +854,9 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
   const [showBulkConfirm, setShowBulkConfirm] = useState(false);
   const open = dep.find(d => d.id === openId);
   const left = (d: Departure) => d.status === "Departed";
+  // Express is only for a bill that is exactly settled: not while the hotel owes the guest, or a meal is still off the bill.
+  const canExpress = (d: Departure) => d.balance === 0 && openMeals(d.id).length === 0;
+  const balanceWord = (d: Departure) => d.balance < 0 ? `Refund due ₦${(-d.balance).toLocaleString()}` : openMeals(d.id).length ? "Meal not billed" : "Settled";
   const FILTERS: [string, (d: Departure) => boolean][] = [
     ["Still here", d => !left(d)],
     ["Balance to pay", d => !left(d) && d.balance > 0],
@@ -866,14 +868,14 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
   const inFilter = FILTERS.find(([f]) => f === depFilter)?.[1] ?? (() => true);
   const filteredDep = dep.filter(d => inFilter(d) && (!depSearch || d.guest.toLowerCase().includes(depSearch.toLowerCase()) || d.room.includes(depSearch) || d.id.toLowerCase().includes(depSearch.toLowerCase())));
   const departed = dep.filter(left).length;
-  const eligibleForExpress = dep.filter(d => d.status === "Pending" && d.balance <= 0);
+  const eligibleForExpress = dep.filter(d => d.status === "Pending" && canExpress(d));
   const selectedEligible = eligibleForExpress.filter(d => selectedRooms.includes(d.room));
   const openAs = (d: Departure, m: typeof mode) => {
     setOpenId(d.id); setMode(m);
     setLateTime("14:00"); setLateReason(""); setChargeDesc(""); setChargeAmount("");
   };
   const close = () => { setOpenId(null); setMode("view"); };
-  const checkOutBtn = (d: Departure, full?: boolean) => { const B = full ? MainButton : PlainButton; return <B full={full} onClick={e => { e.stopPropagation(); add({ type: "info", title: "Check-out started", body: `Room ${d.room} · ${d.guest}` }); nav?.("check-out", "Check-Out", d.id); }}><LogOut size={14} />Check out</B>; };
+  const checkOutBtn = (d: Departure, full?: boolean) => { const B = full ? MainButton : PlainButton; return <B full={full} onClick={e => { e.stopPropagation(); add({ type: "info", title: "Check-out started", body: `Room ${d.room} · ${d.guest}` }); nav?.("check-out", "Check-Out", d.id); }}><LogOut size={14} /><span className="whitespace-nowrap">Check out</span></B>; };
   const toggle = (room: string) => setSelectedRooms(rs => rs.includes(room) ? rs.filter(r => r !== room) : [...rs, room]);
   const chargeTotal = withVat((parseInt(chargeAmount) || 0));
 
@@ -894,12 +896,12 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
           { label: "Guest", cell: d => <GuestCell name={d.guest} sub={`Room ${d.room} · ${d.nights} night${d.nights === 1 ? "" : "s"}`} /> },
           { label: "Leaves", cell: d => <span className="flex flex-wrap items-center gap-1.5"><span style={{ color: d.overstay && !left(d) ? TONE.danger.ink : INK.primary, ...NUM }}>{d.checkout}</span>
             {d.overstay && !left(d) && <StatusPill status="vip" label="Overstay" />}{d.lateFlag && !left(d) && <StatusPill status="inspect" label="Late" />}</span> },
-          { label: "Balance", align: "right", cell: d => d.balance > 0 ? <span className="font-semibold" style={{ color: TONE.danger.ink }}>₦{d.balance.toLocaleString()}</span> : <span style={{ color: STATUS.ready.ink }}>Settled</span> },
+          { label: "Balance", align: "right", cell: d => d.balance > 0 ? <span className="font-semibold" style={{ color: TONE.danger.ink }}>₦{d.balance.toLocaleString()}</span> : <span style={{ color: canExpress(d) || left(d) ? STATUS.ready.ink : TONE.danger.ink }}>{balanceWord(d)}</span> },
           { label: "Pays by", cell: d => d.method },
           { label: "Status", cell: d => <StatusPill status={left(d) ? "dirty" : "checkedIn"} label={left(d) ? "Departed, room to clean" : "In house"} /> },
-          { label: "Express", width: "80px", phoneHide: true, cell: d => !left(d) && d.balance <= 0
+          { label: "Express", width: "80px", phoneHide: true, cell: d => !left(d) && canExpress(d)
             ? <span className="flex justify-center" onClick={e => e.stopPropagation()}><input type="checkbox" checked={selectedRooms.includes(d.room)} onChange={() => toggle(d.room)} aria-label={`Choose room ${d.room} for express check-out`} className="h-4 w-4 cursor-pointer" style={{ accentColor: BRAND_COLOR.solid }} /></span>
-            : <span className="block text-center" style={{ color: INK.caption }} title={left(d) ? "Already gone" : "Pay the balance first"}>–</span> },
+            : <span className="block text-center" style={{ color: INK.caption }} title={left(d) ? "Already gone" : d.balance > 0 ? "Pay the balance first" : balanceWord(d)}>–</span> },
           { label: "", width: "136px", cell: d => !left(d) ? <span className="flex justify-end">{checkOutBtn(d)}</span> : null },
         ]} />
 
@@ -911,11 +913,11 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
           <Facts rows={[
             ["Leaves", `${open.checkout}${open.lateFlag ? " (late check-out)" : ""}${open.overstay && !left(open) ? ", past check-out time" : ""}`],
             ["Nights", String(open.nights)],
-            ["Balance", open.balance > 0 ? `₦${open.balance.toLocaleString()} to pay` : "Settled"],
+            ["Balance", open.balance > 0 ? `₦${open.balance.toLocaleString()} to pay` : balanceWord(open)],
             ["Pays by", open.method],
             ["Status", left(open) ? "Departed. The room is on the Housekeeping board." : "In house"],
           ]} />
-          {!left(open) && open.balance <= 0 && <p className="m-0 mt-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}>Nothing to pay. This guest can leave by express check-out.</p>}
+          {!left(open) && canExpress(open) && <p className="m-0 mt-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}>Nothing to pay. This guest can leave by express check-out.</p>}
         </Drawer>
       )}
 
@@ -960,7 +962,7 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
           footer={<><PlainButton onClick={() => setShowBulkConfirm(false)}>Cancel</PlainButton>
             <MainButton disabled={selectedEligible.length === 0} onClick={() => {
               const rooms = selectedEligible.map(d => d.room);
-              selectedEligible.forEach(d => checkOut(d.id, staffName));
+              selectedEligible.forEach(d => checkOut(d.id, staffName)); // each was settled with no open meal when listed
               setDep(list => list.map(d => rooms.includes(d.room) ? { ...d, status: "Departed", hkSt: "Dirty", checkout: "Now" } : d));
               setSelectedRooms([]); setShowBulkConfirm(false);
               add({ type: "success", title: `${rooms.length} express check-out${rooms.length === 1 ? "" : "s"} done`, body: `Rooms ${rooms.join(", ")} are on the Housekeeping board to be cleaned.` });

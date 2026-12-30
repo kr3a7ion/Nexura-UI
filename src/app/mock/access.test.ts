@@ -69,7 +69,7 @@ describe("guest keys follow the stay (A1)", () => {
   });
 
   test("a key past its stay's check-out time reads as expired", () => {
-    const stay = arriveAndCheckIn("118", 1);
+    const stay = arriveAndCheckIn("106", 1);
     const k = keysFor(stay.id)[0];
     expect(keyState(k, new Date(validUntil(k)!.getTime() + 60000))).toBe("Expired");
   });

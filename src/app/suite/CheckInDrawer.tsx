@@ -30,15 +30,10 @@ import {
   type KeyKind,
   type QuickState,
 } from "../mock/quickCheckIn";
+import { ID_TYPES } from "../mock/guests";
 
 const STEPS = ["Guest", "Room and key", "Payment"] as const;
 const naira = (n: number) => `₦${n.toLocaleString()}`;
-const ID_TYPES = [
-  "International Passport",
-  "National ID (NIN)",
-  "Driver's Licence",
-  "Voter's Card",
-];
 const KEY_CHOICES: { id: KeyKind; label: string }[] = [
   { id: "both", label: "Card and passcode" },
   { id: "card", label: "Card only" },
@@ -516,7 +511,7 @@ export function CheckInDrawer({
                   <div className="space-y-2">
                     {tick(
                       s.idSeen,
-                      `I have seen the guest's ${idType.toLowerCase()}`,
+                      `I have seen the guest's ${idType === "NIN" ? "NIN" : idType.toLowerCase()}`,
                       () => set({ idSeen: !s.idSeen }),
                     )}
                     {tick(

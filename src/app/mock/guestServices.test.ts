@@ -1,3 +1,5 @@
+import { PROPERTY_PROFILE } from "../constants";
+import { airports } from "./extras";
 import { describe, expect, it } from "vitest";
 import { CHARGES } from "./frontOffice";
 import { fleetDecide } from "./fleet";
@@ -61,6 +63,7 @@ describe("H4 airport pickup: Front Office books it, Fleet drives it, the fare go
   it("checks the booking, the time, the flight and the party size, and one trip per guest", () => {
     const base = {
       booking: "BK-2858",
+      airport: airports()[0].item,
       direction: "To the hotel" as const,
       time: "15:00",
       flight: "ET902",
@@ -82,7 +85,7 @@ describe("H4 airport pickup: Front Office books it, Fleet drives it, the fare go
       status: "waiting-fleet",
       reservationRef: "BK-2858",
       chargeType: "folio",
-      dropoff: "Grand Palms Abuja",
+      dropoff: PROPERTY_PROFILE.name,
     });
     expect(livePickup("BK-2858")?.id).toBe(t.id);
     expect(originOfGuestTrip(t)).toMatchObject({

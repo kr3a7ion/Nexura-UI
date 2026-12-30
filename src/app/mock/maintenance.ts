@@ -9,6 +9,8 @@ import { BUSINESS_DATE, EMPTY_HOTEL, sample } from "../constants";
 import { dayNo, dayNoAt } from "./day";
 import { notify, type Level } from "./notify";
 import { pendingFor } from "./handover";
+import { isInToday } from "./attendance";
+import { staffAll, staffRecord } from "./staff";
 import { onPlannedVerified, missingCritical, type CheckResult } from "./ppm";
 import { presentToday, isPresentToday, team, teamMembers, staff, holdersOf, type StaffRole, canVerify } from "./roster";
 
@@ -30,8 +32,10 @@ export type WorkOrder = {
 };
 
 export const VENDOR = "External vendor";
-// Work goes only to people marked present on today's roster (mock/roster.ts), to a team, or to an outside vendor.
-export const assignable = () => [...presentToday(), VENDOR];
+// Work goes only to people who are in: marked present on Maintenance's roster (mock/roster.ts) or clocked in by HR. It can
+// also go to a team or an outside vendor.
+const isIn = (name: string) => isPresentToday(name) || (staffRecord(name)?.dept === "Maintenance" && isInToday(name));
+export const assignable = () => [...new Set([...presentToday(), ...staffAll().map(s => s.name).filter(isIn)]), VENDOR];
 export const assignee = (w: WorkOrder) => w.tech ?? (w.team ? `${w.team} team` : null);
 export const WO_CATEGORIES = ["Electrical", "HVAC", "Plumbing", "Furniture", "Equipment", "Mechanical", "General"];
 // ── Maintenance setup: targets, trades, hold reasons. A change shapes future jobs only; deadlines are stored on each job.
@@ -319,7 +323,7 @@ export const moveWorkOrder = (id: string, to: WOStatus, m: Move): string | null 
   const note = m.note?.trim() ?? "", sentBack = w.status === "Completed" && to === "In progress", reopened = w.status === "Verified" && to === "Assigned";
   if (to === "Assigned" && !m.tech && !m.team) return "Choose a technician or a team.";
   if (to === "Assigned" && m.team && !team(m.team)) return "There is no such team.";
-  if (to === "Assigned" && m.tech && m.tech !== VENDOR && !isPresentToday(m.tech)) return `${m.tech} is not marked present today. Mark them present on the roster first, or choose someone who is on shift.`;
+  if (to === "Assigned" && m.tech && m.tech !== VENDOR && !isIn(m.tech)) return `${m.tech} is not marked present today. Mark them present on the roster first, or choose someone who is on shift.`;
   const unread = to === "Assigned" && m.tech ? pendingFor(m.tech) : undefined;
   if (unread) return `${m.tech} has not acknowledged the handover from ${unread.from} yet. They read it and acknowledge it first.`;
   const onTeam = !!w.team && (teamMembers(w.team).includes(m.by) || team(w.team)?.lead === m.by);

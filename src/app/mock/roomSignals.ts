@@ -242,12 +242,12 @@ export const setDnd = (room: string, on: boolean, until?: Date) => {
   }
 };
 
-/** The next time the clock shows this time ("14:00"): today, or tomorrow if it has passed. */
-export const nextAt = (time: string) => {
+/** This time ("14:00") so many days from today. Null once it has passed. */
+export const clockAt = (time: string, daysOn: number) => {
   const [h, m] = time.split(":").map(Number), d = new Date(now());
   d.setHours(h, m, 0, 0);
-  if (d <= now()) d.setDate(d.getDate() + 1);
-  return d;
+  d.setDate(d.getDate() + daysOn);
+  return d > now() ? d : null;
 };
 /** Lifts Do not disturb where its time is up. Runs with the suite's minute timer. */
 export const liftDueDnd = () => {
