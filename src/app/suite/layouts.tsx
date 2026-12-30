@@ -411,7 +411,8 @@ export function Drawer({
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      // A dialog opened from this drawer takes Esc first; the drawer stays open behind it.
+      if (e.key === "Escape" && document.querySelectorAll('[role="dialog"][aria-modal="true"]').length < 2) onClose();
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);

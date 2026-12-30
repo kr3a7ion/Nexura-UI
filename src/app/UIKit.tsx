@@ -107,7 +107,7 @@ export function ToastC({ toasts, dismiss }: { toasts: Toast[]; dismiss: (id: str
   };
   return (
     // Guide v2.1, 9: top right, under the top bar, gone after 4 s. role=status so screen readers hear it.
-    <div role="status" aria-live="polite" className="fixed right-3 top-[76px] z-50 flex flex-col gap-2.5 pointer-events-none sm:right-5" style={{ maxWidth: "min(360px, calc(100vw - 24px))" }}>
+    <div role="status" aria-live="polite" className="fixed right-3 top-[76px] z-[60] flex flex-col gap-2.5 pointer-events-none sm:right-5" style={{ maxWidth: "min(360px, calc(100vw - 24px))" }}>
       {toasts.map(t => { const c = cfg[t.type]; const Icon = c.icon; return (
         <div key={t.id} className="pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl border px-4 py-3.5 shadow-xl sm:min-w-72 motion-safe:animate-[toast-in_180ms_ease-out]"
           style={{ backgroundColor: c.bg, borderColor: c.border }}>
