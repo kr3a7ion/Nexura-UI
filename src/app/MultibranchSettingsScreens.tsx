@@ -268,7 +268,7 @@ function SyncSettingsConnected({ add, staffName, role }: { add: (t: Omit<Toast, 
   const save = () => { const why = saveSync(by, next); if (why) return setErr(why); const now = syncSetup(); setSaved(now); setDraft(now); setTimeoutText(String(now.timeoutSec)); add({ type: "success", title: "Sync settings saved" }); };
   const isHttp = draft.url.trim().startsWith("http://");
   return (
-    <SettingsShell title="Sync settings" sub="How this hotel's server talks to the head office. Guest personal details never leave the hotel."
+    <SettingsShell title="Sync settings" sub="How this hotel's server talks to the head office. Saved here now; the hotel server uses them once head-office sync is switched on. Guest personal details never leave the hotel."
       lockedNote={can ? undefined : "Only IT or a manager changes these. You can read them."}
       changed={changed.length} err={err} onDiscard={() => { setDraft(saved); setTimeoutText(String(saved.timeoutSec)); setErr(null); }} onSave={save}
       sections={[
@@ -339,7 +339,7 @@ export function MyPreferences({ add, staffName }: { add: (t: Omit<Toast, "id">) 
     </SettingRow>
   );
   return (
-    <SettingsShell title="My preferences" sub={`Your own settings${username ? `, for ${username}` : ""}. Nobody else's screen changes.`}
+    <SettingsShell title="My preferences" sub={`Your own settings${username ? `, for ${username}` : ""}. They are saved to your sign-in now; screens start following them in a later update. Your password changes straight away.`}
       changed={changed.length} err={err} onDiscard={() => { setDraft(saved); setErr(null); }} onSave={save}
       sections={[
         { title: "Dates and times", sub: "Saved to your sign-in.", body: <>
@@ -385,7 +385,7 @@ export function PrintSettings({ add, staffName, role }: { add: (t: Omit<Toast, "
   const reset = (list: PrinterSetup[]) => { setDraft(list); setCopies(Object.fromEntries(list.map(p => [p.id, String(p.copies)]))); setErr(null); };
   const save = () => { const why = savePrinters(by, next); if (why) return setErr(why); const now = printers(); setSaved(now); reset(now); add({ type: "success", title: "Print settings saved" }); };
   return (
-    <SettingsShell title="Print settings" sub="Which printer each kind of paper goes to, and what prints by itself. Templates are in Print Templates."
+    <SettingsShell title="Print settings" sub="Which printer each kind of paper goes to, and what prints by itself. Saved here now; the tills and desks use them once the hotel server sends print jobs. Templates are in Print Templates."
       lockedNote={can ? undefined : "Only IT or a manager changes these. You can read them."}
       changed={changed} err={err} onDiscard={() => reset(saved)} onSave={save}
       sections={draft.map((p, i) => ({ title: p.label, body: <>
