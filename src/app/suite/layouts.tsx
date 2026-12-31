@@ -6,7 +6,7 @@ import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { display } from "../constants";
-import { BRAND_COLOR, CARD_SHADOW, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "../tokens";
+import { BRAND_COLOR, CARD_SHADOW, CHIP, INK, STATUS, SURFACE, TONE, AMBER, WASH, SCRIM, SHADOW, ON_DARK, DANGER, FREE_FILL } from "../tokens";
 import { useIsPhone, useShortcuts } from "../ui";
 import { NUM } from "./glass";
 
@@ -48,7 +48,7 @@ export function FilterBar<T extends string>({
           onChange={(e) => onQuery(e.target.value)}
           placeholder={placeholder}
           aria-label={placeholder}
-          className="h-10 w-full rounded-full border bg-white pl-10 pr-4 text-[13px] outline-none focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]"
+          className="h-10 w-full rounded-full border bg-white pl-10 pr-4 text-[13px] outline-none focus:shadow-[var(--focus-ring)]"
           style={{ borderColor: SURFACE.line, color: INK.primary }}
         />
       </label>}
@@ -271,7 +271,7 @@ export function DataTable<T>({
                       }
                     : undefined
                 }
-                className={`h-[52px] outline-none ${onRow ? "cursor-pointer hover:bg-[#F7F8FC] focus-visible:bg-[#EFF4FF]" : ""}`}
+                className={`h-[var(--row-h)] outline-none ${onRow ? "cursor-pointer hover:bg-[var(--bg-surface-subtle)] focus-visible:bg-[var(--status-occupied)]" : ""}`}
                 style={{ borderTop: `1px solid ${SURFACE.line}` }}
               >
                 {columns.map((c) => (
@@ -336,12 +336,12 @@ export function DetailLayout<T extends string>({
       <label className="relative mb-2 block">
         <Search size={14} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: INK.caption }} />
         <input value={query} onChange={e => onQuery(e.target.value)} placeholder={placeholder} aria-label={placeholder}
-          className="h-10 w-full rounded-[10px] border pl-9 pr-3 text-[13px] outline-none focus:shadow-[0_0_0_3px_rgba(45,91,255,0.18)]" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle, color: INK.primary }} />
+          className="h-10 w-full rounded-[10px] border pl-9 pr-3 text-[13px] outline-none focus:shadow-[var(--focus-ring)]" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle, color: INK.primary }} />
       </label>
       {chips && <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Show">
         {chips.map(c => <button key={c.id} type="button" onClick={() => onChip?.(c.id)} aria-pressed={chip === c.id} className="h-8 rounded-full px-3 text-[12px] font-semibold"
-          style={chip === c.id ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF" } : { backgroundColor: SURFACE.subtle, color: INK.secondary }}>
-          {c.label}{c.count !== undefined && <span className="ml-1 opacity-80" style={NUM}>{c.count}</span>}</button>)}
+          style={chip === c.id ? { backgroundImage: BRAND_COLOR.gradient, color: "white" } : { backgroundColor: SURFACE.subtle, color: INK.secondary }}>
+          {c.label}{c.count !== undefined && <span className="ml-1" style={NUM}>{c.count}</span>}</button>)}
       </div>}
       <p className="m-0 mb-1.5 px-1 text-[12px]" style={{ color: INK.caption, ...NUM }}>{items.length} of {total}</p>
       {items.length === 0 && <p className="m-0 px-1 py-6 text-center text-[13px]" style={{ color: INK.secondary }}>{empty}</p>}
@@ -351,14 +351,14 @@ export function DetailLayout<T extends string>({
           return (
             <button key={it.key} type="button" onClick={() => pick(it.key)} aria-current={on ? "true" : undefined}
               className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-shadow duration-150 motion-reduce:transition-none"
-              style={on ? { backgroundImage: BRAND_COLOR.gradient, color: "#FFFFFF", boxShadow: BRAND_COLOR.shadow } : { border: `1px solid ${SURFACE.line}`, color: INK.primary }}>
-              <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[12px] font-bold" style={on ? { backgroundColor: "rgba(255, 255, 255, 0.25)" } : { backgroundColor: STATUS.group.pill, color: STATUS.group.ink }}>{it.initials}</span>
+              style={on ? { backgroundImage: BRAND_COLOR.gradient, color: "white", boxShadow: BRAND_COLOR.shadow } : { border: `1px solid ${SURFACE.line}`, color: INK.primary }}>
+              <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[12px] font-bold" style={on ? { backgroundColor: ON_DARK.badge } : { backgroundColor: STATUS.group.pill, color: STATUS.group.ink }}>{it.initials}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{it.title}</span>
-                  {it.vip && <span className="rounded-full px-1.5 text-[10px] font-bold" style={on ? { backgroundColor: "rgba(255, 255, 255, 0.25)" } : { backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>VIP</span>}</span>
-                {it.sub && <span className="block truncate text-[12px]" style={{ color: on ? "rgba(255, 255, 255, 0.9)" : INK.caption, ...NUM }}>{it.sub}</span>}
+                  {it.vip && <span className="rounded-full px-1.5 text-[10px] font-bold" style={on ? { backgroundColor: ON_DARK.badge } : { backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>VIP</span>}</span>
+                {it.sub && <span className="block truncate text-[12px]" style={{ color: on ? ON_DARK.soft : INK.caption, ...NUM }}>{it.sub}</span>}
               </span>
-              {it.right !== undefined && <span className="flex-none text-[12px] font-semibold" style={{ color: on ? "#FFFFFF" : undefined, ...NUM }}>{it.right}</span>}
+              {it.right !== undefined && <span className="flex-none text-[12px] font-semibold" style={{ color: on ? "white" : undefined, ...NUM }}>{it.right}</span>}
             </button>
           );
         })}
@@ -424,7 +424,7 @@ export function Drawer({
         onClick={onClose}
         className="fixed inset-0 z-40 transition-opacity duration-200 motion-reduce:transition-none"
         style={{
-          backgroundColor: "rgba(17, 19, 40, 0.3)",
+          backgroundColor: SCRIM.drawer,
           opacity: shown ? 1 : 0,
         }}
       />
@@ -438,7 +438,7 @@ export function Drawer({
         style={{
           borderTopLeftRadius: 20,
           borderBottomLeftRadius: 20,
-          boxShadow: "-12px 0 40px -8px rgba(17, 19, 40, 0.25)",
+          boxShadow: SHADOW.drawer,
           transform: shown ? "translateX(0)" : "translateX(24px)",
         }}
       >
@@ -554,7 +554,7 @@ export function FormCard({
 export function FormFooter({ summary, children }: { summary?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="sticky bottom-0 z-10 -mx-1 mt-5 flex flex-wrap items-center gap-3 rounded-2xl border bg-white px-5 py-3.5"
-      style={{ borderColor: SURFACE.line, boxShadow: "0 -8px 24px -12px rgba(17, 19, 40, 0.18)" }}>
+      style={{ borderColor: SURFACE.line, boxShadow: SHADOW.footer }}>
       {summary && <div className="min-w-0 flex-1 text-[13px]" style={{ color: INK.secondary }}>{summary}</div>}
       <div className="ml-auto flex flex-wrap gap-2">{children}</div>
     </div>
@@ -573,10 +573,10 @@ export const shortDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "nume
 
 /** How full a night is, in the status colours: green plenty, amber low, orange nearly gone, red none left. */
 export function freeTone(free: number, total: number) {
-  if (free <= 0 || total === 0) return { ink: TONE.danger.ink, fill: "#DC2626", label: "Sold out" };
-  if (free <= 2) return { ink: STATUS.dirty.ink, fill: "#FF6B35", label: "Nearly full" };
-  if (free <= 4) return { ink: TONE.warning.ink, fill: "#F59E0B", label: "Few left" };
-  return { ink: STATUS.ready.ink, fill: "#00C9A7", label: "Free" };
+  if (free <= 0 || total === 0) return { ink: TONE.danger.ink, fill: DANGER.solid, label: "Sold out" };
+  if (free <= 2) return { ink: STATUS.dirty.ink, fill: FREE_FILL.few, label: "Nearly full" };
+  if (free <= 4) return { ink: TONE.warning.ink, fill: AMBER, label: "Few left" };
+  return { ink: STATUS.ready.ink, fill: FREE_FILL.many, label: "Free" };
 }
 
 const navBtn = "flex h-9 w-9 items-center justify-center rounded-full border bg-white disabled:opacity-40";
@@ -635,7 +635,7 @@ export function Segment<T extends string | number>({
       {options.map((o) => (
         <button key={String(o.id)} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
           className="h-8 rounded-full px-3 text-[13px] font-semibold"
-          style={value === o.id ? { backgroundColor: "#FFFFFF", color: INK.primary, boxShadow: "0 1px 3px rgba(17,19,40,0.12)" } : { color: INK.secondary }}>
+          style={value === o.id ? { backgroundColor: SURFACE.card, color: INK.primary, boxShadow: SHADOW.small } : { color: INK.secondary }}>
           {o.label}
         </button>
       ))}
@@ -658,7 +658,7 @@ export function DayHead({ day, today, first }: { day: Date; today: Date; first?:
 }
 
 /** The background of a night's column: today tinted, weekends a shade darker than weekdays. */
-export const dayTint = (day: Date, today: Date) => (sameDay(day, today) ? "rgba(45, 91, 255, 0.06)" : isWeekend(day) ? SURFACE.subtle : undefined);
+export const dayTint = (day: Date, today: Date) => (sameDay(day, today) ? WASH.hover : isWeekend(day) ? SURFACE.subtle : undefined);
 
 /** The colour key under a calendar. `note` is a short how-to on the right. */
 export function Legend({ items, note }: { items: { label: string; swatch: React.CSSProperties }[]; note?: string }) {

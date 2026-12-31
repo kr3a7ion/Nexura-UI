@@ -37,7 +37,7 @@ export function VehicleRequests({ add, nav, role, staffName }: { add: (t: Omit<T
   };
   const [chip, setChip] = useState<Step>(lists.dept.length ? "dept" : lists.fleet.length ? "fleet" : "mine");
   const done = (r: string | null, ok: string) => { add(r ? { type: "error", title: r } : { type: "success", title: ok }); if (!r) setPicked(undefined); redraw(n => n + 1); };
-  useShortcuts({ n: () => nav("new-trip", "New Trip Request") });
+  useShortcuts({ n: () => nav("new-trip", "Request a vehicle") });
 
   // Your own request can be cancelled until it goes out.
   const canCancel = (t: Trip) => !isOut(t) && !["completed", "cancelled", "turned-down"].includes(t.status);
@@ -52,7 +52,7 @@ export function VehicleRequests({ add, nav, role, staffName }: { add: (t: Omit<T
 
   return <div>
     <Head title="Vehicle requests" sub="Ask Fleet for a vehicle. Your department's supervisor or manager signs it off, then Fleet approves it. Guest trips go straight to Fleet."
-      actions={<Main onClick={() => nav("new-trip", "New Trip Request")}>Request a vehicle</Main>} />
+      actions={<Main onClick={() => nav("new-trip", "Request a vehicle")}>Request a vehicle</Main>} />
     {(lists.dept.length > 0 || lists.fleet.length > 0) && <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
       {lists.dept.length > 0 && <Figure label="To sign off" value={String(lists.dept.length)} note="For your department" tone="inspect" onClick={() => setChip("dept")} />}
       {lists.fleet.length > 0 && <Figure label="Waiting for Fleet" value={String(lists.fleet.length)} note="Signed off, needs approval" tone="inspect" onClick={() => setChip("fleet")} />}

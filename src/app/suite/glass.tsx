@@ -2,7 +2,7 @@
 // Colours come only from tokens.ts. Every number uses tabular figures; every status shows its word, not colour alone.
 import type React from "react";
 import { display } from "../constants";
-import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, type Status } from "../tokens";
+import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, type Status, SHADOW, AMBER, WASH, ON_DARK, GRADIENT, LOGO_STOPS, NOW_LINE } from "../tokens";
 
 export const NUM: React.CSSProperties = { fontVariantNumeric: "tabular-nums" };
 
@@ -27,17 +27,16 @@ export function StatusPill({ status, label, solid = false }: { status: Status; l
 /** Initials in a circle, for a guest or a member of staff. */
 export function Initials({ text, size = 28, on = "light" }: { text: string; size?: number; on?: "light" | "bar" }) {
   return <span aria-hidden="true" className="inline-flex flex-none items-center justify-center rounded-full font-bold"
-    style={{ width: size, height: size, fontSize: size * 0.38, ...(on === "bar" ? { backgroundColor: "rgba(255, 255, 255, 0.28)", color: "inherit", boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.45)" } : { backgroundColor: "#EEF2FF", color: "#3730A3", boxShadow: "0 0 0 2px #FFFFFF" }) }}>{text}</span>;
+    style={{ width: size, height: size, fontSize: size * 0.38, ...(on === "bar" ? { backgroundColor: ON_DARK.badge, color: "inherit", boxShadow: `inset 0 0 0 1px ${ON_DARK.ring}` } : { backgroundColor: STATUS.group.pill, color: STATUS.group.ink, boxShadow: `0 0 0 2px ${SURFACE.card}` }) }}>{text}</span>;
 }
 
-/** A 36 px room tile in its status gradient with the room number on it. */
-/** The amber corner dot on a room tile that needs a look beyond its status, such as a long Do not disturb (H6). */
-export const FLAG_AMBER = "#F59E0B";
+/** A 36 px room tile in its status gradient with the room number on it. `flag` adds an amber corner dot for a room that needs a
+ *  look beyond its status, such as a long Do not disturb (H6). */
 export function RoomTile({ room, status, title, onClick, flag }: { room: string; status: Status; title: string; onClick?: () => void; flag?: string }) {
   const s = STATUS[status];
-  const style: React.CSSProperties = { backgroundImage: s.bar, color: s.label, fontFamily: display, boxShadow: "inset 0 0 0 1px rgba(255, 255, 255, 0.35)", outlineColor: BRAND_COLOR.solid, ...NUM };
+  const style: React.CSSProperties = { backgroundImage: s.bar, color: s.label, fontFamily: display, boxShadow: `inset 0 0 0 1px ${ON_DARK.ring}`, outlineColor: BRAND_COLOR.solid, ...NUM };
   const cls = "flex h-9 w-full min-w-9 items-center justify-center rounded-lg text-[12px] font-bold";
-  const dot = flag ? <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: FLAG_AMBER, boxShadow: "0 0 0 2px #FFFFFF" }} /> : null;
+  const dot = flag ? <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: AMBER, boxShadow: `0 0 0 2px ${SURFACE.card}` }} /> : null;
   if (!onClick) return <span role="img" title={title} aria-label={title} className={`relative ${cls}`} style={style}>{room}{dot}</span>;
   return <button type="button" onClick={onClick} title={title} aria-label={title} className={`relative ${cls} transition-transform duration-150 hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none`} style={style}>{room}{dot}</button>;
 }
@@ -48,7 +47,7 @@ export type TapeRow = { room: string; type: string; label?: React.ReactNode };
 
 const DAY = 86_400_000;
 /** The grey hatch on nights a room is out of order (guide v2.1, 4, H8). */
-export const OUT_OF_ORDER_HATCH = "repeating-linear-gradient(135deg, rgba(100, 116, 139, 0.22) 0 2px, transparent 2px 8px)";
+export const OUT_OF_ORDER_HATCH = `repeating-linear-gradient(135deg, ${GRADIENT.hatch} 0 2px, transparent 2px 8px)`;
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 /** The reservations tape chart: rooms down the side, one column per night. A stay runs from the middle of its check-in day
@@ -78,7 +77,7 @@ export function TapeChart({ rows, bars, from, days, today, now, isFree, onFree, 
         <div className="flex border-b" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle }}>
           <div className="flex flex-none items-end px-4 pb-2 text-[11px] font-semibold" style={{ width: LABEL, color: INK.caption }}>Room</div>
           <div className="grid flex-1" style={{ gridTemplateColumns: `repeat(${days}, minmax(0, 1fr))` }}>
-            {cols.map((d, i) => <div key={i} className="border-l py-2 text-center text-[11px] leading-[14px]" style={{ borderColor: SURFACE.line, backgroundColor: i === todayIndex ? "#E8F0FF" : undefined, color: i === todayIndex ? BRAND_COLOR.solid : INK.caption, fontWeight: i === todayIndex ? 700 : 500, ...NUM }}>
+            {cols.map((d, i) => <div key={i} className="border-l py-2 text-center text-[11px] leading-[14px]" style={{ borderColor: SURFACE.line, backgroundColor: i === todayIndex ? WASH.today : undefined, color: i === todayIndex ? BRAND_COLOR.solid : INK.caption, fontWeight: i === todayIndex ? 700 : 500, ...NUM }}>
               <div>{d.toLocaleDateString("en-GB", { weekday: "short" })}</div><div className="text-[12px]" style={{ color: i === todayIndex ? BRAND_COLOR.solid : INK.primary, fontWeight: 600 }}>{d.getDate()}</div>
             </div>)}
           </div>
@@ -95,12 +94,12 @@ export function TapeChart({ rows, bars, from, days, today, now, isFree, onFree, 
               <div className="relative flex-1">
                 <div className="absolute inset-0 grid" style={{ gridTemplateColumns: `repeat(${days}, minmax(0, 1fr))` }}>
                   {cols.map((d, i) => {
-                    const cell = { borderColor: SURFACE.line, backgroundColor: i === todayIndex ? "#F3F7FF" : undefined };
+                    const cell = { borderColor: SURFACE.line, backgroundColor: i === todayIndex ? WASH.todayColumn : undefined };
                     const shut = blocked?.(row.room, d);
                     if (shut) return <div key={i} role="img" aria-label={shut} title={shut} className="border-l" style={{ ...cell, backgroundColor: SURFACE.subtle, backgroundImage: OUT_OF_ORDER_HATCH }} />;
                     return onFree && isFree?.(row.room, d)
                       ? <button key={i} type="button" onClick={() => onFree(row.room, d)} aria-label={freeLabel ? freeLabel(row.room, d) : `Book room ${row.room} from ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`}
-                          className="border-l transition-colors duration-150 hover:!bg-[rgba(45,91,255,0.08)] motion-reduce:transition-none" style={cell} />
+                          className="border-l transition-colors duration-150 hover:!bg-[var(--wash-hover)] motion-reduce:transition-none" style={cell} />
                       : <div key={i} aria-hidden="true" className="border-l" style={cell} />;
                   })}
                 </div>
@@ -110,17 +109,17 @@ export function TapeChart({ rows, bars, from, days, today, now, isFree, onFree, 
                   const columns = ((right - left) / 100) * days, compact = columns < 1.6, roomy = columns >= 2.6;
                   return <button key={b.id} type="button" onClick={b.onOpen} title={`${b.guest}, ${b.sub}. ${b.word}.`} aria-label={`${b.guest}, room ${b.room}, ${b.sub}. ${b.word}.`}
                     className="absolute top-[7px] flex h-[38px] items-center gap-2 overflow-hidden rounded-full pl-1.5 pr-2 text-left transition-[filter] duration-150 hover:brightness-105 motion-reduce:transition-none"
-                    style={{ left: `${left}%`, width: `calc(${Math.max(right - left, 100 / days / 2)}% - 4px)`, backgroundImage: s.bar, color: s.label, boxShadow: "0 4px 12px -4px rgba(17, 19, 40, 0.25), inset 0 0 0 1px rgba(255, 255, 255, 0.3)",
+                    style={{ left: `${left}%`, width: `calc(${Math.max(right - left, 100 / days / 2)}% - 4px)`, backgroundImage: s.bar, color: s.label, boxShadow: `${SHADOW.stay}, inset 0 0 0 1px ${ON_DARK.badge}`,
                       outline: selectedId === b.id ? `2px solid ${s.ink}` : undefined, outlineOffset: 2 }}>
                     <Initials text={b.initials} size={26} on="bar" />
                     {!compact && <span className="min-w-0 flex-1 leading-[14px]"><span className="block truncate text-[12px] font-semibold">{b.guest}</span><span className="block truncate text-[11px]">{b.sub}</span></span>}
-                    {roomy && <span className="flex-none rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: "#FFFFFF", color: s.ink }}>{b.word}</span>}
+                    {roomy && <span className="flex-none rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: SURFACE.card, color: s.ink }}>{b.word}</span>}
                   </button>;
                 })}
               </div>
             </div>
           ))}
-          {todayIndex >= 0 && todayIndex < days && <div aria-hidden="true" className="pointer-events-none absolute bottom-0 top-0" style={{ left: `calc(${LABEL}px + (100% - ${LABEL}px) * ${nowPct / 100})`, borderLeft: "2px dashed #06B6D4" }} />}
+          {todayIndex >= 0 && todayIndex < days && <div aria-hidden="true" className="pointer-events-none absolute bottom-0 top-0" style={{ left: `calc(${LABEL}px + (100% - ${LABEL}px) * ${nowPct / 100})`, borderLeft: `2px dashed ${NOW_LINE}` }} />}
         </div>
         {footer && <div className="flex border-t" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle }}>
           <div className="flex flex-none items-center px-4 py-2 text-[11px] font-semibold" style={{ width: LABEL, color: INK.caption }}>{footer.label}</div>
@@ -137,8 +136,8 @@ export function TapeChart({ rows, bars, from, days, today, now, isFree, onFree, 
 export function Ring({ value, total, size = 76 }: { value: number; total: number; size?: number }) {
   const r = 30, c = 2 * Math.PI * r, part = total ? Math.min(1, value / total) : 0;
   return <svg viewBox="0 0 76 76" width={size} height={size} role="img" aria-label={`${value} of ${total} rooms sold`}>
-    <defs><linearGradient id="nx-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#00D2FF" /><stop offset="1" stopColor="#7C3AED" /></linearGradient></defs>
-    <circle cx="38" cy="38" r={r} fill="none" stroke="#EEF2FA" strokeWidth="9" />
+    <defs><linearGradient id="nx-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={LOGO_STOPS.from} /><stop offset="1" stopColor={BRAND_COLOR.violet} /></linearGradient></defs>
+    <circle cx="38" cy="38" r={r} fill="none" stroke={SURFACE.line} strokeWidth="9" />
     <circle cx="38" cy="38" r={r} fill="none" stroke="url(#nx-ring)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${c * part} ${c}`} transform="rotate(-90 38 38)" />
   </svg>;
 }

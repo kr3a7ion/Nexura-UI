@@ -5,11 +5,12 @@ import { BUSINESS_DATE, PROPERTY_PROFILE, fmtDate } from "../constants";
 import { bookingPolicy } from "./bookingPolicy";
 import { CHARGES, STAYS, bookingTotal, endedStays, openBooking, paymentsFor, stayDates, type BookingDetails } from "./frontOffice";
 import { accounts } from "./finance";
-import { planOf } from "./guestServices";
+import { planInRoom, planOf } from "./guestServices";
 import { invoiceOf, invoices, receiptsFor, receipts, type Invoice } from "./invoices";
+import { menuItem, order, where } from "./restaurant";
 import { vatLabel, vatOf } from "./tax";
 
-export type PaperKind = "bill" | "receipt" | "registration" | "confirmation";
+export type PaperKind = "bill" | "receipt" | "registration" | "confirmation" | "kitchen";
 export type Paper = {
   kind: PaperKind;
   title: string;
@@ -17,6 +18,7 @@ export type Paper = {
   date: string;
   /** Who it is addressed to, one entry a line. */ to: string[];
   facts: [string, string][];
+  /** A kitchen ticket's dishes, in large type. */ dishes?: string[];
   lines?: { date: string; desc: string; amount: number }[];
   totals?: { label: string; amount: number; strong?: boolean }[];
   notes: string[];
@@ -107,10 +109,22 @@ function billPaper(inv: Invoice, p?: Party): Paper {
   };
 }
 
-/** `id` is a booking number, or for a receipt its own number. A company account's invoice goes by the account number. */
+/** What the last "Send to kitchen" on a bill sent, for a kitchen that works from paper. */
+function kitchenTicket(id: string): Paper | undefined {
+  const o = order(id), last = Math.max(...(o?.lines ?? []).map(l => l.sentAt?.getTime() ?? 0));
+  if (!o || last <= 0) return;
+  return {
+    kind: "kitchen", title: "Kitchen ticket", number: o.id, date: new Date(last).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+    to: [where(o).replace(/^./, c => c.toUpperCase())], narrow: true, facts: known([["Opened by", o.openedBy], ["Dietary note", o.room ? planInRoom(o.room)?.diet : ""]]),
+    dishes: o.lines.filter(l => l.sentAt?.getTime() === last).map(l => `${l.qty} × ${menuItem(l.itemId)?.name ?? l.itemId}`), notes: [],
+  };
+}
+
+/** `id` is a bill number for a kitchen ticket, a booking number, or for a receipt its own number. A company account's invoice goes by the account number. */
 export function paper(kind: PaperKind, id: string): Paper | undefined {
   if (kind === "confirmation") return confirmation(id);
   if (kind === "registration") return registration(id);
+  if (kind === "kitchen") return kitchenTicket(id);
   if (kind === "bill") {
     const inv = invoiceOf(id) ?? invoices().find(i => i.ref === id);
     return inv && billPaper(inv, inv.booking ? party(inv.booking) : undefined);
@@ -130,7 +144,7 @@ export const paperText = (p: Paper) => {
   const h = hotelHeader();
   return [
     h.name, ...h.lines, "", `${p.title} ${p.number}`, p.date, "", ...p.to, "",
-    ...p.facts.map(([k, v]) => `${k}: ${v}`), "",
+    ...p.facts.map(([k, v]) => `${k}: ${v}`), "", ...(p.dishes ?? []),
     ...(p.lines ?? []).map(l => `${l.date ? `${l.date}  ` : ""}${l.desc}: ${naira(l.amount)}`), ...(p.lines?.length ? [""] : []),
     ...(p.totals ?? []).map(t => `${t.label}: ${naira(t.amount)}`), "", ...p.notes,
   ].join("\n").replace(/\n{3,}/g, "\n\n").trim();

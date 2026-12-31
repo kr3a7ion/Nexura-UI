@@ -14,7 +14,7 @@ import { PRIORITIES, HOLD_REASONS, WO_CATEGORIES, setTarget, addTrade, addHoldRe
 import { canSetAuthority, staffList, teams, teamMembers, patterns, setPerson, addTeam, addPattern, ROLES, type StaffRole } from "./mock/roster";
 import { money, setMoney, gensets, saveGenset, tanks, addTank, parseChart, supplies, addSupply, isIncomer, type GensetProfile, type TankKind, type SupplyKind } from "./mock/setup";
 import { asset, assets } from "./mock/ppm";
-import { items, addItem, editItem, removeItem, onHand, type Item, type ItemInput , type StoreName } from "./mock/stores";
+import { items, addItem, editItem, removeItem, onHand, type Item, type ItemInput, type StoreName } from "./mock/stores";
 
 type Add = (t: Omit<Toast, "id">) => void;
 const TABS = ["People and teams", "Shifts", "Targets", "Power and diesel", "Store", "Money"] as const;

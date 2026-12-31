@@ -129,7 +129,7 @@ export default function FinanceHome({ nav }: { nav: Nav }) {
     </thead>
   );
   const row =
-    "cursor-pointer transition-colors duration-150 hover:bg-[#F8FAFC]";
+    "cursor-pointer transition-colors duration-150 hover:bg-[var(--bg-surface-subtle)]";
 
   return (
     <div>
@@ -516,7 +516,7 @@ export default function FinanceHome({ nav }: { nav: Nav }) {
                         <li key={b.text}>
                           <button
                             onClick={() => go(b.screen, b.label)}
-                            className="flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition-colors duration-150 hover:bg-[#F8FAFC]"
+                            className="flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition-colors duration-150 hover:bg-[var(--bg-surface-subtle)]"
                             style={{
                               borderColor: SURFACE.line,
                               color: STATUS.dirty.ink,

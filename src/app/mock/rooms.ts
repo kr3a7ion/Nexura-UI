@@ -1,6 +1,7 @@
 // Where each room stands right now, worked out from the department that owns each fact:
 // Front Office owns guests, Maintenance owns out of order, Housekeeping owns clean.
 // No screen stores a room state, so two screens can never disagree about a room.
+import { ROOM_DOT } from "../tokens";
 import { STAYS, ARRIVALS, roomNightsToday, stayDates } from "./frontOffice";
 import { businessDay } from "./day";
 import { hkStatus } from "./housekeeping";
@@ -10,7 +11,7 @@ import { ROOMS } from "./property";
 export const ROOM_STATES = ["Occupied", "Arriving today", "Out of order", "Being cleaned", "Ready"] as const;
 export type RoomState = typeof ROOM_STATES[number];
 export const ROOM_STATE_COLOR: Record<RoomState, string> = {
-  Occupied: "#1D4ED8", "Arriving today": "#0369A1", "Out of order": "#DC2626", "Being cleaned": "#B45309", Ready: "#16A34A",
+  Occupied: ROOM_DOT.occupied, "Arriving today": ROOM_DOT.arriving, "Out of order": ROOM_DOT.outOfOrder, "Being cleaned": ROOM_DOT.cleaning, Ready: ROOM_DOT.ready,
 };
 
 export const roomState = (id: string): RoomState => {

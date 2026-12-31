@@ -3,6 +3,7 @@
 // Who is told (concept C) shows each event as a card with a preview of the bell. Deadlines and Approvers are plain lists.
 // Every change goes through mock/settings.ts, which checks it, makes it and logs it. Only managers change rules;
 // anyone else who opens these screens sees them read-only.
+import { Check, Plus, ChevronUp, ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Role, Screen, Toast } from "./constants";
 import { PROPERTY_PROFILE, TEXT, display } from "./constants";
@@ -115,7 +116,7 @@ const LEVEL_PILL: Record<Level, React.CSSProperties> = {
   Urgent: { backgroundColor: TONE.danger.ink, color: "white" },
   High: { backgroundColor: TONE.warning.bg, color: TONE.warning.ink },
   Normal: { backgroundColor: TONE.info.bg, color: NEXURA_DEEP },
-  Low: { backgroundColor: SURFACE.subtle, color: INK.caption },
+  Low: { backgroundColor: SURFACE.subtle, color: INK.secondary },
 };
 const LevelPill = ({ level }: { level: Level }) => (
   <span
@@ -401,7 +402,7 @@ function RoleColumn({
                     {off
                       ? `${all.length - off} of ${all.length} screens`
                       : `All ${all.length} screens`}{" "}
-                    <span aria-hidden="true">{open === key ? "▴" : "▾"}</span>
+                    <span aria-hidden="true">{open === key ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
                   </span>
                 </button>
                 <Switch
@@ -829,7 +830,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                         : { border: `1px dashed ${SURFACE.lineStrong}`, color: NEXURA_INK }
                     }
                   >
-                    {on ? "✓ " : "+ "}
+                    {on ? <Check size={13} className="mr-1 inline" aria-hidden="true" /> : <Plus size={13} className="mr-1 inline" aria-hidden="true" />}
                     {ROLE_NAMES[x]}
                   </button>
                 );

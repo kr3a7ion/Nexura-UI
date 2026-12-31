@@ -1,10 +1,7 @@
 // Shared types, design tokens, color maps, helpers, and all data.
 // Imported by Screens.tsx and App.tsx. No circular dependencies.
+import { AMBER, BRAND_COLOR, DANGER, INK, STATUS, SURFACE, TONE } from "./tokens";
 import { keep, savedNewHotel } from "./saved";
-import {
-  BedDouble, Wrench, DollarSign, AlertTriangle, Star, Lock,
-  MessageSquare, UtensilsCrossed,
-} from "lucide-react";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 export type Role = "MGT" | "FD" | "HK" | "MX" | "FIN" | "RT" | "RSV" | "IT" | "DRV" | "FLT" | "SEC" | "STH" | "HR";
@@ -18,11 +15,11 @@ export type Screen =
   | "check-in" | "check-out" | "in-house-guests" | "arrivals" | "departures" | "guest-profiles" | "room-assignment" | "walk-in" | "folio" | "key-card" | "room-access" | "key-card-log" | "pin-management" | "department-levels" | "door-history" | "staff-keys" | "vehicle-requests"
   | "hk-board" | "hk-tasks" | "hk-schedule" | "hk-inspection" | "lost-found" | "linen-supplies" | "dnd-log"
   | "work-orders" | "fault-reports" | "mx-roster" | "mx-handover" | "mx-permits" | "mx-safety" | "mx-stores" | "inv-stores" | "store-requests" | "my-store-requests" | "city-ledger" | "mx-setup" | "asset-register" | "preventive-schedule" | "vendor-contacts" | "work-order-detail"
-  | "pos-terminal" | "kitchen-display" | "table-management" | "menu-management" | "dining-reservations" | "room-service" | "room-charges" | "cash-drawer"
+  | "pos-terminal" | "kitchen-display" | "menu-management" | "dining-reservations" | "room-service" | "room-charges" | "cash-drawer"
   | "internal-chat" | "inbox" | "guest-requests" | "announcements"
   | "night-audit" | "tax-config" | "refund-processing" | "folio-void"
   | "finance-folio" | "invoices" | "credit-notes" | "daily-summary" | "accounts-payable" | "revenue-reports" | "accounting-export"
-  | "stock-dashboard" | "products" | "suppliers" | "stock-transactions" | "purchase-orders"
+  | "products" | "suppliers" | "purchase-orders"
   | "staff-directory" | "attendance" | "shift-scheduler" | "payroll" | "staff-profile"
   | "branch-overview" | "branch-comparison" | "sync-status"
   | "rp-daily" | "rp-occupancy" | "rp-revenue" | "rp-department" | "rp-guest" | "rp-inventory" | "rp-staff"
@@ -41,23 +38,20 @@ export type Screen =
 export const mono = "'Inter', system-ui, sans-serif";
 export const sans = "'Inter', system-ui, sans-serif";
 export const display = "'Plus Jakarta Sans', system-ui, sans-serif";
-export const NAV_BG = "#111328";
-export const PRIMARY = "#111328";
-// TEAL and TEAL_INK keep their old names but hold the brand blue now (PRD B1); new code uses tokens.ts.
-export const TEAL = "#2D5BFF";
-export const ORANGE = "#F57C00";
-export const SUCCESS = "#2E7D32";
-export const WARNING = "#FFA000";
-export const ERROR = "#D32F2F";
-// Darker shades for text: the brand colours above are for fills and icons and are too light to read as text on white.
-export const TEAL_INK = "#1D4ED8";
-export const ORANGE_INK = "#C2410C";
-export const WARNING_INK = "#B45309";
-export const BORDER = "#E6EAF5";
-export const TEXT = "#0F172A";
-export const MUTED = "#475569";
-export const SUBTLE = "#64748B";
-export const BG = "#F4F6FC";
+// The colours older screens use by a short name. Each is a token (tokens.ts); new code uses the tokens directly.
+export const PRIMARY = SURFACE.sidebar;
+export const BLUE = BRAND_COLOR.solid;
+export const BLUE_INK = TONE.info.ink;
+export const ORANGE = STATUS.dirty.ink;
+export const SUCCESS = TONE.success.ink;
+export const WARNING = AMBER;
+export const WARNING_INK = TONE.warning.ink;
+export const ERROR = DANGER.solid;
+export const BORDER = SURFACE.line;
+export const TEXT = INK.primary;
+export const MUTED = INK.secondary;
+export const SUBTLE = INK.caption;
+export const BG = SURFACE.canvas;
 
 // The hotel's details. First-run setup writes them; Properties & Settings, Hotel Configuration, changes them.
 export const PROPERTY_PROFILE = {
@@ -79,38 +73,11 @@ export const PROPERTY_PROFILE = {
 export const propertyLabel = () => `${PROPERTY_PROFILE.name}, ${PROPERTY_PROFILE.city}`;
 
 // ─── Color Maps ──────────────────────────────────────────────────────────────
-export const resStC: Record<string, { bg: string; text: string }> = {
-  Confirmed: { bg: "#DBE4FF", text: "#1D4ED8" }, "Checked In": { bg: "#DCFCE7", text: "#166534" },
-  "Checked Out": { bg: "#F3F4F6", text: "#374151" }, Cancelled: { bg: "#FEE2E2", text: "#991B1B" },
-  "No Show": { bg: "#FEF2F2", text: "#991B1B" }, Pending: { bg: "#FEF3C7", text: "#92400E" },
-};
 export const hkC: Record<string, { bg: string; text: string }> = {
-  Dirty: { bg: "#FEF3C7", text: "#92400E" }, "In Progress": { bg: "#DBEAFE", text: "#1E40AF" },
-  Clean: { bg: "#D1FAE5", text: "#065F46" }, Inspected: { bg: "#DCFCE7", text: "#166534" },
-  DND: { bg: "#F3F4F6", text: "#374151" }, Occupied: { bg: "#DBE4FF", text: "#1D4ED8" }, Maintenance: { bg: "#FEE2E2", text: "#991B1B" },
+  Dirty: { bg: TONE.warning.bg, text: TONE.warning.ink }, "In Progress": { bg: TONE.info.bg, text: TONE.info.ink },
+  Clean: { bg: TONE.success.bg, text: TONE.success.ink }, Inspected: { bg: TONE.success.bg, text: TONE.success.ink },
+  DND: { bg: TONE.neutral.bg, text: INK.secondary }, Occupied: { bg: TONE.info.bg, text: TONE.info.ink }, Maintenance: { bg: TONE.danger.bg, text: TONE.danger.ink },
 };
-export const woC: Record<string, { bg: string; text: string }> = {
-  Reported: { bg: "#EEF2FF", text: "#4338CA" }, Assigned: { bg: "#DBE4FF", text: "#1D4ED8" },
-  "In Progress": { bg: "#FEF3C7", text: "#92400E" }, Completed: { bg: "#DCFCE7", text: "#166534" }, Overdue: { bg: "#FEE2E2", text: "#991B1B" },
-};
-export const priC: Record<string, string> = { High: ERROR, Medium: ORANGE, Low: MUTED };
-export const tblC: Record<string, { bg: string; border: string; text: string }> = {
-  Available: { bg: "#DCFCE7", border: SUCCESS, text: "#166534" },
-  Occupied: { bg: "#FEF3C7", border: ORANGE, text: "#92400E" },
-  Reserved: { bg: "#DBE4FF", border: TEAL, text: "#1D4ED8" },
-  Dirty: { bg: "#FEF9C3", border: WARNING, text: "#713F12" },
-};
-export const stC = (s: string) =>
-  s === "Critical" ? { bg: "#FEE2E2", text: "#991B1B", bar: ERROR } :
-  s === "Low" ? { bg: "#FEF3C7", text: "#92400E", bar: WARNING } :
-  { bg: "#DCFCE7", text: "#166534", bar: SUCCESS };
-export const roomStC: Record<string, { bg: string; text: string }> = {
-  Ready: { bg: "#DCFCE7", text: "#166534" }, Occupied: { bg: "#FEF3C7", text: "#92400E" },
-  "Being cleaned": { bg: "#FEF9C3", text: "#713F12" }, "Arriving today": { bg: "#DBE4FF", text: "#1D4ED8" },
-  "Out of order": { bg: "#FEE2E2", text: "#991B1B" },
-};
-export const actC = (t: string) => ({ checkin: SUCCESS, checkout: "#6B7280", reservation: TEAL, maintenance: "#F97316", noshow: "#EF4444" }[t] ?? SUBTLE);
-export const actBg = (t: string) => ({ checkin: "#F0FDF4", checkout: "#F8FAFC", reservation: "#ECFDF5", maintenance: "#FFF7ED", noshow: "#FEF2F2" }[t] ?? "#F8FAFC");
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 export const uid = () => Math.random().toString(36).slice(2);
@@ -138,62 +105,8 @@ export const stampNow = (withYear = false) => {
 export const fmtN = (v: number) => v >= 1e6 ? `₦${(v / 1e6).toFixed(2)}M` : v >= 1e3 ? `₦${(v / 1e3).toFixed(0)}K` : `₦${v}`;
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
-export const occData = [
-  { day: "Mon", occ: 72, rev: 485 }, { day: "Tue", occ: 68, rev: 420 },
-  { day: "Wed", occ: 81, rev: 560 }, { day: "Thu", occ: 88, rev: 610 },
-  { day: "Fri", occ: 94, rev: 720 }, { day: "Sat", occ: 96, rev: 780 },
-  { day: "Sun", occ: 79, rev: 530 },
-];
-// 30-day trend for DashboardMgmt (day 1 = 1 Jun)
-export const occ30Data = Array.from({ length: 30 }, (_, i) => {
-  const d = new Date(2026, 5, i + 1);
-  const wk = d.getDay();
-  const base = wk === 5 || wk === 6 ? 88 : wk === 0 ? 76 : 72;
-  const occ = Math.min(100, Math.round(base + Math.sin(i * 0.6) * 8 + (i > 20 ? i - 20 : 0) * 0.5));
-  const rev = Math.round((occ / 100) * 1350 + Math.random() * 80);
-  return { day: `${i + 1}`, occ, rev };
-});
-export const revCat = [
-  { name: "Rooms", value: 68, color: PRIMARY }, { name: "Restaurant", value: 18, color: TEAL },
-  { name: "Events", value: 8, color: ORANGE }, { name: "Other", value: 6, color: SUBTLE },
-];
-export const deptKPIs = [
-  { dept: "Housekeeping", metric: "Rooms cleaned", value: "31/40", sub: "8 in progress", st: "warning", icon: BedDouble },
-  { dept: "Maintenance", metric: "Open work orders", value: "7", sub: "2 overdue", st: "error", icon: Wrench },
-  { dept: "Restaurant", metric: "Tables occupied", value: "12/24", sub: "4 orders in kitchen", st: "success", icon: UtensilsCrossed },
-  { dept: "Finance", metric: "Outstanding balance", value: "₦284,500", sub: "3 folios pending", st: "warning", icon: DollarSign },
-];
-export const recentAct = [
-  { id: "BK-2847", guest: "Adaeze Okonkwo", room: "304", action: "Checked In", time: "09:42", type: "checkin", av: "AO" },
-  { id: "BK-2848", guest: "Emmanuel Adeyemi", room: "118", action: "Reserved", time: "09:31", type: "reservation", av: "EA" },
-  { id: "BK-2845", guest: "Ngozi Eze", room: "212", action: "Checked Out", time: "09:15", type: "checkout", av: "NE" },
-  { id: "WO-0091", guest: "Maintenance", room: "207", action: "Work Order Filed", time: "08:58", type: "maintenance", av: "MX" },
-  { id: "BK-2844", guest: "Chukwuemeka Obi", room: "421", action: "Checked In", time: "08:44", type: "checkin", av: "CO" },
-];
 // The hotel's rooms. Where each room stands is worked out in mock/rooms.ts.
 export { RATE_PLANS, ROOMS } from "./mock/property";
-export const STAFF = [
-  { id: "EMP-001", name: "Grace Mensah", role: "Hotel Manager", dept: "Management", phone: "+234 801 234 5678", status: "Active", lastLogin: "Today 07:04", av: "GM" },
-  { id: "EMP-002", name: "John Abubakar", role: "Front Desk", dept: "Front Desk", phone: "+234 802 345 6789", status: "Active", lastLogin: "Today 07:15", av: "JA" },
-  { id: "EMP-003", name: "Amaka Osei", role: "Housekeeping", dept: "Housekeeping", phone: "+234 803 456 7890", status: "Active", lastLogin: "Today 06:58", av: "AO" },
-  { id: "EMP-004", name: "Emeka Obi", role: "Maintenance Tech", dept: "Maintenance", phone: "+234 804 567 8901", status: "Active", lastLogin: "Today 07:30", av: "EO" },
-  { id: "EMP-005", name: "Fatima Al-Hassan", role: "Reservations", dept: "Reservations", phone: "+234 805 678 9012", status: "Active", lastLogin: "Today 08:00", av: "FA" },
-  { id: "EMP-006", name: "Chidi Ike", role: "Maintenance Tech", dept: "Maintenance", phone: "+234 806 789 0123", status: "On Leave", lastLogin: "Yesterday 16:30", av: "CI" },
-  { id: "EMP-007", name: "Ngozi Ike", role: "Housekeeping", dept: "Housekeeping", phone: "+234 807 890 1234", status: "Active", lastLogin: "Today 06:45", av: "NI" },
-  { id: "EMP-008", name: "Bola Adewale", role: "Accountant", dept: "Finance", phone: "+234 808 901 2345", status: "Active", lastLogin: "Today 08:30", av: "BA" },
-];
-export const BRANCHES = [
-  { id: "abj", name: "Abuja Branch", location: "Abuja, FCT", occ: 88, rev: "₦1.25M", issues: 9, lastSync: "2m ago", manager: "Grace Mensah", rooms: 100, status: "synced" },
-  { id: "lag", name: "Lagos Branch", location: "Lagos, VI", occ: 72, rev: "₦980K", issues: 4, lastSync: "45m ago", manager: "Tunde Okafor", rooms: 75, status: "pending" },
-  { id: "ph", name: "Port Harcourt", location: "Port Harcourt, Rivers", occ: 61, rev: "₦620K", issues: 2, lastSync: "3h ago", manager: "Amara Eze", rooms: 50, status: "synced" },
-];
-export const FOLIO_CHARGES = [
-  { date: "24 Jun", cat: "Room", desc: "Deluxe Room 202 × 1 night", qty: 1, unit: 55000, amount: 55000, by: "System" },
-  { date: "24 Jun", cat: "Restaurant", desc: "Room Service Order #RS-041", qty: 1, unit: 8500, amount: 8500, by: "John A." },
-  { date: "24 Jun", cat: "Bar", desc: "Minibar — 2× Water, 1× Juice", qty: 3, unit: 1200, amount: 3600, by: "System" },
-  { date: "25 Jun", cat: "Restaurant", desc: "Breakfast — 2 covers", qty: 2, unit: 4500, amount: 9000, by: "System" },
-  { date: "25 Jun", cat: "Laundry", desc: "Express laundry — 3 items", qty: 3, unit: 2000, amount: 6000, by: "HK Staff" },
-];
 export const MENU_ITEMS = [
   { id: 1, name: "Jollof Rice + Chicken", price: 4500, cat: "Mains", avail: true },
   { id: 2, name: "Egusi Soup + Pounded Yam", price: 5200, cat: "Mains", avail: true },
@@ -208,7 +121,6 @@ export const MENU_ITEMS = [
   { id: 11, name: "Suya", price: 3000, cat: "Starters", avail: true },
   { id: 12, name: "Spring Rolls (6pc)", price: 2800, cat: "Starters", avail: true },
 ];
-export const MENU_CATS = ["Mains", "Starters", "Sides", "Drinks", "Desserts"];
 export const TABLE_LAYOUT = [
   { id: "T01", seats: 2, status: "Available", col: 1, row: 1 },
   { id: "T02", seats: 4, status: "Occupied", col: 3, row: 1, guest: "Party of 3", time: "34m" },
@@ -223,152 +135,11 @@ export const TABLE_LAYOUT = [
   { id: "T11", seats: 4, status: "Available", col: 5, row: 5 },
   { id: "T12", seats: 4, status: "Occupied", col: 7, row: 5, guest: "Party of 3", time: "8m" },
 ];
-export const STOCK = [
-  { name: "Bath Towels", cat: "Linen", current: 45, par: 80, reorder: 30, unit: "pcs", cost: 1500, status: "Low" },
-  { name: "Bed Sheets (Queen)", cat: "Linen", current: 62, par: 100, reorder: 40, unit: "sets", cost: 3500, status: "Ok" },
-  { name: "Shampoo (50ml)", cat: "Toiletries", current: 28, par: 200, reorder: 50, unit: "pcs", cost: 250, status: "Critical" },
-  { name: "Toilet Paper", cat: "Toiletries", current: 180, par: 300, reorder: 100, unit: "rolls", cost: 150, status: "Ok" },
-  { name: "Bottled Water (50cl)", cat: "F&B", current: 240, par: 500, reorder: 150, unit: "bottles", cost: 100, status: "Low" },
-  { name: "Cooking Gas (12kg)", cat: "Kitchen", current: 3, par: 10, reorder: 4, unit: "cylinders", cost: 12000, status: "Critical" },
-];
-export const ACCESS_CREDS = [
-  { room: "101", guest: "Adaeze Okonkwo", cards: [{ serial: "XXXX-1A2B", issued: "22 Jun 14:03", by: "John A." }], pin: { hint: "74**12", issued: "22 Jun 14:05", by: "John A." }, validTo: "25 Jun 11:00", status: "Active" },
-  { room: "202", guest: "Emmanuel Adeyemi", cards: [{ serial: "XXXX-3C4D", issued: "23 Jun 14:10", by: "John A." }, { serial: "XXXX-5E6F", issued: "23 Jun 14:12", by: "John A." }], pin: null, validTo: "26 Jun 11:00", status: "Active" },
-  { room: "304", guest: "Chukwuemeka Obi", cards: [{ serial: "XXXX-7G8H", issued: "24 Jun 10:00", by: "John A." }], pin: { hint: "55**88", issued: "24 Jun 10:01", by: "John A." }, validTo: "28 Jun 11:00", status: "Active" },
-];
-export const KEY_LOG = [
-  { ts: "24 Jun 10:01:32", event: "Issued", room: "304", guest: "Chukwuemeka Obi", type: "Key Card", ref: "XXXX-7G8H", staff: "John Abubakar", apiResp: "success" },
-  { ts: "24 Jun 10:01:55", event: "PIN Issued", room: "304", guest: "Chukwuemeka Obi", type: "PIN", ref: "55**88", staff: "John Abubakar", apiResp: "success" },
-  { ts: "23 Jun 14:12:08", event: "Duplicate Issued", room: "202", guest: "Emmanuel Adeyemi", type: "Key Card", ref: "XXXX-5E6F", staff: "John Abubakar", apiResp: "success" },
-  { ts: "22 Jun 08:30:00", event: "Revoked — Checkout", room: "106", guest: "Bisi Ogundimu", type: "Key Card", ref: "XXXX-9I0J", staff: "System", apiResp: "success" },
-  { ts: "22 Jun 07:15:22", event: "Encode Failed", room: "211", guest: "Ahmed Sule", type: "Key Card", ref: "—", staff: "John Abubakar", apiResp: "error: encoder timeout" },
-  { ts: "21 Jun 14:05:10", event: "Queued Offline", room: "312", guest: "Mary Okeke", type: "PIN", ref: "pending", staff: "Grace Mensah", apiResp: "queued: no internet" },
-];
-export const ACTIVE_PINS = [
-  { room: "101", guest: "Adaeze Okonkwo", hint: "74**12", validFrom: "22 Jun 14:05", validTo: "25 Jun 11:00", status: "Active", by: "John A." },
-  { room: "203", guest: "Halima Yusuf", hint: "91**47", validFrom: "21 Jun 13:00", validTo: "24 Jun 12:00", status: "Expiring", by: "Grace M." },
-  { room: "304", guest: "Chukwuemeka Obi", hint: "55**88", validFrom: "24 Jun 10:01", validTo: "28 Jun 11:00", status: "Active", by: "John A." },
-];
-export const LOST_FOUND = [
-  { id: "LF-041", desc: "Black iPhone 14 Pro", location: "Room 304", date: "24 Jun", loggedBy: "Amaka Osei", claimedBy: "—", status: "Held" },
-  { id: "LF-040", desc: "Gold wristwatch (Casio)", location: "Restaurant", date: "23 Jun", loggedBy: "Ngozi Ike", claimedBy: "—", status: "Held" },
-  { id: "LF-039", desc: "Blue laptop bag", location: "Lobby", date: "22 Jun", loggedBy: "John Abubakar", claimedBy: "Tunde Lawal", status: "Claimed" },
-  { id: "LF-038", desc: "Reading glasses", location: "Room 212", date: "21 Jun", loggedBy: "Fatima Musa", claimedBy: "—", status: "Disposed" },
-];
-export const DND_ROOMS = [
-  { room: "202", guest: "Emmanuel Adeyemi", checkout: "26 Jun 11:00", dndStart: "08:15", hours: 2.2, wellness: "—", flag: false },
-  { room: "315", guest: "Chiamaka Eze", checkout: "25 Jun 11:00", dndStart: "06:00", hours: 14.5, wellness: "10:00 — no response", flag: true },
-  { room: "410", guest: "Musa Ibrahim", checkout: "25 Jun 11:00", dndStart: "07:30", hours: 13.1, wellness: "—", flag: true },
-];
-export const INVOICES_DATA = [
-  { id: "INV-2847", guest: "Adaeze Okonkwo", room: "101", date: "24 Jun", amount: 165000, status: "Paid", av: "AO" },
-  { id: "INV-2848", guest: "Emmanuel Adeyemi", room: "202", date: "23 Jun", amount: 82100, status: "Outstanding", av: "EA" },
-  { id: "INV-2845", guest: "Ngozi Eze", room: "212", date: "22 Jun", amount: 45000, status: "Paid", av: "NE" },
-  { id: "INV-2844", guest: "Chukwuemeka Obi", room: "304", date: "24 Jun", amount: 340000, status: "Outstanding", av: "CO" },
-];
-export const AP_DATA = [
-  { vendor: "Eko Gas Supplies", invoice: "EGS-2041", date: "20 Jun", due: "27 Jun", amount: 85000, status: "Unpaid" },
-  { vendor: "FoodstuffPro Ltd", invoice: "FP-1182", date: "18 Jun", due: "25 Jun", amount: 142000, status: "Overdue" },
-  { vendor: "TechFix Services", invoice: "TF-0091", date: "22 Jun", due: "29 Jun", amount: 35000, status: "Unpaid" },
-  { vendor: "CleanPro Laundry", invoice: "CP-3308", date: "15 Jun", due: "22 Jun", amount: 28000, status: "Paid" },
-];
-export const DEPT_PERMS: Record<string, string[]> = {
-  "Front Desk": ["Dashboard", "Reservations (View)", "Reservations (Create)", "Check-In", "Check-Out", "Folio (View)", "Folio (Post Charge)", "Guest Profiles", "Key Card Management", "Room Access Management", "Communications"],
-  "Housekeeping": ["Dashboard", "Housekeeping Board", "My Tasks", "Lost & Found", "DND Log", "Inspection Log", "Communications"],
-  "Maintenance": ["Dashboard", "Work Orders (View)", "Work Orders (Create)", "Work Orders (Update)", "Asset Register", "Planned Work", "Communications"],
-  "Finance": ["Dashboard", "Folio (Full)", "Invoices", "Daily Summary", "Accounts Payable", "Revenue Reports", "Stock Dashboard", "Communications"],
-  "Management": ["All Modules", "Reports", "HR & Staff", "Settings", "Multi-Branch", "Discount Approval", "Emergency Revoke", "Audit Log"],
-};
-export const ATTEND_DATA = [
-  { name: "John Abubakar", dept: "Front Desk", days: ["P", "P", "P", "P", "P"] },
-  { name: "Amaka Osei", dept: "Housekeeping", days: ["P", "P", "P", "A", "P"] },
-  { name: "Emeka Obi", dept: "Maintenance", days: ["P", "P", "L", "L", "P"] },
-  { name: "Fatima Al-Hassan", dept: "Reservations", days: ["P", "P", "P", "P", "P"] },
-  { name: "Chidi Ike", dept: "Maintenance", days: ["L", "L", "L", "L", "L"] },
-  { name: "Ngozi Ike", dept: "Housekeeping", days: ["P", "P", "P", "P", "A"] },
-  { name: "Bola Adewale", dept: "Finance", days: ["P", "P", "P", "P", "P"] },
-];
-export const SYNC_BRANCHES = [
-  { name: "Abuja Branch", ip: "192.168.1.1", lastSync: "2m ago", pending: 0, status: "synced" },
-  { name: "Lagos Branch", ip: "10.0.0.1", lastSync: "47m ago", pending: 5, status: "pending" },
-  { name: "Port Harcourt", ip: "172.16.0.1", lastSync: "3h 12m ago", pending: 0, status: "synced" },
-];
-export const KDS_ORDERS = [
-  { id: "ORD-041", table: "T02", items: [{ name: "Jollof Rice + Chicken", mod: "Extra spicy" }, { name: "Chapman", mod: "" }], elapsed: 4 },
-  { id: "ORD-040", table: "T06", items: [{ name: "Egusi Soup + Pounded Yam", mod: "" }, { name: "Grilled Fish", mod: "No pepper" }], elapsed: 12 },
-  { id: "ORD-039", table: "Room 304", items: [{ name: "Suya", mod: "Extra suya spice" }, { name: "Bottled Water ×2", mod: "" }], elapsed: 21 },
-  { id: "ORD-038", table: "T09", items: [{ name: "Spring Rolls (6pc)", mod: "" }, { name: "Chapman", mod: "" }], elapsed: 6 },
-];
-export const REV_DATA = [
-  { month: "Jan", rooms: 620, fb: 180, events: 90, other: 40 }, { month: "Feb", rooms: 710, fb: 210, events: 60, other: 50 },
-  { month: "Mar", rooms: 780, fb: 230, events: 120, other: 45 }, { month: "Apr", rooms: 690, fb: 195, events: 80, other: 38 },
-  { month: "May", rooms: 850, fb: 260, events: 110, other: 55 }, { month: "Jun", rooms: 1250, fb: 225, events: 155, other: 65 },
-];
-export const USERS_DATA = [
-  { name: "Grace Mensah", email: "g.mensah@grandpalms.ng", role: "MGT", dept: "Management", status: "Active", lastLogin: "Today 07:04" },
-  { name: "John Abubakar", email: "j.abubakar@grandpalms.ng", role: "FD", dept: "Front Desk", status: "Active", lastLogin: "Today 07:15" },
-  { name: "Amaka Osei", email: "a.osei@grandpalms.ng", role: "HK", dept: "Housekeeping", status: "Active", lastLogin: "Today 06:58" },
-  { name: "Emeka Obi", email: "e.nwosu@grandpalms.ng", role: "MX", dept: "Maintenance", status: "Active", lastLogin: "Today 07:30" },
-  { name: "Fatima Al-Hassan", email: "f.hassan@grandpalms.ng", role: "RSV", dept: "Reservations", status: "Active", lastLogin: "Today 08:00" },
-  { name: "Bola Adewale", email: "b.adewale@grandpalms.ng", role: "FIN", dept: "Finance", status: "Active", lastLogin: "Today 08:30" },
-];
 export const SUPPLIERS_DATA = [
   { id: "SUP-001", company: "FoodstuffPro Ltd", contact: "Mr. Dayo Ola", phone: "+234 801 100 2000", cat: "Food & Beverage", terms: "Net 30", lastOrder: "20 Jun 2026" },
   { id: "SUP-002", company: "Eko Gas Supplies", contact: "Mrs. Bisi James", phone: "+234 802 200 3000", cat: "Kitchen / Gas", terms: "Net 7", lastOrder: "18 Jun 2026" },
   { id: "SUP-003", company: "CleanPro Laundry", contact: "Mr. Emeka Ike", phone: "+234 803 300 4000", cat: "Linen / Cleaning", terms: "Net 14", lastOrder: "15 Jun 2026" },
   { id: "SUP-004", company: "TechFix Services", contact: "Engr. Seun Adeyemi", phone: "+234 804 400 5000", cat: "Maintenance", terms: "COD", lastOrder: "22 Jun 2026" },
-];
-export const PRODUCTS_DATA = [
-  { code: "PR-001", name: "Shampoo (50ml)", cat: "Toiletries", unit: "pcs", stock: 28, par: 200, reorder: 50, cost: 250 },
-  { code: "PR-002", name: "Bath Towels", cat: "Linen", unit: "pcs", stock: 45, par: 80, reorder: 30, cost: 1500 },
-  { code: "PR-003", name: "Bottled Water (50cl)", cat: "F&B", unit: "bottles", stock: 240, par: 500, reorder: 150, cost: 100 },
-  { code: "PR-004", name: "Cooking Gas (12kg)", cat: "Kitchen", unit: "cylinders", stock: 3, par: 10, reorder: 4, cost: 12000 },
-  { code: "PR-005", name: "Toilet Paper", cat: "Toiletries", unit: "rolls", stock: 180, par: 300, reorder: 100, cost: 150 },
-  { code: "PR-006", name: "Bed Sheets (Queen)", cat: "Linen", unit: "sets", stock: 62, par: 100, reorder: 40, cost: 3500 },
-];
-export const STOCK_TXN = [
-  { date: "24 Jun 09:30", item: "Bath Towels", type: "Out", qty: 8, ref: "HK-Daily", by: "Amaka Osei" },
-  { date: "24 Jun 09:00", item: "Shampoo (50ml)", type: "Out", qty: 12, ref: "HK-Daily", by: "Amaka Osei" },
-  { date: "23 Jun 14:00", item: "Cooking Gas (12kg)", type: "In", qty: 3, ref: "PO-0042", by: "Grace Mensah" },
-  { date: "23 Jun 10:15", item: "Bottled Water (50cl)", type: "Out", qty: 48, ref: "Restaurant", by: "Ngozi Ike" },
-  { date: "22 Jun 09:00", item: "Toilet Paper", type: "Adjustment", qty: -5, ref: "Count variance", by: "Bola Adewale" },
-];
-export const PO_DATA = [
-  { id: "PO-0043", supplier: "FoodstuffPro Ltd", date: "24 Jun", items: 8, total: 142000, status: "Draft" },
-  { id: "PO-0042", supplier: "Eko Gas Supplies", date: "23 Jun", items: 2, total: 85000, status: "Received" },
-  { id: "PO-0041", supplier: "CleanPro Laundry", date: "22 Jun", items: 3, total: 52000, status: "Received" },
-  { id: "PO-0040", supplier: "TechFix Services", date: "20 Jun", items: 4, total: 35000, status: "Sent" },
-];
-export const DEVICES = [
-  { name: "Reception PC #1", type: "PC", dept: "Front Desk", ip: "192.168.1.22", mac: "AA:BB:CC:DD:EE:01", lastSeen: "Just now", status: "Online" },
-  { name: "Reception PC #2", type: "PC", dept: "Front Desk", ip: "192.168.1.23", mac: "AA:BB:CC:DD:EE:02", lastSeen: "2m ago", status: "Online" },
-  { name: "HK Tablet #1", type: "Tablet", dept: "Housekeeping", ip: "192.168.1.31", mac: "AA:BB:CC:DD:EE:03", lastSeen: "8m ago", status: "Online" },
-  { name: "HK Tablet #2", type: "Tablet", dept: "Housekeeping", ip: "192.168.1.32", mac: "AA:BB:CC:DD:EE:04", lastSeen: "1h ago", status: "Idle" },
-  { name: "Restaurant POS", type: "PC", dept: "Restaurant", ip: "192.168.1.41", mac: "AA:BB:CC:DD:EE:05", lastSeen: "5m ago", status: "Online" },
-];
-export const INV_CONS = [
-  { month: "Jan", val: 45 }, { month: "Feb", val: 52 }, { month: "Mar", val: 61 },
-  { month: "Apr", val: 48 }, { month: "May", val: 67 }, { month: "Jun", val: 71 },
-];
-export const STAFF_RPT = [
-  { dept: "Front Desk", hours: 312, attend: 96, staff: 2 }, { dept: "Housekeeping", hours: 468, attend: 92, staff: 3 },
-  { dept: "Maintenance", hours: 270, attend: 88, staff: 2 }, { dept: "Finance", hours: 156, attend: 100, staff: 1 },
-  { dept: "Restaurant", hours: 390, attend: 94, staff: 3 },
-];
-export const WAITLIST_DATA = [
-  { id: "WL-018", guest: "Amara Nwosu", type: "Suite", dates: "26–29 Jun", waiting: "2 days", priority: 1 },
-  { id: "WL-017", guest: "Kunle Badmus", type: "Deluxe", dates: "25–27 Jun", waiting: "3 days", priority: 2 },
-  { id: "WL-016", guest: "Sade Oladipo", type: "Standard", dates: "25 Jun", waiting: "1 day", priority: 3 },
-];
-export const ROOM_SERVICE_ORDERS = [
-  { id: "RS-043", room: "501", guest: "Dr. C. Bello", items: "Grilled Fish + Chapman ×2", ordered: "18:45", promised: "19:15", status: "In Kitchen", assigned: "Emeka D." },
-  { id: "RS-042", room: "304", guest: "Chukwuemeka Obi", items: "Jollof Rice + Chicken + Water ×2", ordered: "18:30", promised: "19:00", status: "Delivered", assigned: "Grace A." },
-  { id: "RS-041", room: "202", guest: "Emmanuel Adeyemi", items: "Suya + Chapman", ordered: "18:10", promised: "18:40", status: "Delivered", assigned: "Grace A." },
-];
-export const DINING_RES = [
-  { date: "24 Jun", time: "19:00", party: 4, guest: "Dr. Chukwuemeka Bello", table: "T04", requests: "Window seat, no shellfish", status: "Confirmed" },
-  { date: "24 Jun", time: "20:00", party: 2, guest: "External Walk-in", table: "T01", requests: "Anniversary dinner", status: "Confirmed" },
-  { date: "25 Jun", time: "12:30", party: 6, guest: "Adaeze Okonkwo", table: "T08", requests: "Vegetarian options needed", status: "Confirmed" },
 ];
 export const PAYROLL_DATA = [
   { name: "Grace Mensah", role: "Hotel Manager", dept: "Management", baseSalary: 350000, overtime: 0, deductions: 35000, net: 315000 },
@@ -377,16 +148,6 @@ export const PAYROLL_DATA = [
   { name: "Emeka Obi", role: "Maintenance Tech", dept: "Maintenance", baseSalary: 110000, overtime: 22000, deductions: 11000, net: 121000 },
   { name: "Fatima Al-Hassan", role: "Reservations", dept: "Reservations", baseSalary: 115000, overtime: 0, deductions: 11500, net: 103500 },
   { name: "Bola Adewale", role: "Accountant", dept: "Finance", baseSalary: 180000, overtime: 0, deductions: 18000, net: 162000 },
-];
-export const GUEST_ANALYTICS_DATA = [
-  { month: "Jan", repeat: 28, new: 72 }, { month: "Feb", repeat: 31, new: 69 },
-  { month: "Mar", repeat: 35, new: 65 }, { month: "Apr", repeat: 29, new: 71 },
-  { month: "May", repeat: 38, new: 62 }, { month: "Jun", repeat: 42, new: 58 },
-];
-export const NATIONALITY_DATA = [
-  { name: "Nigerian", value: 58, color: PRIMARY }, { name: "UK / USA", value: 18, color: TEAL },
-  { name: "Ghana", value: 9, color: ORANGE }, { name: "South Africa", value: 7, color: "#6366F1" },
-  { name: "Other", value: 8, color: SUBTLE },
 ];
 
 // ─── Driver Shift Proposal Store ─────────────────────────────────────────────

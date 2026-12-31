@@ -1,17 +1,18 @@
 // Barrel — re-exports all screens by domain file
-export { Badge, EmptyState, ScreenLoading, ScreenError, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, ReservationGrid, NewReservation, CheckOut, InHouseGuests, FolioScreen } from "./UIKit";
+export { Badge, EmptyState, ScreenLoading, ScreenError, ToastC, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, ReservationGrid, NewReservation, CheckOut, InHouseGuests, FolioScreen } from "./UIKit";
 export { DashboardMgmt } from "./DashboardScreens";
-export { HKBoard, TableManagement, StockDashboard, RoomTypeManagement, RateCalendar, AvailabilityBoard } from "./OperationsScreens";
-export { CheckInWizard, PlaceholderScreen, ArrivalsScreen, DeparturesScreen, LostFound, DNDLog } from "./FrontDeskScreens";
+export { HKBoard, RoomTypeManagement, RateCalendar, AvailabilityBoard } from "./OperationsScreens";
+export { CheckInWizard, ArrivalsScreen, DeparturesScreen, LostFound, DNDLog } from "./FrontDeskScreens";
 export { ShiftScheduler, ReservationSearch, RoomAssignmentBoard, ComplaintManagement, ComplaintDashboard } from "./AdminScreens";
 export { CancellationRefund } from "./CancellationScreen";
-export { WalkInReg, InspectionLog, LinenSupplies, HousekeepingSchedule, PayrollSummary, GroupBookings, Waitlist, RateManagement, HKMyTasks, VendorContacts, StockTransactions } from "./PropertyScreens";
+export { WalkInReg, InspectionLog, LinenSupplies, HousekeepingSchedule, PayrollSummary, GroupBookings, Waitlist, RateManagement, HKMyTasks, VendorContacts } from "./PropertyScreens";
 export { ReportsHome, DailyReport, OccupancyReports, RevenueReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports } from "./ReportsScreens";
 export { ITHome, ITLocks, DeviceManagement, BackupRestore, AuditLog, ErrorLog } from "./ITAdminScreens";
 export { SchemaUpdateStatus } from "./SchemaScreens";
 export { BranchOverview, BranchComparison, CentralSyncStatus, SyncSettings, MyPreferences, PrintSettings } from "./MultibranchSettingsScreens";
 export { DoorLockSettings } from "./AccessScreens";
-export { NewTripRequest, DriverRoster, FleetCosting, DriverAccessLog } from "./FleetScreens";
+export { VehicleRequestForm } from "./VehicleRequestForm";
+export { DriverRoster, FleetCosting, DriverAccessLog } from "./FleetScreens";
 export { PowerDiesel } from "./PowerScreens";
 export { PrintTemplates } from "./PrintTemplates";
 export { FieldApp } from "./FieldApp";

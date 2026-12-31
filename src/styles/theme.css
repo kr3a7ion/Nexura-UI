@@ -13,10 +13,14 @@
   --brand-logo: linear-gradient(135deg, #00D2FF 0%, #7C3AED 100%);
   --text-primary: #0F172A;
   --text-secondary: #475569;
-  --text-caption: #64748B;
+  --text-caption: #5B6B81;
   --text-muted: #94A3B8;
   --text-on-dark: #F8FAFC;
   --danger-solid: #DC2626;
+  --scrim: rgba(17, 19, 40, 0.35);
+  --wash-hover: rgba(45, 91, 255, 0.05);
+  --focus-ring: 0 0 0 3px rgba(45, 91, 255, 0.18);
+  --shadow-hover: 0 4px 14px -4px rgba(17, 19, 40, 0.12);
 
   /* Statuses (guide v2.1, 1.3): soft pill and its text. Bars live in src/app/tokens.ts. */
   --status-ready: #E6FBF6;      --status-ready-ink: #00745C;
@@ -51,7 +55,7 @@
   --secondary: #7C3AED;
   --secondary-foreground: #FFFFFF;
   --muted: #F8FAFC;
-  --muted-foreground: #64748B;
+  --muted-foreground: #5B6B81;
   --accent: #2D5BFF;
   --accent-foreground: #FFFFFF;
   --destructive: #D32F2F;
@@ -67,9 +71,9 @@
   /* Chart series — Nexura order */
   --chart-1: #2D5BFF;
   --chart-2: #7C3AED;
-  --chart-3: #F57C00;
-  --chart-4: #2E7D32;
-  --chart-5: #FFA000;
+  --chart-3: #B93A0A;
+  --chart-4: #047857;
+  --chart-5: #F59E0B;
 
   /* Radius — 14px base */
   --radius: 0.875rem;
@@ -109,7 +113,7 @@
   --nexura-warning: #FFA000;
   --nexura-error: #D32F2F;
   --nexura-text: #0F172A;
-  --nexura-muted: #64748B;
+  --nexura-muted: #5B6B81;
   --nexura-subtle: #94A3B8;
   --nexura-border: #E2E8F0;
 }

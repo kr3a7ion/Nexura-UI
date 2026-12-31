@@ -7,7 +7,7 @@ import { TriangleAlert, CircleCheck } from "lucide-react";
 import type { AddToast } from "../../constants";
 import { PageHeader } from "../../UIKit";
 import { useIsPhone } from "../../ui";
-import { CARD_SHADOW, INK, STATUS, SURFACE, TONE } from "../../tokens";
+import { CARD_SHADOW, INK, STATUS, SURFACE, TONE, AMBER } from "../../tokens";
 import { NUM, Initials } from "../glass";
 import {
   AgendaHead,
@@ -103,7 +103,7 @@ function DayChip({ c, big }: { c: RosterCell; big?: boolean }) {
     );
   if (!c.shift)
     return (
-      <span className="text-[12px]" style={{ color: INK.muted }}>
+      <span className="text-[12px]" style={{ color: INK.caption }}>
         Off
       </span>
     );
@@ -470,7 +470,7 @@ export function TeamRoster({
                           type="button"
                           onClick={() => setOpen({ person: p.name, date: d })}
                           aria-label={`${p.name}, ${dayName(d)}: ${c.state === "On" ? `${c.shift} shift` : c.state}`}
-                          className="flex flex-1 items-center justify-center py-2.5 transition-colors duration-150 hover:bg-[rgba(45,91,255,0.05)]"
+                          className="flex flex-1 items-center justify-center py-2.5 transition-colors duration-150 hover:bg-[var(--wash-hover)]"
                           style={{
                             minWidth: DAY_W,
                             backgroundColor: dayTint(parseDay(d), parseDay(T)),
@@ -502,7 +502,7 @@ export function TeamRoster({
                 })),
                 {
                   label: "Short of people",
-                  swatch: { backgroundColor: "#F59E0B" },
+                  swatch: { backgroundColor: AMBER },
                 },
               ]}
               note={
@@ -650,8 +650,8 @@ function ShiftDrawer({
                   }}
                   className="rounded-[10px] border px-3 py-2.5 text-left"
                   style={{
-                    borderColor: on ? "#C7D6FF" : SURFACE.line,
-                    backgroundColor: on ? STATUS.checkedIn.pill : "#FFFFFF",
+                    borderColor: on ? TONE.info.line : SURFACE.line,
+                    backgroundColor: on ? STATUS.checkedIn.pill : SURFACE.card,
                   }}
                 >
                   <span

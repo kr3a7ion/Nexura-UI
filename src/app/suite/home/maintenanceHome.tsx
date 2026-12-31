@@ -1,13 +1,15 @@
+import { TONE, STATUS } from "../../tokens";
 import { useOpens } from "../opens";
-import { useState, type ElementType } from "react";
+import { type ElementType } from "react";
 import { ArrowRight, Building2, CalendarDays, Clock, Droplet, Plus, Settings, Wrench } from "lucide-react";
 import type { Screen, Role } from "../../constants";
 import { ApprovalsCard } from "../ApprovalsCard";
 import {
-  BG, BORDER, ERROR, MUTED, PRIMARY, SUBTLE, SUCCESS, TEXT, display, mono, propertyLabel } from "../../constants";
-import { Badge, BtnO, BtnP, EmptyState, PageHeader, Sel, StatCard } from "../../UIKit";
+  BG, BORDER, ERROR, MUTED, PRIMARY, SUBTLE, SUCCESS, TEXT, display, mono, propertyLabel
+} from "../../constants";
+import { Badge, BtnO, BtnP, PageHeader, StatCard } from "../../UIKit";
 import { maintenanceExceptions, maintenancePower } from "../../mock/maintenanceHome";
-import { workOrders, isOpen, isOverdue, isUrgent, ageOf, priorityLabel, assignee, type WorkOrder } from "../../mock/maintenance";
+import { workOrders, isOpen, isOverdue, isUrgent, ageOf, priorityLabel, assignee } from "../../mock/maintenance";
 import { WO_STATUS_C, WO_PRI_C } from "../../WorkOrderScreens";
 import { ROOMS } from "../../mock/property";
 import { roomState } from "../../mock/rooms";
@@ -21,9 +23,9 @@ type Nav = (screen: Screen, label: string, param?: string) => void;
 
 
 const severityColors = {
-  Critical: { bg: "#FEF2F2", text: ERROR },
-  Warning: { bg: "#FFFBEB", text: "#B45309" },
-  Info: { bg: "#EFF6FF", text: "#1D4ED8" },
+  Critical: { bg: TONE.danger.bg, text: ERROR },
+  Warning: { bg: TONE.warning.bg, text: TONE.warning.ink },
+  Info: { bg: TONE.info.bg, text: TONE.info.ink },
 };
 
 export default function MaintenanceHome({ nav, role, staffName }: { nav: Nav; role: Role; staffName: string }) {
@@ -55,7 +57,7 @@ export default function MaintenanceHome({ nav, role, staffName }: { nav: Nav; ro
         </div>
         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
           <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: BORDER, color: MUTED }}><Building2 size={14} style={{ color: accent }} />{propertyLabel()}</div>
-          <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: "#A7F3D0", backgroundColor: "#ECFDF5", color: SUCCESS }}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: SUCCESS }} />Synced 14 sec ago</div>
+          <div className="flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold" style={{ borderColor: TONE.success.line, backgroundColor: TONE.success.bg, color: SUCCESS }}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: SUCCESS }} />Synced 14 sec ago</div>
         </div>
       </section>
 
@@ -86,11 +88,11 @@ export default function MaintenanceHome({ nav, role, staffName }: { nav: Nav; ro
               <thead><tr style={{ backgroundColor: BG }}>{["Work order", "Assigned to", "Open for", "Priority", "Status", ""].map(label => <th key={label} className="px-4 py-2.5 text-sm font-medium whitespace-nowrap" style={{ color: MUTED }}>{label}</th>)}</tr></thead>
               <tbody>{open.map(item => <tr key={item.id} className="border-t hover:bg-slate-50" style={{ borderColor: BORDER }}>
                 <td className="px-4 py-3 min-w-[220px]"><div className="text-sm font-medium" style={{ color: TEXT }}>{item.title}</div><div className="mt-0.5 text-sm" style={{ color: MUTED }}>{item.id} · {item.location}</div></td>
-                <td className="px-4 py-3 text-sm whitespace-nowrap" style={{ color: assignee(item) ? TEXT : "#B45309" }}>{assignee(item) ?? "Nobody yet"}</td>
+                <td className="px-4 py-3 text-sm whitespace-nowrap" style={{ color: assignee(item) ? TEXT : TONE.warning.ink }}>{assignee(item) ?? "Nobody yet"}</td>
                 <td className="px-4 py-3 text-sm whitespace-nowrap" style={{ color: isOverdue(item) ? ERROR : TEXT }}>{ageOf(item)}</td>
                 <td className="px-4 py-3"><Badge label={priorityLabel(item.priority)} colors={WO_PRI_C[item.priority]} /></td>
                 <td className="px-4 py-3 whitespace-nowrap"><Badge label={isOverdue(item) ? "Overdue" : item.status} colors={WO_STATUS_C[isOverdue(item) ? "Overdue" : item.status]} /></td>
-                <td className="px-4 py-3 text-right">{opens("work-order-detail") && <button onClick={() => nav("work-order-detail", item.id, item.id)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap" style={{ backgroundColor: `${accent}12`, color: "#C2410C" }}>Open<ArrowRight size={12} /></button>}</td>
+                <td className="px-4 py-3 text-right">{opens("work-order-detail") && <button onClick={() => nav("work-order-detail", item.id, item.id)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap" style={{ backgroundColor: `${accent}12`, color: STATUS.dirty.ink }}>Open<ArrowRight size={12} /></button>}</td>
               </tr>)}</tbody>
             </table>
           </div>

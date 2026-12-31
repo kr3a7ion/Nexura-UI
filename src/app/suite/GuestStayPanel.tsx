@@ -9,7 +9,7 @@ import { ContactLinks } from "./ContactLinks";
 import { fmtWhen } from "../mock/maintenance";
 import { ROOMS } from "../mock/property";
 import { activeKeysFor } from "../mock/access";
-import { BRAND_COLOR, INK, STATUS, SURFACE } from "../tokens";
+import { BRAND_COLOR, INK, STATUS, SURFACE, GRADIENT } from "../tokens";
 import { Bento, Initials, NUM, StatusPill } from "./glass";
 import { MainButton, PlainButton } from "./kit";
 
@@ -85,11 +85,11 @@ export function GuestStayPanel({ stayId, actions }: { stayId: string; actions: P
         <ol className="relative m-0 grid list-none grid-cols-4 p-0" aria-label="Stay progress">
           {/* One 4 px track from the first step to the last, filled in the guide's gradient up to where the stay is now. */}
           <span aria-hidden="true" className="absolute left-[12.5%] right-[12.5%] top-[9px] h-1 rounded-full" style={{ backgroundColor: SURFACE.line }}>
-            <span className="block h-full rounded-full" style={{ width: `${(reached / 3) * 100}%`, backgroundImage: "linear-gradient(90deg, #00C9A7 0%, #2D5BFF 55%, #7C3AED 100%)" }} />
+            <span className="block h-full rounded-full" style={{ width: `${(reached / 3) * 100}%`, backgroundImage: GRADIENT.progress }} />
           </span>
           {steps.map((step, i) => (
             <li key={step.label} className="relative flex flex-col items-center text-center" aria-current={i === reached ? "step" : undefined}>
-              <span aria-hidden="true" className="relative z-10 flex h-[22px] w-[22px] items-center justify-center rounded-full" style={i <= reached ? { backgroundImage: BRAND_COLOR.gradient, boxShadow: "0 0 0 4px #FFFFFF" } : { backgroundColor: "#FFFFFF", boxShadow: `inset 0 0 0 2px ${SURFACE.line}, 0 0 0 4px #FFFFFF` }}>
+              <span aria-hidden="true" className="relative z-10 flex h-[22px] w-[22px] items-center justify-center rounded-full" style={i <= reached ? { backgroundImage: BRAND_COLOR.gradient, boxShadow: `0 0 0 4px ${SURFACE.card}` } : { backgroundColor: SURFACE.card, boxShadow: `inset 0 0 0 2px ${SURFACE.line}, 0 0 0 4px ${SURFACE.card}` }}>
                 {i <= reached && <span className="h-2 w-2 rounded-full bg-white" />}
               </span>
               <span className="mt-2 text-[13px] font-semibold" style={{ color: i <= reached ? INK.primary : INK.caption }}>{step.label}</span>

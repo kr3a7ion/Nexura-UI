@@ -137,7 +137,7 @@ const TRIPS: Trip[] = [
       { time:"06:02", event:"Arrived at pickup", actor:"Uche Obi", note:"Wait started — flight ET902" },
       { time:"06:27", event:"Trip started", actor:"Uche Obi", note:"Odometer 47,850 km · Pax boarded" },
       { time:"07:11", event:"Completed", actor:"Uche Obi", note:"Odometer 47,963 km · Guests dropped off" },
-      { time:"07:14", event:"Charge posted to folio", actor:"System", note:"₦20,500 → FOL-2010" },
+      { time:"07:14", event:"Charge posted to folio", actor:"System", note:"₦20,500 to FOL-2010" },
     ],
   },
   {

@@ -87,3 +87,20 @@ describe("guest profiles", () => {
     expect(addGuest({ name: "Ini Udo", phone: "08037006666", email: "", nationality: "", address: "", company: "", companyAddress: "", companyTin: "", tier: "", allergy: "" })).toMatch(/already has a profile/);
   });
 });
+
+describe("the kitchen's paper ticket", () => {
+  it("lists only what the last send sent, and comes up by itself only when the printer is set to", async () => {
+    const r = await import("./restaurant"), { printers, printsItself, savePrinters } = await import("./hotelPrefs"), { vi } = await import("vitest");
+    const o = r.openOrder("Biodun Adeyemi", { table: "T04", covers: 2 }) as { id: string }, [a, b] = r.menu().filter(m => m.available && !r.outOfStock(m));
+    expect(paper("kitchen", o.id)).toBeUndefined();
+    r.addLine(o.id, a.id, 2, "Biodun Adeyemi"); r.sendToKitchen(o.id, "Biodun Adeyemi");
+    vi.useFakeTimers({ now: Date.now() + 60_000 });
+    r.addLine(o.id, b.id, 1, "Biodun Adeyemi"); r.sendToKitchen(o.id, "Biodun Adeyemi");
+    vi.useRealTimers();
+    expect(paper("kitchen", o.id)).toMatchObject({ to: ["Table T04"], dishes: [`1 × ${b.name}`] });
+    const sent = "Kitchen ticket when an order is sent" as const;
+    expect(printsItself(sent)).toBe(false);
+    savePrinters({ name: "Tunde Bakare", role: "IT" }, printers().map(p => p.id === "kitchen" ? { ...p, triggers: [sent] } : p));
+    expect(printsItself(sent)).toBe(true);
+  });
+});

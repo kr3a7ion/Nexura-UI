@@ -1,44 +1,19 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
-import { attendantsToday, roomsFor } from "./mock/housekeeping";
-import { useState, useEffect, useCallback, useRef } from "react";
 import {
-  LayoutDashboard, CalendarDays, KeyRound, BedDouble, Wrench,
-  UtensilsCrossed, MessageSquare, DollarSign, Package, Users,
-  Building2, BarChart3, Settings, ChevronLeft, ChevronRight,
-  Bell, LogOut, User, ChevronDown, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle2, WifiOff, Plus, Search, Filter,
-  MoreHorizontal, ArrowRight, Home, Layers, X, Lock, Globe,
-  ClipboardList, CalendarCheck, Star, AlertCircle, Clock,
-  RefreshCw, Hash, FileText, CreditCard, Truck, Phone,
-  Edit3, Eye, Trash2, Download, Send, Menu as MenuIcon,
-  HelpCircle, Shield, Server, Cpu, Activity, Wifi,
-  MinusCircle, PlusCircle, ShoppingCart, MapPin, Mail,
-  UserCheck, BookOpen, Inbox, Zap,
-  ArrowDownToLine, ArrowUpFromLine, XCircle, Car,
+  Wrench, DollarSign, Package, Users,
+  Building2, AlertTriangle, Plus, ArrowRight, Globe, Truck, Shield, ArrowDownToLine, ArrowUpFromLine, Car
 } from "lucide-react";
 import {
-  AreaChart, Area, BarChart, Bar,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell,
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell
 } from "recharts";
-import {
-  type Role, type Toast, type ToastType, type AddToast, fmtN, BUSINESS_DATE, fmtDate, uid, actC, actBg,
-  mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
-  hkC, tblC, stC, roomStC, resStC,
-  occData, deptKPIs, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
-  ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
-  INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
-  USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
-  INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
-  DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, propertyLabel } from "./constants";
-import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE } from "./tokens";
+import { type Toast, BUSINESS_DATE, fmtDate, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, ROOMS, BLUE_INK, WARNING_INK, propertyLabel } from "./constants";
+import { BRAND_COLOR, MAIN_FILL, TONE } from "./tokens";
 
-import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, LiveClock, Av } from "./UIKit";
-import { hkRooms } from "./mock/housekeeping";
-import { STAYS, ARRIVALS, departures, inHouseGuests, reservations } from "./mock/frontOffice";
-import { workOrders, isOpen, isOverdue, ageOf } from "./mock/maintenance";
-import { WO_STATUS_C, WO_PRI_C } from "./WorkOrderScreens";
+import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
+import { STAYS, ARRIVALS, departures } from "./mock/frontOffice";
+import { workOrders, isOverdue } from "./mock/maintenance";
 import { roomCounts } from "./mock/rooms";
 import { auditBlockers, closedDays } from "./mock/finance";
 import { trips } from "./mock/fleet";
@@ -57,7 +32,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
   const t = tonight(), occupied = t.sold, roomRevenue = t.revenue;
   const trend = nights(29, 0).map(n => ({ day: String(n.date.getDate()), occ: pct(n.sold, n.toSell) }));
   const d = today(), revenue = [["Rooms", d.roomRevenue], ...Object.entries(d.other)] as [string, number][], revTotal = revenue.reduce((a, [, v]) => a + v, 0);
-  const CAT_COLORS = [BRAND_COLOR.solid, TEAL, ORANGE, SUCCESS, WARNING, SUBTLE];
+  const CAT_COLORS = [BRAND_COLOR.solid, BLUE, ORANGE, SUCCESS, WARNING, SUBTLE];
   const revCat = revenue.map(([name, v], i) => ({ name, value: pct(v, revTotal) ?? 0, color: CAT_COLORS[i % CAT_COLORS.length] }));
   const cards = departmentCards(departmentsOn().map(x => x.id));
   const overdue = workOrders().filter(isOverdue), low = lowStock();
@@ -72,10 +47,10 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
   const ALERTS = [
     ...(papers.length ? [{ icon: Truck, label: `${papers.length} vehicle ${papers.length === 1 ? "paper" : "papers"} due`, sub: papers.slice(0, 2).map(d => `${d.plate} ${d.what} ${d.expired ? "expired" : "due"} ${d.date}`).join(", "), color: WARNING_INK, screen: "vehicle-register", sl: "Vehicles" }] : []),
     ...(overdue.length ? [{ icon: Wrench, label: `${overdue.length} ${overdue.length === 1 ? "job" : "jobs"} past the deadline`, sub: overdue.slice(0, 3).map(w => w.id).join(", "), color: ERROR, screen: "work-orders", sl: "Work Orders" }] : []),
-    ...(low.length ? [{ icon: Package, label: `${low.length} ${low.length === 1 ? "item" : "items"} at or below reorder`, sub: low.slice(0, 3).map(l => l.item.name).join(", "), color: ORANGE_INK, screen: "inv-stores", sl: "Stores" }] : []),
+    ...(low.length ? [{ icon: Package, label: `${low.length} ${low.length === 1 ? "item" : "items"} at or below reorder`, sub: low.slice(0, 3).map(l => l.item.name).join(", "), color: ORANGE, screen: "inv-stores", sl: "Stores" }] : []),
 
     // Server, backups and locks from IT's list (PRD E7); changes waiting for head office from the hotel server.
-    ...itAttention().filter(i => i.level === "Urgent" || i.key === "backup" || i.key === "disk").map(i => ({ icon: Shield, label: i.title, sub: i.detail, color: i.level === "Urgent" ? ERROR : ORANGE_INK, screen: i.screen, sl: i.label })),
+    ...itAttention().filter(i => i.level === "Urgent" || i.key === "backup" || i.key === "disk").map(i => ({ icon: Shield, label: i.title, sub: i.detail, color: i.level === "Urgent" ? ERROR : ORANGE, screen: i.screen, sl: i.label })),
     ...(server().waitingToSync ? [{ icon: Globe, label: `${server().waitingToSync} changes waiting to sync`, sub: "Sent to head office when the line is up", color: MUTED, screen: "sync-status", sl: "Central Sync Status" }] : []),
   ];
   const recent = activity().slice(0, 7);
@@ -149,7 +124,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
         <div className="lg:col-span-3 bg-white rounded-xl p-5 border" style={{ borderColor: BORDER }}>
           <div className="flex items-center justify-between mb-3">
             <div className="text-sm font-semibold" style={{ color: TEXT }}>Room status</div>
-            <button onClick={() => go("hk-board", "Housekeeping Board")} className="text-xs font-semibold" style={{ color: TEAL_INK }}>Board →</button>
+            <button onClick={() => go("hk-board", "Housekeeping Board")} className="text-xs font-semibold" style={{ color: BLUE_INK }}>Open board</button>
           </div>
           <div className="space-y-2">
             {roomCounts().map(r => (
@@ -193,7 +168,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
         <div className="lg:col-span-4 bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER }}>
           <div className="flex items-center justify-between px-5 py-4 border-b" style={{ borderColor: BORDER }}>
             <div className="text-sm font-semibold" style={{ color: TEXT }}>Live activity</div>
-            <button onClick={() => go("audit-log", "Activity log")} className="text-xs font-semibold" style={{ color: TEAL_INK }}>Full log →</button>
+            <button onClick={() => go("audit-log", "Activity log")} className="text-xs font-semibold" style={{ color: BLUE_INK }}>Full log</button>
           </div>
           <div className="divide-y" style={{ borderColor: BORDER }}>
             {!recent.length && <p className="px-5 py-4 text-xs" style={{ color: MUTED }}>Nothing yet today.</p>}
@@ -257,7 +232,7 @@ export function DashboardMgmt({ add, nav }: { add: (t: Omit<Toast, "id">) => voi
             <Car size={14} style={{ color: BRAND_COLOR.solid }} />
             <div className="text-sm font-semibold" style={{ color: TEXT }}>Fleet &amp; Transport</div>
           </div>
-          <button onClick={() => go("dispatch-board", "Dispatch")} className="text-xs font-semibold" style={{ color: TEAL_INK }}>Dispatch →</button>
+          <button onClick={() => go("dispatch-board", "Dispatch")} className="text-xs font-semibold" style={{ color: BLUE_INK }}>Open dispatch</button>
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-0 divide-x" style={{ borderColor: BORDER }}>
           {[

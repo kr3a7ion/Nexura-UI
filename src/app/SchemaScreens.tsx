@@ -1,7 +1,8 @@
 // Schema & App Updates (decision 4 of the IT & System plan): kept as it was, with its migration lists, until updates
 // run through the hotel server. Moved here from ITAdminScreens.tsx when the rest of IT went on the data.
+import { SURFACE, TONE, CARD_SHADOW } from "./tokens";
 import { useState } from "react";
-import { CheckCircle2, RotateCcw, Upload } from "lucide-react";
+import { CheckCircle2, RotateCcw, Upload, ChevronUp, ChevronDown } from "lucide-react";
 import { type Toast, mono, PRIMARY, SUCCESS, ERROR, BORDER, TEXT, MUTED, SUBTLE } from "./constants";
 import { PageHeader, BtnP, EmptyState } from "./UIKit";
 import { EMPTY_HOTEL } from "./constants";
@@ -9,7 +10,7 @@ import { server } from "./mock/system";
 
 function TH({ cols }: { cols: string[] }) {
   return (
-    <tr style={{ backgroundColor: "#F9FAFB" }}>
+    <tr style={{ backgroundColor: SURFACE.subtle }}>
       {cols.map((c, i) => <th key={i} className="px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wider" style={{ color: MUTED }}>{c}</th>)}
     </tr>
   );
@@ -53,17 +54,17 @@ function SchemaHistory({ add }: { add: (t: Omit<Toast, "id">) => void }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
         {/* Schema status */}
-        <div className="bg-white rounded-xl border p-4" style={{ borderColor: BORDER, boxShadow: "0 1px 3px rgba(13,27,46,0.06)" }}>
+        <div className="bg-white rounded-xl border p-4" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
           <div className="text-sm font-semibold mb-4" style={{ color: TEXT }}>Database schema</div>
-          <div className="flex items-center gap-3 mb-4 p-3 rounded-xl" style={{ backgroundColor: "#F0FDF4" }}>
+          <div className="flex items-center gap-3 mb-4 p-3 rounded-xl" style={{ backgroundColor: TONE.success.bg }}>
             <CheckCircle2 size={20} style={{ color: SUCCESS }} />
             <div><div className="text-xs font-semibold" style={{ color: SUCCESS }}>Schema up to date</div><div className="text-xs" style={{ color: MUTED }}>Version: <span style={{ fontFamily: mono }}>schema_v42</span></div></div>
           </div>
           {PENDING_MIGS.length > 0 && (
-            <div className="mb-4 p-3 rounded-xl border" style={{ backgroundColor: "#FFFBEB", borderColor: "#FDE68A" }}>
-              <div className="text-xs font-semibold mb-2" style={{ color: "#92400E" }}>Pending migrations ({PENDING_MIGS.length})</div>
+            <div className="mb-4 p-3 rounded-xl border" style={{ backgroundColor: TONE.warning.bg, borderColor: TONE.warning.line }}>
+              <div className="text-xs font-semibold mb-2" style={{ color: TONE.warning.ink }}>Pending migrations ({PENDING_MIGS.length})</div>
               {PENDING_MIGS.map(m => (
-                <div key={m.id} className="text-xs mb-1" style={{ color: "#78350F" }}>
+                <div key={m.id} className="text-xs mb-1" style={{ color: TONE.warning.ink }}>
                   <span style={{ fontFamily: mono }}>{m.id}</span> — {m.desc} <span style={{ color: MUTED }}>({m.eta})</span>
                 </div>
               ))}
@@ -77,19 +78,19 @@ function SchemaHistory({ add }: { add: (t: Omit<Toast, "id">) => void }) {
                 <div className="text-xs" style={{ color: MUTED }}>{m.desc}</div>
                 {expanded === m.id && <div className="mt-1 text-xs" style={{ color: SUBTLE }}>Applied: {m.applied} · Snapshot: <span style={{ fontFamily: mono }}>{m.snapshot}</span></div>}
               </div>
-              <span className="text-xs" style={{ color: SUBTLE }}>{expanded === m.id ? "▲" : "▼"}</span>
+              <span className="text-xs" style={{ color: SUBTLE }}>{expanded === m.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
             </div>
           ))}
         </div>
 
         {/* App version */}
-        <div className="bg-white rounded-xl border p-4" style={{ borderColor: BORDER, boxShadow: "0 1px 3px rgba(13,27,46,0.06)" }}>
+        <div className="bg-white rounded-xl border p-4" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
           <div className="text-sm font-semibold mb-4" style={{ color: TEXT }}>Application version</div>
           <div className="space-y-2.5 mb-4">
             {[
               ["Current version",       "v2.14.1"],
               ["Image digest",          "sha256:a3f8c…d42e"],
-              ["Signature verified",    "✓ Valid — Nexura Systems"],
+              ["Signature verified",    "Valid, Nexura Systems"],
               ["Available update",      "v2.15.0"],
               ["Rollout ring",          "Stable"],
               ["Last health-check",     "10:09 — PASSED"],
@@ -100,7 +101,7 @@ function SchemaHistory({ add }: { add: (t: Omit<Toast, "id">) => void }) {
               </div>
             ))}
           </div>
-          <div className="p-3 rounded-xl border mb-4" style={{ backgroundColor: "#EFF6FF", borderColor: "#BFDBFE" }}>
+          <div className="p-3 rounded-xl border mb-4" style={{ backgroundColor: TONE.info.bg, borderColor: TONE.info.line }}>
             <div className="text-xs font-semibold mb-1" style={{ color: PRIMARY }}>Update available: v2.15.0</div>
             <div className="text-xs mb-2" style={{ color: MUTED }}>Fleet operations module (Batch 19). Pre-migration snapshot will be created automatically before applying.</div>
             <BtnP label={applying ? "Applying…" : "Apply Update"} icon={Upload} onClick={applyUpdate} />

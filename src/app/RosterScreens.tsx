@@ -1,7 +1,7 @@
 // Maintenance roster (FacilityFlow's model): plan the week, publish it, then mark present or absent on the day.
 // The assignment screen only offers people marked present today.
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Clock4, Paintbrush, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock4, Paintbrush, Users, Check } from "lucide-react";
 import type { Toast } from "./constants";
 import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE } from "./tokens";
 import { PageHeader } from "./UIKit";
@@ -120,7 +120,7 @@ export function MaintenanceRoster({ add, staffName }: { add: Add; staffName: str
                         className="w-full whitespace-nowrap px-2.5 py-1.5 text-left text-[13px]"
                         style={{ minWidth: 104, minHeight: 40, borderRadius: 8, backgroundColor: CELL[state].bg, color: CELL[state].text,
                           border: `1px ${e && !e.published ? "dashed" : "solid"} ${canMark || editing ? CELL[state].text : "transparent"}`, cursor: editing || canMark ? "pointer" : "default" }}>
-                        {text}{e?.status === "Present" ? " ✓" : ""}{e && !e.published && e.status !== "Off" ? " · draft" : ""}
+                        {text}{e?.status === "Present" && <Check size={12} className="ml-1 inline" aria-label="at work" />}{e && !e.published && e.status !== "Off" ? " · draft" : ""}
                       </button>
                     </td>
                   );

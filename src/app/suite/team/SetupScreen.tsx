@@ -7,7 +7,7 @@ import type { AddToast, Screen } from "../../constants";
 import { display } from "../../constants";
 import { PageHeader } from "../../UIKit";
 import { controlClass, controlStyle } from "../../ui";
-import { CARD_SHADOW, INK, STATUS, SURFACE, TONE } from "../../tokens";
+import { CARD_SHADOW, INK, STATUS, SURFACE, TONE, SHADOW } from "../../tokens";
 import { NUM } from "../glass";
 import { MainButton, PlainButton } from "../layouts";
 import { useNav } from "../opens";
@@ -66,7 +66,7 @@ function Control({
           className="absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all duration-150"
           style={{
             left: v ? 22 : 2,
-            boxShadow: "0 1px 3px rgba(17,19,40,0.25)",
+            boxShadow: SHADOW.small,
           }}
         />
       </button>
@@ -319,7 +319,7 @@ export function TeamSetup({
           className="fixed bottom-4 left-1/2 z-30 lg:left-[calc(50%+120px)] flex w-[min(680px,calc(100vw-32px))] -translate-x-1/2 flex-wrap items-center gap-3 rounded-2xl border bg-white px-5 py-3"
           style={{
             borderColor: SURFACE.line,
-            boxShadow: "0 12px 32px -8px rgba(17, 19, 40, 0.28)",
+            boxShadow: SHADOW.bar,
           }}
         >
           <span

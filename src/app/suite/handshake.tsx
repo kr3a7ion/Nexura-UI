@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 import type { Origin } from "../mock/handshake";
-import { INK, MAIN_FILL, STATUS, SURFACE } from "../tokens";
+import { INK, MAIN_FILL, STATUS, SURFACE, TONE, SCRIM, SHADOW } from "../tokens";
 import { useNav, useOpens } from "./opens";
 
 /** The chip. It stops the click so a card or row behind it doesn't open as well. */
@@ -14,7 +14,7 @@ export function HandshakeChip({ origin }: { origin: Origin }) {
     <button type="button" onClick={e => { e.stopPropagation(); setOpen(true); }} onPointerDown={e => e.stopPropagation()}
       aria-label={`From ${origin.dept}, ${origin.detail}. Open the ${origin.dept} record`}
       className="inline-flex h-6 max-w-full items-center gap-1 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-semibold"
-      style={{ backgroundColor: STATUS.checkedIn.pill, color: STATUS.checkedIn.ink, borderColor: "#C7D6FF", fontVariantNumeric: "tabular-nums" }}>
+      style={{ backgroundColor: STATUS.checkedIn.pill, color: STATUS.checkedIn.ink, borderColor: TONE.info.line, fontVariantNumeric: "tabular-nums" }}>
       <span className="truncate">From: {origin.dept} • {origin.detail}</span><ArrowUpRight size={12} aria-hidden="true" className="flex-none" />
     </button>
     {open && <OriginDrawer origin={origin} onClose={() => setOpen(false)} onNav={onNav} />}
@@ -30,10 +30,10 @@ function OriginDrawer({ origin, onClose, onNav }: { origin: Origin; onClose: () 
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   const full = origin.open && onNav && opens(origin.open.screen) ? origin.open : undefined;
   return <>
-    <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-40 transition-opacity duration-200 motion-reduce:transition-none" style={{ backgroundColor: "rgba(17, 19, 40, 0.3)", opacity: shown ? 1 : 0 }} />
+    <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-40 transition-opacity duration-200 motion-reduce:transition-none" style={{ backgroundColor: SCRIM.drawer, opacity: shown ? 1 : 0 }} />
     <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={origin.title} onClick={e => e.stopPropagation()}
       className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[440px] flex-col bg-white outline-none transition-transform duration-200 ease-out motion-reduce:transition-none"
-      style={{ borderTopLeftRadius: 20, borderBottomLeftRadius: 20, boxShadow: "-12px 0 40px -8px rgba(17, 19, 40, 0.25)", transform: shown ? "translateX(0)" : "translateX(24px)" }}>
+      style={{ borderTopLeftRadius: 20, borderBottomLeftRadius: 20, boxShadow: SHADOW.drawer, transform: shown ? "translateX(0)" : "translateX(24px)" }}>
       <div className="flex items-start justify-between gap-3 px-6 pb-4 pt-5" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
         <div className="min-w-0">
           <p className="m-0 text-[12px] font-semibold" style={{ color: STATUS.checkedIn.ink }}>From {origin.dept}</p>

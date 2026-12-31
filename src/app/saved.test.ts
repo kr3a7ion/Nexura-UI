@@ -53,7 +53,7 @@ describe("the saved hotel", () => {
 
   // A new record file that forgets keep() would lose its records at the next refresh.
   it("knows every record file", () => {
-    const NOT_RECORDS = ["restaurant.billHolds", "stores.billHolds", "notify.me", "notify.version", "messages.version", "roleAccess.version"];
+    const NOT_RECORDS = ["restaurant.billHolds", "stores.billHolds", "notify.me", "notify.off", "notify.version", "messages.version", "roleAccess.version"];
     const missing = files.flatMap(f => {
       const s = readFileSync(new URL(f, DIR), "utf8"), kept = /^keep\(.*$/m.exec(s)?.[0] ?? "", name = f.slice(0, -3);
       const held = [...s.matchAll(/^(?:export )?let (\w+)|^(?:export )?const (\w+)[^=\n]*= (?:sample|kept)\b/gm)].map(m => m[1] ?? m[2]);

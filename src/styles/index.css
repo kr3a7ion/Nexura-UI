@@ -41,15 +41,27 @@ td span[class*="rounded"], td .text-sm.font-semibold, td .text-sm.font-bold, th 
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
+/* Row height in every list; Compact in My preferences tightens it (when.ts). */
+:root { --row-h: 52px; }
+body[data-density="compact"] { --row-h: 38px; }
+
 /* Reports' Print button: only the marked area prints (ReportsScreens printReport). */
 /* A guest's paper (suite/Paper.tsx) prints on its own; a receipt prints to an 80 mm roll. */
 .print-copy { display: none; }
 @page { margin: 14mm; }
-@page roll { size: 80mm 200mm; margin: 4mm; }
+/* The paper size set for each printer in Print settings. */
+@page roll80 { size: 80mm 200mm; margin: 4mm; }
+@page roll58 { size: 58mm 200mm; margin: 3mm; }
+@page a5 { size: A5; margin: 10mm; }
+@page letter { size: letter; margin: 14mm; }
 @media print {
   body.printing-paper > :not(.print-copy) { display: none !important; }
   body.printing-paper > .print-copy { display: block; }
-  .print-roll { page: roll; }
+  .print-sheet + .print-sheet { break-before: page; }
+  [data-paper="80mm roll"] { page: roll80; }
+  [data-paper="58mm roll"] { page: roll58; }
+  [data-paper="A5"] { page: a5; }
+  [data-paper="Letter"] { page: letter; }
   body.printing-area button, body.printing-area input { display: none; }
   body.printing-area * { visibility: hidden; }
   body.printing-area [data-print-area], body.printing-area [data-print-area] * { visibility: visible; }

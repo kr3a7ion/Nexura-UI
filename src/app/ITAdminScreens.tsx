@@ -238,7 +238,7 @@ export function ITHome({ add, staffName, role, nav }: Props) {
             <button
               key={l.name}
               onClick={() => nav?.(l.screen, l.label)}
-              className="rounded-[14px] border bg-white px-4 py-3.5 text-left transition-shadow hover:shadow-[0_2px_10px_rgba(11,59,56,0.08)]"
+              className="rounded-[14px] border bg-white px-4 py-3.5 text-left transition-shadow hover:shadow-[var(--shadow-hover)]"
               style={{ borderColor: LINE }}
               aria-label={`${l.name}: ${l.headline}. ${TONE[l.tone].word}. Open ${l.label}`}
             >

@@ -1,3 +1,4 @@
+import { DEPARTMENT_ACCENT } from "../tokens";
 import { keep } from "../saved";
 import type { ElementType } from "react";
 import { Banknote, Bed, Building2, Car, ChartColumn, Key, MessageSquare, Package, Settings, Shield, Users, UtensilsCrossed, Wrench } from "lucide-react";
@@ -44,7 +45,7 @@ const group = (label: string, items: Array<[string, Screen]>): DepartmentGroup =
 
 export const DEPARTMENTS: Department[] = [
   {
-    id: "front-office", name: "Front Office", icon: Building2, accent: "#0F8F83",
+    id: "front-office", name: "Front Office", icon: Building2, accent: DEPARTMENT_ACCENT["front-office"],
     roles: ["MGT", "FD", "RSV"], home: "dept-front-office",
     screens: [
       group("Overview", [["Management Overview", "dashboard-mgmt"]]),
@@ -54,7 +55,7 @@ export const DEPARTMENTS: Department[] = [
     ],
   },
   {
-    id: "access-security", name: "Access & Security", icon: Key, accent: "#4F46E5",
+    id: "access-security", name: "Access & Security", icon: Key, accent: DEPARTMENT_ACCENT["access-security"],
     roles: ["MGT", "FD", "IT", "SEC"], home: "dept-access-security", flow: [
       { label: "Check-in", screen: "check-in" },
       { label: "Encode key", screen: "key-card" },
@@ -65,12 +66,12 @@ export const DEPARTMENTS: Department[] = [
     screens: [group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"], ["Store requests", "my-store-requests"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Shifts", [["Roster", "sec-roster"], ["Shift Handover", "sec-handover"]]), group("Configuration", [["Access & Security Setup", "sec-setup"], ["Door Lock Settings", "door-lock-settings"]])],
   },
   {
-    id: "housekeeping", name: "Housekeeping", icon: Bed, accent: "#7C3AED",
+    id: "housekeeping", name: "Housekeeping", icon: Bed, accent: DEPARTMENT_ACCENT.housekeeping,
     roles: ["MGT", "HK"], home: "dept-housekeeping",
     screens: [group("Rooms", [["Housekeeping Board", "hk-board"], ["My Tasks", "hk-tasks"], ["Guest Requests", "guest-requests"], ["Schedule", "hk-schedule"], ["Inspection Log", "hk-inspection"], ["Fault Reports", "fault-reports"], ["Store requests", "my-store-requests"]]), group("Logs & Supplies", [["Lost & Found", "lost-found"], ["Linen & Supplies", "linen-supplies"], ["Do Not Disturb Log", "dnd-log"]]), group("Shifts", [["Roster", "hk-roster"], ["Shift Handover", "hk-handover"]]), group("Configuration", [["Housekeeping Setup", "hk-setup"]])],
   },
   {
-    id: "maintenance", name: "Maintenance", icon: Wrench, accent: "#EA580C",
+    id: "maintenance", name: "Maintenance", icon: Wrench, accent: DEPARTMENT_ACCENT.maintenance,
     roles: ["MGT", "MX"], home: "dept-maintenance", flow: [
       { label: "Report", screen: "fault-reports" },
       { label: "Triage", screen: "fault-reports" },
@@ -82,51 +83,51 @@ export const DEPARTMENTS: Department[] = [
     screens: [group("Engineering", [["Fault Reports", "fault-reports"], ["Work Orders", "work-orders"], ["Asset Register", "asset-register"], ["Planned Work", "preventive-schedule"], ["Vendor Contacts", "vendor-contacts"], ["Permits to Work", "mx-permits"], ["Safety", "mx-safety"], ["Maintenance Store", "mx-stores"], ["Power & Diesel", "generator-diesel"], ["Store requests", "my-store-requests"]]), group("Shifts", [["Roster", "mx-roster"], ["Shift Handover", "mx-handover"]]), group("Configuration", [["Maintenance Setup", "mx-setup"]])],
   },
   {
-    id: "restaurant-pos", name: "Restaurant & POS", icon: UtensilsCrossed, accent: "#C2410C",
+    id: "restaurant-pos", name: "Restaurant & POS", icon: UtensilsCrossed, accent: DEPARTMENT_ACCENT["restaurant-pos"],
     roles: ["MGT", "RT"], home: "dept-restaurant-pos",
     screens: [group("Service", [["POS Terminal", "pos-terminal"], ["Kitchen Display", "kitchen-display"], ["Dining Reservations", "dining-reservations"], ["Room Service Orders", "room-service"], ["Store requests", "my-store-requests"]]), group("Management", [["Menu", "menu-management"], ["Room charges", "room-charges"], ["Takings", "cash-drawer"]]), group("Shifts", [["Roster", "rt-roster"], ["Shift Handover", "rt-handover"]]), group("Configuration", [["Restaurant Setup", "rt-setup"]])],
   },
   {
-    id: "finance", name: "Finance", icon: Banknote, accent: "#047857",
+    id: "finance", name: "Finance", icon: Banknote, accent: DEPARTMENT_ACCENT.finance,
     roles: ["MGT", "FIN"], home: "dept-finance",
     screens: [group("Daily Control", [["Night audit", "night-audit"], ["Payments", "daily-summary"], ["City ledger", "city-ledger"], ["Folios", "finance-folio"], ["Invoice & Receipts", "invoices"], ["Credit Notes", "credit-notes"], ["Refunds and write-offs", "refund-processing"], ["Store requests", "my-store-requests"]]), group("Accounting", [["Tax Configuration", "tax-config"], ["Accounts Payable", "accounts-payable"], ["Accounting Export", "accounting-export"], ["Revenue Reports", "revenue-reports"]]), group("Shifts", [["Roster", "fin-roster"], ["Shift Handover", "fin-handover"]]), group("Configuration", [["Finance Setup", "fin-setup"]])],
   },
   {
-    id: "inventory", name: "Store House", icon: Package, accent: "#B45309",
+    id: "inventory", name: "Store House", icon: Package, accent: DEPARTMENT_ACCENT.inventory,
     roles: ["MGT", "STH", "FIN"], home: "dept-inventory",
     screens: [group("Stock & Procurement", [["Requests", "store-requests"], ["Products", "products"], ["Suppliers", "suppliers"], ["Purchase Orders", "purchase-orders"], ["Stores", "inv-stores"], ["Power & Diesel", "generator-diesel"]]), group("Shifts", [["Roster", "sth-roster"], ["Shift Handover", "sth-handover"]]), group("Configuration", [["Store House Setup", "sth-setup"]])],
   },
   {
-    id: "hr", name: "HR & Staff", icon: Users, accent: "#BE185D",
+    id: "hr", name: "HR & Staff", icon: Users, accent: DEPARTMENT_ACCENT.hr,
     // Shift scheduler and Payroll stay off the menu until they run on the data (plan, decision 1). Role access lives in Properties & Settings.
     roles: ["MGT", "HR"], home: "dept-hr",
     screens: [group("People", [["Staff", "staff-directory"], ["Attendance", "attendance"], ["Staff accounts", "user-management"], ["Leave", "leave-management"], ["Department team", "department-levels"], ["Store requests", "my-store-requests"]])],
   },
   {
-    id: "communications", name: "Communications", icon: MessageSquare, accent: "#2563EB",
+    id: "communications", name: "Communications", icon: MessageSquare, accent: DEPARTMENT_ACCENT.communications,
     // Not a department: the way every department talks to the others and to guest relations. Nobody runs it, so it has
     // no store, roster or setup. Complaints stay off the menu until they run on the data (plan, decision 1).
     roles: ["MGT", "FD", "HK", "MX", "FIN", "RT", "RSV", "IT", "DRV", "FLT", "SEC", "STH", "HR"], home: "dept-communications", shared: true,
     screens: [group("Talk", [["Inbox", "inbox"], ["Announcements", "announcements"]])],
   },
   {
-    id: "fleet", name: "Fleet", icon: Car, accent: "#0E7490",
+    id: "fleet", name: "Fleet", icon: Car, accent: DEPARTMENT_ACCENT.fleet,
     // New trip, Trip detail, Driver roster, Driver access log and Fleet costing stay off the menu until they run on the data (plan).
     roles: ["MGT", "FLT", "DRV"], home: "dept-fleet",
     screens: [group("Fleet", [["Vehicle requests", "vehicle-requests"], ["Dispatch", "dispatch-board"], ["Trips", "fleet-trips"], ["Vehicles", "vehicle-register"], ["Fuel", "fuel-log"], ["Store requests", "my-store-requests"]]), group("Shifts", [["Roster", "fleet-roster"], ["Shift Handover", "fleet-handover"]]), group("Configuration", [["Fleet Setup", "fleet-setup"]])],
   },
   {
-    id: "reports", name: "Reports & Insights", icon: ChartColumn, accent: "#6D28D9",
+    id: "reports", name: "Reports & Insights", icon: ChartColumn, accent: DEPARTMENT_ACCENT.reports,
     roles: ["MGT", "FIN"], home: "dept-reports",
     screens: [group("Reports", [["Daily report", "rp-daily"], ["Occupancy", "rp-occupancy"], ["Revenue", "rp-revenue"], ["Departments", "rp-department"], ["Guests", "rp-guest"], ["Stock", "rp-inventory"], ["Staff", "rp-staff"], ["Store requests", "my-store-requests"]])],
   },
   {
-    id: "it-system", name: "IT & System", icon: Shield, accent: "#334155",
+    id: "it-system", name: "IT & System", icon: Shield, accent: DEPARTMENT_ACCENT["it-system"],
     roles: ["MGT", "IT"], home: "dept-it-system",
     screens: [group("Administration", [["Staff accounts", "user-management"], ["Devices", "device-management"], ["Locks", "it-locks"], ["Server and backups", "backup-restore"], ["Schema & App Updates", "schema-update"], ["Activity log", "audit-log"], ["Error log", "error-log"], ["Store requests", "my-store-requests"]])],
   },
   {
-    id: "properties-settings", name: "Properties & Settings", icon: Settings, accent: "#475569",
+    id: "properties-settings", name: "Properties & Settings", icon: Settings, accent: DEPARTMENT_ACCENT["properties-settings"],
     roles: ["MGT", "IT"], home: "dept-properties-settings",
     screens: [group("Rules", [["Role access", "settings-roles"], ["Who is told", "settings-told"], ["Approvers", "settings-approvers"], ["Deadlines", "settings-deadlines"]]), group("Multi-Branch", [["Branch Overview", "branch-overview"], ["Branch Comparison", "branch-comparison"], ["Central Sync Status", "sync-status"], ["Store requests", "my-store-requests"]]), group("Configuration", [["Hotel Configuration", "hotel-config"], ["Sync Settings", "settings-sync"], ["Print Settings", "print-settings"], ["Print Templates", "print-templates" as Screen], ["My Preferences", "my-preferences"]])],
   },

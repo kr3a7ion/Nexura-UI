@@ -1,7 +1,7 @@
 import { BRAND_COLOR, TONE } from "./tokens";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { PRIMARY, TEAL, ERROR, SUCCESS, BORDER, TEXT, MUTED, SUBTLE } from "./constants";
-import { AuthFrame, NEXURA_DEEP, greeting } from "./AuthFrame";
+import { BLUE, ERROR, SUCCESS, BORDER, TEXT, MUTED, SUBTLE } from "./constants";
+import { AuthFrame, greeting } from "./AuthFrame";
 import { type LoginAccount, type LoginKind } from "./mock/staffLogin";
 import { changePassword, hasRecoveryCode, lockedUntil, recoverAccount, signIn, triesLeft } from "./mock/accounts";
 
@@ -193,7 +193,7 @@ export function ChooseHotelScreen({ account, onContinue, onSignOut }: { account:
         <fieldset className="space-y-2.5">
           <legend className="sr-only">Hotel</legend>
           {HOTELS.map(([name, place]) => (
-            <label key={name} className="flex cursor-pointer flex-col rounded-[10px] border bg-white px-4 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--net-syncing)]" style={hotel === name ? { borderColor: TEAL, boxShadow: `0 0 0 1px ${TEAL}` } : { borderColor: BORDER }}>
+            <label key={name} className="flex cursor-pointer flex-col rounded-[10px] border bg-white px-4 py-3 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--net-syncing)]" style={hotel === name ? { borderColor: BLUE, boxShadow: `0 0 0 1px ${BLUE}` } : { borderColor: BORDER }}>
               <input type="radio" name="hotel" value={name} checked={hotel === name} onChange={() => setHotel(name)} className="sr-only" />
               <span className="text-[15px] font-semibold" style={{ color: TEXT }}>{name}</span>
               <span className="text-[13px]" style={{ color: MUTED }}>{place}</span>

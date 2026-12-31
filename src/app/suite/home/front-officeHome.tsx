@@ -11,12 +11,12 @@ import { display } from "../../constants";
 import { ApprovalsCard } from "../ApprovalsCard";
 import { useOpens } from "../opens";
 import { PlainButton } from "../kit";
-import { Bento, FLAG_AMBER, Initials, NUM, RoomTile, Ring, StatusPill, TapeChart } from "../glass";
+import { Bento, Initials, NUM, RoomTile, Ring, StatusPill, TapeChart } from "../glass";
 import { deskQueue, housekeepingLive, matrixStatus, occupancyCard, tapeRooms, tapeStays, vipAlerts } from "../../mock/front-officeHome";
 import { ROOMS } from "../../mock/property";
 import { businessDay } from "../../mock/day";
 import { now } from "../../mock/maintenance";
-import { BRAND_COLOR, INK, STATUS, SURFACE, type Status } from "../../tokens";
+import { BRAND_COLOR, INK, STATUS, SURFACE, type Status, AMBER } from "../../tokens";
 
 type Nav = (screen: Screen, label: string, param?: string) => void;
 const ICON = { size: 18, strokeWidth: 1.75 } as const;
@@ -136,7 +136,7 @@ export default function FrontOfficeHome({ nav, role, staffName, add }: { nav: Na
           </div>
           <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1.5 border-t pt-3" style={{ borderColor: SURFACE.line }}>
             {legend.map(st => <span key={st} className="inline-flex items-center gap-1.5 text-[11px] font-medium" style={{ color: INK.secondary }}><span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundImage: STATUS[st].bar }} />{legendWord[st]}</span>)}
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium" style={{ color: INK.secondary }}><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: FLAG_AMBER, boxShadow: "0 0 0 2px #FFFFFF" }} />DND over 24 hours</span>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium" style={{ color: INK.secondary }}><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: AMBER, boxShadow: `0 0 0 2px ${SURFACE.card}` }} />DND over 24 hours</span>
           </div>
         </Bento>
       </div>

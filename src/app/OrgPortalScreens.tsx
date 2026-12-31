@@ -4,9 +4,7 @@
 import { useState } from "react";
 import {
   Building2, BarChart3, RefreshCw, LogOut, Bell, Globe,
-  TrendingUp, TrendingDown, Users, DollarSign, AlertTriangle,
-  ChevronDown, Download, CheckCircle2, X, Wifi, WifiOff,
-  Activity, MapPin, Clock, Settings,
+  TrendingUp, TrendingDown, Users, ChevronDown, Download, CheckCircle2, Wifi, MapPin, Settings
 } from "lucide-react";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid,

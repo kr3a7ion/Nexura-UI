@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Bed, Bell, Camera, Car, Check, CircleCheck, Clock, Fuel, House, LogOut, MapPin, Minus, Package, Plus, RotateCw, Send, Siren, SprayCan, Timer, TriangleAlert, Wifi, WifiOff } from "lucide-react";
 import {
-  PRIMARY, NAV_BG, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, BG,
-  mono, sans, display, WARNING_INK } from "./constants";
+  PRIMARY, BLUE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, BG,
+  mono, sans, display, WARNING_INK
+} from "./constants";
 import { Badge, EmptyState } from "./UIKit";
 import {
   DRIVER_FIELD_IDENTITY, DRIVER_TRIPS, FIELD_IDENTITY, FIELD_MESSAGES, FIELD_TASKS, ISSUE_CATEGORIES,
@@ -55,7 +56,7 @@ function PinPad({ onSuccess, online, driver, onToggleRole }: { onSuccess: () => 
     <div className="min-h-full flex flex-col bg-white">
       <div className="absolute right-4 top-4"><SyncBadge pending={0} online={online} /></div>
       <div className="p-5 text-center">
-        <div className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-white" style={{ backgroundColor: NAV_BG }}><SprayCan size={30} /></div>
+        <div className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-white" style={{ backgroundColor: PRIMARY }}><SprayCan size={30} /></div>
         <div className="text-2xl font-bold mt-4" style={{ color: TEXT, fontFamily: display }}>{identity.name}</div>
         <div className="text-base mt-1" style={{ color: MUTED }}>{identity.role}</div>
         <div className="mt-3"><Badge label={`${identity.device} · Paired`} colors={{ bg: BG, text: SUCCESS }} /></div>
@@ -86,7 +87,7 @@ function TaskList({ onOpen, pending, online }: { onOpen: (task: FieldTask) => vo
       <div className="p-4 pb-24">
         <button onClick={refresh} className="w-full min-h-14 rounded-xl border flex items-center justify-center gap-2 text-base font-semibold mb-4" style={{ borderColor: BORDER, color: MUTED }}><RotateCw size={20} className={refreshing ? "animate-spin" : ""} />{refreshing ? "Refreshing…" : "Pull to refresh"}</button>
         <div className="flex items-center gap-4 p-4 rounded-2xl border mb-4" style={{ borderColor: BORDER }}>
-          <div className="w-20 h-20 rounded-full flex items-center justify-center border-8" style={{ borderColor: TEAL }}><div className="text-center"><div className="text-xl font-black" style={{ color: TEXT, fontFamily: mono }}>4</div><div className="text-xs" style={{ color: MUTED }}>of 11</div></div></div>
+          <div className="w-20 h-20 rounded-full flex items-center justify-center border-8" style={{ borderColor: BLUE }}><div className="text-center"><div className="text-xl font-black" style={{ color: TEXT, fontFamily: mono }}>4</div><div className="text-xs" style={{ color: MUTED }}>of 11</div></div></div>
           <div><div className="text-lg font-bold" style={{ color: TEXT }}>Today’s progress</div><div className="text-base mt-1" style={{ color: MUTED }}>7 tasks remaining · 2h 28m estimated</div></div>
         </div>
         {state === "loading" && <div className="space-y-3">{[1, 2, 3].map(item => <div key={item} className="h-36 rounded-2xl animate-pulse" style={{ backgroundColor: BG }} />)}</div>}
@@ -117,7 +118,7 @@ function TaskDetail({ task, pending, online, onBack, onIssue, onSupply, onComple
         <div className="grid grid-cols-2 gap-3 mt-3"><button onClick={onIssue} className="min-h-14 rounded-xl border text-base font-semibold flex items-center justify-center gap-2" style={{ borderColor: ERROR, color: ERROR }}><TriangleAlert size={20} />Report issue</button><button className="min-h-14 rounded-xl border text-base font-semibold" style={{ borderColor: BORDER, color: TEXT }}>Mark DND</button></div>
         <button className="w-full min-h-14 mt-3 rounded-xl border text-base font-semibold" style={{ borderColor: BORDER, color: TEXT }}>Request inspection</button>
       </main>
-      <BottomAction label={task.type === "Inspection" ? "Complete Inspection" : "Swipe → Mark Clean"} onClick={onComplete} disabled={!arrived} color={SUCCESS} />
+      <BottomAction label={task.type === "Inspection" ? "Complete Inspection" : "Mark clean"} onClick={onComplete} disabled={!arrived} color={SUCCESS} />
     </div>
   );
 }
@@ -165,7 +166,7 @@ function DriverMode({ pending, online }: { pending: number; online: boolean }) {
   const [fuel, setFuel] = useState({ litres: "", price: "", odometer: "", photo: false });
   useEffect(() => { const timer = window.setTimeout(() => setState("ready"), 400); return () => window.clearTimeout(timer); }, []);
   const trip = DRIVER_TRIPS.find(item => item.id === tripId);
-  if (!trip) return <div className="min-h-full bg-white"><FieldHeader title="Driver Mode" pending={pending} online={online} /><main className="p-4 pb-24">{state === "loading" && <div className="space-y-3">{[1, 2].map(item => <div key={item} className="h-44 rounded-2xl animate-pulse" style={{ backgroundColor: BG }} />)}</div>}{state === "error" && <EmptyState icon={Car} message="Trips could not be loaded." cta="Try again" onCta={() => setState("ready")} />}{state === "ready" && DRIVER_TRIPS.length === 0 && <EmptyState icon={Car} message="No trips assigned for this shift." />}{state === "ready" && <div className="space-y-3">{DRIVER_TRIPS.map(item => <button key={item.id} onClick={() => { setTripId(item.id); setStage("accept"); }} className="w-full min-h-44 p-4 rounded-2xl border text-left" style={{ borderColor: BORDER }}><div className="flex items-center justify-between"><span className="text-3xl font-black" style={{ color: TEXT, fontFamily: mono }}>{item.pickupTime}</span><Badge label={item.status} colors={{ bg: BG, text: PRIMARY }} /></div><div className="text-lg font-bold mt-3" style={{ color: TEXT }}>{item.guest}</div><div className="text-base mt-2 flex items-center gap-2" style={{ color: MUTED }}><MapPin size={18} />{item.pickup} → {item.dropoff}</div><div className="text-base mt-2" style={{ color: TEXT }}>{item.passengers} passengers · Flight {item.flight}</div></button>)}</div>}</main></div>;
+  if (!trip) return <div className="min-h-full bg-white"><FieldHeader title="Driver Mode" pending={pending} online={online} /><main className="p-4 pb-24">{state === "loading" && <div className="space-y-3">{[1, 2].map(item => <div key={item} className="h-44 rounded-2xl animate-pulse" style={{ backgroundColor: BG }} />)}</div>}{state === "error" && <EmptyState icon={Car} message="Trips could not be loaded." cta="Try again" onCta={() => setState("ready")} />}{state === "ready" && DRIVER_TRIPS.length === 0 && <EmptyState icon={Car} message="No trips assigned for this shift." />}{state === "ready" && <div className="space-y-3">{DRIVER_TRIPS.map(item => <button key={item.id} onClick={() => { setTripId(item.id); setStage("accept"); }} className="w-full min-h-44 p-4 rounded-2xl border text-left" style={{ borderColor: BORDER }}><div className="flex items-center justify-between"><span className="text-3xl font-black" style={{ color: TEXT, fontFamily: mono }}>{item.pickupTime}</span><Badge label={item.status} colors={{ bg: BG, text: PRIMARY }} /></div><div className="text-lg font-bold mt-3" style={{ color: TEXT }}>{item.guest}</div><div className="text-base mt-2 flex items-center gap-2" style={{ color: MUTED }}><MapPin size={18} />{item.pickup} to {item.dropoff}</div><div className="text-base mt-2" style={{ color: TEXT }}>{item.passengers} passengers · Flight {item.flight}</div></button>)}</div>}</main></div>;
   if (stage === "fuel") return <div className="min-h-full bg-white flex flex-col"><FieldHeader title="Log Fuel" pending={pending} online={online} onBack={() => setStage("complete")} /><main className="p-4 flex-1 space-y-4">{[["Litres", "litres"], ["Price per litre (₦)", "price"], ["Odometer (km)", "odometer"]].map(([label, key]) => <label key={key} className="block text-base font-bold" style={{ color: TEXT }}>{label}<input inputMode="numeric" value={fuel[key as "litres" | "price" | "odometer"] as string} onChange={event => setFuel(previous => ({ ...previous, [key]: event.target.value }))} className="w-full min-h-14 mt-2 px-4 rounded-xl border text-xl" style={{ borderColor: BORDER, fontFamily: mono }} /></label>)}<button onClick={() => setFuel(previous => ({ ...previous, photo: true }))} className="w-full min-h-14 rounded-xl border text-base font-bold flex items-center justify-center gap-2" style={{ borderColor: BORDER, color: fuel.photo ? SUCCESS : TEXT }}><Camera size={21} />{fuel.photo ? "Receipt attached" : "Add receipt photo"}</button></main><BottomAction label="Save fuel log" onClick={() => { setTripId(null); setStage("accept"); }} disabled={!fuel.litres || !fuel.price || !fuel.odometer || !fuel.photo} icon={Fuel} /></div>;
   const needsOdometer = stage === "odometer-start" || stage === "odometer-end";
   const primary = stage === "accept" ? "Accept Trip" : stage === "odometer-start" ? "Save Odometer Start" : stage === "arrived" ? "Mark Arrived" : stage === "start" ? "Start Trip" : stage === "odometer-end" ? "Save Odometer End" : "Complete Trip";

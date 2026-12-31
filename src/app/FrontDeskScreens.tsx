@@ -1,25 +1,14 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
-import { vatOf, withVat, vatLabel } from "./mock/tax";
-import { useState, useEffect, useCallback, useRef } from "react";
-import { Activity, AlertCircle, AlertTriangle, Archive, ArrowDownToLine, ArrowRight, ArrowUpFromLine, BarChart3, BedDouble, Bell, BookOpen, Building2, Car, CalendarCheck, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleX, ClipboardList, Clock, Cpu, CreditCard, Download, Edit3, Eye, FileText, Filter, Globe, HelpCircle, Home, Inbox, Info, Key, KeyRound, Layers, LayoutDashboard, Lock, LogOut, Mail, MapPin, Menu as MenuIcon, MessageSquare, MinusCircle, MoreHorizontal, NotebookPen, Package, PencilLine, Phone, Plus, PlusCircle, RefreshCw, Search, Send, Server, Settings, Shield, ShieldCheck, ShoppingCart, SquareCheck, Star, Trash2, TrendingDown, TrendingUp, TriangleAlert, Truck, User, UserCheck, Users, UtensilsCrossed, WifiOff, Wrench, X, XCircle, Zap } from "lucide-react";
+import { withVat, vatLabel } from "./mock/tax";
+import { useState, useEffect } from "react";
+import { AlertCircle, AlertTriangle, Archive, Car, CheckCircle2, ChevronLeft, CircleAlert, CircleCheck, ClipboardList, Clock, FileText, Info, Key, LogOut, NotebookPen, Package, PencilLine, Plus, Search, Send, ShieldCheck, Star, TriangleAlert, X } from "lucide-react";
 import {
-  AreaChart, Area, BarChart, Bar,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell,
-} from "recharts";
-import {
-  type Role, type Toast, type ToastType, type AddToast, fmtN, BUSINESS_DATE, fmtDate, uid, actC, actBg,
-  mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
+  type Toast, BUSINESS_DATE, fmtDate, mono, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
   PROPERTY_PROFILE,
-  hkC, woC, priC, tblC, stC, roomStC, resStC,
-  occData, revCat, deptKPIs, recentAct, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
-  ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
-  INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
-  USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
-  INV_CONS, STAFF_RPT, RATE_PLANS, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
-  DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA, ORANGE_INK, TEAL_INK, WARNING_INK, stampNow, display } from "./constants";
-import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE } from "./tokens";
+  hkC, BLUE_INK, stampNow, display
+} from "./constants";
+import { BRAND_COLOR, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, SCRIM, ON_DARK, CARD_SHADOW } from "./tokens";
 import { DataTable, DetailCard, Drawer, Facts, FilterBar, FormFooter, MainButton, PlainButton } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
 import { GuestCell, bookingTone } from "./suite/guest";
@@ -27,15 +16,15 @@ import { GuestCell, bookingTone } from "./suite/guest";
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
 
-import { Badge, EmptyState, ToastC, LiveClock, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
+import { Badge, StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 import { TextOrDate } from "./DateInput";
 import { ARRIVALS as FO_ARRIVALS, departedToday, departures, STAYS, setLateCheckout, checkedInToday, noShowsToday, addArrivalNote, balanceOf, bookingBalance, nightlyRate as rateOfStay, openBooking, postCharge, setBookingDetails, type ArrivalNote } from "./mock/frontOffice";
 import { isManagerLogin } from "./mock/accounts";
 import { FOUND_ITEMS, logFoundItem, hkRooms } from "./mock/housekeeping";
-import { UI, controlClass, controlStyle, SectionTitle, Stepper, Row, Dialog, Field } from "./ui";
+import { UI, controlClass, controlStyle, SectionTitle, Stepper, Dialog, Field } from "./ui";
 import { roomPrice } from "./mock/property";
 import { lastReceipt } from "./mock/papers";
-import { openPaper, printWith } from "./suite/Paper";
+import { arrivalPapers, openPaper, papersFor, printWith } from "./suite/Paper";
 import { notify } from "./mock/notify";
 import { activeKeysFor, newPasscode } from "./mock/access";
 import { paymentAtCheckIn, quote } from "./mock/quickCheckIn";
@@ -56,9 +45,9 @@ import { fmtWhen, isOutOfOrder } from "./mock/maintenance";
 // Local gender-coded avatar (mirrors ScreensA Av)
 function Av({ gender = "M", size = 36 }: { gender?: "M" | "F"; size?: number }) {
   const isFemale = gender === "F";
-  const bg = isFemale ? "#FDF4FF" : "#EFF6FF";
-  const fg = isFemale ? "#A855F7" : "#3B82F6";
-  const border = isFemale ? "#E9D5FF" : "#BFDBFE";
+  const bg = isFemale ? TONE.violet.bg : TONE.info.bg;
+  const fg = isFemale ? TONE.violet.ink : BRAND_COLOR.solid;
+  const border = isFemale ? TONE.violet.line : TONE.info.line;
   return (
     <div className="flex-shrink-0 rounded-full flex items-center justify-center"
       style={{ width: size, height: size, backgroundColor: bg, border: `2px solid ${border}` }}>
@@ -266,7 +255,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               {step === 2 && selData && (<>
                 {selData.vip && (
                   <div className="flex items-center gap-2.5 p-3.5 rounded-xl" style={{ backgroundColor: TONE.warning.bg, border: `1px solid ${TONE.warning.line}` }}>
-                    <Star size={14} style={{ color: ORANGE_INK, flexShrink: 0 }} />
+                    <Star size={14} style={{ color: ORANGE, flexShrink: 0 }} />
                     <span className="text-sm font-medium" style={{ color: TONE.warning.ink }}>VIP Guest — Ensure room is fully prepared. {selData.requests}</span>
                   </div>
                 )}
@@ -482,7 +471,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                             <div className="text-3xl font-bold tracking-[0.3em] text-white" style={{ fontFamily: mono }}>
                               {pinRevealed ? pinCode : `${pinCode.slice(0,2)}••${pinCode.slice(-2)}`}
                             </div>
-                            <div className="text-xs mt-1.5" style={{ color: "rgba(255,255,255,0.5)" }}>
+                            <div className="text-xs mt-1.5" style={{ color: ON_DARK.soft }}>
                               Valid until check-out · {pinRevealed ? "Tap Mask when guest has noted code" : "PIN is masked"}
                             </div>
                           </div>
@@ -535,7 +524,8 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   const stay = selData && room ? checkIn(selData.id, room, nightlyRate, paymentAtCheckIn(due, payMethod, payMethod === "Cash" ? undefined : payRef), staffName, { cards: credType === "pin" ? 0 : cardCount, passcode: credType !== "card", code: pinCode }) : null;
                   if (!stay) { add({ type: "error", title: `Room ${room} already has a guest`, body: "Go back and choose another room." }); return; }
                   const ks = activeKeysFor(stay.id), code = ks.find(k => k.kind === "Passcode")?.code, cards = ks.filter(k => k.kind === "Card").length;
-                  add({ type: "success", title: "Check-in complete", body: `${stay.guest}, room ${stay.room}. ${cards ? `${cards} card${cards > 1 ? "s" : ""} encoded` : "No card"}${code ? `; door passcode ${code}` : ""}, valid until check-out.` }); setDoneId(stay.id); doReset(); }}>Finish check-in</MainButton>
+                  add({ type: "success", title: "Check-in complete", body: `${stay.guest}, room ${stay.room}. ${cards ? `${cards} card${cards > 1 ? "s" : ""} encoded` : "No card"}${code ? `; door passcode ${code}` : ""}, valid until check-out.` }); setDoneId(stay.id); doReset();
+                  papersFor(...arrivalPapers(stay.id, due > 0 && payMethod !== "Corporate Account")); }}>Finish check-in</MainButton>
               )}
           </FormFooter>
         </div>
@@ -547,7 +537,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
             {selData ? (
               <div className="space-y-4">
                 <div>
-                  <p className="text-base font-semibold" style={{ color: TEXT }}>{selData.vip && "★ "}{selData.guest}</p>
+                  <p className="text-base font-semibold" style={{ color: TEXT }}>{selData.vip && <Star size={14} fill="currentColor" className="mr-1 inline" aria-label="VIP" />}{selData.guest}</p>
                   <p className="text-sm" style={{ color: MUTED }}>{selData.id} · {selData.type}</p>
                 </div>
                 <div className="pt-1" style={{ borderTop: `1px solid ${BORDER}` }}>
@@ -559,7 +549,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   ]} />
                 </div>
                 {(selData.notes ?? []).length > 0 && (
-                  <div className="text-xs space-y-1" style={{ color: TEAL_INK }}>{selData.notes!.map((n, i) => <p key={i}>{n.kind}: {n.text} ({n.by})</p>)}</div>
+                  <div className="text-xs space-y-1" style={{ color: BLUE_INK }}>{selData.notes!.map((n, i) => <p key={i}>{n.kind}: {n.text} ({n.by})</p>)}</div>
                 )}
                 {q?.upgrade && selectedRoomData && (
                   <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.violet.bg, border: `1px solid ${TONE.violet.line}` }}>
@@ -578,8 +568,8 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
                   ]} />
                 </div>
                 <div className="px-3 py-2.5 flex items-center justify-between" style={{ backgroundColor: TONE.info.bg, borderRadius: UI.radius.control }}>
-                  <span className="text-sm" style={{ color: TEAL_INK }}>Deposit due now</span>
-                  <span className="text-sm font-semibold" style={{ color: TEAL_INK }}>₦{due.toLocaleString()}</span>
+                  <span className="text-sm" style={{ color: BLUE_INK }}>Deposit due now</span>
+                  <span className="text-sm font-semibold" style={{ color: BLUE_INK }}>₦{due.toLocaleString()}</span>
                 </div>
                 {step >= 6 && encoded && (
                   <div className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold" style={{ backgroundColor: TONE.success.bg, color: TONE.success.ink }}>
@@ -609,9 +599,6 @@ export { BackupRestore } from "./ITAdminScreens";
 // AuditLog → ITAdminScreens.tsx
 export { AuditLog } from "./ITAdminScreens";
 
-export function PlaceholderScreen({ title, desc, icon: Icon }: { title: string; desc: string; icon: React.ElementType }) {
-  return <div><PageHeader title={title} /><div className="bg-white rounded-xl border" style={{ borderColor: BORDER }}><EmptyState icon={Icon} message={desc} cta={`Open ${title}`} /></div></div>;
-}
 
 // ─── Router ──────────────────────────────────────────────────────────────────
 // ─── NEW SCREENS ─────────────────────────────────────────────────────────────
@@ -962,7 +949,7 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
           footer={<><PlainButton onClick={() => setShowBulkConfirm(false)}>Cancel</PlainButton>
             <MainButton disabled={selectedEligible.length === 0} onClick={() => {
               const rooms = selectedEligible.map(d => d.room);
-              selectedEligible.forEach(d => checkOut(d.id, staffName)); // each was settled with no open meal when listed
+              selectedEligible.forEach(d => checkOut(d.id, staffName)); papersFor(...selectedEligible.map(d => ["Bill on check-out", d.id] as const)); // each was settled with no open meal when listed
               setDep(list => list.map(d => rooms.includes(d.room) ? { ...d, status: "Departed", hkSt: "Dirty", checkout: "Now" } : d));
               setSelectedRooms([]); setShowBulkConfirm(false);
               add({ type: "success", title: `${rooms.length} express check-out${rooms.length === 1 ? "" : "s"} done`, body: `Rooms ${rooms.join(", ")} are on the Housekeeping board to be cleaned.` });
@@ -1008,10 +995,10 @@ export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Items held" value={String(items.filter(i=>i.status==="Held").length)} sub="In safe keeping" icon={Package} accent={WARNING} />
         <StatCard label="Claimed" value={String(items.filter(i=>i.status==="Claimed").length)} sub="Collected in person" icon={CheckCircle2} accent={SUCCESS} />
-        <StatCard label="Shipped" value={String(items.filter(i=>i.status==="Shipped").length)} sub="Dispatched to guest" icon={Send} accent={TEAL} />
+        <StatCard label="Shipped" value={String(items.filter(i=>i.status==="Shipped").length)} sub="Dispatched to guest" icon={Send} accent={BLUE} />
         <StatCard label="Disposed" value={String(items.filter(i=>i.status==="Disposed").length)} sub="30-day rule applied" icon={Archive} accent={MUTED} />
       </div>
-      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
+      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
         <div className="flex items-center gap-3 px-5 py-3 border-b flex-wrap" style={{ backgroundColor: SURFACE.subtle, borderColor: BORDER }}>
           <div className="relative"><Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2" style={{ color: SUBTLE }} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search item, guest, room…" aria-label="Search item, guest, room" className="pl-7 pr-3 py-1.5 text-xs rounded-lg border bg-white outline-none w-52" style={{ borderColor: BORDER }} /></div>
           <div className="flex gap-1.5">{["All","Held","Claimed","Shipped","Disposed"].map(f => <button key={f} onClick={() => setFilter(f)} className="text-xs px-2.5 py-1.5 rounded-lg border" style={filter===f ? CHIP.on : CHIP.off}>{f}</button>)}</div>
@@ -1031,7 +1018,7 @@ export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
                 {item.status === "Held" && (
                   <div className="flex gap-1">
                     <button onClick={() => { setShowClaim(item.id); setClaimant({ name: "", id: "", phone: "" }); }} className="text-xs px-2 py-1.5 rounded border whitespace-nowrap" style={{ color: SUCCESS, borderColor: `${SUCCESS}30` }}>Claim</button>
-                    <button onClick={() => { setShowShip(item.id); setShipAddr(""); }} className="text-xs px-2 py-1.5 rounded border whitespace-nowrap" style={{ color: TEAL_INK, borderColor: `${TEAL}30` }}>Ship</button>
+                    <button onClick={() => { setShowShip(item.id); setShipAddr(""); }} className="text-xs px-2 py-1.5 rounded border whitespace-nowrap" style={{ color: BLUE_INK, borderColor: `${BLUE}30` }}>Ship</button>
                     <button onClick={() => setConfirmDispose(item.id)} className="text-xs px-2 py-1.5 rounded border whitespace-nowrap" style={{ color: MUTED, borderColor: BORDER }}>Dispose</button>
                   </div>
                 )}
@@ -1042,7 +1029,7 @@ export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
       </div>
       {showLog && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowLog(false)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setShowLog(false)} />
           <div role="dialog" aria-label="Log found item" className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-md" style={{ border: `1px solid ${BORDER}` }}>
             <div className="flex items-center justify-between mb-4"><h3 className="text-base font-semibold" style={{ color: TEXT }}>Log found item</h3><button aria-label="Close" onClick={() => setShowLog(false)} style={{ color: MUTED }}><X size={18} /></button></div>
             <div className="space-y-3">
@@ -1060,7 +1047,7 @@ export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
       )}
       {confirmDispose && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setConfirmDispose(null)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setConfirmDispose(null)} />
           <div role="dialog" aria-label="Dispose of item" className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-sm" style={{ border: `1px solid ${BORDER}` }}>
             <h3 className="text-base font-semibold" style={{ color: TEXT }}>Dispose of {items.find(i => i.id === confirmDispose)?.desc.toLowerCase()}?</h3>
             <p className="text-sm mt-2" style={{ color: MUTED }}>The item is marked disposed and can no longer be claimed or shipped. Do this only after the 30-day hold.</p>
@@ -1071,7 +1058,7 @@ export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
       {/* Claim modal */}
       {showClaim && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowClaim(null)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setShowClaim(null)} />
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-md" style={{ border: `1px solid ${BORDER}` }}>
             <div className="flex items-center justify-between mb-4"><h3 className="text-base font-semibold" style={{ color: TEXT }}>Record claim for {showClaim}</h3><button aria-label="Close" onClick={() => setShowClaim(null)} style={{ color: SUBTLE }}><X size={18} /></button></div>
             <div className="space-y-3">
@@ -1088,12 +1075,12 @@ export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
       {/* Ship modal */}
       {showShip && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowShip(null)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setShowShip(null)} />
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-md" style={{ border: `1px solid ${BORDER}` }}>
             <div className="flex items-center justify-between mb-4"><h3 className="text-base font-semibold" style={{ color: TEXT }}>Ship {showShip} to the guest</h3><button aria-label="Close" onClick={() => setShowShip(null)} style={{ color: SUBTLE }}><X size={18} /></button></div>
             <div><label className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Delivery address</label><textarea value={shipAddr} onChange={e => setShipAddr(e.target.value)} placeholder="Street, City, State, Postal Code" aria-label="Street, City, State, Postal Code" rows={3} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none resize-none" style={{ borderColor: BORDER }} /></div>
             <div className="mt-3 px-3 py-2.5 rounded-xl text-xs" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}>Shipping cost will be charged to guest folio. Ensure item is properly packaged and labelled with {showShip} before handover to courier.</div>
-            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowShip(null)} /><button disabled={!shipAddr.trim()} onClick={() => { setStatuses(p=>({...p,[showShip!]:"Shipped"})); add({ type: "success", title: `${showShip} marked for shipping` }); setShowShip(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: TEAL_INK }}>Confirm shipment</button></div>
+            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowShip(null)} /><button disabled={!shipAddr.trim()} onClick={() => { setStatuses(p=>({...p,[showShip!]:"Shipped"})); add({ type: "success", title: `${showShip} marked for shipping` }); setShowShip(null); }} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: BLUE_INK }}>Confirm shipment</button></div>
           </div>
         </>
       )}
@@ -1144,7 +1131,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
     if (r.hours >= THRESHOLD_WARN && !r.overridden) return TONE.warning.bg;
     return "white";
   };
-  const durationColor = (r: Row) => r.hours >= THRESHOLD_CRITICAL && !r.overridden ? ERROR : r.hours >= THRESHOLD_WARN && !r.overridden ? ORANGE : TEXT;
+  const durationColor = (r: Row) => r.hours >= THRESHOLD_CRITICAL && !r.overridden ? TONE.danger.ink : r.hours >= THRESHOLD_WARN && !r.overridden ? ORANGE : TEXT;
 
   return (
     <div>
@@ -1159,10 +1146,10 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
       {escalated.length > 0 && (
         <div className="mb-4 flex items-start gap-3 px-4 py-3 rounded-xl" style={{ backgroundColor: TONE.danger.bg, border: `1px solid ${TONE.danger.line}` }}>
           <AlertTriangle size={16} style={{ color: ERROR, marginTop: 1, flexShrink: 0 }} />
-          <div><div className="text-sm font-semibold" style={{ color: ERROR }}>{escalated.length === 1 ? "1 room has" : `${escalated.length} rooms have`} asked not to be disturbed for over {THRESHOLD_CRITICAL} hours</div><div className="text-sm mt-0.5" style={{ color: TONE.danger.ink }}>Check on room{escalated.length > 1 ? "s" : ""} {escalated.map(r=>r.room).join(", ")} now and log what happened.</div></div>
+          <div><div className="text-sm font-semibold" style={{ color: TONE.danger.ink }}>{escalated.length === 1 ? "1 room has" : `${escalated.length} rooms have`} asked not to be disturbed for over {THRESHOLD_CRITICAL} hours</div><div className="text-sm mt-0.5" style={{ color: TONE.danger.ink }}>Check on room{escalated.length > 1 ? "s" : ""} {escalated.map(r=>r.room).join(", ")} now and log what happened.</div></div>
         </div>
       )}
-      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
+      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
         <table className="w-full">
           <thead><tr style={{ backgroundColor: SURFACE.subtle }}>{["Room", "Guest", "Since", "For", "Check-out", "Wellness checks", ""].map((h,i) => <th key={i} className="px-4 py-3 text-left text-xs font-semibold whitespace-nowrap" style={{ color: MUTED }}>{h}</th>)}</tr></thead>
           <tbody>
@@ -1171,7 +1158,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
                     <span className="text-base font-semibold" style={{ color: TEXT }}>{r.room}</span>
-                    {r.hours >= THRESHOLD_CRITICAL && !r.overridden && <AlertTriangle size={14} style={{ color: ERROR }} />}
+                    {r.hours >= THRESHOLD_CRITICAL && !r.overridden && <AlertTriangle size={14} style={{ color: TONE.danger.ink }} />}
                     {r.overridden && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.neutral.bg, color: TEXT }}>Overridden</span>}
                   </div>
                 </td>
@@ -1193,7 +1180,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
                 <td className="px-4 py-3">
                   <div className="flex gap-1.5 flex-col">
                     <button onClick={() => setCheckRoom(r.room)} className="text-sm h-9 px-3 rounded-lg border font-medium whitespace-nowrap" style={{ color: TEXT, borderColor: BORDER }}>Log check</button>
-                    {!r.overridden && <button onClick={() => { setShowOverride(r.room); setOverrideReason(""); setMgrUser(""); setMgrPass(""); }} className="text-sm h-9 px-3 rounded-lg border whitespace-nowrap" style={{ color: ERROR, borderColor: TONE.danger.line }}>Enter room</button>}
+                    {!r.overridden && <button onClick={() => { setShowOverride(r.room); setOverrideReason(""); setMgrUser(""); setMgrPass(""); }} className="text-sm h-9 px-3 rounded-lg border whitespace-nowrap" style={{ color: TONE.danger.ink, borderColor: TONE.danger.line }}>Enter room</button>}
                   </div>
                 </td>
               </tr>
@@ -1208,7 +1195,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
       {/* Override modal */}
       {checkRoom && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setCheckRoom(null)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setCheckRoom(null)} />
           <div role="dialog" aria-label={`Wellness check for room ${checkRoom}`} className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-sm" style={{ border: `1px solid ${BORDER}` }}>
             <h3 className="text-base font-semibold" style={{ color: TEXT }}>Wellness check, room {checkRoom}</h3>
             <p className="text-sm mt-1 mb-4" style={{ color: MUTED }}>Knock and call through the door. What happened?</p>
@@ -1219,7 +1206,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
       )}
       {showOverride && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowOverride(null)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setShowOverride(null)} />
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-md" style={{ border: `1px solid ${BORDER}` }}>
             <div className="flex items-center justify-between mb-1"><h3 className="text-base font-semibold" style={{ color: TEXT }}>Enter room {showOverride}</h3><button aria-label="Close" onClick={() => setShowOverride(null)} style={{ color: SUBTLE }}><X size={18} /></button></div>
             <p className="text-sm mb-4" style={{ color: MUTED }}>The guest asked not to be disturbed. Write down why staff must go in; a manager then signs in to approve. This is recorded.</p>

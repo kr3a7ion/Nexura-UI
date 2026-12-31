@@ -1,40 +1,18 @@
 // All screen components and shared UI primitives.
 // Imported by App.tsx — no circular dependencies.
 import { setDnd } from "./mock/roomSignals";
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState } from "react";
 import {
-  LayoutDashboard, CalendarDays, KeyRound, BedDouble, Wrench,
-  UtensilsCrossed, MessageSquare, DollarSign, Package, Users,
-  Building2, BarChart3, Settings, ChevronLeft, ChevronRight,
-  Bell, LogOut, User, ChevronDown, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle2, WifiOff, Plus, Search, Filter,
-  MoreHorizontal, ArrowRight, Home, Layers, X, Lock, Globe,
-  ClipboardList, CalendarCheck, Star, AlertCircle, Clock,
-  RefreshCw, Hash, FileText, CreditCard, Truck, Phone,
-  Edit3, Eye, Trash2, Download, Send, Menu as MenuIcon,
-  HelpCircle, Shield, Server, Cpu, Activity, Wifi,
-  MinusCircle, PlusCircle, ShoppingCart, MapPin, Mail,
-  UserCheck, BookOpen, Inbox, Zap,
-  ArrowDownToLine, ArrowUpFromLine, XCircle, Camera,
+  CalendarDays, BedDouble, Package, Users, TrendingDown,
+  AlertTriangle, CheckCircle2, Plus, X, ClipboardList, Clock,
+  RefreshCw, Download, Send, Activity, Check, ChevronDown, ChevronRight
 } from "lucide-react";
 import {
-  AreaChart, Area, BarChart, Bar,
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell,
-} from "recharts";
-import {
-  type Role, type Toast, type ToastType, type AddToast, fmtN, uid, actC, actBg,
-  mono, PRIMARY, TEAL, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
-  hkC, woC, priC, tblC, stC, roomStC, resStC,
-  occData, revCat, deptKPIs, recentAct, ROOMS, STAFF, BRANCHES, FOLIO_CHARGES, MENU_ITEMS, MENU_CATS, TABLE_LAYOUT, STOCK,
-  ACCESS_CREDS, KEY_LOG, ACTIVE_PINS, LOST_FOUND, DND_ROOMS,
-  INVOICES_DATA, AP_DATA, DEPT_PERMS, ATTEND_DATA, SYNC_BRANCHES, KDS_ORDERS, REV_DATA,
-  USERS_DATA, SUPPLIERS_DATA, PRODUCTS_DATA, STOCK_TXN, PO_DATA, DEVICES,
-  INV_CONS, STAFF_RPT, sample, WAITLIST_DATA, ROOM_SERVICE_ORDERS,
-  DINING_RES, PAYROLL_DATA, GUEST_ANALYTICS_DATA, NATIONALITY_DATA,
-stampNow, ORANGE_INK, TEAL_INK, WARNING_INK, fmtDate, BUSINESS_DATE } from "./constants";
-import { BRAND_COLOR, CATEGORY, CHIP, INK, MAIN_FILL, SURFACE, TONE, STATUS } from "./tokens";
-import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO, Inp, Sel } from "./UIKit";
+  type Toast, mono, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE,
+  hkC, sample, BLUE_INK, fmtDate, BUSINESS_DATE
+} from "./constants";
+import { BRAND_COLOR, CHIP, INK, MAIN_FILL, SURFACE, TONE, STATUS, SCRIM, CARD_SHADOW } from "./tokens";
+import { Badge, EmptyState, StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 import { roomsFor, hkRooms, updateRoom, logFoundItem, INSPECTIONS, CHECKLIST, PASS_MARK, passed, addInspection, whyNotInspect, hkAttendants, attendantsToday, assignRoom, whyNotAssign } from "./mock/housekeeping";
 import { SHIFTS as HOTEL_SHIFTS, shiftHours } from "./mock/teams";
 import { STAYS } from "./mock/frontOffice";
@@ -85,7 +63,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
               <div key={r.id} className="px-5 py-3 flex items-center gap-4">
                 <span className="text-base font-semibold w-12" style={{ color: TEXT }}>{r.id}</span>
                 <div className="flex-1 min-w-0"><div className="text-sm" style={{ color: TEXT }}>{r.type} · cleaned by {r.attendant ?? "unassigned"} at {r.since}</div>{r.note && <div className="text-sm" style={{ color: MUTED }}>{r.note}</div>}</div>
-                {r.guestState === "Arrival" && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.info.bg, color: TEAL_INK }}>Guest arriving</span>}
+                {r.guestState === "Arrival" && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.info.bg, color: BLUE_INK }}>Guest arriving</span>}
                 <button onClick={() => open(r.id)} className="text-sm h-9 px-4 rounded-lg font-semibold text-white" style={MAIN_FILL}>Inspect</button>
               </div>
             ))}
@@ -116,7 +94,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
               return (
                 <React.Fragment key={l.id}>
                   <tr className="border-t" style={{ borderColor: BORDER }}>
-                    <td className="pl-3"><button onClick={() => setExpanded(expanded === l.id ? null : l.id)} aria-expanded={expanded === l.id} aria-label={`Show checks for ${l.id}`} className="h-9 w-9 flex items-center justify-center rounded-lg" style={{ color: MUTED }}>{expanded === l.id ? "▾" : "▸"}</button></td>
+                    <td className="pl-3"><button onClick={() => setExpanded(expanded === l.id ? null : l.id)} aria-expanded={expanded === l.id} aria-label={`Show checks for ${l.id}`} className="h-9 w-9 flex items-center justify-center rounded-lg" style={{ color: MUTED }}>{expanded === l.id ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</button></td>
                     <td className="px-4 py-3"><div className="text-sm font-semibold" style={{ color: TEXT }}>{l.room}</div><div className="text-xs" style={{ color: MUTED }}>{l.id}</div></td>
                     <td className="px-4 py-3 text-sm" style={{ color: TEXT }}>{l.attendant}</td>
                     <td className="px-4 py-3 text-sm" style={{ color: TEXT }}>{l.inspector}</td>
@@ -130,7 +108,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
                       <td colSpan={8} className="px-6 py-4 border-t" style={{ borderColor: BORDER }}>
                         <ul className="grid grid-cols-2 md:grid-cols-3 gap-2 mb-3">
                           {CHECKLIST.map((item, i) => { const bad = l.failed.includes(i); return (
-                            <li key={item} className="flex items-center gap-2 text-sm" style={{ color: bad ? ERROR : TEXT }}><span aria-hidden>{bad ? "✕" : "✓"}</span>{item}{bad && <span className="sr-only"> (failed)</span>}</li>
+                            <li key={item} className="flex items-center gap-2 text-sm" style={{ color: bad ? ERROR : TEXT }}><span aria-hidden>{bad ? <X size={14} /> : <Check size={14} />}</span>{item}{bad && <span className="sr-only"> (failed)</span>}</li>
                           ); })}
                         </ul>
                         {l.notes && <p className="text-sm" style={{ color: TEXT }}>Notes: {l.notes}</p>}
@@ -146,7 +124,7 @@ export function InspectionLog({ add, staffName, navParam }: { add: (t: Omit<Toas
 
       {room && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setRoom(null)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setRoom(null)} />
           <div role="dialog" aria-label={`Inspect room ${room}`} className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto" style={{ border: `1px solid ${BORDER}` }}>
             <div className="flex items-center justify-between mb-1">
               <h3 className="text-base font-semibold" style={{ color: TEXT }}>Inspect room</h3>
@@ -218,7 +196,7 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
         <StatCard label="Soiled today" value={String(ITEMS.reduce((s,i)=>s+i.soiled,0))} sub="Awaiting laundry" icon={Package} accent={MUTED} />
         <StatCard label="Ok items" value={String(ITEMS.filter(i=>statusOf(i)==="Ok").length)} sub="Adequately stocked" icon={CheckCircle2} accent={SUCCESS} />
       </div>
-      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
+      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
         <div className="flex items-center gap-3 px-5 py-3 border-b flex-wrap" style={{ backgroundColor: SURFACE.subtle, borderColor: BORDER }}>
           <span className="text-sm font-semibold" style={{ color: TEXT }}>Stock by item</span>
           <div className="flex gap-1.5 ml-2">{["All","1","2","3"].map(f => <button key={f} onClick={() => setFloorFilter(f)} className="text-xs px-2.5 py-1.5 rounded-lg border" style={floorFilter===f ? CHIP.on : CHIP.off}>Floor {f}</button>)}</div>
@@ -261,7 +239,7 @@ export function LinenSupplies({ add }: { add: (t: Omit<Toast, "id">) => void }) 
       </div>
       {showIssue && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowIssue(false)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setShowIssue(false)} />
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl shadow-2xl w-full max-w-md p-6" style={{ border: `1px solid ${BORDER}` }}>
             <div className="flex items-center justify-between mb-4"><h3 className="text-base font-bold" style={{ color: TEXT }}>Issue to attendant</h3><button aria-label="Close" onClick={() => setShowIssue(false)} style={{ color: SUBTLE }}><X size={18} /></button></div>
             <div className="space-y-3">
@@ -312,7 +290,7 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Rooms scheduled" value={String(ROOMS.filter(r=>assignments[r]).length)} sub={`of ${ROOMS.length} total`} icon={CalendarDays} accent={BRAND_COLOR.solid} />
         <StatCard label="Unassigned" value={String(ROOMS.filter(r=>!assignments[r]).length)} sub="Need assignment" icon={AlertTriangle} accent={WARNING} />
-        <StatCard label="Staff on duty" value={String(ATTENDANTS.length)} sub="This shift" icon={Users} accent={TEAL} />
+        <StatCard label="Staff on duty" value={String(ATTENDANTS.length)} sub="This shift" icon={Users} accent={BLUE} />
         <StatCard label="Shift" value={shift.split(" ")[0]} sub={shift.split(" ")[1] ?? ""} icon={Clock} accent={ORANGE} />
       </div>
       {/* Shift selector */}
@@ -340,7 +318,7 @@ export function HousekeepingSchedule({ add }: { add: (t: Omit<Toast, "id">) => v
         })}
       </div>
       {/* Assignment grid */}
-      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: "0 1px 4px rgba(13,27,46,0.07)" }}>
+      <div className="bg-white rounded-xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
         <div className="flex border-b" style={{ borderColor: BORDER, backgroundColor: SURFACE.subtle }}>
           <div className="w-48 flex-shrink-0 px-4 py-3 text-xs font-semibold" style={{ color: MUTED }}>Room</div>
           {ATTENDANTS.map(a => <div key={a} className="flex-1 text-center py-3 text-xs font-semibold" style={{ color: MUTED }}>{a}</div>)}
@@ -436,7 +414,7 @@ export function HKMyTasks({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-lg font-semibold" style={{ color: TEXT }}>Room {r.id}</span>
-                      {r.priority && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.warning.bg, color: ORANGE_INK }}>Priority</span>}
+                      {r.priority && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.warning.bg, color: ORANGE }}>Priority</span>}
                       {isDND && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.neutral.bg, color: TEXT }}>Do not disturb</span>}
                       {waiting && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: STATUS.inspect.pill, color: STATUS.inspect.ink }}>Awaiting inspection</span>}
                     </div>
@@ -467,7 +445,7 @@ export function HKMyTasks({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
       {/* Inspect modal */}
       {showInspect && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowInspect(null)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setShowInspect(null)} />
           <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-sm" style={{ border: `1px solid ${BORDER}` }}>
             <h3 className="text-base font-semibold mb-2" style={{ color: TEXT }}>Request inspection for room {showInspect}</h3>
             <p className="text-sm mb-4" style={{ color: MUTED }}>The supervisor is told room {showInspect} is clean and ready to check.</p>
@@ -477,7 +455,7 @@ export function HKMyTasks({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
       )}
       {showFound && (
         <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: "rgba(13,27,46,0.5)" }} onClick={() => setShowFound(null)} />
+          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setShowFound(null)} />
           <div role="dialog" aria-label="Log found item" className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-sm" style={{ border: `1px solid ${BORDER}` }}>
             <h3 className="text-base font-semibold mb-1" style={{ color: TEXT }}>Item found in room {showFound}</h3>
             <p className="text-sm mb-3" style={{ color: MUTED }}>Take it to the housekeeping store; the front desk sees it in Lost & Found.</p>

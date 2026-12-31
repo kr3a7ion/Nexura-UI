@@ -1,9 +1,10 @@
+import { TONE } from "../tokens";
 import { useOpens } from "./opens";
 import { businessDay } from "../mock/day";
 import { useState } from "react";
 import { ArrowRight, Check, LayoutGrid, Pin, Smartphone } from "lucide-react";
 import type { Role, Screen } from "../constants";
-import { BUSINESS_DATE, EMPTY_HOTEL, propertyLabel } from "../constants";
+import { EMPTY_HOTEL, propertyLabel } from "../constants";
 import { BG, BORDER, ERROR, MUTED, PRIMARY, SUBTLE, SUCCESS, TEXT, WARNING, display } from "../constants";
 import { Badge, EmptyState, PageHeader, StatCard } from "../UIKit";
 import { DEPARTMENT_HOME } from "../mock/departmentHome";
@@ -83,7 +84,7 @@ export function SuiteHome({
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: SUCCESS }} />
             Running on this hotel's server
             <span style={{ color: SUBTLE }}>·</span>
-            <span style={{ color: offline ? "#92400E" : MUTED }}>{offline ? "Changes will sync later" : "All changes synced"}</span>
+            <span style={{ color: offline ? TONE.warning.ink : MUTED }}>{offline ? "Changes will sync later" : "All changes synced"}</span>
           </div>
         }
       />
@@ -92,7 +93,7 @@ export function SuiteHome({
 
       <section aria-label="Today" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(item => (
-          <button key={item.label} onClick={() => onOpenScreen(item.screen, item.screenLabel)} className="group rounded-2xl border bg-white p-4 text-left transition hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2D5BFF]" style={{ borderColor: BORDER }}>
+          <button key={item.label} onClick={() => onOpenScreen(item.screen, item.screenLabel)} className="group rounded-2xl border bg-white p-4 text-left transition hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]" style={{ borderColor: BORDER }}>
             <div className="flex items-center justify-between text-xs font-medium" style={{ color: MUTED }}>{item.label}<ArrowRight size={14} className="opacity-0 transition group-hover:opacity-100" /></div>
             <div className="mt-1.5 text-[26px] font-extrabold leading-tight tracking-[-0.02em]" style={{ color: TEXT, fontFamily: display }}>{item.value}</div>
             <div className="mt-0.5 text-xs" style={{ color: MUTED }}>{item.sub}</div>
@@ -111,7 +112,7 @@ export function SuiteHome({
               <span className="min-w-0 flex-1 text-sm font-medium" style={{ color: TEXT }}>{item.text}</span>
               <span className="hidden w-28 flex-none text-xs sm:block" style={{ color: MUTED }}>{item.from}</span>
               <span className="hidden w-20 flex-none text-xs sm:block" style={{ color: MUTED }}>{item.since}</span>
-              <Badge label={item.tone === "error" ? "Urgent" : "Check"} colors={item.tone === "error" ? { bg: "#FEE2E2", text: "#991B1B" } : { bg: "#FEF3C7", text: "#92400E" }} />
+              <Badge label={item.tone === "error" ? "Urgent" : "Check"} colors={item.tone === "error" ? { bg: TONE.danger.bg, text: TONE.danger.ink } : { bg: TONE.warning.bg, text: TONE.warning.ink }} />
             </button>
           )) : <EmptyState icon={Check} message="Nothing is waiting on you right now." />}
         </div>
@@ -131,7 +132,7 @@ export function SuiteHome({
             const isPinned = pinned.includes(department.id);
             return (
               <div key={department.id} className="relative flex min-h-[72px] items-center rounded-2xl border bg-white transition hover:shadow-md" style={{ borderColor: BORDER }}>
-                <button onClick={() => onOpenDepartment(department)} title={META[department.id].description} className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-2xl p-3.5 pr-12 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2D5BFF]">
+                <button onClick={() => onOpenDepartment(department)} title={META[department.id].description} className="flex min-w-0 flex-1 items-center gap-3 self-stretch rounded-2xl p-3.5 pr-12 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]">
                   <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${department.accent}14`, color: department.accent }}><Icon size={21} /></span>
                   <span className="min-w-0"><span className="block truncate text-sm font-bold" style={{ color: TEXT }}>{department.name}</span><span className="block truncate text-xs" style={{ color: MUTED }}>{departmentLine(department.id, staffName, role)}</span></span>
                 </button>
@@ -173,7 +174,7 @@ export function DepartmentHome({ department, nav }: { department: Department; na
           <h2 className="mb-3 text-sm font-bold" style={{ color: TEXT, fontFamily: display }}>{group.label.charAt(0) + group.label.slice(1).toLowerCase()}</h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {group.items.filter(item => opens(item.screen)).map(item => (
-              <button key={item.screen} onClick={() => nav(item.screen, item.label)} className="flex min-h-[64px] items-center gap-3 rounded-2xl border bg-white p-4 text-left transition hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2D5BFF]" style={{ borderColor: BORDER }}>
+              <button key={item.screen} onClick={() => nav(item.screen, item.label)} className="flex min-h-[64px] items-center gap-3 rounded-2xl border bg-white p-4 text-left transition hover:shadow-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ring)]" style={{ borderColor: BORDER }}>
                 <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${department.accent}14`, color: department.accent }}><Icon size={18} /></span>
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold" style={{ color: TEXT }}>{item.label}</span>
                 <ArrowRight size={16} style={{ color: SUBTLE }} />
@@ -205,7 +206,7 @@ function FirstStepsCard({ departments, onOpenScreen }: { departments: Department
         {steps.map(s => (
           <li key={s.title} className="flex">
             <button onClick={() => onOpenScreen(s.screen, s.label)} className="flex min-h-[56px] w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left transition hover:shadow-sm" style={{ borderColor: BORDER }}>
-              <span aria-hidden="true" className="flex h-6 w-6 flex-none items-center justify-center rounded-full border" style={s.done ? { backgroundColor: SUCCESS, borderColor: SUCCESS, color: "#FFFFFF" } : { borderColor: SUBTLE }}>{s.done && <Check size={13} />}</span>
+              <span aria-hidden="true" className="flex h-6 w-6 flex-none items-center justify-center rounded-full border" style={s.done ? { backgroundColor: SUCCESS, borderColor: SUCCESS, color: "white" } : { borderColor: SUBTLE }}>{s.done && <Check size={13} />}</span>
               <span className="min-w-0 flex-1"><span className="block text-sm font-semibold" style={{ color: s.done ? MUTED : TEXT }}>{s.title}{s.done && <span className="sr-only"> (done)</span>}</span>
                 {!s.done && <span className="block text-xs" style={{ color: MUTED }}>{s.why}</span>}</span>
               {!s.done && <ArrowRight size={15} className="flex-none" style={{ color: MUTED }} aria-hidden="true" />}

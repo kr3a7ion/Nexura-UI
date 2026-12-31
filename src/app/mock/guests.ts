@@ -3,13 +3,13 @@
 // shortcut: held in browser memory; the hotel server stores them once it exists.
 import { keep } from "../saved";
 import { EMPTY_HOTEL } from "../constants";
+import { STAYS, balanceOf, bookingBalance, endedStays, paidByGuest, openBookings, reservations, type BookingDetails, type Reservation } from "./frontOffice";
+import { businessDay } from "./day";
 
 /** The IDs the desk accepts, in every form that asks for one. */
 export const ID_TYPES = ["International Passport", "NIN", "National ID", "Driver's Licence", "Voter's Card"];
 /** A NIN slip and a voter's card carry no expiry date. */
 export const NO_EXPIRY = ["NIN", "Voter's Card"];
-import { STAYS, balanceOf, bookingBalance, endedStays, paidByGuest, openBookings, reservations, type BookingDetails, type Reservation } from "./frontOffice";
-import { businessDay } from "./day";
 
 export type GuestTier = "" | "Gold" | "Platinum";
 export type GuestNote = { text: string; by: string; at: string };
