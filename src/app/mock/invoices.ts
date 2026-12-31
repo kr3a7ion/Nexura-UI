@@ -26,6 +26,9 @@ export type InvoiceLine = {
   amount: number;
   tax: number;
   guest?: string;
+  cat?: string;
+  qty?: number;
+  unit?: number;
 };
 export type Invoice = {
   id: string;
@@ -96,6 +99,9 @@ function guestInvoice(s: Stay, inHouse: boolean): Invoice {
       desc: r.desc,
       amount: r.amount,
       tax: r.tax,
+      cat: r.cat,
+      qty: r.qty,
+      unit: r.unit,
     })),
     subtotal,
     tax,
@@ -163,6 +169,15 @@ export type Receipt = {
   amount: number;
   at: string;
   by: string;
+  /** When it was taken, and the stay's cost and payments just after it. */ ms?: number;
+  total?: number;
+  paidAfter?: number;
+};
+
+/** Every booking with its bill number, for the search box: a scanned barcode carries one or the other. */
+export const bookingsToFind = () => {
+  const bills = new Map(invoices().map(i => [i.booking, i.id]));
+  return reservations().map(r => ({ ...r, bill: bills.get(r.id) ?? "" }));
 };
 
 /** Receipts for one booking, from its first deposit on. The number is the booking's own and never changes. */
@@ -172,7 +187,7 @@ export const receiptsFor = (booking: string, all = reservations()): Receipt[] =>
   return paymentsFor(booking)
     .map((p, i) => ({ p, id: `RCT-${booking.slice(3)}-${i + 1}` }))
     .filter(({ p }) => p.amount > 0)
-    .map(({ p, id }) => ({ id, invoice: s ? invNo(s.folio) : "", booking, room: who.room, from: who.guest, method: p.method, ref: p.ref, amount: p.amount, at: p.at, by: p.by }));
+    .map(({ p, id }) => ({ id, invoice: s ? invNo(s.folio) : "", booking, room: who.room, from: who.guest, method: p.method, ref: p.ref, amount: p.amount, at: p.at, by: p.by, ms: p.ms, total: p.total, paidAfter: p.paidAfter }));
 };
 
 /** Every amount received: against each stay, each booking not yet checked in, and each company account. Refunds are credit notes. */

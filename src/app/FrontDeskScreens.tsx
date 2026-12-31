@@ -9,7 +9,7 @@ import {
   hkC, BLUE_INK, stampNow, display
 } from "./constants";
 import { BRAND_COLOR, CHIP, INK, MAIN_FILL, STATUS, SURFACE, TONE, SCRIM, ON_DARK, CARD_SHADOW } from "./tokens";
-import { DataTable, DetailCard, Drawer, Facts, FilterBar, FormFooter, MainButton, PlainButton } from "./suite/layouts";
+import { DataTable, Drawer, Facts, FilterBar, FormFooter, MainButton, PlainButton } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
 import { GuestCell, bookingTone } from "./suite/guest";
 
@@ -23,8 +23,8 @@ import { isManagerLogin } from "./mock/accounts";
 import { FOUND_ITEMS, logFoundItem, hkRooms } from "./mock/housekeeping";
 import { UI, controlClass, controlStyle, SectionTitle, Stepper, Dialog, Field } from "./ui";
 import { roomPrice } from "./mock/property";
-import { lastReceipt } from "./mock/papers";
-import { arrivalPapers, openPaper, papersFor, printWith } from "./suite/Paper";
+import { arrivalPapers, papersFor, printWith } from "./suite/Paper";
+import { FinishedCheckIn } from "./suite/finished";
 import { notify } from "./mock/notify";
 import { activeKeysFor, newPasscode } from "./mock/access";
 import { paymentAtCheckIn, quote } from "./mock/quickCheckIn";
@@ -180,22 +180,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
   // ── Micro-components ────────────────────────────────────────────────────
 
 
-  const arrived = STAYS.find(x => x.id === doneId);
-  if (arrived) return (
-    <div>
-      <PageHeader title="Guest Check-In" sub="Checked in. Hand over the key and the papers." />
-      <DetailCard label="Checked in">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}><CircleCheck size={26} /></span>
-        <h2 className="m-0 mt-4 text-[20px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{arrived.guest} is in room {arrived.room}</h2>
-        <div className="mt-4 max-w-md"><Facts rows={[["Booking", arrived.id], ["Leaves", `${arrived.checkout}, by ${PROPERTY_PROFILE.checkOutTime}`], ["Paid so far", `₦${arrived.paid.toLocaleString()}`], ["Balance", `₦${balanceOf(arrived).toLocaleString()}`]]} /></div>
-        <div className="mt-6 flex flex-wrap gap-2">
-          <MainButton onClick={() => setDoneId("")}>Next guest</MainButton>
-          <PlainButton onClick={() => openPaper("registration", arrived.id)}><FileText size={15} />Registration card</PlainButton>
-          {lastReceipt(arrived.id) && <PlainButton onClick={() => openPaper("receipt", lastReceipt(arrived.id)!)}><FileText size={15} />Receipt</PlainButton>}
-        </div>
-      </DetailCard>
-    </div>
-  );
+  if (STAYS.some(x => x.id === doneId)) return <FinishedCheckIn key={doneId} stayId={doneId} onNext={id => { setDoneId(""); if (id) selectReservation(id); }} />;
 
   return (
     <div>

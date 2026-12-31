@@ -17,7 +17,7 @@ export const PlainButton = ({ danger, full, className = "", type = "button", ...
   <button type={type} {...p} className={`inline-flex h-10 items-center whitespace-nowrap justify-center gap-1.5 rounded-[10px] border bg-white px-3.5 text-[13px] font-semibold hover:bg-[var(--bg-surface-subtle)] disabled:opacity-40 ${full ? "flex-1" : ""} ${className}`}
     style={{ borderColor: danger ? TONE.danger.line : SURFACE.lineStrong, color: danger ? STATUS.vip.ink : NEXURA_DEEP }} />;
 
-export const PageHead = ({ title, sub, actions }: { title: string; sub: React.ReactNode; actions?: React.ReactNode }) =>
+export const PageHead = ({ title, sub, actions }: { title: React.ReactNode; sub: React.ReactNode; actions?: React.ReactNode }) =>
   <div className="mb-5 flex flex-wrap items-end justify-between gap-4"><div>
     <h1 className="m-0 text-[20px] font-bold leading-7" style={{ fontFamily: display, letterSpacing: "-0.01em", color: TEXT }}>{title}</h1>
     <p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{sub}</p></div>{actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}</div>;

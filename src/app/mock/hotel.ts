@@ -1,6 +1,7 @@
 // Actions that touch more than one department. Each one changes every record involved,
 // so a screen never has to keep two departments in step by itself.
 // PR C adds the bell: each action will also tell the people who need to know.
+import { issueGuestLink } from "./guestLinks";
 import { BUSINESS_DATE } from "../constants";
 import { CHARGES, DESK_LIMIT, addDiscount, discountOf, setRoomRate, voidCharge, type ChargeRow } from "./frontOffice";
 import { approvable, requestApproval } from "./approvals";
@@ -71,6 +72,7 @@ export const checkIn = (arrivalId: string, room: string, rate: number, payment: 
     if (payment) takePayment(stay.id, payment.amount, payment.method, by, payment.ref);
     if (a.extras?.some(e => isLateCheckout(e.name))) setLateCheckout(stay.id, "14:00");
     issueStayKeys(stay.id, by, keys); // the cards and passcode chosen at the desk, valid to the departure check-out time
+    issueGuestLink({ name: by, role: "FD" }, stay.id); // for the QR code on the stay pass
     postWaitingTrips(stay.id); // an airport pickup that came back before the guest was in goes on the new bill
     notify("guest.checkedIn", { title: `${stay.guest} checked in to room ${room}`, body: "Now a stayover on the Housekeeping board." });
   }

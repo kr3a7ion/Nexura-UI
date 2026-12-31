@@ -1,5 +1,6 @@
 // Lean shell: sidebar, header, notification panel, Router, App root.
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
+import { bookingsToFind } from "./mock/invoices";
 import { accessVersion } from "./mock/roleAccess";
 import { Approvers, Deadlines, HotelConfiguration, RoleAccess, SettingsHome, WhoIsTold } from "./SettingsScreens";
 import { CityLedger, FinanceFolios, NightAuditScreen, PaymentsToday, RefundsAndWriteOffs } from "./FinanceScreens";
@@ -29,7 +30,7 @@ import { TeamHandoverScreen } from "./suite/team/HandoverScreen";
 import { TeamSetup } from "./suite/team/SetupScreen";
 import { Component, type ReactNode, useContext, useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { lazy, Suspense } from "react";
-import { Bell, BriefcaseMedical, Car, ChevronDown, CircleX, Clock, LayoutGrid, Lock, LogOut, Package, Plus, Search, Shield, TriangleAlert, User, Users } from "lucide-react";
+import { BedDouble, Bell, BriefcaseMedical, Car, ChevronDown, CircleX, Clock, LayoutGrid, Lock, LogOut, Package, Plus, Search, Shield, TriangleAlert, User, Users } from "lucide-react";
 
 // ─── Shared data & types ─────────────────────────────────────────────────────
 import {
@@ -674,8 +675,8 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
       {askOpen && <AskStoreHouseDialog add={add} staffName={staffName} role={role} onClose={() => setAskOpen(false)} />}
       {incidentOpen && <IncidentDialog onClose={() => setIncidentOpen(false)} onSave={i => { const r = reportIncident(i, staffName); if (typeof r === "string") add({ type: "error", title: r }); else { add({ type: "success", title: `Incident ${r.id} reported. The managers and Maintenance leads have it.` }); setIncidentOpen(false); } }} />}
       <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
-        <CommandInput placeholder="Search departments and screens…" />
-        <CommandList><CommandEmpty>No matching screen.</CommandEmpty><CommandGroup heading="Departments">{allowedDepartments.map(department => { const Icon = department.icon; return <CommandItem key={department.id} value={`${department.name} department`} onSelect={() => openDepartment(department)}><Icon style={{ color: department.accent }} />{department.name}</CommandItem>; })}</CommandGroup><CommandGroup heading="Screens">{searchableScreens.map(item => <CommandItem key={item.screen} value={`${item.label} ${item.department.name}`} onSelect={() => nav(item.screen, item.label)}><item.department.icon style={{ color: item.department.accent }} /><span>{item.label}</span><span className="ml-auto text-xs" style={{ color: SUBTLE }}>{item.department.name}</span></CommandItem>)}</CommandGroup></CommandList>
+        <CommandInput placeholder="Search screens and guests, or scan a booking code" />
+        <CommandList><CommandEmpty>Nothing matches.</CommandEmpty><CommandGroup heading="Departments">{allowedDepartments.map(department => { const Icon = department.icon; return <CommandItem key={department.id} value={`${department.name} department`} onSelect={() => openDepartment(department)}><Icon style={{ color: department.accent }} />{department.name}</CommandItem>; })}</CommandGroup>{opens("reservation-detail") && <CommandGroup heading="Bookings">{commandOpen && bookingsToFind().map(r => <CommandItem key={r.id} value={`${r.id} ${r.bill} ${r.guest} room ${r.room} ${r.status}`} onSelect={() => nav("reservation-detail" as SuiteScreen, r.guest, r.id)}><BedDouble /><span>{r.guest}</span><span className="ml-auto text-xs opacity-80">{r.id}{r.room ? ` · room ${r.room}` : ""} · {r.status}</span></CommandItem>)}</CommandGroup>}<CommandGroup heading="Screens">{searchableScreens.map(item => <CommandItem key={item.screen} value={`${item.label} ${item.department.name}`} onSelect={() => nav(item.screen, item.label)}><item.department.icon style={{ color: item.department.accent }} /><span>{item.label}</span><span className="ml-auto text-xs opacity-80">{item.department.name}</span></CommandItem>)}</CommandGroup></CommandList>
       </CommandDialog>
 
       {notifOpen && <><div className="fixed inset-0 z-30 bg-black/40" onClick={() => setNotifOpen(false)} /><div role="dialog" aria-label="Inbox" className="fixed right-0 top-0 z-40 flex h-full w-full max-w-[400px] flex-col bg-white shadow-2xl" style={{ borderLeft: `1px solid ${BORDER}` }}>

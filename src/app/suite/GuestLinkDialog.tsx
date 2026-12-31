@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Copy, Link2 } from "lucide-react";
 import type { Toast } from "../constants";
 import { STAYS } from "../mock/frontOffice";
-import { guestLinkPath, issueGuestLink, linkOf } from "../mock/guestLinks";
+import { guestLinkUrl, issueGuestLink, linkOf } from "../mock/guestLinks";
 import { INK, SURFACE } from "../tokens";
 import { Dialog, Field, controlClass, controlStyle } from "../ui";
 import { MainButton, PlainButton } from "./kit";
@@ -13,7 +13,7 @@ export function GuestLinkDialog({ add, staffName, role, onClose }: { add: (t: Om
   const [stayId, setStayId] = useState(STAYS[0]?.id ?? "");
   const [, redraw] = useState(0);
   const link = stayId ? linkOf(stayId) : undefined;
-  const url = link ? `${window.location.origin}${window.location.pathname}${guestLinkPath(link.token)}` : "";
+  const url = link ? guestLinkUrl(link.token) : "";
   const make = () => {
     const r = issueGuestLink({ name: staffName, role }, stayId);
     if (typeof r === "string") { add({ type: "error", title: r }); return; }
