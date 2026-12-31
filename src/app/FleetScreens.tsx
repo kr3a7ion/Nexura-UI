@@ -1189,7 +1189,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
 
   // ── Subcomponents ────────────────────────────────────────────────────────────
 
-  const SyncBar = () => (
+  const syncBar = () => (
     <div className="px-4 py-3 rounded-xl flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-0 sm:justify-between"
       style={{ backgroundColor: online ? TONE.success.bg : STATUS.dirty.pill, border: "1px solid " + (online ? TONE.success.line : TONE.warning.line) }}>
       <div className="flex items-center gap-2.5">
@@ -1226,7 +1226,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
   if (!isDrv) return (
     <div>
       <PageHeader title="Driver Logbook" sub="Trip-by-trip log — start trip, log stops, record odometer, complete — offline queue syncs on facility network" />
-      <div className="mb-4"><SyncBar /></div>
+      <div className="mb-4">{syncBar()}</div>
 
       {/* Start trip */}
       <div className="bg-white rounded-2xl border mb-4" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
@@ -1397,7 +1397,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
         <div className="w-full lg:w-80 xl:w-96 shrink-0 space-y-4">
 
           {/* Sync bar */}
-          <SyncBar />
+          {syncBar()}
 
           {/* Assigned trip requests */}
           <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: BORDER, boxShadow: CARD_SHADOW }}>
@@ -1686,7 +1686,7 @@ export function DriverAccessLog({ add, driverName, role }: { add: (t: Omit<Toast
       {/* ── LOGBOOK TAB ───────────────────────────────────────────────────────── */}
       {activeTab === "logbook" && (
       <div className="space-y-4">
-        <SyncBar />
+        {syncBar()}
 
           {/* Active trips */}
           {activeTrips.map(t => (

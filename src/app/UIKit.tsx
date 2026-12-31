@@ -426,6 +426,45 @@ export function ReservationGrid({ add, nav, staffName = "Front desk" }: { add: (
   );
 }
 
+// The new booking form's pieces. They stay outside the form: a component made inside another one is rebuilt on every
+// key press, and the field being typed in loses its place.
+const BookingInput = ({ id, type = "text", value, onChange, placeholder, err }: {
+  id: string; type?: string; value: string; onChange: (v: string) => void; placeholder?: string; err?: boolean;
+}) => (
+  <TextOrDate id={id} type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+    aria-invalid={err || undefined} className={controlClass} style={controlStyle(err)} />
+);
+const BookingSelect = ({ id, value, onChange, options }: { id: string; value: string; onChange: (v: string) => void; options: string[] }) => (
+  <select id={id} value={value} onChange={e => onChange(e.target.value)} className={controlClass} style={controlStyle()}>
+    {options.map(o => <option key={o}>{o}</option>)}
+  </select>
+);
+const BookingTog = ({ on, toggle, label }: { on: boolean; toggle: () => void; label: string }) => (
+  <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={toggle} className="w-11 h-6 rounded-full relative flex-shrink-0 transition-colors"
+    style={{ backgroundColor: on ? UI.focus : TONE.neutral.line }}>
+    <span className="absolute w-5 h-5 bg-white rounded-full top-0.5 shadow-sm transition-all" style={{ left: on ? 22 : 2 }} />
+  </button>
+);
+const BookingToggleRow = ({ title, sub, on, toggle }: { title: string; sub?: string; on: boolean; toggle: () => void }) => (
+  <div className="flex items-center justify-between gap-4 py-3">
+    <div><p className="text-sm font-medium" style={{ color: INK.primary }}>{title}</p>{sub && <p className="text-sm" style={{ color: INK.secondary }}>{sub}</p>}</div>
+    <BookingTog on={on} toggle={toggle} label={title} />
+  </div>
+);
+const BookingPills = ({ options, value, onChange, label }: { options: { v: string; l: string }[]; value: string; onChange: (v: string) => void; label: string }) => (
+  <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+    {options.map(o => {
+      const on = value === o.v;
+      return (
+        <button key={o.v} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.v)}
+          className="px-4 text-sm transition-colors" style={{ height: 40, borderRadius: UI.radius.control, border: `${on ? 2 : 1}px solid ${on ? UI.focus : TONE.neutral.line}`, backgroundColor: on ? UI.selectedBg : "white", color: INK.primary, fontWeight: on ? 600 : 400 }}>
+          {o.l}
+        </button>
+      );
+    })}
+  </div>
+);
+
 export function NewReservation({ add, nav, initialGuestName = "", staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; initialGuestName?: string; staffName: string }) {
   // Opened from a free night on the grid: "101|2026-06-25" means that room from that date.
   const fromGrid = /^([^|]+)\|(\d{4}-\d{2}-\d{2})$/.exec(initialGuestName);
@@ -546,43 +585,6 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
     setStep(s => s + 1);
   };
 
-  // ── Pieces built on the global values (ui.tsx) ──────────────────────────
-  const Input = ({ id, type = "text", value, onChange, placeholder, err }: {
-    id: string; type?: string; value: string; onChange: (v: string) => void; placeholder?: string; err?: boolean;
-  }) => (
-    <TextOrDate id={id} type={type} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
-      aria-invalid={err || undefined} className={controlClass} style={controlStyle(err)} />
-  );
-  const Select = ({ id, value, onChange, options }: { id: string; value: string; onChange: (v: string) => void; options: string[] }) => (
-    <select id={id} value={value} onChange={e => onChange(e.target.value)} className={controlClass} style={controlStyle()}>
-      {options.map(o => <option key={o}>{o}</option>)}
-    </select>
-  );
-  const Tog = ({ on, toggle, label }: { on: boolean; toggle: () => void; label: string }) => (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={toggle} className="w-11 h-6 rounded-full relative flex-shrink-0 transition-colors"
-      style={{ backgroundColor: on ? UI.focus : TONE.neutral.line }}>
-      <span className="absolute w-5 h-5 bg-white rounded-full top-0.5 shadow-sm transition-all" style={{ left: on ? 22 : 2 }} />
-    </button>
-  );
-  const ToggleRow = ({ title, sub, on, toggle }: { title: string; sub?: string; on: boolean; toggle: () => void }) => (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <div><p className="text-sm font-medium" style={{ color: INK.primary }}>{title}</p>{sub && <p className="text-sm" style={{ color: INK.secondary }}>{sub}</p>}</div>
-      <Tog on={on} toggle={toggle} label={title} />
-    </div>
-  );
-  const Pills = ({ options, value, onChange, label }: { options: { v: string; l: string }[]; value: string; onChange: (v: string) => void; label: string }) => (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
-      {options.map(o => {
-        const on = value === o.v;
-        return (
-          <button key={o.v} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.v)}
-            className="px-4 text-sm transition-colors" style={{ height: 40, borderRadius: UI.radius.control, border: `${on ? 2 : 1}px solid ${on ? UI.focus : TONE.neutral.line}`, backgroundColor: on ? UI.selectedBg : "white", color: INK.primary, fontWeight: on ? 600 : 400 }}>
-            {o.l}
-          </button>
-        );
-      })}
-    </div>
-  );
   const naira = (n: number) => `₦${n.toLocaleString()}`;
 
   // ── After confirming ──────────────────────────────────────────────────────
@@ -640,13 +642,13 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
 
             {step === 1 && (<>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Field label="Check-in" htmlFor="nr-in" required error={errors.checkin}><Input id="nr-in" type="date" value={form.checkin} onChange={v => upd("checkin", v)} err={!!errors.checkin} /></Field>
-                <Field label="Check-out" htmlFor="nr-out" required error={errors.checkout} hint={form.checkout > form.checkin ? `${nights} night${nights === 1 ? "" : "s"}` : undefined}><Input id="nr-out" type="date" value={form.checkout} onChange={v => upd("checkout", v)} err={!!errors.checkout} /></Field>
-                <Field label="Booked by" htmlFor="nr-src"><Select id="nr-src" value={form.source} onChange={v => upd("source", v)} options={["Phone", "Walk-in", "Email", "Online", "OTA", "Corporate", "Direct"]} /></Field>
+                <Field label="Check-in" htmlFor="nr-in" required error={errors.checkin}><BookingInput id="nr-in" type="date" value={form.checkin} onChange={v => upd("checkin", v)} err={!!errors.checkin} /></Field>
+                <Field label="Check-out" htmlFor="nr-out" required error={errors.checkout} hint={form.checkout > form.checkin ? `${nights} night${nights === 1 ? "" : "s"}` : undefined}><BookingInput id="nr-out" type="date" value={form.checkout} onChange={v => upd("checkout", v)} err={!!errors.checkout} /></Field>
+                <Field label="Booked by" htmlFor="nr-src"><BookingSelect id="nr-src" value={form.source} onChange={v => upd("source", v)} options={["Phone", "Walk-in", "Email", "Online", "OTA", "Corporate", "Direct"]} /></Field>
               </div>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                <Field label="Adults" htmlFor="nr-ad"><Select id="nr-ad" value={form.adults} onChange={v => upd("adults", v)} options={["1", "2", "3", "4"]} /></Field>
-                <Field label="Children" htmlFor="nr-ch"><Select id="nr-ch" value={form.children} onChange={v => upd("children", v)} options={["0", "1", "2", "3"]} /></Field>
+                <Field label="Adults" htmlFor="nr-ad"><BookingSelect id="nr-ad" value={form.adults} onChange={v => upd("adults", v)} options={["1", "2", "3", "4"]} /></Field>
+                <Field label="Children" htmlFor="nr-ch"><BookingSelect id="nr-ch" value={form.children} onChange={v => upd("children", v)} options={["0", "1", "2", "3"]} /></Field>
               </div>
               <div>
                 <SectionTitle sub="Prices are per night before VAT. Availability is for the dates above.">Room type</SectionTitle>
@@ -664,7 +666,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
               </div>
               <div>
                 <SectionTitle sub="Leave it for check-in if you are not sure yet.">Room</SectionTitle>
-                <Pills label="Room" value={form.roomNumber} onChange={v => upd("roomNumber", v)}
+                <BookingPills label="Room" value={form.roomNumber} onChange={v => upd("roomNumber", v)}
                   options={[{ v: "", l: "Assign at check-in" }, ...freeRooms(form.roomType).map(r => ({ v: r, l: `Room ${r}` }))]} />
                 {freeRooms(form.roomType).length === 0 && <p className="text-sm mt-2" style={{ color: ERROR }}>No {form.roomType.toLowerCase()} rooms are free for these nights. Try other dates or put the guest on the waitlist.</p>}
               </div>
@@ -680,9 +682,9 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
                 ))}
               </div>
               <div className="px-4" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: UI.radius.control + 2 }}>
-                <ToggleRow title="Agreed price" sub="A price agreed with the guest. A manager approves it at check-in." on={manualRate} toggle={() => setManualRate(m => !m)} />
+                <BookingToggleRow title="Agreed price" sub="A price agreed with the guest. A manager approves it at check-in." on={manualRate} toggle={() => setManualRate(m => !m)} />
                 {manualRate && (
-                  <div className="pb-4 max-w-xs"><Field label="Price per night (₦)" htmlFor="nr-rate"><Input id="nr-rate" type="number" value={form.manualRateVal} onChange={v => upd("manualRateVal", v)} placeholder="45000" /></Field></div>
+                  <div className="pb-4 max-w-xs"><Field label="Price per night (₦)" htmlFor="nr-rate"><BookingInput id="nr-rate" type="number" value={form.manualRateVal} onChange={v => upd("manualRateVal", v)} placeholder="45000" /></Field></div>
                 )}
               </div>
               <div className="p-4" style={{ backgroundColor: UI.surface, borderRadius: UI.radius.control + 2 }}>
@@ -718,30 +720,30 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
               </Field>
               {known?.blacklist && <p role="alert" className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>{known.name} is blacklisted. Speak to a manager before you book.</p>}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Field label="Full name" htmlFor="nr-name" required error={errors.guestName}><Input id="nr-name" value={form.guestName} onChange={v => upd("guestName", v)} placeholder="As on their ID" err={!!errors.guestName} /></Field>
-                <Field label="Phone" htmlFor="nr-phone" required error={errors.phone}><Input id="nr-phone" value={form.phone} onChange={v => upd("phone", v)} placeholder="+234 80x xxx xxxx" err={!!errors.phone} /></Field>
-                <Field label="Email" htmlFor="nr-email" hint="For the confirmation and receipt"><Input id="nr-email" type="email" value={form.email} onChange={v => upd("email", v)} placeholder="guest@example.com" /></Field>
-                <Field label="Nationality" htmlFor="nr-nat"><Select id="nr-nat" value={form.nationality} onChange={v => upd("nationality", v)} options={["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "American", "Other"]} /></Field>
-                <Field label="ID type" htmlFor="nr-idt"><Select id="nr-idt" value={form.idType} onChange={v => upd("idType", v)} options={ID_TYPES} /></Field>
-                <Field label="ID number" htmlFor="nr-idn" required error={errors.idNum}><Input id="nr-idn" value={form.idNum} onChange={v => upd("idNum", v)} placeholder="Document number" err={!!errors.idNum} /></Field>
-                <Field label="Expected arrival time" htmlFor="nr-eta"><Input id="nr-eta" type="time" value={form.eta} onChange={v => upd("eta", v)} /></Field>
-                <Field label="Home address" htmlFor="nr-addr"><Input id="nr-addr" value={form.address} onChange={v => upd("address", v)} /></Field>
-                <Field label="Company" htmlFor="nr-co" hint="Only when a company pays. The bill is made out to it."><Input id="nr-co" value={form.company} onChange={v => upd("company", v)} /></Field>
+                <Field label="Full name" htmlFor="nr-name" required error={errors.guestName}><BookingInput id="nr-name" value={form.guestName} onChange={v => upd("guestName", v)} placeholder="As on their ID" err={!!errors.guestName} /></Field>
+                <Field label="Phone" htmlFor="nr-phone" required error={errors.phone}><BookingInput id="nr-phone" value={form.phone} onChange={v => upd("phone", v)} placeholder="+234 80x xxx xxxx" err={!!errors.phone} /></Field>
+                <Field label="Email" htmlFor="nr-email" hint="For the confirmation and receipt"><BookingInput id="nr-email" type="email" value={form.email} onChange={v => upd("email", v)} placeholder="guest@example.com" /></Field>
+                <Field label="Nationality" htmlFor="nr-nat"><BookingSelect id="nr-nat" value={form.nationality} onChange={v => upd("nationality", v)} options={["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "American", "Other"]} /></Field>
+                <Field label="ID type" htmlFor="nr-idt"><BookingSelect id="nr-idt" value={form.idType} onChange={v => upd("idType", v)} options={ID_TYPES} /></Field>
+                <Field label="ID number" htmlFor="nr-idn" required error={errors.idNum}><BookingInput id="nr-idn" value={form.idNum} onChange={v => upd("idNum", v)} placeholder="Document number" err={!!errors.idNum} /></Field>
+                <Field label="Expected arrival time" htmlFor="nr-eta"><BookingInput id="nr-eta" type="time" value={form.eta} onChange={v => upd("eta", v)} /></Field>
+                <Field label="Home address" htmlFor="nr-addr"><BookingInput id="nr-addr" value={form.address} onChange={v => upd("address", v)} /></Field>
+                <Field label="Company" htmlFor="nr-co" hint="Only when a company pays. The bill is made out to it."><BookingInput id="nr-co" value={form.company} onChange={v => upd("company", v)} /></Field>
                 {form.company.trim() && <>
-                  <Field label="Company address" htmlFor="nr-coa"><Input id="nr-coa" value={form.companyAddress} onChange={v => upd("companyAddress", v)} /></Field>
-                  <Field label="Company tax number (TIN)" htmlFor="nr-cot"><Input id="nr-cot" value={form.companyTin} onChange={v => upd("companyTin", v)} /></Field>
+                  <Field label="Company address" htmlFor="nr-coa"><BookingInput id="nr-coa" value={form.companyAddress} onChange={v => upd("companyAddress", v)} /></Field>
+                  <Field label="Company tax number (TIN)" htmlFor="nr-cot"><BookingInput id="nr-cot" value={form.companyTin} onChange={v => upd("companyTin", v)} /></Field>
                 </>}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Meal plan" htmlFor="nr-plan" hint="Restaurant counts covers from this"><Select id="nr-plan" value={form.mealPlan} onChange={v => { upd("mealPlan", v); upd("planFromExtra", false); }} options={[...MEAL_PLANS]} /></Field>
-                <Field label="Dietary note" htmlFor="nr-diet" hint="Allergies or needs the kitchen must know" error={errors.diet}><Input id="nr-diet" value={form.diet} onChange={v => upd("diet", v)} placeholder="Nut allergy, Halal, vegetarian…" err={!!errors.diet} /></Field>
+                <Field label="Meal plan" htmlFor="nr-plan" hint="Restaurant counts covers from this"><BookingSelect id="nr-plan" value={form.mealPlan} onChange={v => { upd("mealPlan", v); upd("planFromExtra", false); }} options={[...MEAL_PLANS]} /></Field>
+                <Field label="Dietary note" htmlFor="nr-diet" hint="Allergies or needs the kitchen must know" error={errors.diet}><BookingInput id="nr-diet" value={form.diet} onChange={v => upd("diet", v)} placeholder="Nut allergy, Halal, vegetarian…" err={!!errors.diet} /></Field>
               </div>
               <Field label="Special requests" htmlFor="nr-notes">
                 <textarea id="nr-notes" value={form.specialNotes} onChange={e => upd("specialNotes", e.target.value)} placeholder="High floor, anniversary, allergies…" rows={3}
                   className="w-full px-3.5 py-2.5 text-sm outline-none resize-none focus:shadow-[var(--focus-ring)]" style={{ border: `1px solid ${TONE.neutral.line}`, borderRadius: UI.radius.control, color: INK.primary }} />
               </Field>
               <div className="px-4" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: UI.radius.control + 2 }}>
-                <ToggleRow title="VIP guest" sub="Flags the booking for priority service and amenities." on={form.vip as boolean} toggle={() => upd("vip", !form.vip)} />
+                <BookingToggleRow title="VIP guest" sub="Flags the booking for priority service and amenities." on={form.vip as boolean} toggle={() => upd("vip", !form.vip)} />
               </div>
             </>)}
 
@@ -772,7 +774,7 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
             {step === 5 && (<>
               <div>
                 <SectionTitle>How much to take now</SectionTitle>
-                <Pills label="Deposit" value={form.depositPct} onChange={v => { upd("depositPct", v); upd("depositAmount", ""); }}
+                <BookingPills label="Deposit" value={form.depositPct} onChange={v => { upd("depositPct", v); upd("depositAmount", ""); }}
                   options={[{ v: "policy", l: depositNights ? `Hotel terms: ${depositNights} night${depositNights === 1 ? "" : "s"}` : "Hotel terms: nothing" }, { v: "0", l: "No deposit" }, { v: "25", l: "25%" }, { v: "50", l: "50%" }, { v: "100", l: "Full amount" }]} />
               </div>
               <div className="p-5" style={{ backgroundColor: UI.surface, borderRadius: UI.radius.control + 2 }}>
@@ -780,15 +782,15 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
                 <p className="mt-1" style={{ color: INK.primary, fontSize: 28, fontWeight: 600 }}>{naira(depositAmt)}</p>
                 <p className="text-sm" style={{ color: INK.secondary }}>{form.depositAmount ? "Amount entered by hand" : form.depositPct === "policy" ? `What the hotel's terms ask for, out of ${naira(total)}` : `${form.depositPct}% of ${naira(total)}`}</p>
               </div>
-              <Field label="Different amount (₦)" htmlFor="nr-dep" hint="Leave empty to use the percentage above." error={errors.depositAmount}><Input id="nr-dep" type="number" value={form.depositAmount} onChange={v => upd("depositAmount", v)} err={!!errors.depositAmount} /></Field>
+              <Field label="Different amount (₦)" htmlFor="nr-dep" hint="Leave empty to use the percentage above." error={errors.depositAmount}><BookingInput id="nr-dep" type="number" value={form.depositAmount} onChange={v => upd("depositAmount", v)} err={!!errors.depositAmount} /></Field>
               {depositAmt > 0 && (<>
                 <div>
                   <SectionTitle>Paid by</SectionTitle>
-                  <Pills label="Payment method" value={form.payMethod} onChange={v => upd("payMethod", v)} options={["Cash", "POS / Card", "Bank Transfer"].map(m => ({ v: m, l: m === "POS / Card" ? "Card (POS)" : m === "Bank Transfer" ? "Bank transfer" : m }))} />
+                  <BookingPills label="Payment method" value={form.payMethod} onChange={v => upd("payMethod", v)} options={["Cash", "POS / Card", "Bank Transfer"].map(m => ({ v: m, l: m === "POS / Card" ? "Card (POS)" : m === "Bank Transfer" ? "Bank transfer" : m }))} />
                 </div>
                 {form.payMethod !== "Cash" && (
                   <Field label={form.payMethod === "POS / Card" ? "POS receipt number" : "Transfer reference"} htmlFor="nr-ref" required error={errors.payRef}>
-                    <Input id="nr-ref" value={form.payRef} onChange={v => upd("payRef", v)} placeholder={form.payMethod === "POS / Card" ? "POS-00124381" : "NGBT-20260624-0042"} err={!!errors.payRef} />
+                    <BookingInput id="nr-ref" value={form.payRef} onChange={v => upd("payRef", v)} placeholder={form.payMethod === "POS / Card" ? "POS-00124381" : "NGBT-20260624-0042"} err={!!errors.payRef} />
                   </Field>
                 )}
               </>)}

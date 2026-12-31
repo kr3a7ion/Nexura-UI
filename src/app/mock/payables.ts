@@ -74,23 +74,26 @@ const withPayments = (b: Owing): Bill => {
 
 // The guard company's bills, as entered from its paper.
 const GUARD_BILLS: { month: string; company: string; total: number; terms: string; at: Date; by: string }[] = [];
-const guardBill = (month: string, company: string) => GUARD_BILLS.find((b) => b.month === month && b.company === company);
+const sentAs = (s: MonthCount) => s.sentAs ?? s.company;
+const guardBill = (s: MonthCount) => GUARD_BILLS.find((b) => b.month === s.month && b.company === sentAs(s));
+const countFor = (b: { month: string; company: string }) => sentCounts().find((s) => s.month === b.month && sentAs(s) === b.company);
 /** Months of guard shifts Security has confirmed, still waiting for the company's bill. */
-export const guardMonthsToBill = () => sentCounts().filter((s) => !guardBill(s.month, s.company));
+export const guardMonthsToBill = () => sentCounts().filter((s) => !guardBill(s));
 export function enterGuardBill(by: string, role: string, month: string, company: string, total: number, terms = "Net 30"): string | null {
   if (!isFinance(by, role)) return "Only Finance enters the guard company's bill";
-  if (!sentCount(month, company)) return "Security has not confirmed that month's shifts yet";
-  if (guardBill(month, company)) return "That month's bill is already entered";
+  const count = sentCount(month, company);
+  if (!count) return "Security has not confirmed that month's shifts yet";
+  if (guardBill(count)) return "That month's bill is already entered";
   if (!(Number.isInteger(total) && total > 0)) return "Enter the total on the company's bill";
-  GUARD_BILLS.push({ month, company, total, terms, at: now(), by });
+  GUARD_BILLS.push({ month, company: sentAs(count), total, terms, at: now(), by });
   return null;
 }
 
 export function bills(): Bill[] {
-  const forGuards = GUARD_BILLS.map((b) => withPayments({
-    id: `BILL-G${GUARD_BILLS.indexOf(b) + 1}`, po: `Guards, ${monthName(b.month)}, ${b.company}`, supplier: b.company, terms: b.terms, lines: [],
-    guards: sentCount(b.month, b.company), total: b.total, receivedAt: b.at,
-  }));
+  const forGuards = GUARD_BILLS.map((b, i) => {
+    const guards = countFor(b), supplier = guards?.company ?? b.company;
+    return withPayments({ id: `BILL-G${i + 1}`, po: `Guards, ${monthName(b.month)}`, supplier, terms: b.terms, lines: [], guards, total: b.total, receivedAt: b.at });
+  });
   return [...forGuards, ...purchaseOrders()
     .filter((p) => p.status === "Received" && p.receivedAt)
     .map((p) =>

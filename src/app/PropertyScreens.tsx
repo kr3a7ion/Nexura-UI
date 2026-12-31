@@ -1083,7 +1083,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
   const closePlan = () => { setSelectedPlan(null); setShowDeleteConfirm(false); };
 
   // The on/off switch, shared by the table and the plan drawer.
-  const OnOff = ({ plan }: { plan: (typeof RATE_PLANS)[0] }) => (
+  const onOff = (plan: (typeof RATE_PLANS)[0]) => (
     <button type="button" role="switch" aria-checked={!!plan.active} aria-label={`${plan.name} offered to guests`}
       onClick={e => { e.stopPropagation(); toggleActive(plan.id); if (selectedPlan?.id === plan.id) setSelectedPlan(p => p ? { ...p, active: !p.active } : null); }}
       className="relative h-6 w-11 flex-none rounded-full transition-colors duration-150 motion-reduce:transition-none" style={{ backgroundColor: plan.active ? BRAND_COLOR.solid : TONE.neutral.line }}>
@@ -1151,7 +1151,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
           { label: "When", cell: r => <span className="text-[13px]" style={{ color: INK.secondary }}>{r.dates}</span> },
           { label: "Price from, before VAT", align: "right", cell: r => <span><span className="font-semibold" style={{ color: INK.primary, ...NUM }}>{naira(typeRate(r.base, cheapest(r.rooms)))}</span><span className="block text-[12px]" style={{ color: INK.caption }}>{cheapest(r.rooms)}</span></span> },
           // On a phone each row is one tappable card, so the switch lives in the plan panel there.
-          { label: "Offered", align: "right", phoneHide: true, cell: r => <OnOff plan={r} /> },
+          { label: "Offered", align: "right", phoneHide: true, cell: r => onOff(r) },
         ]} />
 
       {selectedPlan && (

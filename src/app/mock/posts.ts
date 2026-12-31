@@ -3,7 +3,7 @@
 // set the posts (Security Posts). Everyone outside Security is untouched by this file.
 // shortcut: only the web app checks this; the hotel server must refuse the same data the same way.
 import { keep } from "../saved";
-import { agencyOf, guardRules, plansGuards, usesCompany } from "./guardCompany";
+import { agencyOf, guardRules, needsGuardsPage, plansGuards } from "./guardCompany";
 import { canChangeSetup, logSetting, logSettings } from "./settingsLog";
 import { staffAll, staffRecord } from "./staff";
 import type { ShiftName } from "./teams";
@@ -46,7 +46,7 @@ const SCREEN_NEEDS: Record<string, PostRight[]> = {
 // The front desk and IT share this department's menu for keys and locks, but the cars are Security's.
 const ONLY_SECURITY = ["gate", "vehicle-log", "security-log", "sec-guards"];
 export const postOpens = (name: string, role: string, screen: string) =>
-  screen === "sec-guards" && !usesCompany() ? false : role === "MGT" || (role !== "SEC" ? !ONLY_SECURITY.includes(screen) : !SCREEN_NEEDS[screen] || SCREEN_NEEDS[screen].some(r => postAllows(name, role, r)));
+  screen === "sec-guards" && !needsGuardsPage() ? false : role === "MGT" || (role !== "SEC" ? !ONLY_SECURITY.includes(screen) : !SCREEN_NEEDS[screen] || SCREEN_NEEDS[screen].some(r => postAllows(name, role, r)));
 
 // Which alerts reach which post. An alert not listed reaches everyone in Security.
 const ALERT_NEEDS: Record<string, PostRight> = {
