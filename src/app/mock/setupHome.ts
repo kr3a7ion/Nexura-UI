@@ -9,7 +9,7 @@ import { locks } from "./doors";
 import { gateRules } from "./gate";
 import { printers, syncSetup } from "./hotelPrefs";
 import { ALL_ROLES } from "./roleAccess";
-import { canSetUp } from "./roster";
+import { canSetAuthority } from "./roster";
 import { canChangeSetup } from "./settingsLog";
 import { gensets, tanks } from "./setup";
 import { taxSettings } from "./tax";
@@ -81,7 +81,7 @@ const HOTEL_ONLY = new Set<string>(["setup", "hotel-config", "print-templates", 
 export const setupOpens = (name: string, role: string, screen: string): boolean => {
   if (canChangeSetup(role)) return true;
   if (HOTEL_ONLY.has(screen)) return false;
-  if (screen === "mx-setup") return canSetUp(name, role);
+  if (screen === "mx-setup") return canSetAuthority(name, role);
   const team = teamScreen(screen), dept = team?.kind === "setup" ? team.team.id : READ_BY[screen as Screen];
   return !dept || readsTeamSetup({ name, role }, dept);
 };

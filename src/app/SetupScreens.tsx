@@ -11,10 +11,11 @@ import { DataTable, Facts, MainButton, PlainButton } from "./suite/layouts";
 import { NUM } from "./suite/glass";
 import { Select } from "./WorkOrderScreens";
 import { PRIORITIES, HOLD_REASONS, WO_CATEGORIES, setTarget, addTrade, addHoldReason, removeHoldReason, slaRules, saveRule, removeRule, workOrders, GUEST_ROOMS, type WOPriority, type SlaRule } from "./mock/maintenance";
-import { canSetAuthority, staffList, teams, teamMembers, patterns, setPerson, addTeam, addPattern, ROLES, type StaffRole } from "./mock/roster";
+import { staffList, teams, teamMembers, patterns, setPerson, addTeam, addPattern, ROLES, type StaffRole } from "./mock/roster";
 import { money, setMoney, gensets, saveGenset, tanks, addTank, parseChart, supplies, addSupply, isIncomer, type GensetProfile, type TankKind, type SupplyKind } from "./mock/setup";
 import { asset, assets } from "./mock/ppm";
-import { canChangeSetup, logSetting } from "./mock/settingsLog";
+import { logMaintenance, maintenanceSettings } from "./mock/maintenanceSetup";
+import { canChangeSetup } from "./mock/settingsLog";
 import { items, addItem, editItem, removeItem, onHand, type Item, type ItemInput, type StoreName } from "./mock/stores";
 
 type Add = (t: Omit<Toast, "id">) => void;
@@ -35,16 +36,16 @@ const Empty = ({ children }: { children: React.ReactNode }) => <p className="m-0
 
 export function MaintenanceSetup({ add, staffName, role }: { add: Add; staffName: string; role: string }) {
   const may = canChangeSetup(role);
-  // Money (approval limits, labour rate) is not shown to supervisors, who read the rest.
-  const tabs = may || canSetAuthority(staffName, role) ? TABS : TABS.filter(t => t !== "People and teams" && t !== "Money");
-  const [tab, setTab] = useState<Tab>(tabs[0]);
+  const [tab, setTab] = useState<Tab>(TABS[0]);
+  // The settings as last recorded, so each save writes down only what it changed.
+  const [recorded] = useState(() => ({ current: maintenanceSettings() }));
   const [dialog, openDialog] = useState<null | { kind: "person"; name: string } | { kind: "team" | "shift" | "tank" | "supply" } | { kind: "genset"; assetId: string } | { kind: "rule"; rule?: SlaRule }>(null);
   // Reading only: no row or button opens a form.
   const setDialog: typeof openDialog = d => { if (may) openDialog(d); };
   const [, redraw] = useState(0);
   const result = (ok: string) => (refused: string | null) => {
     if (refused) { add({ type: "error", title: refused }); return false; }
-    logSetting({ by: staffName, area: "Maintenance setup", what: "Maintenance setup", before: "", after: ok });
+    recorded.current = logMaintenance(staffName, recorded.current);
     add({ type: "success", title: ok }); setDialog(null); redraw(n => n + 1); return true;
   };
   return (
@@ -53,7 +54,7 @@ export function MaintenanceSetup({ add, staffName, role }: { add: Add; staffName
       <div className="grid gap-5 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="Setup sections">
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0 lg:sticky lg:top-4 lg:block lg:space-y-0.5">
-            {tabs.map(t => <li key={t}><button type="button" aria-current={tab === t ? "page" : undefined} onClick={() => setTab(t)}
+            {TABS.map(t => <li key={t}><button type="button" aria-current={tab === t ? "page" : undefined} onClick={() => setTab(t)}
               className="block w-full rounded-[10px] px-3 py-2 text-left text-[13px] font-medium"
               style={tab === t ? { backgroundColor: SURFACE.card, color: BRAND_COLOR.solid, boxShadow: CARD_SHADOW } : { color: INK.secondary }}>{t}</button></li>)}
           </ul>

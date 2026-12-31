@@ -140,7 +140,7 @@ export const savePrinters = (by: By, list: Printer[]): string | null => {
     )
       return `${label}: choose a template.`;
   }
-  const said = (p: PrinterSettings) => `${p.paper}, ${p.copies} ${p.copies === 1 ? "copy" : "copies"}, ${p.address.trim()}, ${p.triggers.length ? "prints by itself" : "prints when asked"}`;
+  const said = (p: PrinterSettings) => `${p.paper}, ${p.template} template, ${p.copies} ${p.copies === 1 ? "copy" : "copies"}, ${p.address.trim()}, ${p.triggers.length ? "prints by itself" : "prints when asked"}`;
   logSettings(by.name, "Printers", list.map(p => [PRINTER_KIND[p.id].label, said(PRINTERS.find(x => x.id === p.id)!), said(p)]));
   for (const p of list)
     Object.assign(PRINTERS.find((x) => x.id === p.id)!, {

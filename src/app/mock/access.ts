@@ -8,7 +8,7 @@ import { keep } from "../saved";
 import { EMPTY_HOTEL } from "../constants";
 import { STAYS, stayDates } from "./frontOffice";
 import { notify } from "./notify";
-import { canChangeSetup, logSetting, logSettings, SETUP_REFUSED } from "./settingsLog";
+import { canChangeSetup, logSettings, SETUP_REFUSED } from "./settingsLog";
 import { now } from "./maintenance";
 
 /** Door Lock Settings. IT and hotel managers change them, under Setup; the check-out time
@@ -60,8 +60,14 @@ export const setLockSystem = (by: string, role: string, next: LockSystem): strin
   if (!p) return "Choose a lock system.";
   if (!Number.isInteger(next.queueBufferMinutes) || next.queueBufferMinutes < 0 || next.queueBufferMinutes > 120) return "The wait after check-out must be a whole number from 0 to 120 minutes.";
   if (SYSTEM.provider !== next.provider) logSettings(by, "Locks and doors", [["Lock system", LOCK_PROVIDERS.find(x => x.id === SYSTEM.provider)?.name ?? "None", p.name]]);
-  else logSetting({ by, area: "Locks and doors", what: "Lock system connection", before: "", after: "saved" });
-  Object.assign(SYSTEM, { ...next, credentials: Object.fromEntries(p.fields.map(f => [f.key, (next.credentials[f.key] ?? "").trim()])) });
+  const credentials = Object.fromEntries(p.fields.map(f => [f.key, (next.credentials[f.key] ?? "").trim()])), was = credentialsFor(next.provider), onOff = (v: boolean) => (v ? "On" : "Off");
+  // A secret is never written to the record, only that it changed.
+  logSettings(by, "Locks and doors", [
+    ...p.fields.filter(f => was[f.key] !== credentials[f.key]).map(f => (f.secret ? [f.label, "Hidden", credentials[f.key] ? "New one saved" : "Removed"] : [f.label, was[f.key] || "Empty", credentials[f.key] || "Empty"]) as [string, string, string]),
+    ["Queue keys while offline", onOff(SYSTEM.queueWhenOffline), onOff(next.queueWhenOffline)], ["Tell managers when a key can't be stopped", onOff(SYSTEM.tellManagersOnOfflineStop), onOff(next.tellManagersOnOfflineStop)],
+    ["Wait after check-out", `${SYSTEM.queueBufferMinutes} minutes`, `${next.queueBufferMinutes} minutes`],
+  ]);
+  Object.assign(SYSTEM, { ...next, credentials });
   return null;
 };
 export type KeyKind = "Card" | "Passcode";
