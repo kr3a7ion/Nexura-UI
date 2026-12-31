@@ -232,7 +232,7 @@ export function TeamHandoverScreen({
                       className="text-[12px]"
                       style={{ color: INK.caption, ...NUM }}
                     >
-                      {h.shift} shift · {when(h.at)} · {h.items.length} open
+                      {h.place ? `${h.place} · ` : ""}{h.shift} shift · {when(h.at)} · {h.items.length} open
                     </span>
                     <span className="ml-auto">
                       <StatePill h={h} />
@@ -301,7 +301,7 @@ function HandoverDrawer({
   const diff = h.count ? h.count.counted - h.count.expected : 0;
   return (
     <Drawer
-      eyebrow={`${h.shift} shift · ${when(h.at)}`}
+      eyebrow={`${h.place ? `${h.place} · ` : ""}${h.shift} shift · ${when(h.at)}`}
       title={`${h.from} to ${h.to}`}
       onClose={onClose}
       footer={

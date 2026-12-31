@@ -95,6 +95,9 @@ export const ROUTES = {
   "gate.noCar":            { level: "High",   roles: ["SEC"] },
   "gate.held":             { level: "High",   roles: ["SEC"] },
   "gate.unanswered":       { level: "High",   roles: ["SEC"] },
+  "gate.cardsWrong":       { level: "High",   roles: ["SEC"] },
+  "post.empty":            { level: "High",   roles: ["SEC"] },
+  "roster.cannotCome":     { level: "High",   roles: [] },
   "gate.stillInside":      { level: "Normal", roles: ["SEC"] },
   "setup.asked":           { level: "Normal", roles: ["IT"] },
   "setup.answered":        { level: "Normal", roles: [] },
@@ -182,6 +185,9 @@ export const EVENT_NAMES: Record<NoticeEvent, { name: string; dept: string; peop
   "gate.noCar": { name: "The gate says a guest's car never came in", dept: "Security" },
   "gate.held": { name: "A car is stopped at the gate", dept: "Security" },
   "gate.unanswered": { name: "The gate doesn't answer the front desk", dept: "Security" },
+  "gate.cardsWrong": { name: "The gate's cards do not add up", dept: "Security" },
+  "post.empty": { name: "A security post has nobody", dept: "Security" },
+  "roster.cannotCome": { name: "A guard cannot come to work", dept: "Security", people: true },
   "gate.stillInside": { name: "A visitor's car stays too late", dept: "Security" },
   "setup.asked": { name: "A manager asks for a setup change", dept: "IT & System" },
   "setup.answered": { name: "IT answers a setup change", dept: "IT & System", people: true },
@@ -256,4 +262,5 @@ LIST = [
 ];
 if (EMPTY_HOTEL) LIST = [];
 
-keep("notify", { get TABLE() { return TABLE; }, set TABLE(v) { TABLE = v; }, get LIST() { return LIST; }, set LIST(v) { LIST = v; }, get nextId() { return nextId; }, set nextId(v) { nextId = v; } });
+// A save from before an event existed has no row for it, so the starting row fills in.
+keep("notify", { get TABLE() { return TABLE; }, set TABLE(v) { TABLE = { ...copy(), ...v }; }, get LIST() { return LIST; }, set LIST(v) { LIST = v; }, get nextId() { return nextId; }, set nextId(v) { nextId = v; } });

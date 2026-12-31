@@ -11,6 +11,7 @@ import { addDays, dayKey, parseDay, weekStart } from "./roster";
 import { stateOf } from "./attendance";
 import { notify } from "./notify";
 import { staffAll, staffRecord, type StaffRecord } from "./staff";
+import { securityNeed } from "./posts";
 import { SHIFTS, teamOf, type ShiftName, type TeamDept } from "./teams";
 
 export type CellState = "On" | "Off" | "On leave" | "Absent";
@@ -116,7 +117,7 @@ export const onShift = (dept: TeamDept, date: string, shift: ShiftName) =>
     .map((c) => c.person);
 
 export const need = (dept: TeamDept, shift: ShiftName) =>
-  teamOf(dept).cover[shift];
+  dept === "access-security" ? securityNeed(shift) : teamOf(dept).cover[shift]; // Security counts by post
 
 /** Shifts with fewer people than the department needs, day by day from `from` to `to`. */
 export const shortShifts = (
@@ -147,13 +148,43 @@ export const canPlan = (by: By, dept: TeamDept) => {
   );
 };
 
-/** Put someone on a shift, or off (null). Returns why not, or null when done. */
+/** Security's rule: nobody works a morning straight after a night. Returns why this shift breaks it, or null. */
+export const tooTired = (
+  dept: TeamDept,
+  person: string,
+  date: string,
+  shift: ShiftName | null,
+): string | null => {
+  if (dept !== "access-security") return null;
+  const works = (d: string, s: ShiftName) => {
+    const c = cell(dept, person, d);
+    return c.shift === s && c.state !== "On leave";
+  };
+  if (shift === "Morning" && works(addDays(date, -1), "Night"))
+    return `${person} works the night before and would not have slept.`;
+  if (shift === "Night" && works(addDays(date, 1), "Morning"))
+    return `${person} is on the next morning and would not have slept.`;
+  return null;
+};
+
+/** Low level: write one day on the roster without checks (the demo's week). */
+export const recordShift = (
+  person: string,
+  date: string,
+  shift: ShiftName | null,
+  by: string,
+) => {
+  CHANGES.set(key(person, date), { shift, by });
+};
+
+/** Put someone on a shift, or off (null). `where` names the post for the person told. Returns why not, or null when done. */
 export const setShift = (
   by: By,
   dept: TeamDept,
   person: string,
   date: string,
   shift: ShiftName | null,
+  where?: string,
 ): string | null => {
   if (!canPlan(by, dept))
     return `Only ${teamOf(dept).name}'s supervisors and managers change the roster.`;
@@ -166,6 +197,8 @@ export const setShift = (
   if (now.state === "On leave")
     return `${person} is on ${now.why?.toLowerCase()} that day. HR changes leave, not the roster.`;
   if (now.shift === shift) return null;
+  const tired = tooTired(dept, person, date, shift);
+  if (tired) return tired;
   CHANGES.set(key(person, date), { shift, by: by.name });
   const day = parseDay(date).toLocaleDateString("en-GB", {
     weekday: "long",
@@ -174,7 +207,7 @@ export const setShift = (
   });
   notify("roster.changed", {
     title: shift
-      ? `You are on the ${shift.toLowerCase()} shift ${day}`
+      ? `You are on the ${shift.toLowerCase()} shift ${day}${where ? `, ${where}` : ""}`
       : `You are now off ${day}`,
     body: `Changed by ${by.name}.`,
     people: [person],

@@ -49,7 +49,7 @@ export const setupGroups = (): SetupGroup[] => {
   // Security last, beside its posts.
   teams.sort((a, b) => Number(a.id === "access-security") - Number(b.id === "access-security"));
   if (on.has("access-security")) teams.push({ id: "posts", name: "Security posts", note: "What each guard can open", screen: "security-posts",
-    finds: words("Security posts", "Gate card numbers", "Lost card fee", "Minutes the gate has to answer", "When visitors' cars leave", "Keep plate numbers for") });
+    finds: words("Security posts", "People each post needs", "Gate card numbers", "Lost card fee", "Minutes the gate has to answer", "When visitors' cars leave", "Keep plate numbers for") });
   return [
     { name: "The hotel", sub: "How the whole hotel runs", cards: [
       { id: "hotel", name: "Hotel details", note: `${PROPERTY_PROFILE.name}, ${PROPERTY_PROFILE.city}`, screen: "hotel-config", finds: words("Hotel name", "Legal name", "Address and city", "Phone and email", "Bank account", "Check-in and check-out times", "Quiet hours", "Rooms and floors") },

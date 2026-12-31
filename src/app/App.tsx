@@ -61,7 +61,10 @@ import { changeMark, changesSince, liveCounts, mainActionFor, netState, urgentFo
 import { applyPrefs } from "./when";
 import { NetPill, OfflineStrip, SaveProblemStrip, ServerDownStrip, UrgentBanner } from "./suite/NetStatus";
 import FrontOfficeHome from "./suite/home/front-officeHome";
-import AccessSecurityHome from "./suite/home/access-securityHome";
+import SecurityHome from "./suite/security/SecurityHome";
+import { SecurityLogPage } from "./suite/security/SecurityLogPage";
+import { SecurityRoster } from "./suite/security/SecurityRoster";
+import { checkPlaces } from "./mock/securityRoster";
 import HousekeepingHome from "./suite/home/housekeepingHome";
 import MaintenanceHome from "./suite/home/maintenanceHome";
 import RestaurantPosHome from "./suite/home/restaurant-posHome";
@@ -152,7 +155,7 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   if (!postOpens(staffName, role, screen)) return <NoAccess what="This screen" who="the Security posts that need it" />;
   if (!setupOpens(staffName, role, screen)) return <NoAccess what="This setup page" who="IT, hotel managers and the department's own manager" />;
   if ((screen as string) === "dept-front-office") return <FrontOfficeHome nav={nav} role={role} staffName={staffName} add={add} />;
-  if ((screen as string) === "dept-access-security") return <AccessSecurityHome nav={nav} add={add} staffName={staffName} />;
+  if ((screen as string) === "dept-access-security") return <SecurityHome nav={nav} add={add} staffName={staffName} role={role} />;
   if ((screen as string) === "dept-housekeeping") return <HousekeepingHome nav={nav} />;
   if ((screen as string) === "dept-maintenance") return <MaintenanceHome nav={nav} role={role} staffName={staffName} />;
   if ((screen as string) === "dept-restaurant-pos") return <RestaurantPosHome nav={nav} />;
@@ -191,6 +194,8 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   if (screen === "key-card") return <GuestKeys add={add} staffName={staffName} />;
   if (screen === "staff-keys") return <StaffKeys add={add} role={role} staffName={staffName} />;
   if (screen === "gate") return <><PageHead title="Gate" sub="Cars in, cars out, and the front desk's questions." /><GatePage add={add} staffName={staffName} role={role} /></>;
+  if (screen === "security-log") return <SecurityLogPage add={add} staffName={staffName} role={role} />;
+  if (screen === "sec-roster") return <SecurityRoster add={add} staffName={staffName} role={role} />;
   if (screen === "vehicle-log") return <VehicleLogPage add={add} staffName={staffName} role={role} />;
   if (screen === "security-posts") return <SecurityPostsPage add={add} role={role} staffName={staffName} />;
   if (screen === "room-access") return <LocksAndDoors add={add} role={role} staffName={staffName} />;
@@ -614,7 +619,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   // Late jobs chase themselves: check every minute on the demo clock.
   // Planned jobs coming due are raised on the same check, as FacilityFlow's host sweep does.
   // Marked as left while signed in: the session ends at the next minute's check.
-  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); checkGate(); liftDueDnd(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
+  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); checkGate(); checkPlaces(); liftDueDnd(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
   const notices = noticesFor(staffName, role);
   // The bell counts the whole inbox: notices and chat messages (PRD E4).
   const unread = inboxUnread(staffName, role);

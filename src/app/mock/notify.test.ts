@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { notify, noticesFor, unreadCount, markRead, setCurrentUser } from "./notify";
+import { notify, noticesFor, unreadCount, markRead, setCurrentUser, ROUTES, route } from "./notify";
+import { hangPicture, takePicture } from "../saved";
 import { checkOut, addBooking } from "./hotel";
 import { addWorkOrder } from "./maintenance";
 import { approvable, requestApproval, decide } from "./approvals";
@@ -52,5 +53,15 @@ describe("the bell", () => {
     setCurrentUser("Adaeze Okonkwo", "MGT");
     decide(a.id, true, "Adaeze Okonkwo", "MGT");
     expect(newest("Chioma Nwosu", "FD", "approval.decided")?.title).toMatch(/approved/);
+  });
+});
+
+describe("a hotel saved before an alert existed", () => {
+  test("still knows who hears the new alert", () => {
+    const { picture } = takePicture(false, 1), old = JSON.parse(JSON.stringify(picture)) as typeof picture;
+    const table = old.nodes[(old.roots.notify.TABLE as { r: number }).r] as ["o", [string, unknown][]];
+    table[1] = table[1].filter(([event]) => event !== "post.empty");
+    hangPicture(old);
+    expect(route("post.empty")).toEqual(ROUTES["post.empty"]);
   });
 });

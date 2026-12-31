@@ -55,6 +55,10 @@ const ITEMS: Item[] = sample([
   { sku: "LAU-001", name: "Laundry detergent 20 kg", cat: "Chemicals", shelf: "Chemical cage", unit: "bag", avgCost: 41000, min: { "Laundry": 2 } },
   { sku: "FOS-001", name: "Registration card pad", cat: "Stationery", shelf: "Back office drawer", unit: "pad", avgCost: 2500, min: { "Front Office supplies": 4 } },
   { sku: "FOS-002", name: "Blank key card", cat: "Key cards", shelf: "Back office safe", unit: "pcs", avgCost: 900, min: { "Store house": 100, "Front Office supplies": 40 } },
+  { sku: "SEC-001", name: "Torch battery, size D", cat: "Security", shelf: "Bay 5", unit: "pcs", avgCost: 900, min: { "Security": 2 } },
+  { sku: "SEC-002", name: "Visitor book", cat: "Security", shelf: "Bay 5", unit: "pcs", avgCost: 3500, min: { "Security": 0 } },
+  { sku: "SEC-003", name: "Raincoat, large", cat: "Security", shelf: "Bay 5", unit: "pcs", avgCost: 8500, min: { "Security": 1 } },
+  { sku: "SEC-004", name: "Padlock 50 mm", cat: "Security", shelf: "Bay 5", unit: "pcs", avgCost: 4500, min: { "Security": 1 } },
 ]);
 const LEDGER: Movement[] = [];
 let seq = 0;
@@ -69,7 +73,7 @@ if (!EMPTY_HOTEL) {
   ([["STK-0052", 4], ["STK-0018", 10], ["STK-0044", 6], ["STK-0041", 8], ["STK-0063", 12], ["STK-0071", 15], ["STK-0072", 6], ["STK-0080", 30]] as const)
     .forEach(([sku, qty]) => write({ at: at(-30, 9), sku, store: "Maintenance store", kind: "Receive", qty, unitCost: ITEMS.find(i => i.sku === sku)!.avgCost, by: "Yusuf Garba", reason: "Opening stock" }));
   ([["Store house", "STK-0080", 60], ["Store house", "CLN-001", 18], ["Store house", "AMN-001", 900], ["Store house", "AMN-002", 650], ["Store house", "MNB-001", 480],
-    ["Store house", "FOS-002", 400], ["Housekeeping supplies", "CLN-001", 5], ["Housekeeping supplies", "AMN-001", 140], ["Housekeeping supplies", "AMN-002", 90],
+    ["Store house", "FOS-002", 400], ["Store house", "SEC-001", 18], ["Store house", "SEC-002", 6], ["Store house", "SEC-003", 3], ["Store house", "SEC-004", 5], ["Security", "SEC-001", 6], ["Security", "SEC-002", 1], ["Security", "SEC-003", 4], ["Security", "SEC-004", 3], ["Housekeeping supplies", "CLN-001", 5], ["Housekeeping supplies", "AMN-001", 140], ["Housekeeping supplies", "AMN-002", 90],
     ["Linen", "LIN-001", 120], ["Linen", "LIN-002", 150], ["Minibar", "MNB-001", 48], ["Bar", "MNB-001", 120], ["Bar", "BAR-001", 96], ["Kitchen", "KIT-001", 3], ["Kitchen", "KIT-002", 2],
     ["Laundry", "LAU-001", 3], ["Front Office supplies", "FOS-001", 6], ["Front Office supplies", "FOS-002", 35]] as const)
     .forEach(([store, sku, qty]) => write({ at: at(-30, 9), sku, store, kind: "Receive", qty, unitCost: ITEMS.find(i => i.sku === sku)!.avgCost, by: "Halima Bako", reason: "Opening stock" }));

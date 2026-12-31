@@ -1,3 +1,4 @@
+import { securityNeeds } from "./access-securityHome";
 import { ROOMS, type Role, type Screen } from "../constants";
 import type { DepartmentId } from "../suite/departments";
 import { STAYS, ARRIVALS, departures, depositDue, openBookings, type Arrival } from "./frontOffice";
@@ -166,7 +167,7 @@ const HOME: Record<Role, (name: string) => { stats: HomeStat[]; alerts: HomeAler
       stat("Low batteries", String(locks().filter(l => l.battery < lowBattery()).length), "Maintenance changes them", "room-access", "Locks & Doors"),
       stat("Active guest keys", String(keys().filter(k => keyState(k) === "Active").length), "Cards and passcodes", "key-card", "Guest Keys"),
     ],
-    alerts: openAlarms().map(e => alert(`Room ${e.room}: door ${e.kind.toLowerCase()}`, "Security", fmtWhen(e.at), "error", "room-access", "Locks & Doors")),
+    alerts: securityNeeds("").filter(n => n.urgent).map(n => alert(n.title, "Security", n.detail, "error", n.screen as Screen, n.label)),
   }),
   HR: () => {
     const h = hrToday();
