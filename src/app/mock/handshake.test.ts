@@ -26,7 +26,7 @@ describe("where a record came from (guide v2.1 handshake chips)", () => {
     const o = openOrder(BIODUN, { table: "T03", covers: 1 }) as Order;
     addLine(o.id, idOf("Fruit Salad"), 1, BIODUN); sendToKitchen(o.id, BIODUN);
     const stay = STAYS.find(s => s.room === "101")!;
-    expect(chargeToRoom(o.id, "101", "Adaeze Okonkwo", BIODUN)).toBeNull();
+    expect(chargeToRoom(o.id, "101", "Amarachi Okonkwo", BIODUN)).toBeNull();
     const line = CHARGES[stay.id]!.at(-1)!;
     const origin = originOfCharge(line)!;
     expect(origin.dept).toBe("Restaurant");

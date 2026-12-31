@@ -85,7 +85,7 @@ export const mergeGuests = (keepId: string, dropId: string, by: string, reason: 
 
 // ── The demo hotel's regulars, then a profile for everyone with a booking.
 const REGULARS: [string, string, string, number, number, string, Partial<GuestProfile>][] = [
-  ["Adaeze Okonkwo", "+234 803 111 2222", "a.okonkwo@corp.ng", 4, 520000, "12 May", { vip: true, tier: "Gold", allergy: "Peanuts" }],
+  ["Amarachi Okonkwo", "+234 803 111 2222", "a.okonkwo@corp.ng", 4, 520000, "12 May", { vip: true, tier: "Gold", allergy: "Peanuts" }],
   ["Dr. Chukwuemeka Bello", "+234 803 999 1111", "c.bello@example.com", 11, 2400000, "18 May", { vip: true, tier: "Platinum" }],
   ["Emmanuel Adeyemi", "+234 802 333 4444", "e.adeyemi@email.com", 2, 185000, "3 Apr", {}],
   ["Ibrahim Lawal", "+234 806 222 3333", "i.lawal@corp.ng", 1, 340000, "20 Mar", {}],

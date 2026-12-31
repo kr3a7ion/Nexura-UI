@@ -68,7 +68,7 @@ export const nowStr = () => new Date().toLocaleTimeString("en-GB", { hour:"2-dig
 const TRIPS: Trip[] = [
   {
     id:"TRP-0041", serviceL:"Airport Transfer", status:"requested", priority:"Normal",
-    guest:"Adaeze Okonkwo", reservationRef:"BK-2846",
+    guest:"Amarachi Okonkwo", reservationRef:"BK-2846",
     pickup:"Grand Palms Abuja", dropoff:"Nnamdi Azikiwe Int'l Airport",
     scheduledTime:"11:30", pax:2, flight:"AA421", terminal:"International",
     tripMode:"one-way", chargeType:"folio", quotedFare:18000, folioRef:"FOL-2019",
@@ -121,7 +121,7 @@ const TRIPS: Trip[] = [
   },
   {
     id:"TRP-0037", serviceL:"Airport Transfer", status:"completed", priority:"Normal",
-    guest:"Adaeze Okonkwo-James", reservationRef:"BK-2847",
+    guest:"Amarachi Okonkwo-James", reservationRef:"BK-2847",
     pickup:"Nnamdi Azikiwe Int'l Airport", dropoff:"Grand Palms Abuja",
     scheduledTime:"07:00", pax:2, flight:"ET902", terminal:"International",
     tripMode:"one-way", chargeType:"folio", quotedFare:18000, finalFare:20500, waitingSurcharge:2500,

@@ -63,7 +63,7 @@ describe("guest requests", () => {
   });
 
   it("reads the laundry price list one piece per line", () => {
-    expect(laundryLineProblem("Shirt")).toMatch(/end "Shirt" with its price/);
+    expect(laundryLineProblem("Shirt")).toMatch(/give "Shirt" a price/);
     expect(laundryLineProblem("Shirt 0")).toBeTruthy();
     setLaundryLines(["Suit, two piece ₦6,000"]);
     expect(laundryPrices()).toEqual([{ item: "Suit, two piece", price: 6000 }]);

@@ -4,7 +4,7 @@ import { Dialog, DragArea, Field, controlClass, controlStyle, downloadCsv, useIs
 import { AgendaHead, CalendarToolbar, DataTable, DayHead, Drawer, Facts, FilterBar, FreeBar, Legend, Segment, dayTint, freeTone, isoDay, shortDate } from "./suite/layouts";
 import { useState } from "react";
 import { CalendarDays, Wrench, ChevronRight, CheckCircle2, Plus, Search, X, Download, MinusCircle } from "lucide-react";
-import { type Toast, BUSINESS_DATE, fmtDate, BLUE, ORANGE, ROOMS, RATE_PLANS, sample, display } from "./constants";
+import { type Toast, BUSINESS_DATE, fmtDate, BLUE, ORANGE, ROOMS, RATE_PLANS, display } from "./constants";
 
 import { PageHeader } from "./UIKit";
 import { DateInput } from "./DateInput";
@@ -18,7 +18,9 @@ import { PROPERTY_PROFILE } from "./constants";
 import { Initials, NUM, StatusPill } from "./suite/glass";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
 import { BOARD, BRAND_COLOR, CARD_SHADOW, CHIP, INK, STATUS, SURFACE, TONE, type Status, WASH } from "./tokens";
-import { gridBookings, bookedOn } from "./mock/frontOffice";
+import { gridBookings } from "./mock/frontOffice";
+import { heldOn, holdRooms } from "./mock/groups";
+import { nightOf, takenPct, whyNotHold } from "./mock/hotel";
 import { ROOM_TYPES, addRoom, planRate, replaceRoomTypes, roomPrice } from "./mock/property";
 import { removeRoom } from "./mock/hotel";
 import { roomState } from "./mock/rooms";
@@ -317,7 +319,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
           { label: "Room type", cell: t => <span><b className="font-semibold">{t.name}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{t.code} · {t.beds} · {t.size} · up to {t.maxOcc}</span></span> },
           { label: "Rooms", align: "right", cell: t => t.count },
           { label: "Free now", align: "right", cell: t => <span style={{ color: t.count && t.available <= 2 ? STATUS.dirty.ink : INK.primary, fontWeight: 600 }}>{t.available}</span> },
-          { label: "Rate a night", align: "right", cell: t => `₦${t.base.toLocaleString()}` },
+          { label: "Rate before VAT", align: "right", cell: t => `₦${t.base.toLocaleString()}` },
           { label: "Amenities", cell: t => <span className="text-[12px]" style={{ color: INK.secondary }}>{t.amenities.slice(0, 3).join(", ")}{t.amenities.length > 3 ? ` +${t.amenities.length - 3}` : ""}{!t.amenities.length && "None yet"}</span> },
         ]} />
 
@@ -326,7 +328,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
           footer={<><MainButton full onClick={() => openEdit(open)}>Edit details</MainButton>
             <PlainButton onClick={() => setShowManage(true)}>Choose rooms</PlainButton>
             <PlainButton danger onClick={() => setConfirmDelete({ code: open.code, name: open.name })}>Delete</PlainButton></>}>
-          <Facts rows={[["Rate a night", `₦${open.base.toLocaleString()}`], ["Beds", open.beds], ["Size", open.size], ["Sleeps", `Up to ${open.maxOcc}`], ["Rooms", `${open.count} (${open.available} free now)`]]} />
+          <Facts rows={[["Rate a night before VAT", `₦${open.base.toLocaleString()}`], ["Beds", open.beds], ["Size", open.size], ["Sleeps", `Up to ${open.maxOcc}`], ["Rooms", `${open.count} (${open.available} free now)`]]} />
           {open.description && <p className="m-0 mt-4 text-[13px]" style={{ color: INK.secondary }}>{open.description}</p>}
           <h3 className="m-0 mb-2 mt-5 text-[13px] font-bold" style={{ color: INK.primary }}>Amenities</h3>
           <div className="flex flex-wrap gap-1.5">
@@ -383,7 +385,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
           footer={<><MainButton full onClick={saveEdit} disabled={!editVals.name || !editVals.base}>Save changes</MainButton><PlainButton onClick={() => setShowEdit(false)}>Cancel</PlainButton></>}>
           <div className="space-y-4">
             {field("rt-name", "Name", editVals.name, v => setEditVals(p => ({ ...p, name: v })), { required: true, error: editVals.name ? undefined : "Enter a name." })}
-            {field("rt-base", "Rate a night (₦)", editVals.base, v => setEditVals(p => ({ ...p, base: v })), { type: "number", required: true, error: editVals.base ? undefined : "Enter the nightly rate." })}
+            {field("rt-base", "Rate a night before VAT (₦)", editVals.base, v => setEditVals(p => ({ ...p, base: v })), { type: "number", required: true, error: editVals.base ? undefined : "Enter the nightly rate." })}
             <div className="grid grid-cols-2 gap-3">
               {field("rt-beds", "Beds", editVals.beds, v => setEditVals(p => ({ ...p, beds: v })), { hint: "For example 1 King" })}
               {field("rt-size", "Size", editVals.size, v => setEditVals(p => ({ ...p, size: v })), { hint: "For example 38 m²" })}
@@ -402,7 +404,7 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
               {field("nt-code", "Code", newType.code, v => setNewType(p => ({ ...p, code: v.toUpperCase().slice(0, 4) })), { required: true, hint: "Up to 4 letters" })}
               {field("nt-name", "Name", newType.name, v => setNewType(p => ({ ...p, name: v })), { required: true })}
             </div>
-            {field("nt-base", "Rate a night (₦)", newType.base, v => setNewType(p => ({ ...p, base: v })), { type: "number", required: true })}
+            {field("nt-base", "Rate a night before VAT (₦)", newType.base, v => setNewType(p => ({ ...p, base: v })), { type: "number", required: true })}
             <div className="grid grid-cols-2 gap-3">
               {field("nt-beds", "Beds", newType.beds, v => setNewType(p => ({ ...p, beds: v })), { hint: "For example 1 King" })}
               {field("nt-size", "Size", newType.size, v => setNewType(p => ({ ...p, size: v })), { hint: "For example 30 m²" })}
@@ -449,8 +451,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
     code: t.code, name: t.name, total: ROOMS.filter(r => r.type === t.name).length }));
 
   const freeOn = (code: string, d: Date) => {
-    const t = TYPES.find(x => x.code === code)!;
-    return Math.max(0, t.total - bookedOn(t.name, new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12)));
+    return nightOf(d, TYPES.find(x => x.code === code)!.name).free;
   };
   const plan = RATE_PLANS.find(p => p.name === planName);
   const planRateOf = (name: string) => plan ? planRate(plan, name) : roomPrice(name);
@@ -495,11 +496,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
     setSelectedCells([]);
   };
 
-  const avgOcc = (() => {
-    let total=0, occ=0;
-    TYPES.forEach(rt => days.forEach(d => { total+=rt.total; occ+=rt.total-freeOn(rt.code,d); }));
-    return total ? Math.round((occ/total)*100) : 0;
-  })();
+  const avgOcc = takenPct(days[0], DAYS);
 
   const overrides  = Object.keys(cellRates).length;
   const atToday    = offset === 0;
@@ -537,7 +534,7 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
 
   return (
     <div>
-      <PageHeader title="Rate Calendar"
+      <PageHeader title="Rate calendar"
         sub="The price of each room type, night by night. Pick nights, then change their price or close them. Nothing goes live until you publish."
         actions={<>
           <PlainButton onClick={()=>add({type:"success",title:"Prices copied 30 days forward",body:`${overrides} change${overrides!==1?"s":""} included`})}><CalendarDays size={16} />Copy forward</PlainButton>
@@ -654,12 +651,6 @@ export function RateCalendar({ add }: { add: (t: Omit<Toast, "id">) => void }) {
 }
 
 // B4-3 Availability Board
-/** A block of rooms held for a group. `start` and `end` count nights from today, so a block stays on its dates
- *  whichever fortnight the board is showing. */
-type GroupBlock = { type: string; start: number; end: number; rooms: number; name: string };
-
-/** Availability Board (PRD F1 Calendar): how many rooms of each type are free, night by night, with group blocks and
- *  closed nights. A night opens its bookings; on a phone the board shows one night at a time. */
 export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void }) {
   const TODAY = BUSINESS_DATE;
   const phone = useIsPhone();
@@ -669,11 +660,6 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
   const [drill,       setDrill]       = useState<{ code: string; day: number } | null>(null);
   const [stopSells,   setStopSells]   = useState<string[]>([]);
   const [showGroup,   setShowGroup]   = useState(false);
-  const [groupBlocks, setGroupBlocks] = useState<GroupBlock[]>(() => sample([
-    { type:"STD", start:3, end:5,  rooms:5, name:"Dangote Group" },
-    { type:"DLX", start:3, end:5,  rooms:4, name:"Dangote Group" },
-    { type:"STD", start:9, end:11, rooms:3, name:"Adeyemi Wedding" },
-  ]));
   const [grpForm, setGrpForm] = useState({ name:"", type:"STD", rooms:"2", checkin:"", checkout:"" });
   const [grpError, setGrpError] = useState<string | null>(null);
 
@@ -683,16 +669,14 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
     .map(t => ({ code: t.code, name: t.name, total: ROOMS.filter(r => r.type === t.name).length }));
   const totalInv  = TYPES.reduce((s,t)=>s+t.total, 0);
   const cKey      = (code: string, n: number) => `${code}|${isoDay(dayAt(n))}`;
-  const heldOn    = (code: string, n: number) => groupBlocks.filter(g=>g.type===code&&n>=g.start&&n<g.end);
+  const nameOf    = (code: string) => TYPES.find(t=>t.code===code)!.name;
+  const held      = (code: string, n: number) => heldOn(nameOf(code), dayAt(n));
 
-  /** Rooms sold on night `n` (counted from today): the Reservation Grid's bookings plus any group block held here. */
-  const soldOn = (code: string, n: number) => {
-    const rt = TYPES.find(t=>t.code===code)!, d = dayAt(n);
-    const booked = bookedOn(rt.name, new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12));
-    return Math.min(rt.total, booked + heldOn(code, n).reduce((s,g)=>s+g.rooms,0));
-  };
-  const occOn = (n: number) => totalInv ? Math.round(TYPES.reduce((s,rt)=>s+soldOn(rt.code,n),0) / totalInv * 100) : 0;
-  const avgOcc7 = Math.round(Array.from({ length: 7 }, (_, i) => occOn(i)).reduce((a, b) => a + b, 0) / 7);
+  /** Night `n`, counted from today: bookings plus rooms held for groups, of the rooms that can be sold. */
+  const nightAt = (code: string, n: number) => nightOf(dayAt(n), nameOf(code));
+  const occOn = (n: number) => takenPct(dayAt(n), 1);
+  const avgOcc7 = takenPct(TODAY, 7);
+  const holding = new Set(Array.from({ length: DAYS }, (_, i) => TYPES.flatMap(t => held(t.code, offset + i).map(g => g.name))).flat()).size;
   const toggleStop = (code: string, n: number) => {
     const k = cKey(code, n), on = stopSells.includes(k), name = TYPES.find(t=>t.code===code)?.name;
     setStopSells(p=>on?p.filter(x=>x!==k):[...p,k]);
@@ -706,23 +690,21 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
     if (!grpForm.checkin || !grpForm.checkout) return setGrpError("Pick the arrival and departure dates.");
     const start = nightsFrom(grpForm.checkin), end = nightsFrom(grpForm.checkout);
     if (start < 0) return setGrpError("The arrival date has passed.");
-    if (end <= start) return setGrpError("Departure must be after arrival.");
     if (!rt || !(rooms >= 1)) return setGrpError("Hold at least 1 room.");
-    // A block can't hold rooms that are already sold: check every night it covers.
-    const freeMin = Math.min(...Array.from({ length: end - start }, (_, i) => rt.total - soldOn(rt.code, start + i)));
-    if (rooms > freeMin) return setGrpError(freeMin > 0 ? `Only ${freeMin} ${rt.name} room${freeMin === 1 ? " is" : "s are"} free on every one of those nights.` : `No ${rt.name} rooms are free on every one of those nights.`);
-    setGroupBlocks(p=>[...p, { type: grpForm.type, start, end, rooms, name: grpForm.name.trim() }]);
-    add({ type:"success", title:"Rooms held for the group", body:`${grpForm.name.trim()} · ${rooms} ${rt.name} · ${shortDate(dayAt(start))} to ${shortDate(dayAt(end))}` });
+    const why = whyNotHold({ [rt.name]: rooms }, dayAt(start), dayAt(end));
+    if (why) return setGrpError(why);
+    holdRooms({ name: grpForm.name.trim(), type: rt.name, rooms, checkin: grpForm.checkin, checkout: grpForm.checkout, nights: end - start });
+    add({ type:"success", title:"Rooms held for the group", body:`${grpForm.name.trim()} · ${rooms} ${rt.name} · ${shortDate(dayAt(start))} to ${shortDate(dayAt(end))}. Finish it in Group Bookings.` });
     setShowGroup(false); setGrpError(null);
     setGrpForm({ name:"", type:"STD", rooms:"2", checkin:"", checkout:"" });
   };
 
   const exportCsv = () => {
     downloadCsv(`availability-${isoDay(dayAt(offset))}.csv`, [
-      ["Room type", "Night", "Rooms", "Sold", "Free", "Closed"],
+      ["Room type", "Night", "Rooms to sell", "Booked or held", "Free", "Closed"],
       ...TYPES.flatMap(rt => Array.from({ length: DAYS }, (_, i) => {
-        const n = offset + i, sold = soldOn(rt.code, n);
-        return [rt.name, isoDay(dayAt(n)), rt.total, sold, rt.total - sold, stopSells.includes(cKey(rt.code, n)) ? "Yes" : "No"];
+        const n = offset + i, night = nightAt(rt.code, n);
+        return [rt.name, isoDay(dayAt(n)), night.toSell, night.taken, night.free, stopSells.includes(cKey(rt.code, n)) ? "Yes" : "No"];
       })),
     ]);
     add({ type:"success", title:"Availability exported", body:`${DAYS} nights from ${shortDate(dayAt(offset))}` });
@@ -730,22 +712,22 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
 
   /** One night of one room type: free rooms, a fill bar, and any group block. */
   const cell = (rt: (typeof TYPES)[number], n: number, big: boolean) => {
-    const sold = soldOn(rt.code, n), free = rt.total - sold, tone = freeTone(free, rt.total);
-    const closed = stopSells.includes(cKey(rt.code, n)), held = heldOn(rt.code, n), d = dayAt(n);
+    const { taken, free, toSell } = nightAt(rt.code, n), tone = freeTone(free, rt.total);
+    const closed = stopSells.includes(cKey(rt.code, n)), groups = held(rt.code, n), forGroups = groups.reduce((s,g)=>s+g.rooms,0), d = dayAt(n);
     const picked = drill?.code === rt.code && drill.day === n;
     return (
       <button type="button" onClick={() => setDrill({ code: rt.code, day: n })}
-        aria-label={`${rt.name}, ${shortDate(d)}: ${closed ? "closed" : `${free} of ${rt.total} free`}${held.length ? `, ${held.reduce((s,g)=>s+g.rooms,0)} held for groups` : ""}`}
+        aria-label={`${rt.name}, ${shortDate(d)}: ${closed ? "closed" : `${free} of ${toSell} free`}${forGroups ? `, ${forGroups} held for groups` : ""}`}
         className="flex h-full w-full flex-col justify-between p-2.5 text-left transition-colors duration-150 hover:bg-[var(--wash-hover)]"
         style={{ backgroundColor: closed ? TONE.danger.bg : dayTint(d, TODAY),
           // A group block is a 3 px indigo edge along the top; the selected night is a brand outline.
-          boxShadow: [picked && `inset 0 0 0 2px ${BRAND_COLOR.solid}`, held.length && `inset 0 3px 0 ${STATUS.group.ink}`].filter(Boolean).join(", ") || undefined }}>
+          boxShadow: [picked && `inset 0 0 0 2px ${BRAND_COLOR.solid}`, forGroups && `inset 0 3px 0 ${STATUS.group.ink}`].filter(Boolean).join(", ") || undefined }}>
         {closed ? <span className="m-auto text-[12px] font-bold" style={{ color: TONE.danger.ink }}>Closed</span> : (<>
           <span className="whitespace-nowrap"><span className={`${big ? "text-[20px]" : "text-[15px]"} font-bold`} style={{ color: free <= 4 ? tone.ink : INK.primary, ...NUM }}>{free}</span>
             <span className="ml-1 text-[12px]" style={{ color: INK.caption }}>free</span></span>
           <span className="block"><FreeBar free={free} total={rt.total} />
-            <span className="mt-1 block truncate text-[12px]" style={{ color: held.length ? STATUS.group.ink : INK.caption, fontWeight: held.length ? 600 : 400, ...NUM }} title={held.map(g=>`${g.name}: ${g.rooms}`).join(", ") || undefined}>
-              {held.length ? `${held.reduce((s,g)=>s+g.rooms,0)} ${big ? "for groups" : "held"}` : big ? `${sold} of ${rt.total} sold` : `${sold}/${rt.total}`}</span></span>
+            <span className="mt-1 block truncate text-[12px]" style={{ color: forGroups ? STATUS.group.ink : INK.caption, fontWeight: forGroups ? 600 : 400, ...NUM }} title={groups.map(g=>`${g.name}: ${g.rooms}`).join(", ") || undefined}>
+              {forGroups ? `${forGroups} ${big ? "for groups" : "held"}` : big ? `${taken} of ${toSell} booked` : `${taken}/${toSell}`}</span></span>
         </>)}
       </button>
     );
@@ -760,14 +742,14 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
 
   return (
     <div>
-      <PageHeader title="Availability Board" sub="How many rooms of each type are free, night by night, with group blocks and closed nights."
+      <PageHeader title="Availability board" sub="How many rooms of each type are free, night by night, with group blocks and closed nights."
         actions={<>
           <PlainButton onClick={exportCsv}><Download size={16} />Export</PlainButton>
           <MainButton onClick={()=>setShowGroup(true)}><Plus size={16} />Hold rooms for a group</MainButton>
         </>} />
 
       <p className="m-0 mb-4 text-[13px]" style={{ color: INK.secondary }}>
-        <b style={{ color: INK.primary, ...NUM }}>{totalInv}</b> rooms · <b style={{ color: INK.primary, ...NUM }}>{avgOcc7}%</b> booked over the next 7 nights · <b style={{ color: INK.primary, ...NUM }}>{new Set(groupBlocks.map(g=>g.name)).size}</b> groups holding rooms · <b style={{ color: stopSells.length ? TONE.danger.ink : INK.primary, ...NUM }}>{stopSells.length}</b> nights closed
+        <b style={{ color: INK.primary, ...NUM }}>{totalInv}</b> rooms · <b style={{ color: INK.primary, ...NUM }}>{avgOcc7}%</b> booked over the next 7 nights · <b style={{ color: INK.primary, ...NUM }}>{holding}</b> group{holding === 1 ? "" : "s"} holding rooms · <b style={{ color: stopSells.length ? TONE.danger.ink : INK.primary, ...NUM }}>{stopSells.length}</b> nights closed
       </p>
 
       <section className="overflow-hidden bg-white" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: 16, boxShadow: CARD_SHADOW }}>
@@ -818,12 +800,12 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
             { label: "2 or fewer", swatch: { backgroundColor: freeTone(2, 9).fill } },
             { label: "Sold out", swatch: { backgroundColor: freeTone(0, 9).fill } },
             { label: "Held for a group (top edge)", swatch: { backgroundColor: STATUS.group.ink, height: 3 } },
-          ]} note={viewDays === 14 ? "Small figures: rooms sold of the total · pick a night to see its bookings" : "Pick a night to see its bookings or close it"} />
+          ]} note={viewDays === 14 ? "Small figures: rooms booked of those that can be sold · pick a night to see its bookings" : "Pick a night to see its bookings or close it"} />
         </>)}
       </section>
 
       {drill && drillType && drillDay && (() => {
-        const sold = soldOn(drill.code, drill.day), free = drillType.total - sold, held = heldOn(drill.code, drill.day);
+        const { toSell, booked, free } = nightAt(drill.code, drill.day), groups = held(drill.code, drill.day);
         const closed = stopSells.includes(cKey(drill.code, drill.day));
         return (
           <Drawer eyebrow={drillDay.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} title={drillType.name} onClose={() => setDrill(null)}
@@ -834,13 +816,14 @@ export function AvailabilityBoard({ add, nav }: { add: (t: Omit<Toast, "id">) =>
             {closed && <p className="m-0 mb-3 rounded-xl px-3 py-2 text-[13px]" style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}>Closed: no new bookings for this room type tonight.</p>}
             <Facts rows={[
               ["Rooms", <span style={NUM}>{drillType.total}</span>],
-              ["Sold", <span style={NUM}>{sold}</span>],
+              ...(toSell < drillType.total ? [["Closed by Maintenance", <span style={NUM}>{drillType.total - toSell}</span>] as [string, React.ReactNode]] : []),
+              ["Booked", <span style={NUM}>{booked}</span>],
               ["Free", <b style={{ color: freeTone(free, drillType.total).ink, ...NUM }}>{free}</b>],
-              ...held.map(g => [`Held for ${g.name}`, <span style={NUM}>{g.rooms}</span>] as [string, React.ReactNode]),
+              ...groups.map(g => [`Held for ${g.name}`, <span style={NUM}>{g.rooms}</span>] as [string, React.ReactNode]),
             ]} />
             <h3 className="mb-2 mt-5 text-[13px] font-bold" style={{ color: INK.primary }}>Bookings this night ({drillBookings.length})</h3>
-            {sold - held.reduce((s,g)=>s+g.rooms,0) > drillBookings.length && <p className="m-0 mb-2 text-[12px]" style={{ color: INK.caption }}>
-              {sold - held.reduce((s,g)=>s+g.rooms,0) - drillBookings.length} more booked without a room yet (see Room Assignment).</p>}
+            {booked > drillBookings.length && <p className="m-0 mb-2 text-[12px]" style={{ color: INK.caption }}>
+              {booked - drillBookings.length} more booked without a room yet (see Room Assignment).</p>}
             {drillBookings.length === 0 ? <p className="m-0 text-[13px]" style={{ color: INK.caption }}>No bookings for this room type on this night.</p> : (
               <ul className="m-0 list-none space-y-2 p-0">
                 {drillBookings.map(b => (

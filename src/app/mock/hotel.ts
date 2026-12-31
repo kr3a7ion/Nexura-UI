@@ -9,7 +9,9 @@ import { ARRIVALS, STAYS, gridBookings, bookedOn, nextBookingId, initials, addFu
 import { endBooking } from "./cancellation";
 import { updateRoom, hkStatus, hkRooms } from "./housekeeping";
 import { notify } from "./notify";
-import { ROOMS } from "./property";
+import { ROOMS, roomTypeNames } from "./property";
+import { heldOn } from "./groups";
+import { closures } from "./roomSignals";
 import { workOrder, workOrders, isOpen, moveWorkOrder, isOutOfOrder } from "./maintenance";
 import { issueStayKeys, cancelStayKeys, rekeyStay, type KeyChoice } from "./access";
 import { roomState } from "./rooms";
@@ -31,10 +33,35 @@ export const roomFree = (room: string, checkin: Date, nights: number, except?: s
   return !gridBookings().some(b => b.id !== except && b.room === room && day(b.checkin) < to && day(b.checkout) > from);
 };
 
-// How many rooms of a type are still free on every night of a stay, out-of-order rooms excluded.
-export const typeAvailable = (type: string, checkin: Date, nights: number) => {
-  const sellable = ROOMS.filter(r => r.type === type && !isOutOfOrder(r.id)).length;
-  return Math.min(...Array.from({ length: Math.max(1, nights) }, (_, i) => { const n = addDays(day(checkin), i); n.setHours(12); return sellable - bookedOn(type, n); }));
+/** One night of one room type, or of the whole hotel with no type. Every screen that shows free rooms or a booked
+ *  percentage asks here, so they always agree. `toSell` leaves out rooms Maintenance has closed that night, `taken` is
+ *  bookings (with or without a room yet) plus rooms held for groups. `except` is a group whose own rooms are changing. */
+export const nightOf = (night: Date, type?: string, except?: string): { total: number; toSell: number; booked: number; held: number; taken: number; free: number } => {
+  if (!type) return roomTypeNames().map(t => nightOf(night, t, except)).reduce((a, b) => ({ total: a.total + b.total, toSell: a.toSell + b.toSell, booked: a.booked + b.booked,
+    held: a.held + b.held, taken: a.taken + b.taken, free: a.free + b.free }), { total: 0, toSell: 0, booked: 0, held: 0, taken: 0, free: 0 });
+  const n = day(night); n.setHours(12);
+  const shut = closures().filter(c => day(n) >= c.from && day(n) <= c.until).map(c => c.room), rooms = ROOMS.filter(r => r.type === type);
+  const toSell = rooms.filter(r => !shut.includes(r.id)).length, booked = bookedOn(type, n), held = heldOn(type, n, except).reduce((t, g) => t + g.rooms, 0);
+  return { total: rooms.length, toSell, booked, held, taken: booked + held, free: Math.max(0, toSell - booked - held) };
+};
+const nightsFrom = (from: Date, nights: number) => Array.from({ length: Math.max(1, nights) }, (_, i) => addDays(day(from), i));
+/** How much of the hotel is taken over some nights, in percent. */
+export const takenPct = (from: Date, nights: number) => {
+  const all = nightsFrom(from, nights).map(n => nightOf(n)), toSell = all.reduce((t, n) => t + n.toSell, 0);
+  return toSell ? Math.round(Math.min(1, all.reduce((t, n) => t + n.taken, 0) / toSell) * 100) : 0;
+};
+// How many rooms of a type are still free on every night of a stay.
+export const typeAvailable = (type: string, checkin: Date, nights: number) => Math.min(...nightsFrom(checkin, nights).map(n => nightOf(n, type).free));
+/** Why a group can't hold these rooms, or null. */
+export const whyNotHold = (rooms: Record<string, number>, checkin: Date, checkout: Date, except?: string) => {
+  const nights = Math.round((day(checkout).getTime() - day(checkin).getTime()) / 86400000);
+  if (!(nights > 0)) return "Departure must be after arrival.";
+  for (const [type, n] of Object.entries(rooms)) {
+    if (!(n > 0)) continue;
+    const free = Math.min(...nightsFrom(checkin, nights).map(d => nightOf(d, type, except).free));
+    if (n > free) return free > 0 ? `Only ${free} ${type} room${free === 1 ? " is" : "s are"} free on every one of those nights.` : `No ${type} rooms are free on every one of those nights.`;
+  }
+  return null;
 };
 
 /** Money the guest hands over: how much, how, and the terminal or transfer reference. */
@@ -139,7 +166,7 @@ export const extendStay = (stayId: string, nights: number, by: string): string |
 /** Rooms a guest can move to: ready now and free for the rest of the stay. */
 export const roomsToMoveTo = (stayId: string) => {
   const s = STAYS.find(x => x.id === stayId); if (!s) return [];
-  return ROOMS.filter(r => r.id !== s.room && roomState(r.id) === "Ready" && roomFree(r.id, BUSINESS_DATE, nightsFromToday(stayId), s.id));
+  return ROOMS.filter(r => r.id !== s.room && ["Ready", "Awaiting inspection"].includes(roomState(r.id)) && roomFree(r.id, BUSINESS_DATE, nightsFromToday(stayId), s.id));
 };
 /** Moves an in-house guest: new room on the stay, old keys stopped and new ones issued, old room to Housekeeping dirty.
  *  The nightly rate stays as it was; a different price is a rate change for approval. */

@@ -113,7 +113,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
     if (!r) return { label: "", ready: false, color: INK.secondary, priority: false };
     if (isOutOfOrder(room)) return { label: "Out of order", ready: false, color: TONE.danger.ink, priority: r.priority };
     if (r.hkSt === "Inspected") return { label: "Ready", ready: true, color: STATUS.ready.ink, priority: r.priority };
-    if (r.hkSt === "Clean") return { label: "Clean, waiting for inspection", ready: true, color: STATUS.inspect.ink, priority: r.priority };
+    if (r.hkSt === "Clean") return { label: "Awaiting inspection", ready: false, color: STATUS.inspect.ink, priority: r.priority };
     if (r.hkSt === "In Progress") return { label: `Being cleaned${r.attendant ? ` by ${r.attendant}` : ""}`, ready: false, color: TONE.warning.ink, priority: r.priority };
     return { label: `Not cleaned yet${r.attendant ? `, ${r.attendant}` : ", nobody assigned"}`, ready: false, color: TONE.danger.ink, priority: r.priority };
   };
@@ -138,7 +138,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
   const close = () => { setOpenId(null); setMode("view"); };
   const done = () => { setMode("view"); refresh(n => n + 1); };
   // The drawer's Check in is the gradient action; on the rows it is a plain button, so the page keeps one main action.
-  const checkInBtn = (a: Arrival, full?: boolean) => { const B = full ? MainButton : PlainButton; return <B full={full} onClick={e => { e.stopPropagation(); nav?.("check-in", "Check-In", a.id); }}><Key size={14} />Check in</B>; };
+  const checkInBtn = (a: Arrival, full?: boolean) => { const B = full ? MainButton : PlainButton; return <B full={full} className="whitespace-nowrap" onClick={e => { e.stopPropagation(); nav?.("check-in", "Check-In", a.id); }}><Key size={14} />Check in</B>; };
   const roomLine = (a: Arrival) => {
     if (!expecting(a)) return null;
     const rd = a.room ? readiness(a.room) : null;
@@ -182,7 +182,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
             ["Arrives", open.eta || "No time given"],
             ["Room", <span key="r">{open.type}{open.room ? `, room ${open.room}` : ""}{roomLine(open)}</span>],
             ["Nights", String(open.nights)],
-            ["Rate a night", `₦${open.rate.toLocaleString()}`],
+            ["Rate a night before VAT", `₦${open.rate.toLocaleString()}`],
             ["Paid so far", `₦${open.paid.toLocaleString()}`],
             ["Balance", open.balance > 0 ? `₦${open.balance.toLocaleString()} to pay` : "Settled"],
             ["Meal plan", `${planOf(open.id).plan}${planOf(open.id).diet ? ` · ${planOf(open.id).diet}` : ""}`],
@@ -193,7 +193,7 @@ export function ArrivalsScreen({ add, nav, staffName }: { add: (t: Omit<Toast, "
           {(() => {
             // H1: a room that isn't ready can be rushed; Housekeeping then turns it first, with a countdown to this arrival.
             const rd = open.room && expecting(open) ? readiness(open.room) : null;
-            if (!rd || rd.ready || rd.label === "Out of order") return null;
+            if (!rd || rd.ready || ["Out of order", "Awaiting inspection"].includes(rd.label)) return null;
             const rush = rushOf(open.room);
             if (rush) return <p className="m-0 mt-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.dirty.pill, color: STATUS.dirty.ink }}>
               Rush sent to Housekeeping by {rush.by} at {rush.at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}. They have it at the top of their board, timed to {rushDue(rush, PROPERTY_PROFILE.checkInTime).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}.</p>;
@@ -324,7 +324,7 @@ export function DeparturesScreen({ add, nav, staffName }: { add: (t: Omit<Toast,
     setLateTime("14:00"); setLateReason(""); setChargeDesc(""); setChargeAmount("");
   };
   const close = () => { setOpenId(null); setMode("view"); };
-  const checkOutBtn = (d: Departure, full?: boolean) => { const B = full ? MainButton : PlainButton; return <B full={full} onClick={e => { e.stopPropagation(); add({ type: "info", title: "Check-out started", body: `Room ${d.room} · ${d.guest}` }); nav?.("check-out", "Check-Out", d.id); }}><LogOut size={14} /><span className="whitespace-nowrap">Check out</span></B>; };
+  const checkOutBtn = (d: Departure, full?: boolean) => { const B = full ? MainButton : PlainButton; return <B full={full} className="whitespace-nowrap" onClick={e => { e.stopPropagation(); add({ type: "info", title: "Check-out started", body: `Room ${d.room} · ${d.guest}` }); nav?.("check-out", "Check-Out", d.id); }}><LogOut size={14} /><span className="whitespace-nowrap">Check out</span></B>; };
   const toggle = (room: string) => setSelectedRooms(rs => rs.includes(room) ? rs.filter(r => r !== room) : [...rs, room]);
   const chargeTotal = withVat((parseInt(chargeAmount) || 0));
 

@@ -17,7 +17,7 @@ describe("room state", () => {
   test("every room is counted once and the demo day adds up", () => {
     const counts = Object.fromEntries(roomCounts().map(c => [c.state, c.count]));
     expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(ROOMS.length);
-    expect(counts).toEqual({ Occupied: 35, "Arriving today": 2, "Out of order": 3, "Being cleaned": 2, Ready: 18 });
+    expect(counts).toEqual({ Occupied: 35, "Arriving today": 2, "Out of order": 3, "Being cleaned": 2, "Awaiting inspection": 1, Ready: 17 });
   });
 
   test("a guest in the room wins over everything else", () => {
@@ -38,6 +38,8 @@ describe("room state", () => {
     updateRoom("106", { hkSt: "Dirty" });
     expect(roomState("106")).toBe("Being cleaned");
     updateRoom("106", { hkSt: "Clean" });
+    expect(roomState("106")).toBe("Awaiting inspection");
+    updateRoom("106", { hkSt: "Inspected" });
     expect(roomState("106")).toBe("Ready");
   });
 });

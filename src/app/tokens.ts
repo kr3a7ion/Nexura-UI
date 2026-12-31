@@ -130,7 +130,7 @@ export const ON_DARK = {
 export const FREE_FILL = { none: DANGER.solid, few: "#FF6B35", some: AMBER, many: "#00C9A7" } as const;
 
 /** Where a room stands now, as the small dot beside its number. */
-export const ROOM_DOT = { occupied: "#1D4ED8", arriving: "#0369A1", outOfOrder: DANGER.solid, cleaning: "#B45309", ready: "#15803D" } as const;
+export const ROOM_DOT = { occupied: "#1D4ED8", arriving: "#0369A1", outOfOrder: DANGER.solid, cleaning: "#B45309", inspect: "#7C3AED", ready: "#15803D" } as const;
 
 /** Each department's own colour, on its icon in the sidebar and search. */
 export const DEPARTMENT_ACCENT = {

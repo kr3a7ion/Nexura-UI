@@ -146,7 +146,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
 
   return <div>
     <PageHead title="Guest check-in" sub={a && step > 1 ? `${a.guest} · ${a.id}` : "Six steps, from the reservation to the room key."} />
-    <div className="mb-5 overflow-x-auto rounded-2xl border bg-white px-5 py-4" style={{ borderColor: SURFACE.line }}><div className="min-w-[760px]"><Stepper steps={STEPS} current={step} onStep={setStep} /></div></div>
+    <div className="mb-5 overflow-x-auto rounded-2xl border bg-white px-5 py-4" style={{ borderColor: SURFACE.line }}><div className="min-w-[900px]"><Stepper steps={STEPS} current={step} onStep={setStep} /></div></div>
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-5">
         {step === 1 && <Panel title="Who has arrived?">
@@ -155,7 +155,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
             : <div role="radiogroup" aria-label="Arriving today" className="mt-3 space-y-2.5">{found.map(x => { const on = x.id === bookingId; return (
               <button key={x.id} type="button" role="radio" aria-checked={on} onClick={() => choose(x.id)} className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-[14px] border px-4 py-3.5 text-left" style={{ borderColor: on ? BRAND_COLOR.solid : SURFACE.line, backgroundColor: on ? WASH.picked : SURFACE.card, boxShadow: on ? `0 0 0 1px ${BRAND_COLOR.solid}` : undefined }}>
                 <span className="min-w-[200px] flex-1"><GuestCell name={x.guest} vip={x.vip} sub={<>{x.id} · {x.type}, {nightsWord(x.nights)} · {x.room ? `room ${x.room}` : "no room yet"}{x.eta && ` · due ${x.eta}`}{x.requests && <span className="block">Asked for: {x.requests}</span>}</>} /></span>
-                <span className="text-right"><span className="block text-[13px] font-semibold" style={{ color: INK.primary, ...NUM }}>{naira(bookingTotal(x))}</span><span className="block text-[12px]" style={{ color: INK.caption }}>with VAT, {x.paid > 0 ? `${naira(x.paid)} paid` : "nothing paid"}</span></span>
+                <span className="w-full pl-10 text-left sm:w-auto sm:pl-0 sm:text-right"><span className="block text-[13px] font-semibold" style={{ color: INK.primary, ...NUM }}>{naira(bookingTotal(x))}</span><span className="block text-[12px]" style={{ color: INK.caption }}>with VAT, {x.paid > 0 ? `${naira(x.paid)} paid` : "nothing paid"}</span></span>
                 {on && <CircleCheck size={18} className="flex-none" style={{ color: BRAND_COLOR.solid }} />}
               </button>); })}</div>}
         </Panel>}

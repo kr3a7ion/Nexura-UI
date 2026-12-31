@@ -5,7 +5,7 @@ import {
   BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from "recharts";
-import { type Toast, mono, PRIMARY, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, ShiftProposalStore, type ShiftProposal, BLUE_INK, WARNING_INK } from "./constants";
+import { BUSINESS_DATE, type Toast, mono, PRIMARY, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, ShiftProposalStore, type ShiftProposal, BLUE_INK, WARNING_INK } from "./constants";
 import { CARD_SHADOW, INK, STATUS, SURFACE, TONE, type Status, AMBER, SCRIM } from "./tokens";
 import { DataTable, FilterBar, MainButton, PlainButton } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
@@ -14,7 +14,7 @@ import { NUM, StatusPill } from "./suite/glass";
 import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 import { absences, parseDay, today } from "./mock/roster";
 import { Card, downloadCsv } from "./ui";
-import { ARRIVALS as FO_ARRIVALS, reservations } from "./mock/frontOffice";
+import { ARRIVALS as FO_ARRIVALS, STAYS, leavesToday, reservations, type Reservation } from "./mock/frontOffice";
 
 
 
@@ -356,7 +356,12 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
     { label: "Cancelled", status: "Cancelled" },
   ];
 
-  const ALL_RES = reservations();
+  // What happens next comes first: today's arrivals and departures, then by date. Bookings that are over come last.
+  const day = (short: string) => { const d = new Date(`${short} ${BUSINESS_DATE.getFullYear()}`).getTime(); return isNaN(d) ? 0 : d; };
+  const over = (st: string) => !["Checked In", "Confirmed", "Pending"].includes(st);
+  const next = (r: Reservation) => day(r.status === "Checked In" ? r.checkout : r.checkin);
+  const ALL_RES = reservations().sort((a, b) => Number(over(a.status)) - Number(over(b.status)) || (over(a.status) ? next(b) - next(a) : next(a) - next(b)) || a.guest.localeCompare(b.guest));
+  const leavesNow = (id: string) => STAYS.some(s => s.id === id && leavesToday(s));
   const filtered = ALL_RES.filter(r => {
     const ql = q.toLowerCase();
     const matchQ = !q || r.guest.toLowerCase().includes(ql) || r.id.toLowerCase().includes(ql) || r.room.toLowerCase().includes(ql);
@@ -385,7 +390,7 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
 
   return (
     <div>
-      <PageHeader title="Reservation lookup" sub="Find any booking by guest, number or room, then open it."
+      <PageHeader title="Reservation lookup" sub="Find any booking by guest, number or room. The next to arrive or leave comes first."
         actions={<><PlainButton onClick={() => downloadCsv("reservations.csv", [["Number", "Guest", "Room", "Type", "Arrives", "Leaves", "Nights", "Source", "Status"], ...filtered.map(r => [r.id, r.guest, r.room, r.type, r.checkin, r.checkout, r.nights, r.source, r.status])])}><Download size={15} />Export</PlainButton>
           <MainButton onClick={() => nav && nav("new-reservation", "New Reservation")}><Plus size={15} />New reservation</MainButton></>} />
 
@@ -409,10 +414,10 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
           { label: "Stay", cell: r => <span style={NUM}>{r.checkin} – {r.checkout} · {r.nights} {r.nights === 1 ? "night" : "nights"}</span> },
           { label: "Source", cell: r => r.source },
           { label: "Status", cell: r => <StatusPill status={tone(r.status)} label={r.status} /> },
-          { label: "Total", align: "right", cell: r => `₦${(r.rate * r.nights).toLocaleString()}` },
+          { label: "Room before VAT", align: "right", cell: r => `₦${(r.rate * r.nights).toLocaleString()}` },
           { label: "", phoneHide: true, cell: r => <span onClick={e => e.stopPropagation()}>
             {FO_ARRIVALS.some(a => a.id === r.id) && <PlainButton onClick={() => nav ? nav("check-in", "Check-In", r.id) : add({ type: "success", title: "Check-in started", body: r.guest })}>Check in</PlainButton>}
-            {r.status === "Checked In" && <PlainButton onClick={() => nav ? nav("check-out", "Check-Out", r.id) : add({ type: "info", title: "Check-out started", body: r.guest })}>Check out</PlainButton>}
+            {leavesNow(r.id) && <PlainButton onClick={() => nav ? nav("check-out", "Check-Out", r.id) : add({ type: "info", title: "Check-out started", body: r.guest })}>Check out</PlainButton>}
           </span> },
         ]} />
     </div>
@@ -427,7 +432,7 @@ type CmpStatus   = "Open" | "In Progress" | "Resolved" | "Closed" | "Escalated";
 type CmpCategory = "Room Maintenance" | "Food & Beverage" | "Service Quality" | "Noise" | "Billing" | "Staff Conduct" | "Other";
 
 const COMPLAINTS = [
-  { id:"CMP-001", guest:"Adaeze Okonkwo",       room:"101", category:"Room Maintenance" as CmpCategory, severity:"High" as CmpSeverity,     channel:"Guest Portal", raised:"24 Jun 09:00", owner:"Tunde Bakare",    dept:"Maintenance",  slaDue:"24 Jun 13:00", slaRemMins:0,    status:"In Progress" as CmpStatus, escalated:false, description:"AC unit has been making loud noise since last night. Room temperature is also not reaching the set level.", compensation:0,   repeat:false },
+  { id:"CMP-001", guest:"Amarachi Okonkwo",       room:"101", category:"Room Maintenance" as CmpCategory, severity:"High" as CmpSeverity,     channel:"Guest Portal", raised:"24 Jun 09:00", owner:"Tunde Bakare",    dept:"Maintenance",  slaDue:"24 Jun 13:00", slaRemMins:0,    status:"In Progress" as CmpStatus, escalated:false, description:"AC unit has been making loud noise since last night. Room temperature is also not reaching the set level.", compensation:0,   repeat:false },
   { id:"CMP-002", guest:"Emmanuel Adeyemi",      room:"202", category:"Billing" as CmpCategory,          severity:"Medium" as CmpSeverity,   channel:"Front Desk",   raised:"23 Jun 14:20", owner:"Grace Mensah",    dept:"Finance",      slaDue:"24 Jun 14:20", slaRemMins:80,   status:"Open" as CmpStatus,        escalated:false, description:"Guest disputes a minibar charge of ₦3,500 from 22 Jun. States he did not use the minibar.", compensation:0,   repeat:true  },
   { id:"CMP-003", guest:"Dr. Chukwuemeka Bello", room:"501", category:"Service Quality" as CmpCategory,  severity:"Critical" as CmpSeverity, channel:"WhatsApp",     raised:"24 Jun 07:45", owner:"Fatima Ibrahim",  dept:"Front Desk",   slaDue:"24 Jun 09:45", slaRemMins:-120, status:"Escalated" as CmpStatus,   escalated:true,  description:"VIP guest waited 45 minutes for the welcome basket that was confirmed at reservation. Champagne arrived warm.", compensation:15000, repeat:false },
   { id:"CMP-004", guest:"Ngozi Adichie",         room:"306", category:"Noise" as CmpCategory,             severity:"Medium" as CmpSeverity,   channel:"Front Desk",   raised:"23 Jun 22:10", owner:"Kemi Adeyemi",    dept:"Front Desk",   slaDue:"23 Jun 23:10", slaRemMins:-800, status:"Resolved" as CmpStatus,    escalated:false, description:"Noise from guests in Room 307 kept guest awake until midnight. Room was moved.", compensation:5000, repeat:false },

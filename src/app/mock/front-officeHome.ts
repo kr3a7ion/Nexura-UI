@@ -1,6 +1,6 @@
 // Front Office home: what today holds, counted from the hotel record (arrivals, stays, rooms), not written in.
 import { ARRIVALS, STAYS, balanceOf, leavesToday, stayDates, gridBookings } from "./frontOffice";
-import { roomsTonight } from "./rooms";
+import { nightOf, takenPct } from "./hotel";
 import { heldFor } from "./roomSignals";
 import { businessDay } from "./day";
 import { isOutOfOrder } from "./maintenance";
@@ -22,17 +22,17 @@ export const initialsOf = (name: string) => name.replace(/^(Dr\.|Prof\.|Chief|Al
 const roomReady = (room: string) => ["Clean", "Inspected"].includes(hkStatus(room) ?? "");
 const nightsBetween = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / 86_400_000);
 
-/** Live occupancy: rooms sold tonight of the rooms that can be sold, with today's movement. */
+/** Tonight's rooms: taken (in house, arriving or held for a group) of the rooms that can be sold, with today's movement. */
 export const occupancyCard = () => {
-  const { sold, toSell } = roomsTonight();
-  return { sold, toSell, percent: toSell ? Math.round((sold / toSell) * 100) : 0, arriving: ARRIVALS.length, leaving: leavingToday().length };
+  const { taken, toSell } = nightOf(businessDay());
+  return { sold: taken, toSell, percent: takenPct(businessDay(), 1), arriving: ARRIVALS.length, leaving: leavingToday().length };
 };
 
 /** Guests still to come today, by the time they are due, each with where their room stands. */
 export const arrivingToday = () => [...ARRIVALS].sort((a, b) => (a.eta || "99").localeCompare(b.eta || "99")).map(a => {
   const hk = a.room ? hkStatus(a.room) : undefined;
   const room: { status: Status; word: string } = !a.room ? { status: "dirty", word: "No room" } : isOutOfOrder(a.room) ? { status: "outOfOrder", word: "Out of order" }
-    : hk === "Inspected" ? { status: "ready", word: "Ready" } : hk === "Clean" ? { status: "inspect", word: "To inspect" } : { status: "dirty", word: "Being cleaned" };
+    : hk === "Inspected" ? { status: "ready", word: "Ready" } : hk === "Clean" ? { status: "inspect", word: "Awaiting inspection" } : { status: "dirty", word: "Being cleaned" };
   return { id: a.id, guest: a.guest, vip: a.vip, room, line: `${a.eta ? `${a.eta} · ` : ""}${a.type}${a.room ? ` ${a.room}` : ""}, ${a.nights} night${a.nights === 1 ? "" : "s"}`, hasRoom: !!a.room };
 });
 

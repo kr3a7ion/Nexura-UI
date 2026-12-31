@@ -20,7 +20,7 @@ describe("restaurant today", () => {
     expect(restaurantToday().ticketsWaiting).toBe(before.ticketsWaiting + 3);
     expect(payOrder(a.id, "Cash", BIODUN)).toBeNull();
     expect(payOrder(b.id, "Transfer", BIODUN)).toBeNull();
-    expect(chargeToRoom(c.id, "101", "Adaeze Okonkwo", BIODUN)).toBeNull();
+    expect(chargeToRoom(c.id, "101", "Amarachi Okonkwo", BIODUN)).toBeNull();
     const t = restaurantToday();
     expect(t.takings.Cash - before.takings.Cash).toBe(6450);
     expect(t.takings.Transfer - before.takings.Transfer).toBe(1075);

@@ -49,7 +49,7 @@ export function GuestProfiles({ add, nav, staffName, initialId }: { add: (t: Omi
 
   return (
     <div>
-      <PageHeader title="Guest Profiles" sub="Everyone who has stayed or booked: contacts, stays, bills and anything the desk must know."
+      <PageHeader title="Guest profiles" sub="Everyone who has stayed or booked: contacts, stays, bills and anything the desk must know."
         actions={<><PlainButton onClick={() => setMerge({ keep: g?.id ?? "", drop: "", reason: "" })}><Layers size={15} />Join duplicates</PlainButton><MainButton onClick={() => setForm({ v: NEW })}><Plus size={15} />New profile</MainButton></>} />
       <DetailLayout label="Guest profiles" items={shown.map(x => ({ key: x.id, title: x.name, initials: initials(x.name), vip: x.vip,
           sub: `${x.stays} stay${x.stays === 1 ? "" : "s"}${x.inHouse ? " · In house" : ""}${x.blacklist ? " · Blacklisted" : ""}`,
@@ -85,6 +85,7 @@ export function GuestProfiles({ add, nav, staffName, initialId }: { add: (t: Omi
             <DataTable rows={g.history} rowKey={r => r.id} rowLabel={r => `${r.id}, ${r.checkin} to ${r.checkout}`} onRow={r => nav?.("reservation-detail", r.guest, r.id)}
               empty={{ title: "No bookings here yet", body: g.earlier.stays ? `${g.earlier.stays} earlier stays are counted above, from before this system kept bookings.` : "Bookings and stays show here, with their bills." }}
               columns={[{ label: "Stay", cell: r => <b style={NUM}>{r.checkin} to {r.checkout}</b> }, { label: "Booking", cell: r => r.id, phoneHide: true }, { label: "Room", cell: r => r.room ? `${r.room}, ${r.type}` : r.type }, { label: "Status", cell: r => <StatusPill status={bookingTone(r.status)} label={r.status} /> }]} />
+            {g.history.length > 0 && g.earlier.stays > 0 && <p className="m-0 mt-3 text-[13px]" style={{ color: INK.secondary }}>{g.earlier.stays === 1 ? "1 earlier stay is" : `${g.earlier.stays} earlier stays are`} counted above, from before this system kept bookings.</p>}
           </DetailCard>
           <div className="grid gap-5 xl:grid-cols-2">
             <DetailCard title="Contact" icon={<Phone size={16} />}>

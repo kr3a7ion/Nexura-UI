@@ -974,7 +974,7 @@ const LOGBOOK_SEED: TripLog[] = [
     departureTime: "05:45", arrivalTime: "07:11",
     odomStart: 47900, odomEnd: 47963, distanceKm: 63, passengers: 1, fuelFilled: 45,
     stops: [{ id: "s1", time: "06:02", location: "Terminal 1 Arrival Hall", durationMin: 25, purpose: "Wait for flight ET902 — passenger boarding", leg: "outbound" }],
-    notes: "Guest: Adaeze Okonkwo-James · Ref: TRP-0037", status: "completed", synced: true,
+    notes: "Guest: Amarachi Okonkwo-James · Ref: TRP-0037", status: "completed", synced: true,
     tripMode: "round-trip", returnStarted: true,
   },
   {

@@ -8,10 +8,10 @@ import { hkStatus } from "./housekeeping";
 import { isOutOfOrder } from "./maintenance";
 import { ROOMS } from "./property";
 
-export const ROOM_STATES = ["Occupied", "Arriving today", "Out of order", "Being cleaned", "Ready"] as const;
+export const ROOM_STATES = ["Occupied", "Arriving today", "Out of order", "Being cleaned", "Awaiting inspection", "Ready"] as const;
 export type RoomState = typeof ROOM_STATES[number];
 export const ROOM_STATE_COLOR: Record<RoomState, string> = {
-  Occupied: ROOM_DOT.occupied, "Arriving today": ROOM_DOT.arriving, "Out of order": ROOM_DOT.outOfOrder, "Being cleaned": ROOM_DOT.cleaning, Ready: ROOM_DOT.ready,
+  Occupied: ROOM_DOT.occupied, "Arriving today": ROOM_DOT.arriving, "Out of order": ROOM_DOT.outOfOrder, "Being cleaned": ROOM_DOT.cleaning, "Awaiting inspection": ROOM_DOT.inspect, Ready: ROOM_DOT.ready,
 };
 
 export const roomState = (id: string): RoomState => {
@@ -19,7 +19,7 @@ export const roomState = (id: string): RoomState => {
   if (isOutOfOrder(id)) return "Out of order";
   if (ARRIVALS.some(a => a.room === id)) return "Arriving today";
   const hk = hkStatus(id);
-  return hk === "Clean" || hk === "Inspected" ? "Ready" : "Being cleaned";
+  return hk === "Inspected" ? "Ready" : hk === "Clean" ? "Awaiting inspection" : "Being cleaned";
 };
 
 export const roomCounts = () => ROOM_STATES.map(state => ({ state, color: ROOM_STATE_COLOR[state], count: ROOMS.filter(r => roomState(r.id) === state).length }));

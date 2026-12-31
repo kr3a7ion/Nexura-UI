@@ -4,7 +4,7 @@
 // Faults go to Maintenance as fault reports and meals to room service, so neither is logged here.
 // shortcut: held in browser memory; the hotel server stores them once it exists.
 import { keep } from "../saved";
-import { parsePriceLine } from "./priceLines";
+import { parsePriceLine, priceFields } from "./priceLines";
 import { EMPTY_HOTEL, type Role } from "../constants";
 import { STAYS, endedStays, postCharge, postLateCharge } from "./frontOffice";
 import { now } from "./maintenance";
@@ -41,7 +41,7 @@ let LAUNDRY: { item: string; price: number }[] = EMPTY_HOTEL ? [] : [{ item: "Sh
 export const laundryPrices = () => LAUNDRY;
 export const laundryLines = () => LAUNDRY.map(l => `${l.item} ${l.price}`);
 /** Why a price line can't be read, or null. */
-export const laundryLineProblem = (line: string) => parsePriceLine(line) ? null : `Laundry prices: end "${line.trim()}" with its price, for example "Shirt 1500".`;
+export const laundryLineProblem = (line: string) => parsePriceLine(line) ? null : `Laundry prices: give "${priceFields(line).name.trim() || "each piece"}" a price.`;
 export const setLaundryLines = (lines: string[]) => { LAUNDRY = lines.flatMap(l => parsePriceLine(l) ?? []); };
 
 export const guestRequests = () => REQUESTS;
