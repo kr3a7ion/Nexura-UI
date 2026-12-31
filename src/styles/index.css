@@ -46,12 +46,12 @@ td span[class*="rounded"], td .text-sm.font-semibold, td .text-sm.font-bold, th 
 body[data-density="compact"] { --row-h: 38px; }
 
 /* Reports' Print button: only the marked area prints (ReportsScreens printReport). */
-/* A guest's paper (suite/Paper.tsx) prints on its own; a receipt prints to an 80 mm roll. */
+/* A guest's paper (suite/Paper.tsx) prints on its own; a receipt prints to a till roll, cut to its own length. */
 .print-copy { display: none; }
 @page { margin: 14mm; }
 /* The paper size set for each printer in Print settings. */
 @page roll80 { size: 80mm 200mm; margin: 4mm; }
-@page roll58 { size: 58mm 200mm; margin: 3mm; }
+@page roll58 { size: 58mm 200mm; margin: 4mm 5mm; } /* these printers reach 48 of the 58 mm */
 @page a5 { size: A5; margin: 10mm; }
 @page letter { size: letter; margin: 14mm; }
 @media print {

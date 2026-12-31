@@ -19,9 +19,12 @@ describe("hotel settings that save", () => {
     const bad = list.map(p => (p.id === "kitchen" ? { ...p, copies: 9 } : { ...p, copies: 2 }));
     expect(savePrinters(it_, bad)).toMatch(/Kitchen tickets: copies/);
     expect(printers().find(p => p.id === "folio")!.copies).toBe(1);
-    expect(savePrinters(it_, list.map(p => (p.id === "receipt" ? { ...p, paper: "A4" } : p)))).toMatch(/paper size/);
+    expect(savePrinters(it_, list.map(p => (p.id === "receipt" ? { ...p, paper: "A5" } : p)))).toMatch(/paper size/);
     expect(savePrinters(it_, list.map(p => (p.id === "receipt" ? { ...p, address: "not an address!" } : p)))).toMatch(/network address/);
     expect(savePrinters(desk, list)).toMatch(/Only IT or a manager/);
+    // Receipts can go to a card terminal's 58 mm roll.
+    expect(savePrinters(it_, list.map(p => (p.id === "receipt" ? { ...p, paper: "58mm roll" } : p)))).toBeNull();
+    expect(printers().find(p => p.id === "receipt")!.paper).toBe("58mm roll");
     expect(savePrinters(it_, list.map(p => (p.id === "regcard" ? { ...p, copies: 3, address: "frontdesk-printer" } : p)))).toBeNull();
     expect(printers().find(p => p.id === "regcard")).toMatchObject({ copies: 3, address: "frontdesk-printer" });
   });
