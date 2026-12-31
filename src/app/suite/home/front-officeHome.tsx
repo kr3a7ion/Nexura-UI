@@ -1,147 +1,76 @@
-// Front Office home, following the design guide's Screen 1 (PRD B4.1): live occupancy, the desk's queue and
-// housekeeping on top; the reservations tape chart; then VIP arrivals and alerts beside the room status matrix.
-// Every figure is read from the record (mock/front-officeHome.ts).
-import { Ban, BarChart3, Brush, CalendarRange, CheckCircle2, Clock, ConciergeBell, LayoutGrid, Search, Star, TrendingUp, UserPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+// Front Office home (PRD G14): four figures, then who is arriving and who is leaving with the next thing to do for each,
+// and the room chart. Every figure is read from the record (mock/front-officeHome.ts).
+import { useEffect, useState, type ReactNode } from "react";
+import { BedDouble, Brush, PlaneLanding, PlaneTakeoff, Search, TriangleAlert, UserPlus, type LucideIcon } from "lucide-react";
 import type { AddToast, Role, Screen } from "../../constants";
-import { OutOfOrderConflicts } from "../roomSignals";
-import { closedOn, closureOf, roomsClosedIn, welfareDue } from "../../mock/roomSignals";
-import { STAYS } from "../../mock/frontOffice";
 import { display } from "../../constants";
-import { ApprovalsCard } from "../ApprovalsCard";
-import { useOpens } from "../opens";
-import { PlainButton } from "../kit";
-import { Bento, Initials, NUM, RoomTile, Ring, StatusPill, TapeChart } from "../glass";
-import { deskQueue, housekeepingLive, matrixStatus, occupancyCard, tapeRooms, tapeStays, vipAlerts } from "../../mock/front-officeHome";
+import { INK, STATUS, SURFACE, TONE, CARD_SHADOW, type Status } from "../../tokens";
+import { arrivingToday, initialsOf, leavingRows, notReady, occupancyCard, tapeRooms, tapeStays } from "../../mock/front-officeHome";
+import { STAYS } from "../../mock/frontOffice";
 import { ROOMS } from "../../mock/property";
 import { businessDay } from "../../mock/day";
 import { now } from "../../mock/maintenance";
-import { BRAND_COLOR, INK, STATUS, SURFACE, type Status, AMBER } from "../../tokens";
+import { clock } from "../../mock/papers";
+import { closedOn, roomsClosedIn, welfareDue } from "../../mock/roomSignals";
+import { ApprovalsCard } from "../ApprovalsCard";
+import { Initials, NUM, StatusPill, TapeChart } from "../glass";
+import { PageHead, Panel, PlainButton } from "../kit";
+import { useOpens } from "../opens";
+import { OutOfOrderConflicts } from "../roomSignals";
 
 type Nav = (screen: Screen, label: string, param?: string) => void;
-const ICON = { size: 18, strokeWidth: 1.75 } as const;
-const LABELS: Record<string, string> = { "reservation-detail": "Reservation Detail", "check-in": "Check-In", "check-out": "Check-Out", "room-assignment": "Room Assignment", "in-house-guests": "In-House Guests", "folio": "Folio" };
-const TAPE_DAYS = 14;
+const TAPE_DAYS = 14, FEW = 5;
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 export default function FrontOfficeHome({ nav, role, staffName, add }: { nav: Nav; role: Role; staffName: string; add: AddToast }) {
   const opens = useOpens();
-  // Redraw every 30 seconds so the "Now" time and the dashed line keep up with the clock.
-  const [, tick] = useState(0);
-  const redraw = () => tick(n => n + 1);
+  // Redraw every 30 seconds so the time and the line on the chart keep up with the clock.
+  const [, tick] = useState(0), redraw = () => tick(n => n + 1);
   useEffect(() => { const id = window.setInterval(() => tick(n => n + 1), 30_000); return () => window.clearInterval(id); }, []);
-  const go = (screen: Screen, param = "") => opens(screen) && nav(screen, LABELS[screen] ?? screen, param);
-  const today = businessDay(), occ = occupancyCard(), queue = deskQueue(), hk = housekeepingLive();
+  const go = (screen: Screen, label: string, param = "") => opens(screen) && nav(screen, label, param);
+  const today = businessDay(), time = now(), occ = occupancyCard(), arriving = arrivingToday(), leaving = leavingRows(), wait = notReady();
+  const noRoom = arriving.filter(a => !a.hasRoom).length, owing = leaving.filter(l => l.owes > 0).length, welfare = STAYS.filter(welfareDue);
   const from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 2);
-  const bars = tapeStays().map(s => ({ ...s, onOpen: () => s.kind === "in-house" ? go("folio", s.id) : s.kind === "arriving" ? go("check-in", s.id) : go("reservation-detail", s.id) }));
-  const clock = now(), time = `${String(clock.getHours()).padStart(2, "0")}:${String(clock.getMinutes()).padStart(2, "0")}`;
-  const alerts = vipAlerts();
+  const bars = tapeStays().map(s => ({ ...s, onOpen: () => s.kind === "in-house" ? go("folio", "Folio", s.id) : s.kind === "arriving" ? go("check-in", "Check-In", s.id) : go("reservation-detail", "Reservation Detail", s.id) }));
   // H8: rooms Maintenance has closed are on the chart even with no booking, hatched on the nights they are closed.
-  const withBookings = tapeRooms(from, TAPE_DAYS), closedRooms = roomsClosedIn(from, TAPE_DAYS);
-  const tapeRows = ROOMS.filter(r => withBookings.some(x => x.room === r.id) || closedRooms.includes(r.id)).map(r => ({ room: r.id, type: r.type }));
-  const blockedLabel = (room: string, d: Date) => { const c = closedOn(room, d); return c ? `Room ${room} out of order: ${c.job.id}, ${c.job.title}` : undefined; };
-  // H6: a stay whose Do not disturb has run 24 hours with nobody seeing the guest gets an amber mark on its tile.
-  const longDndRooms = new Set(STAYS.filter(welfareDue).map(s => s.room));
-  const floors = [...new Set(ROOMS.map(r => r.floor))];
-  const legend: Status[] = ["checkedIn", "group", "ready", "inspect", "dirty", "outOfOrder"];
-  const legendWord: Partial<Record<Status, string>> = { checkedIn: "Occupied", group: "Arriving", ready: "Ready", inspect: "Awaiting inspection", dirty: "Being cleaned", outOfOrder: "Out of order" };
+  const booked = tapeRooms(from, TAPE_DAYS), closed = roomsClosedIn(from, TAPE_DAYS), rows = ROOMS.filter(r => booked.some(x => x.room === r.id) || closed.includes(r.id)).map(r => ({ room: r.id, type: r.type }));
 
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="m-0 text-[20px] font-bold leading-7" style={{ fontFamily: display, color: INK.primary, letterSpacing: "-0.01em" }}>Front desk</h1>
-          <p className="m-0 text-[13px] leading-[18px]" style={{ color: INK.secondary }}>{today.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, business day</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {opens("walk-in") && <PlainButton onClick={() => nav("walk-in", "Walk-In")} className="inline-flex items-center gap-1.5"><UserPlus size={15} strokeWidth={1.75} />Walk-in</PlainButton>}
-          {opens("reservation-search") && <PlainButton onClick={() => nav("reservation-search", "Reservation Lookup")} className="inline-flex items-center gap-1.5"><Search size={15} strokeWidth={1.75} />Find a booking</PlainButton>}
-        </div>
-      </div>
+  const figure = (Icon: LucideIcon, tone: Status, label: string, value: string, note: string, screen: Screen, title: string) => {
+    const body = <><span className="flex h-9 w-9 flex-none items-center justify-center rounded-[10px]" style={{ backgroundColor: STATUS[tone].pill, color: STATUS[tone].ink }}><Icon size={18} aria-hidden="true" /></span>
+      <span className="min-w-0"><span className="block text-[12px]" style={{ color: INK.caption }}>{label}</span><span className="block text-[22px] font-extrabold leading-7" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{value}</span><span className="block text-[12px]" style={{ color: INK.caption }}>{note}</span></span></>;
+    const cls = "flex w-full items-center gap-3 rounded-2xl border bg-white px-[18px] py-4 text-left", style = { borderColor: SURFACE.line, boxShadow: CARD_SHADOW };
+    return opens(screen) ? <button key={label} type="button" onClick={() => nav(screen, title)} className={`${cls} transition-shadow duration-150 hover:shadow-md motion-reduce:transition-none`} style={style}>{body}</button> : <div key={label} className={cls} style={style}>{body}</div>;
+  };
+  const all = (screen: Screen, label: string, word: string) => opens(screen) ? <button type="button" onClick={() => nav(screen, label)} className="h-8 text-[13px] font-semibold" style={{ color: STATUS.checkedIn.ink }}>{word}</button> : undefined;
+  const person = (id: string, guest: string, vip: boolean, line: string, pill: ReactNode, button: ReactNode) => <li key={id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t py-2.5" style={{ borderColor: SURFACE.line }}><Initials text={initialsOf(guest)} size={36} />
+    <div className="min-w-[150px] flex-1"><p className="m-0 flex flex-wrap items-center gap-x-2 text-[13px] font-semibold" style={{ color: INK.primary }}>{guest}{vip && <StatusPill status="vip" label="VIP" />}</p><p className="m-0 text-[12px]" style={{ color: INK.caption, ...NUM }}>{line}</p></div>{pill}{button}</li>;
+  const empty = (text: string) => <p className="m-0 border-t py-6 text-center text-[13px]" style={{ borderColor: SURFACE.line, color: INK.secondary }}>{text}</p>;
 
-      <div className="grid gap-5 md:grid-cols-3">
-        <Bento title="Live occupancy" icon={<BarChart3 {...ICON} />}>
-          <div className="flex items-center gap-4">
-            <Ring value={occ.sold} total={occ.toSell} />
-            <div className="min-w-0">
-              <p className="m-0 leading-8" style={{ color: INK.primary, ...NUM }}><span className="text-[28px] font-extrabold" style={{ fontFamily: display, letterSpacing: "-0.02em" }}>{occ.sold} / {occ.toSell}</span> <span className="text-[13px]" style={{ color: INK.secondary }}>rooms</span></p>
-              <span className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink, ...NUM }}><TrendingUp size={12} strokeWidth={2} />{occ.percent}% tonight · {occ.arriving} in, {occ.leaving} out</span>
-            </div>
-          </div>
-        </Bento>
-
-        <Bento title="Front desk queue" icon={<ConciergeBell {...ICON} />}>
-          <button type="button" onClick={() => go("arrivals" as Screen)} className="flex w-full items-center gap-3 text-left">
-            <span className="flex -space-x-1.5">{queue.faces.map(f => <span key={f.name} title={f.name}><Initials text={f.initials} size={34} /></span>)}{queue.more > 0 && <Initials text={`+${queue.more}`} size={34} />}</span>
-            <span className="leading-8" style={{ color: INK.primary, ...NUM }}><span className="text-[28px] font-extrabold" style={{ fontFamily: display }}>{queue.count}</span> <span className="text-[13px]" style={{ color: INK.secondary }}>to check in</span></span>
-          </button>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {queue.ready > 0 && <StatusPill status="ready" label={`${queue.ready} room${queue.ready === 1 ? "" : "s"} ready`} solid />}
-            {queue.notReady > 0 && <StatusPill status="dirty" label={`${queue.notReady} being cleaned`} solid />}
-            {queue.noRoom > 0 && <StatusPill status="group" label={`${queue.noRoom} need${queue.noRoom === 1 ? "s" : ""} a room`} solid />}
-            {queue.count === 0 && <span className="text-[13px]" style={{ color: INK.secondary }}>Everyone due today is in.</span>}
-          </div>
-        </Bento>
-
-        <Bento title="Housekeeping live" icon={<Brush {...ICON} />}>
-          <div className="grid grid-cols-2 gap-2">
-            {([["Dirty", hk.dirty, Brush, "dirty"], ["In progress", hk.inProgress, Clock, "checkedIn"], ["Inspected", hk.inspected, CheckCircle2, "ready"], ["Out of order", hk.outOfOrder, Ban, "outOfOrder"]] as const).map(([label, n, Icon, st]) => (
-              <div key={label} className="flex items-center gap-2 rounded-[10px] border px-2.5 py-2" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle }}>
-                <Icon size={15} strokeWidth={2} style={{ color: STATUS[st].ink }} aria-hidden="true" />
-                <span className="flex-1 truncate text-[13px]" style={{ color: INK.secondary }}>{label}</span>
-                <b className="text-[14px]" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{n}</b>
-              </div>
-            ))}
-          </div>
-        </Bento>
-      </div>
-
-      <OutOfOrderConflicts add={add} staffName={staffName} onChange={redraw} />
-
-      <Bento title="Reservations tape chart" icon={<CalendarRange {...ICON} />} className="!p-0 [&>div:first-child]:px-5 [&>div:first-child]:pt-5"
-        actions={<span className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-semibold" style={{ borderColor: SURFACE.line, color: INK.secondary, ...NUM }}><Clock size={13} strokeWidth={2} />Now {time}</span>}>
-        <TapeChart rows={tapeRows} bars={bars} from={from} days={TAPE_DAYS} today={today} now={clock} blocked={blockedLabel} />
-      </Bento>
-
-      <div className="grid gap-5 xl:grid-cols-[1.25fr_1fr]">
-        <Bento title="VIP arrivals and alerts" icon={<Star {...ICON} />}>
-          {alerts.length === 0
-            ? <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>No VIPs due and nothing waiting on the desk.</p>
-            : <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-              {alerts.slice(0, 6).map(a => (
-                <div key={a.id} className="flex flex-col gap-2.5 rounded-xl border p-3" style={{ borderColor: SURFACE.line }}>
-                  <div className="flex items-center gap-2.5"><Initials text={a.initials} size={32} />
-                    <div className="min-w-0"><p className="m-0 truncate text-[13px] font-semibold" style={{ color: INK.primary }}>{a.name}</p><p className="m-0 truncate text-[12px]" style={{ color: INK.caption, ...NUM }}>{a.line}</p></div></div>
-                  <div className="flex items-center justify-between gap-2">
-                    <StatusPill status={a.status} label={a.word} solid />
-                    {opens(a.action.screen) && <button type="button" onClick={() => go(a.action.screen, a.action.param)} className="h-7 rounded-lg border px-2.5 text-[12px] font-semibold" style={{ borderColor: SURFACE.line, color: INK.primary }}>{a.action.label}</button>}
-                  </div>
-                </div>
-              ))}
-            </div>}
-        </Bento>
-
-        <Bento title="Room status matrix" icon={<LayoutGrid {...ICON} />}
-          actions={opens("availability-board") ? <button type="button" onClick={() => nav("availability-board", "Availability Board")} className="text-[12px] font-semibold" style={{ color: BRAND_COLOR.solid }}>Open board</button> : undefined}>
-          <div className="space-y-2.5">
-            {floors.map(f => (
-              <div key={f} className="flex gap-2.5">
-                <span className="w-12 flex-none pt-2.5 text-[11px] font-semibold" style={{ color: INK.caption }}>Floor {f}</span>
-                <div className="grid flex-1 gap-1.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(40px, 1fr))" }}>
-                  {ROOMS.filter(r => r.floor === f).map(r => { const m = matrixStatus(r.id), dnd = longDndRooms.has(r.id), job = closureOf(r.id)?.job;
-                    return <RoomTile key={r.id} room={r.id} status={m.status} flag={dnd ? "Do not disturb over 24 hours, welfare check due" : undefined}
-                      title={`Room ${r.id}, ${r.type}: ${m.word}${job ? ` (${job.id}, ${job.title})` : ""}${dnd ? ". Do not disturb over 24 hours, welfare check due" : ""}`} />; })}
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1.5 border-t pt-3" style={{ borderColor: SURFACE.line }}>
-            {legend.map(st => <span key={st} className="inline-flex items-center gap-1.5 text-[11px] font-medium" style={{ color: INK.secondary }}><span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundImage: STATUS[st].bar }} />{legendWord[st]}</span>)}
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium" style={{ color: INK.secondary }}><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: AMBER, boxShadow: `0 0 0 2px ${SURFACE.card}` }} />DND over 24 hours</span>
-          </div>
-        </Bento>
-      </div>
-
-      <ApprovalsCard role={role} staffName={staffName} dept="Front Office" />
+  return <div className="space-y-5">
+    <PageHead title="Front desk" sub={`${today.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}, ${clock(time)}`} actions={<>
+      {opens("walk-in") && <PlainButton onClick={() => nav("walk-in", "Walk-In")}><UserPlus size={15} />Walk-in</PlainButton>}{opens("reservation-search") && <PlainButton onClick={() => nav("reservation-search", "Reservation Lookup")}><Search size={15} />Find a booking</PlainButton>}</>} />
+    <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      {figure(PlaneLanding, "ready", "Arriving today", String(arriving.length), noRoom ? `${noRoom} ${noRoom === 1 ? "has" : "have"} no room yet` : arriving.length ? "All have a room" : "Everyone is in", "arrivals", "Arrivals List")}
+      {figure(PlaneTakeoff, "checkedIn", "Leaving today", String(leaving.length), owing ? `${owing} still ${owing === 1 ? "owes" : "owe"} money` : leaving.length ? "All have paid" : "Nobody left to go", "departures", "Departures List")}
+      {figure(BedDouble, "inspect", "Occupied tonight", `${occ.sold} of ${occ.toSell}`, `${occ.percent}%`, "in-house-guests", "In-House Guests")}
+      {figure(Brush, "dirty", "Not ready", plural(wait.total, "room"), [wait.dirty && `${wait.dirty} dirty`, wait.cleaning && `${wait.cleaning} being cleaned`, wait.toInspect && `${wait.toInspect} to inspect`].filter(Boolean).join(", ") || "Every empty room is ready", "availability-board", "Availability Board")}
     </div>
-  );
+
+    <OutOfOrderConflicts add={add} staffName={staffName} onChange={redraw} />
+    {welfare.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-[14px] border px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, borderColor: TONE.warning.line, color: TONE.warning.ink }}><TriangleAlert size={18} aria-hidden="true" className="flex-none" /><span className="min-w-0 flex-1"><b>{welfare.length === 1 ? `Room ${welfare[0].room} needs a welfare check.` : `Rooms ${welfare.map(s => s.room).join(", ")} need a welfare check.`}</b> Do not disturb has been on for over 24 hours.</span>
+      {opens("dnd-log") && <PlainButton onClick={() => nav("dnd-log", "Do Not Disturb Log")}>Record a check</PlainButton>}</div>}
+
+    <div className="grid items-start gap-5 xl:grid-cols-2">
+      <Panel title="Arriving" actions={arriving.length ? all("arrivals", "Arrivals List", `All ${arriving.length}`) : undefined}>{arriving.length ? <ul className="m-0 list-none p-0">{arriving.slice(0, FEW).map(a => person(a.id, a.guest, a.vip, a.line, <StatusPill status={a.room.status} label={a.room.word} />,
+        a.hasRoom ? opens("check-in") && <PlainButton onClick={() => nav("check-in", "Check-In", a.id)}>Check in</PlainButton> : opens("room-assignment") && <PlainButton onClick={() => nav("room-assignment", "Room Assignment", a.id)}>Give a room</PlainButton>))}</ul> : empty("Everyone due today is in.")}</Panel>
+      <Panel title="Leaving" actions={leaving.length ? all("departures", "Departures List", `All ${leaving.length}`) : undefined}>{leaving.length ? <ul className="m-0 list-none p-0">{leaving.slice(0, FEW).map(l => person(l.id, l.guest, l.vip, l.line, l.owes > 0 ? <StatusPill status="dirty" label={`₦${l.owes.toLocaleString("en-NG")} to pay`} /> : <StatusPill status="ready" label="Paid" />,
+        opens("check-out") && <PlainButton onClick={() => nav("check-out", "Check-Out", l.id)}>Check out</PlainButton>))}</ul> : empty("Nobody else is leaving today.")}</Panel>
+    </div>
+
+    <section aria-label="Room chart" className="overflow-hidden rounded-2xl border bg-white" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+      <div className="flex items-center justify-between gap-3 px-5 py-3.5"><h2 className="m-0 text-[15px] font-semibold" style={{ fontFamily: display, color: INK.primary }}>Room chart</h2>{all("reservation-grid", "Reservation Grid", "Open the full chart")}</div>
+      <TapeChart rows={rows} bars={bars} from={from} days={TAPE_DAYS} today={today} now={time} blocked={(room, d) => { const c = closedOn(room, d); return c ? `Room ${room} out of order: ${c.job.id}, ${c.job.title}` : undefined; }} />
+    </section>
+    <ApprovalsCard role={role} staffName={staffName} dept="Front Office" />
+  </div>;
 }

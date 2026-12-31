@@ -1,29 +1,24 @@
 import { useState } from "react";
-import { closedOn } from "./mock/roomSignals";
-import {
-  CalendarDays, ChevronRight, AlertTriangle, CheckCircle2, Plus, X, RefreshCw, Download, Send, XCircle, Zap, GripVertical, Users, Layers,
-  SlidersHorizontal, ArrowRight
-} from "lucide-react";
+
+import { CalendarDays, ChevronRight, AlertTriangle, CheckCircle2, Plus, X, RefreshCw, Download, Send, XCircle, Users, Layers, SlidersHorizontal, ArrowRight } from "lucide-react";
 import {
   BarChart, Bar,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from "recharts";
-import {
-  type Toast, mono, PRIMARY, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, ShiftProposalStore, type ShiftProposal, BLUE_INK, WARNING_INK, BUSINESS_DATE, fmtDate, display
-} from "./constants";
-import { BRAND_COLOR, CARD_SHADOW, INK, STATUS, SURFACE, TONE, type Status, AMBER, SCRIM } from "./tokens";
-import { CalendarToolbar, DataTable, Drawer, Facts, FilterBar, Legend, MainButton, PlainButton, shortDate } from "./suite/layouts";
-import { Initials, NUM, StatusPill, TapeChart } from "./suite/glass";
-import { initialsOf, tapeStays } from "./mock/front-officeHome";
-import { useIsPhone } from "./ui";
+import { type Toast, mono, PRIMARY, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, ShiftProposalStore, type ShiftProposal, BLUE_INK, WARNING_INK } from "./constants";
+import { CARD_SHADOW, INK, STATUS, SURFACE, TONE, type Status, AMBER, SCRIM } from "./tokens";
+import { DataTable, FilterBar, MainButton, PlainButton } from "./suite/layouts";
+import { NUM, StatusPill } from "./suite/glass";
+
+
 import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 import { absences, parseDay, today } from "./mock/roster";
-import { Card, DragArea, DragCard, DropZone, downloadCsv } from "./ui";
-import { ARRIVALS as FO_ARRIVALS, STAYS, reservations } from "./mock/frontOffice";
-import { roomTypeNames } from "./mock/property";
-import { hkRooms } from "./mock/housekeeping";
-import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
-import { assignRoom, roomsForBooking } from "./mock/hotel";
+import { Card, downloadCsv } from "./ui";
+import { ARRIVALS as FO_ARRIVALS, reservations } from "./mock/frontOffice";
+
+
+
+
 
 // Absences set on department rosters (with the reason the supervisor gave) and leave HR recorded, in one list.
 function RosterAbsences() {
@@ -424,147 +419,6 @@ export function ReservationSearch({ add, nav }: { add: (t: Omit<Toast, "id">) =>
   );
 }
 
-export function RoomAssignmentBoard({ add, nav }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void }) {
-  // Today's arrivals and every room, from the data. Dragging (or choosing then tapping) assigns through assignRoom,
-  // the same rule as the Arrivals screen: the booked room type, free for the whole stay, not out of order.
-  const phone = useIsPhone();
-  const [, redraw] = useState(0);
-  const [selGuest, setSelGuest] = useState<string | null>(null);
-  const [floorFilter, setFloorFilter] = useState("All");
-  const [typeFilter, setTypeFilter] = useState("All");
-  const [offset, setOffset] = useState(0); // nights from today shown first
-  const [detailRoom, setDetailRoom] = useState<string | null>(null);
-  const [justSet, setJustSet] = useState<string | null>(null); // the room that just changed, highlighted briefly
-  const DAYS = 7;
-  const arrivals = FO_ARRIVALS;
-  const rooms = hkRooms().map(r => ({ id: r.id, type: r.type, floor: r.floor, status: roomState(r.id), hkSt: r.hkSt as string,
-    guest: STAYS.find(x => x.room === r.id)?.guest ?? arrivals.find(a => a.room === r.id)?.guest ?? null }));
-  const floors = ["All", ...[...new Set(rooms.map(r => String(r.floor)))]];
-  const whyNot = (arrivalId: string, roomId: string) => {
-    const a = arrivals.find(x => x.id === arrivalId), r = rooms.find(x => x.id === roomId);
-    if (!a || !r) return "That room or arrival is no longer here.";
-    if (r.type !== a.type) return `${a.guest} booked a ${a.type}; room ${r.id} is a ${r.type}.`;
-    if (r.status === "Out of order") return `Room ${r.id} is out of order.`;
-    return `Room ${r.id} is not free for ${a.nights} night${a.nights === 1 ? "" : "s"}${r.guest ? ` (${r.guest})` : ""}.`;
-  };
-  const place = (arrivalId: string, roomId: string) => {
-    const a = arrivals.find(x => x.id === arrivalId);
-    if (!a || a.room === roomId) return;
-    if (!assignRoom(arrivalId, roomId)) { add({ type: "error", title: "Can't assign that room", body: whyNot(arrivalId, roomId) }); return; }
-    const r = rooms.find(x => x.id === roomId);
-    add({ type: "success", title: `Room ${roomId} for ${a.guest}`, body: r?.status === "Ready" ? "Ready for check-in." : `Not ready yet (${r?.hkSt}); Housekeeping sees it on the board.` });
-    setSelGuest(null); setJustSet(roomId); setTimeout(() => setJustSet(null), 900); redraw(n => n + 1);
-  };
-  const autoAssign = () => {
-    let n = 0;
-    arrivals.filter(a => !a.room).forEach(a => { const r = roomsForBooking(a.id).find(id => roomState(id) === "Ready"); if (r && assignRoom(a.id, r)) n++; });
-    const left = arrivals.filter(a => !a.room).length;
-    add({ type: n ? "success" : "info", title: n ? `${n} arrival${n === 1 ? "" : "s"} given a ready room` : "No ready room of the booked type",
-      body: left ? `${left} still need a room of their booked type.` : "Every arrival has a room." });
-    redraw(x => x + 1);
-  };
-  const selected = arrivals.find(a => a.id === selGuest);
-  const fits = new Set(selected ? roomsForBooking(selected.id) : []);
-  const pick = (id: string | null) => { setSelGuest(id); const a = arrivals.find(x => x.id === id); if (a) setTypeFilter(a.type); };
-  const shownRooms = rooms.filter(r => (floorFilter === "All" || String(r.floor) === floorFilter) && (typeFilter === "All" || r.type === typeFilter));
-  const inspected = rooms.find(r => r.id === detailRoom);
-  const unassigned = arrivals.filter(a => !a.room).length;
-  const from = new Date(BUSINESS_DATE); from.setDate(from.getDate() + offset);
-  const until = new Date(from); until.setDate(from.getDate() + DAYS - 1);
-  // A night can take the chosen arrival when the room fits their booking and the night is one of their stay's.
-  const stayNight = (d: Date) => { if (!selected) return false; const n = Math.round((d.getTime() - BUSINESS_DATE.getTime()) / 86400000); return n >= 0 && n < selected.nights; };
-  const stateDot = (id: string) => <span aria-hidden="true" className="h-1.5 w-1.5 flex-none rounded-full" style={{ backgroundColor: ROOM_STATE_COLOR[roomState(id)] }} />;
-  const roomHead = (r: (typeof rooms)[number]) => (
-    <DropZone id={r.id} onClick={() => selected ? place(selected.id, r.id) : setDetailRoom(r.id)}
-      className="-mx-2 cursor-pointer rounded-lg px-2 py-1 transition-colors duration-500 motion-reduce:transition-none"
-      style={{ backgroundColor: justSet === r.id ? STATUS.ready.pill : fits.has(r.id) ? STATUS.checkedIn.pill : undefined }}>
-      <span className="flex items-center gap-1.5 text-[13px] font-semibold leading-[18px]" style={{ color: INK.primary, ...NUM }}>Room {r.id}{fits.has(r.id) && <span className="text-[11px] font-semibold" style={{ color: STATUS.checkedIn.ink }}>Fits</span>}</span>
-      <span className="flex items-center gap-1.5 truncate text-[11px] leading-[14px]" style={{ color: INK.caption }}>{stateDot(r.id)}{r.status} · {r.type}</span>
-    </DropZone>
-  );
-
-  return (
-    <div>
-      <PageHeader title="Room Assignment" sub="Give today's arrivals a room of the type they booked. Pick an arrival, then a room it fits, or drag the arrival onto the room."
-        actions={<MainButton onClick={autoAssign}><Zap size={15} />Auto-assign ready rooms</MainButton>} />
-      <DragArea onDrop={(item, target) => place(item, target)}>
-        <section aria-label="Today's arrivals" className="mb-5 rounded-2xl border bg-white p-5" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
-          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="m-0 text-[15px] font-bold" style={{ color: INK.primary, fontFamily: display }}>Today's arrivals</h2>
-            <span className="text-[13px]" style={{ color: INK.secondary }}><b style={{ color: unassigned ? TONE.danger.ink : STATUS.ready.ink, ...NUM }}>{unassigned}</b> still need a room · {arrivals.length - unassigned} of {arrivals.length} have one</span>
-          </div>
-          {arrivals.length === 0 ? <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Nobody is due today. Bookings for today appear here as soon as they are made.</p> : (
-            <ul className="m-0 grid list-none gap-2.5 p-0 sm:grid-cols-2 2xl:grid-cols-4">
-              {arrivals.map(a => {
-                const on = selGuest === a.id;
-                return (
-                  <li key={a.id}>
-                    <DragCard id={a.id} label={`${a.guest}, ${a.type}${a.room ? `, room ${a.room}` : ", no room"}`} className="rounded-xl border bg-white"
-                      style={{ borderColor: on ? BRAND_COLOR.solid : SURFACE.line, boxShadow: on ? `0 0 0 3px ${STATUS.checkedIn.pill}` : undefined }}>
-                      <button type="button" onClick={() => pick(on ? null : a.id)} aria-pressed={on} className="flex w-full items-center gap-2.5 p-3 text-left">
-                        <GripVertical size={15} aria-hidden="true" className="flex-none" style={{ color: INK.caption }} />
-                        <Initials text={initialsOf(a.guest)} size={32} />
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-1.5"><b className="truncate text-[13px] font-semibold" style={{ color: INK.primary }}>{a.guest}</b>{a.vip && <StatusPill status="vip" label="VIP" />}</span>
-                          <span className="block truncate text-[12px]" style={{ color: INK.caption, ...NUM }}>{a.type} · {a.nights} night{a.nights === 1 ? "" : "s"} · {a.eta || "no time"}</span>
-                        </span>
-                        {a.room ? <StatusPill status="ready" label={`Room ${a.room}`} /> : <StatusPill status="dirty" label="No room" />}
-                      </button>
-                    </DragCard>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {selected && <p className="m-0 mt-3 rounded-xl px-4 py-3 text-[13px]" role="status" style={{ backgroundColor: STATUS.checkedIn.pill, color: STATUS.checkedIn.ink }}>
-            Now pick a {selected.type} room marked Fits for {selected.guest}, or drag the card onto it. {fits.size} room{fits.size === 1 ? "" : "s"} free for all {selected.nights} night{selected.nights === 1 ? "" : "s"}.
-            <button type="button" onClick={() => nav?.("reservation-detail", selected.guest, selected.id)} className="ml-2 font-semibold underline">Open the booking</button></p>}
-        </section>
-
-        <section aria-label="Rooms" className="overflow-hidden rounded-2xl border bg-white" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
-          {!phone && <CalendarToolbar range={`${shortDate(from)} – ${fmtDate(until)}`} onPrev={() => setOffset(o => o - DAYS)} onNext={() => setOffset(o => o + DAYS)} onToday={() => setOffset(0)} atToday={offset === 0} prevDisabled={offset <= 0}>
-            {filters()}
-          </CalendarToolbar>}
-          {phone && <div className="flex flex-wrap gap-2 px-4 py-3" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>{filters()}</div>}
-          {shownRooms.length === 0 ? <div className="px-6 py-10 text-center text-[13px]" style={{ color: INK.secondary }}>No rooms match this type and floor. <button type="button" className="font-semibold" style={{ color: BRAND_COLOR.solid }} onClick={() => { setFloorFilter("All"); setTypeFilter("All"); }}>Show all rooms</button></div>
-            : phone ? (
-              <ul className="m-0 list-none p-0">{shownRooms.map(r => (
-                <li key={r.id} className="flex items-center gap-3 px-4 py-3" style={{ borderTop: `1px solid ${SURFACE.line}` }}>
-                  <span className="min-w-0 flex-1"><b className="text-[14px]" style={{ color: INK.primary, ...NUM }}>Room {r.id}</b>
-                    <span className="flex items-center gap-1.5 text-[12px]" style={{ color: INK.caption }}>{stateDot(r.id)}{r.status} · {r.type}{r.guest ? ` · ${r.guest}` : ""}</span></span>
-                  {selected && fits.has(r.id) ? <MainButton onClick={() => place(selected.id, r.id)}>Give room</MainButton> : <PlainButton onClick={() => setDetailRoom(r.id)}>Details</PlainButton>}
-                </li>))}</ul>
-            ) : (
-              <TapeChart rows={shownRooms.map(r => ({ room: r.id, type: r.type, label: roomHead(r) }))} labelWidth={176}
-                bars={tapeStays().filter(s => shownRooms.some(r => r.id === s.room))}
-                from={from} days={DAYS} today={BUSINESS_DATE} now={new Date()} maxHeight="calc(100vh - 360px)"
-                isFree={(room, d) => fits.has(room) && stayNight(d)} onFree={room => selected && place(selected.id, room)}
-                freeLabel={room => `Give room ${room} to ${selected?.guest ?? "the arrival"}`}
-                blocked={(room, d) => { const c = closedOn(room, d); return c ? `Room ${room} out of order: ${c.job.id}, ${c.job.title}` : undefined; }} />
-            )}
-          {!phone && <Legend items={[["Ready", "ready"], ["Checked in", "checkedIn"], ["Room not ready", "dirty"], ["VIP", "vip"]].map(([label, st]) => ({ label, swatch: { backgroundImage: STATUS[st as Status].bar } }))}
-            note="Pick an arrival, then a free night of a room marked Fits" />}
-        </section>
-      </DragArea>
-
-      {inspected && (
-        <Drawer eyebrow={`Floor ${inspected.floor} · ${inspected.type}`} title={`Room ${inspected.id}`} onClose={() => setDetailRoom(null)}
-          footer={<PlainButton full onClick={() => setDetailRoom(null)}>Done</PlainButton>}>
-          <Facts rows={[["Room", inspected.status], ["Housekeeping", inspected.hkSt], ["Guest", inspected.guest ?? "Nobody"]]} />
-        </Drawer>
-      )}
-    </div>
-  );
-
-  function filters() {
-    return <>
-      <select aria-label="Room type" value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="h-9 rounded-full border bg-white px-3 text-[13px]" style={{ borderColor: SURFACE.line, color: INK.primary }}>
-        <option value="All">All room types</option>{roomTypeNames().map(t => <option key={t}>{t}</option>)}</select>
-      <select aria-label="Floor" value={floorFilter} onChange={e => setFloorFilter(e.target.value)} className="h-9 rounded-full border bg-white px-3 text-[13px]" style={{ borderColor: SURFACE.line, color: INK.primary }}>
-        {floors.map(f => <option key={f} value={f}>{f === "All" ? "All floors" : `Floor ${f}`}</option>)}</select>
-    </>;
-  }
-}
 
 // ─── Shared Complaint Data ────────────────────────────────────────────────────
 // Defined once; both ComplaintManagement and ComplaintDashboard reference it

@@ -1,6 +1,7 @@
 // Front Office home: what today holds, counted from the hotel record (arrivals, stays, rooms), not written in.
-import { ARRIVALS, STAYS, leavesToday, stayDates, gridBookings } from "./frontOffice";
-import { roomState, roomsTonight } from "./rooms";
+import { ARRIVALS, STAYS, balanceOf, leavesToday, stayDates, gridBookings } from "./frontOffice";
+import { roomsTonight } from "./rooms";
+import { heldFor } from "./roomSignals";
 import { businessDay } from "./day";
 import { isOutOfOrder } from "./maintenance";
 import type { Status } from "../tokens";
@@ -27,24 +28,27 @@ export const occupancyCard = () => {
   return { sold, toSell, percent: toSell ? Math.round((sold / toSell) * 100) : 0, arriving: ARRIVALS.length, leaving: leavingToday().length };
 };
 
-/** Guests still to check in today, with how many of them have a ready room. */
-export const deskQueue = () => {
-  const waiting = [...ARRIVALS].sort((a, b) => a.eta.localeCompare(b.eta));
-  return {
-    faces: waiting.slice(0, 4).map(a => ({ initials: initialsOf(a.guest), name: a.guest })),
-    more: Math.max(0, waiting.length - 4),
-    count: waiting.length,
-    ready: waiting.filter(a => a.room && roomReady(a.room)).length,
-    notReady: waiting.filter(a => a.room && !roomReady(a.room)).length,
-    noRoom: waiting.filter(a => !a.room).length,
-  };
+/** Guests still to come today, by the time they are due, each with where their room stands. */
+export const arrivingToday = () => [...ARRIVALS].sort((a, b) => (a.eta || "99").localeCompare(b.eta || "99")).map(a => {
+  const hk = a.room ? hkStatus(a.room) : undefined;
+  const room: { status: Status; word: string } = !a.room ? { status: "dirty", word: "No room" } : isOutOfOrder(a.room) ? { status: "outOfOrder", word: "Out of order" }
+    : hk === "Inspected" ? { status: "ready", word: "Ready" } : hk === "Clean" ? { status: "inspect", word: "To inspect" } : { status: "dirty", word: "Being cleaned" };
+  return { id: a.id, guest: a.guest, vip: a.vip, room, line: `${a.eta ? `${a.eta} · ` : ""}${a.type}${a.room ? ` ${a.room}` : ""}, ${a.nights} night${a.nights === 1 ? "" : "s"}`, hasRoom: !!a.room };
+});
+
+/** Guests leaving today: those past their time first, then those who still owe money. */
+export const leavingRows = () => {
+  const late = new Set(overstaying().map(s => s.id));
+  return leavingToday().map(s => ({ id: s.id, guest: s.guest, vip: s.vip, owes: Math.max(0, balanceOf(s)), late: late.has(s.id),
+    line: `Room ${s.room} · ${late.has(s.id) ? `should have left by ${s.checkoutTime}` : `by ${s.checkoutTime}`}${heldFor(s).length ? " · lost item to hand over" : ""}` }))
+    .sort((a, b) => Number(b.late) - Number(a.late) || b.owes - a.owes);
 };
 
-/** Housekeeping right now, across every room: dirty, being cleaned, inspected, out of order. */
-export const housekeepingLive = () => {
-  const ids = ROOMS.map(r => r.id), ooo = ids.filter(isOutOfOrder);
-  const of = (st: string) => ids.filter(id => !ooo.includes(id) && hkStatus(id) === st).length;
-  return { dirty: of("Dirty"), inProgress: of("In Progress"), inspected: of("Inspected"), outOfOrder: ooo.length };
+/** Empty rooms that can't be given out yet, by what they wait for. */
+export const notReady = () => {
+  const ids = ROOMS.map(r => r.id).filter(id => !isOutOfOrder(id) && !STAYS.some(s => s.room === id)), of = (st: string) => ids.filter(id => hkStatus(id) === st).length;
+  const dirty = of("Dirty"), cleaning = of("In Progress"), toInspect = of("Clean");
+  return { total: dirty + cleaning + toInspect, dirty, cleaning, toInspect };
 };
 
 export type TapeStay = { id: string; room: string; guest: string; initials: string; sub: string; start: Date; end: Date; status: Status; word: string; kind: "in-house" | "arriving" | "future" };
@@ -72,32 +76,3 @@ export const tapeRooms = (from: Date, days: number) => {
   const end = from.getTime() + days * 86_400_000, rooms = new Set(tapeStays().filter(s => s.end.getTime() > from.getTime() && s.start.getTime() < end).map(s => s.room));
   return ROOMS.filter(r => rooms.has(r.id)).map(r => ({ room: r.id, type: r.type }));
 };
-
-/** Each room's tile on the room status matrix. */
-export const matrixStatus = (id: string): { status: Status; word: string } => {
-  const st = roomState(id);
-  if (st === "Occupied") return { status: "checkedIn", word: "Occupied" };
-  if (st === "Arriving today") return { status: "group", word: "Arriving today" };
-  if (st === "Out of order") return { status: "outOfOrder", word: "Out of order" };
-  if (st === "Being cleaned") return { status: "dirty", word: "Being cleaned" };
-  return hkStatus(id) === "Inspected" ? { status: "ready", word: "Ready, free" } : { status: "inspect", word: "Awaiting inspection" };
-};
-
-/** VIP arrivals first, then the other things the desk must act on today. */
-export const vipAlerts = () => [
-  ...ARRIVALS.filter(a => a.vip).sort((a, b) => a.eta.localeCompare(b.eta)).map(a => ({
-    id: a.id, initials: initialsOf(a.guest), name: a.guest,
-    line: `${a.room ? `${a.type} ${a.room}` : `${a.type}, no room yet`} · ETA ${a.eta}`,
-    status: (!a.room ? "dirty" : roomReady(a.room) ? "ready" : "dirty") as Status,
-    word: !a.room ? "Needs a room" : roomReady(a.room) ? "Room ready" : "Room not ready",
-    action: a.room ? { label: "Check in", screen: "check-in" as const, param: a.id } : { label: "Give a room", screen: "room-assignment" as const, param: "" },
-  })),
-  ...ARRIVALS.filter(a => !a.vip && !a.room).map(a => ({
-    id: a.id, initials: initialsOf(a.guest), name: a.guest, line: `${a.type} · ETA ${a.eta}`, status: "dirty" as Status, word: "Needs a room",
-    action: { label: "Give a room", screen: "room-assignment" as const, param: "" },
-  })),
-  ...overstaying().map(s => ({
-    id: s.id, initials: initialsOf(s.guest), name: s.guest, line: `Room ${s.room} · due out ${s.checkoutTime}`, status: "vip" as Status, word: "Past check-out",
-    action: { label: "Check out", screen: "check-out" as const, param: s.id },
-  })),
-];

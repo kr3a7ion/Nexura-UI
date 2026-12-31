@@ -23,8 +23,9 @@ describe("H11 a staff key not back after the shift", () => {
     const item = openItems("front-office").find((i) => i.id === "key-MK-03");
     expect(item).toMatchObject({ alert: true });
     expect(item!.text).toMatch(
-      /Unreturned master key MK-03 with Zainab Lawal, due back 07:00/,
+      /Unreturned master key MK-03 with Zainab Lawal/,
     );
+    expect(item!.note).toMatch(/Due back 07:00/);
     expect(originOfStaffKey(item!.key!)).toMatchObject({
       dept: "Access & Security",
       detail: "MK-03",

@@ -19,7 +19,7 @@ import { endedBookings } from "./cancellation";
 import { businessDay, dayNo } from "./day";
 import { typeAvailable } from "./hotel";
 import { roomTypeNames } from "./property";
-import { WAITLIST } from "./waitlist";
+import { waiting } from "./waitlist";
 import { trips } from "./fleet";
 import { isOut, vehicles, vehicleState } from "./vehicles";
 import { fills } from "./fuel";
@@ -96,7 +96,7 @@ const HOME: Record<Role, (name: string) => { stats: HomeStat[]; alerts: HomeAler
   RSV: () => ({
     stats: [
       stat("Bookings to come", String(openBookings().length), `${ARRIVALS.length} arriving today`, "reservation-grid", "Reservation Grid"),
-      stat("On the waitlist", String(WAITLIST.value.length), "Waiting for a room", "waitlist", "Waitlist"),
+      stat("On the waitlist", String(waiting().length), "Waiting for a room", "waitlist", "Waitlist"),
       stat("Free rooms tonight", String(ROOMS.filter(r => ["Ready", "Being cleaned"].includes(roomState(r.id))).length), "After today's arrivals with rooms", "availability-board", "Availability Board"),
       stat("Cancelled today", String(endedBookings().filter(b => b.day === dayNo()).length), `${count(financeToday().waiting, "refund or write-off", "refunds or write-offs")} waiting for approval`, "cancellation", "Cancellation & Refund"),
     ],
