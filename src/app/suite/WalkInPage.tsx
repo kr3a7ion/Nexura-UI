@@ -10,7 +10,7 @@ import { requestApproval } from "../mock/approvals";
 import { bookingPolicy } from "../mock/bookingPolicy";
 import type { BookingDetails } from "../mock/frontOffice";
 import { ID_TYPES, NATIONALITIES, NO_EXPIRY } from "../mock/guests";
-import { rateChange, roomFree, walkIn } from "../mock/hotel";
+import { rateChange, roomFree, typeAvailable, walkIn } from "../mock/hotel";
 import { hkRooms } from "../mock/housekeeping";
 import { isOutOfOrder } from "../mock/maintenance";
 import { guestsWord } from "../mock/papers";
@@ -46,7 +46,9 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
 
   const leaves = new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + nights), people = adults + children;
   // Only rooms Housekeeping has cleaned, that nobody holds on any night of this stay and that take this many guests.
-  const rooms = hkRooms().filter(r => r.guestState === "Vacant" && (r.hkSt === "Clean" || r.hkSt === "Inspected") && !isOutOfOrder(r.id) && people <= (ROOM_TYPES.find(t => t.name === r.type)?.maxOcc ?? people) && roomFree(r.id, BUSINESS_DATE, nights))
+  // A type can be sold out while a room looks empty: guests who booked it have no room number yet.
+  const sellable = new Set(ROOM_TYPES.map(t => t.name).filter(t => typeAvailable(t, BUSINESS_DATE, nights) > 0));
+  const rooms = hkRooms().filter(r => r.guestState === "Vacant" && (r.hkSt === "Clean" || r.hkSt === "Inspected") && !isOutOfOrder(r.id) && people <= (ROOM_TYPES.find(t => t.name === r.type)?.maxOcc ?? people) && sellable.has(r.type) && roomFree(r.id, BUSINESS_DATE, nights))
     .sort((x, y) => Number(y.hkSt === "Inspected") - Number(x.hkSt === "Inspected") || x.id.localeCompare(y.id));
   const types = ROOM_TYPES.map(t => t.name).filter(t => rooms.some(r => r.type === t)), type = types.includes(typeName) ? typeName : types[0] ?? "";
   // A longer stay or more guests can rule the chosen room out, and then it is no longer chosen.
