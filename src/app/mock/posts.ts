@@ -5,6 +5,7 @@
 import { keep } from "../saved";
 import { canChangeSetup, logSetting, logSettings } from "./settingsLog";
 import { staffAll, staffRecord } from "./staff";
+import type { ShiftName } from "./teams";
 
 export const POSTS = ["Gate officer", "Patrol officer", "Control room", "Security supervisor", "Security manager"] as const;
 export type Post = (typeof POSTS)[number];
@@ -38,18 +39,18 @@ export const gateOnly = (name: string, role: string) => role === "SEC" && RULES[
 
 // What each of Security's screens needs. A screen not listed follows the usual role access.
 const SCREEN_NEEDS: Record<string, PostRight[]> = {
-  "gate": ["gate", "questions"], "vehicle-log": ["log", "release"], "dept-access-security": ["keys"], "key-card": ["keys"], "pin-management": ["keys"],
+  "gate": ["gate", "questions"], "vehicle-log": ["log", "release"], "dept-access-security": ["keys", "alarms"], "security-log": ["keys", "alarms"], "key-card": ["keys"], "pin-management": ["keys"],
   "key-card-log": ["keys"], "staff-keys": ["keys"], "door-history": ["keys"], "room-access": ["alarms", "keys"], "sec-handover": ["alarms", "keys"],
 };
 // The front desk and IT share this department's menu for keys and locks, but the cars are Security's.
-const ONLY_SECURITY = ["gate", "vehicle-log"];
+const ONLY_SECURITY = ["gate", "vehicle-log", "security-log"];
 export const postOpens = (name: string, role: string, screen: string) =>
   role === "MGT" || (role !== "SEC" ? !ONLY_SECURITY.includes(screen) : !SCREEN_NEEDS[screen] || SCREEN_NEEDS[screen].some(r => postAllows(name, role, r)));
 
 // Which alerts reach which post. An alert not listed reaches everyone in Security.
 const ALERT_NEEDS: Record<string, PostRight> = {
   "door.alarm": "alarms", "lock.offline": "alarms", "dnd.welfare": "alarms", "device.lost": "keys", "staffkey.overdue": "keys", "staffkey.stopped": "keys",
-  "gate.asked": "questions", "gate.held": "release", "gate.unanswered": "release", "gate.noCar": "release", "gate.stillInside": "release",
+  "gate.asked": "questions", "gate.held": "release", "gate.unanswered": "release", "gate.noCar": "release", "gate.stillInside": "release", "post.empty": "release", "gate.cardsWrong": "release",
 };
 export const postHears = (name: string, role: string, event: string) => role !== "SEC" || !ALERT_NEEDS[event] || postAllows(name, role, ALERT_NEEDS[event]);
 
@@ -72,4 +73,32 @@ export const setPostRight = (by: Setter, post: Post, right: PostRight, on: boole
   RULES[post] = next; return null;
 };
 
+// ── Places: where someone stands on a shift. A post is the job a person holds; the roster says which place they cover each day.
+export const PLACES = ["Main gate", "Patrol", "Control room", "Supervisor"] as const;
+export type Place = (typeof PLACES)[number];
+/** The place in a sentence: "at the main gate", "on patrol". */
+export const placeWords: Record<Place, string> = { "Main gate": "at the main gate", Patrol: "on patrol", "Control room": "in the control room", Supervisor: "as supervisor" };
+const USUAL: Record<Post, Place> = { "Gate officer": "Main gate", "Patrol officer": "Patrol", "Control room": "Control room", "Security supervisor": "Supervisor", "Security manager": "Supervisor" };
+export const usualPlace = (name: string): Place => USUAL[postOf(name)];
+// What a post must open before its holder can cover a place: a guard who can't open the gate's page can't run the gate.
+const PLACE_NEEDS: Partial<Record<Place, PostRight>> = { "Main gate": "gate", "Control room": "keys", Supervisor: "release" };
+export const canStandAt = (name: string, place: Place) => { const right = PLACE_NEEDS[place]; return !right || RULES[postOf(name)].includes(right); };
+
+/** The fewest people each place needs on each shift. 0 means nobody is needed then. Set in Setup, Security posts. */
+type Needs = Record<ShiftName, number>;
+const NEEDS: Record<Place, Needs> = {
+  "Main gate": { Morning: 1, Afternoon: 1, Night: 1 }, Patrol: { Morning: 0, Afternoon: 1, Night: 1 },
+  "Control room": { Morning: 1, Afternoon: 0, Night: 1 }, Supervisor: { Morning: 0, Afternoon: 0, Night: 0 },
+};
+export const placeNeed = (place: Place, shift: ShiftName) => NEEDS[place][shift];
+/** Everyone Security needs on a shift, which is what the shared roster checks. */
+export const securityNeed = (shift: ShiftName) => PLACES.reduce((n, p) => n + NEEDS[p][shift], 0);
+export const setPlaceNeed = (by: Setter, place: Place, shift: ShiftName, people: number): string | null => {
+  if (!canSetPosts(by.role)) return REFUSED;
+  if (!Number.isInteger(people) || people < 0 || people > 20) return `Enter how many people the ${place.toLowerCase()} needs, from 0 to 20.`;
+  logSettings(by.name ?? "IT", "Security posts", [[`People at ${place.toLowerCase()}, ${shift.toLowerCase()}`, String(NEEDS[place][shift]), String(people)]]);
+  NEEDS[place][shift] = people; return null;
+};
+
 keep("posts", { RULES });
+keep("postNeeds", { NEEDS });

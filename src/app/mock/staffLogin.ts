@@ -29,6 +29,7 @@ export const LOGIN_ACCOUNTS: LoginAccount[] = [
   { username: "halima.bako", password: "demo123", name: "Halima Bako", role: "STH", roleName: "Store House", destination: "hms", branches: 1, kind: "staff" },
   { username: "ibrahim.danladi", password: "demo123", name: "Ibrahim Danladi", role: "SEC", roleName: "Security", destination: "hms", branches: 1, kind: "staff" },
   { username: "kemi.adebayo", password: "demo123", name: "Kemi Adebayo", role: "SEC", roleName: "Security", destination: "hms", branches: 1, kind: "staff" },
+  { username: "sani.bello", password: "demo123", name: "Sani Bello", role: "SEC", roleName: "Security", destination: "hms", branches: 1, kind: "staff" },
   { username: "tunde.afolabi", password: "demo123", name: "Tunde Afolabi", role: "IT", roleName: "IT Administrator", destination: "hms", branches: 3, kind: "staff" },
   { username: "blessing.nwankwo", password: "demo123", name: "Blessing Nwankwo", role: "HR", roleName: "HR Officer", destination: "hms", branches: 1, kind: "staff" },
   { username: "musa.ibrahim", password: "demo123", name: "Alhaji Musa Ibrahim", role: "ORG", roleName: "Owner", destination: "org-portal", branches: 4, kind: "cloud" },

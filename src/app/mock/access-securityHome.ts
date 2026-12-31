@@ -1,26 +1,17 @@
+// What Security's home and the reports read: guest keys, locks and everything that needs someone in Security.
 import { keys, keyState, validUntil, keyLog, activeKeysFor } from "./access";
 import { STAYS, leavesToday } from "./frontOffice";
 import { now, fmtWhen } from "./maintenance";
 import { locks, openAlarms, lowBattery } from "./doors";
+import { insideList } from "./gate";
+import { placeWords } from "./posts";
+import { addDays } from "./roster";
+import { cannotCome, dayName, gaps, slotNow } from "./securityRoster";
+import { staffKeys } from "./staffKeys";
+import { waitingFor } from "./teamHandover";
 
-export type AccessQueueItem = {
-  id: string;
-  holder: string;
-  room: string;
-  credential: string;
-  departure: string;
-  revokeAt: string;
-  status: "Due" | "Scheduled" | "Overdue";
-};
-
-export type AccessException = {
-  id: string;
-  title: string;
-  detail: string;
-  severity: "Critical" | "Warning" | "Info";
-  screen: "room-access" | "key-card-log" | "door-lock-settings";
-  screenLabel: string;
-};
+/** One thing on Security's list, with the screen where it is dealt with. */
+export type SecurityNeed = { id: string; kind: "post" | "away" | "car" | "alarm" | "key" | "lock" | "battery" | "handover"; urgent?: true; title: string; detail: string; action: string; screen: string; label: string };
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 /** Guest keys (mock/access.ts) and locks (mock/doors.ts). */
@@ -35,28 +26,22 @@ export const accessKpis = () => {
     { label: "Door alarms open", value: String(openAlarms().length), sub: `${locks().filter(l => !l.online).length} lock${locks().filter(l => !l.online).length === 1 ? "" : "s"} offline`, delta: openAlarms().length ? "Go and clear them" : "All clear", deltaPositive: !openAlarms().length },
   ];
 };
-/** Departing guests whose keys stop at their check-out time; overdue when the time has passed and they are still in. */
-export const accessQueue = (): AccessQueueItem[] => {
-  const t = now();
-  return STAYS.filter(s => leavesToday(s) && activeKeysFor(s.id).length).map(s => {
-    const ks = activeKeysFor(s.id), until = validUntil(ks[0])!, cards = ks.filter(k => k.kind === "Card").length;
-    const status = until < t ? "Overdue" as const : until.getTime() - t.getTime() < 3600000 ? "Due" as const : "Scheduled" as const;
-    return { id: s.id, holder: s.guest, room: s.room, credential: `${cards} card${cards === 1 ? "" : "s"}${ks.length > cards ? ", passcode" : ""}`, departure: `Today, ${s.checkoutTime}`, revokeAt: s.checkoutTime, status };
-  }).sort((a, b) => a.revokeAt.localeCompare(b.revokeAt));
-};
-
-
-
-/** What needs Security now: open door alarms, offline locks, low batteries (mock/doors.ts). */
-export const accessExceptions = (): AccessException[] => [
-  ...openAlarms().map(e => ({ id: e.id, title: `Room ${e.room}: door ${e.kind.toLowerCase()}`, detail: `At ${fmtWhen(e.at)}. Go to the room and clear the alarm.`, severity: "Critical" as const, screen: "room-access" as const, screenLabel: "Locks & Doors" })),
-  ...locks().filter(l => !l.online).map(l => ({ id: `OFF-${l.room}`, title: `Room ${l.room}'s lock is offline`, detail: "Keys still work on the lock; remote unlock waits until it is back.", severity: "Warning" as const, screen: "room-access" as const, screenLabel: "Locks & Doors" })),
-  ...locks().filter(l => l.battery < lowBattery()).map(l => ({ id: `BAT-${l.room}`, title: `Room ${l.room}'s lock battery is at ${l.battery}%`, detail: "Maintenance has a fault report to change it.", severity: "Info" as const, screen: "room-access" as const, screenLabel: "Locks & Doors" })),
-];
-
-export const ACCESS_GATEWAY = {
-  status: "Connected",
-  address: "lock-gateway.local",
-  latency: "18 ms",
-  lastSync: "9 seconds ago",
+/** Everything that needs someone in Security, most urgent first. */
+export const securityNeeds = (name: string): SecurityNeed[] => {
+  const t = now(), live = slotNow(t), doors = { action: "Open lock", screen: "room-access", label: "Locks & Doors" }, roster = { action: "Open roster", screen: "sec-roster", label: "Roster" };
+  const short = gaps(live.date, addDays(live.date, 6), t);
+  const list: SecurityNeed[] = [
+    ...openAlarms().map((e): SecurityNeed => ({ id: e.id, kind: "alarm", urgent: true, title: `Room ${e.room}: door ${e.kind.toLowerCase()}`, detail: `At ${fmtWhen(e.at)}. Go to the room and clear the alarm.`, ...doors })),
+    ...insideList().filter(v => v.held).map((v): SecurityNeed => ({ id: `car-${v.id}`, kind: "car", urgent: true, title: `${v.plate} is held at the gate`, detail: `${v.held!.why}, since ${fmtWhen(v.held!.at)}.`, action: "Open car", screen: "vehicle-log", label: "Vehicle Log" })),
+    ...short.slice(0, 2).map((g): SecurityNeed => ({ id: `gap-${g.date}${g.shift}${g.place}`, kind: "post", urgent: true, title: `${g.have ? `Only ${g.have} of ${g.need} people` : "Nobody"} ${placeWords[g.place]}: ${g.date === live.date && g.shift === live.shift ? "now" : dayName(g.date)}`, detail: `${g.shift} shift.`, ...roster })),
+    ...(short.length > 2 ? [{ id: "gap-more", kind: "post" as const, title: `${short.length - 2} more shifts are short in the next 7 days`, detail: "Next week is not planned yet, or someone is away.", ...roster }] : []),
+    ...cannotCome().map((a): SecurityNeed => ({ id: `ask-${a.id}`, kind: "away", title: `${a.person} can't work on ${dayName(a.date)}`, detail: a.reason, ...roster })),
+    ...staffKeys().filter(k => k.status !== "In" && (k.flagged || (k.dueBack && k.dueBack < t))).map((k): SecurityNeed => ({ id: k.id, kind: "key", title: `${k.kind} key ${k.id} is not back`, detail: `With ${k.holder}${k.dueBack ? `, due ${fmtWhen(k.dueBack)}` : ""}.`, action: "Open key", screen: "staff-keys", label: "Staff Keys" })),
+    // A guest key stops by itself at check-out time; a guest still in the room after it needs the desk or Security.
+    ...STAYS.filter(s => leavesToday(s)).flatMap((s): SecurityNeed[] => { const ks = activeKeysFor(s.id); return ks.length && validUntil(ks[0])! < t ? [{ id: `stay-${s.id}`, kind: "key", title: `Room ${s.room}'s keys are past check-out time`, detail: `Check-out was ${s.checkoutTime}.`, action: "Open keys", screen: "key-card", label: "Guest Keys" }] : []; }),
+    ...locks().filter(l => !l.online).map((l): SecurityNeed => ({ id: `off-${l.room}`, kind: "lock", title: `Room ${l.room}'s lock is offline`, detail: "Keys still open it. Remote unlock waits until it is back.", ...doors })),
+    ...locks().filter(l => l.battery < lowBattery()).map((l): SecurityNeed => ({ id: `bat-${l.room}`, kind: "battery", title: `Room ${l.room}'s lock battery is at ${l.battery}%`, detail: "Maintenance has a fault report to change it.", ...doors })),
+  ];
+  const mine = waitingFor("access-security", name);
+  return [...(mine ? [{ id: mine.id, kind: "handover" as const, title: `${mine.from} handed over to you`, detail: "Read it and accept it.", action: "Read handover", screen: "sec-handover", label: "Shift Handover" }] : []), ...list].sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent));
 };

@@ -29,7 +29,7 @@ describe("department shift handover (guide v2.1, 5.2)", () => {
   test("the keys count expects every key not signed out, and a count that is off needs a reason", () => {
     const expected = staffKeys().filter((k) => k.status === "In").length;
     expect(countRule("access-security")!.expected()).toBe(expected);
-    const base = { to: "Kemi Adebayo", notes: "Rounds done, all quiet." };
+    const base = { to: "Grace Effiong", notes: "Rounds done, all quiet." };
     expect(
       submitTeamHandover(
         SEC,

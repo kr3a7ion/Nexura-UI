@@ -360,7 +360,7 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
       settings: [
         {
           key: "posts",
-          label: "Gate cards, the lost card fee, and what each post opens",
+          label: "People each post needs, gate cards, and what each post opens",
           kind: "link",
           screen: "security-posts",
           linkLabel: "Security posts",
@@ -400,7 +400,6 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
         },
       ],
     },
-    coverSection("access-security"),
   ],
   inventory: () => [
     {

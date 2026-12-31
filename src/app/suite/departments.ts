@@ -73,7 +73,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Monitor", screen: "key-card-log" },
       { label: "Doors", screen: "room-access" },
     ],
-    screens: [group("Gate", [["Gate", "gate"], ["Vehicle Log", "vehicle-log"]]), group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"], ["Store requests", "my-store-requests"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Shifts", [["Roster", "sec-roster"], ["Shift Handover", "sec-handover"]]), group("Configuration", [["Security Setup", "sec-setup"], ["Security Posts", "security-posts"], ["Door Lock Settings", "door-lock-settings"]])],
+    screens: [group("Today", [["Security Log", "security-log"]]), group("Gate", [["Gate", "gate"], ["Vehicle Log", "vehicle-log"]]), group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Team", [["Roster", "sec-roster"], ["Shift Handover", "sec-handover"], ["Store requests", "my-store-requests"]]), group("Configuration", [["Security Setup", "sec-setup"], ["Security Posts", "security-posts"], ["Door Lock Settings", "door-lock-settings"]])],
   },
   {
     id: "housekeeping", name: "Housekeeping", icon: Bed, accent: DEPARTMENT_ACCENT.housekeeping,

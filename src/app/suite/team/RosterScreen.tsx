@@ -123,11 +123,14 @@ export function TeamRoster({
   add,
   staffName,
   role,
+  bare,
 }: {
   dept: TeamDept;
   add: AddToast;
   staffName: string;
   role: string;
+  /** Inside another roster page (Security's), which has its own heading and warnings. */
+  bare?: boolean;
 }) {
   const team = teamOf(dept),
     phone = useIsPhone(),
@@ -173,13 +176,13 @@ export function TeamRoster({
 
   return (
     <div>
-      <PageHeader
+      {!bare && <PageHeader
         title={`${team.name} Roster`}
         sub={`Who works the morning, afternoon and night shifts. People, leave and today's absences come from HR.`}
-      />
+      />}
 
       {/* Short shifts first: the one thing a supervisor must act on. */}
-      <div
+      {!bare && <div
         className="mb-4 flex flex-wrap items-center gap-2"
         aria-live="polite"
       >
@@ -212,7 +215,7 @@ export function TeamRoster({
             Every shift has enough people this week.
           </span>
         )}
-      </div>
+      </div>}
 
       <section
         className="overflow-hidden bg-white"

@@ -17,7 +17,9 @@ import { requisitions } from "./requisitions";
 import { closedOrders, openOrders, orderTotals, where } from "./restaurant";
 import { atWork, staffRecord } from "./staff";
 import { staffKeys, type StaffKey } from "./staffKeys";
-import { insideList, pastVisiting } from "./gate";
+import { carsInside, freeCards, insideList, pastVisiting } from "./gate";
+import { canStandAt, postOpens } from "./posts";
+import { recordInLog } from "./securityLog";
 import { isOut, vehicles, vehicleState } from "./vehicles";
 import { shiftRunningAt, teamOf, type ShiftName, type TeamDept } from "./teams";
 import { onShift, teamPeople, today } from "./teamRoster";
@@ -53,6 +55,9 @@ export type Count = {
 export type TeamHandover = {
   id: string;
   dept: TeamDept;
+  /** Set when one post hands over by itself: the main gate, with its cards. */
+  place?: HandoverPlace;
+  cardsOut?: number;
   at: Date;
   from: string;
   to: string;
@@ -107,6 +112,20 @@ const askedOf = (dept: RequestDept): OpenItem[] =>
       note: `Wanted by ${fmtWhen(requestDue(r))}`,
       screen: "guest-requests" as Screen,
       label: "Guest Requests",
+    }));
+
+/** Cars Security must not forget: held at the gate, or a visitor's car after visiting time. */
+const carsToWatch = (): OpenItem[] =>
+  insideList()
+    .filter((v) => v.held || pastVisiting(v))
+    .map((v) => ({
+      id: `car-${v.id}`,
+      alert: true,
+      text: v.held
+        ? `Car held at the gate: ${v.plate}, ${v.held.why.toLowerCase()}`
+        : `Visitor's car still inside: ${v.plate}, card ${v.card}`,
+      screen: "vehicle-log" as Screen,
+      label: "Vehicle Log",
     }));
 
 /** What each department carries over, and what it counts. Read fresh every time, so it is never out of date. */
@@ -201,17 +220,7 @@ export const RULES: Record<
   },
   "access-security": {
     items: () => [
-      ...insideList()
-        .filter((v) => v.held || pastVisiting(v))
-        .map((v) => ({
-          id: `car-${v.id}`,
-          alert: true,
-          text: v.held
-            ? `Car held at the gate: ${v.plate}, ${v.held.why.toLowerCase()}`
-            : `Visitor's car still inside: ${v.plate}, card ${v.card}`,
-          screen: "vehicle-log" as Screen,
-          label: "Vehicle Log",
-        })),
+      ...carsToWatch(),
       ...staffKeys()
         .filter((k) => k.status === "Out")
         .map((k) => ({
@@ -303,8 +312,15 @@ const keysWithTeam = (dept: TeamDept): OpenItem[] =>
           note: `${k.dueBack ? `Due back ${time(k.dueBack)}. ` : ""}Return it to Security.`,
           key: k,
         }));
-export const openItems = (dept: TeamDept) => [...keysWithTeam(dept), ...RULES[dept].items()];
-export const countRule = (dept: TeamDept) => RULES[dept].count;
+/** The main gate hands over by itself: its cars and its cards, and nothing about a guest or a key. */
+export type HandoverPlace = "Main gate";
+const GATE_RULE: (typeof RULES)[TeamDept] = {
+  items: () => carsToWatch(),
+  count: { label: "Gate cards in the box", money: false, expected: () => freeCards().length, how: "Every card that no driver has." },
+};
+const ruleOf = (dept: TeamDept, place?: HandoverPlace) => (place ? GATE_RULE : RULES[dept]);
+export const openItems = (dept: TeamDept, place?: HandoverPlace) => place ? ruleOf(dept, place).items() : [...keysWithTeam(dept), ...RULES[dept].items()];
+export const countRule = (dept: TeamDept, place?: HandoverPlace) => ruleOf(dept, place).count;
 
 const LIST: TeamHandover[] = [];
 let seq = 0,
@@ -321,9 +337,9 @@ export const teamHandovers = (dept: TeamDept) =>
   list().filter((h) => h.dept === dept);
 export const teamHandover = (id: string) => list().find((h) => h.id === id);
 /** A handover waiting for this person to acknowledge it. */
-export const waitingFor = (dept: TeamDept, name: string) =>
+export const waitingFor = (dept: TeamDept, name: string, place?: HandoverPlace) =>
   list().find(
-    (h) => h.dept === dept && h.to === name && h.status === "Waiting",
+    (h) => h.dept === dept && h.to === name && h.status === "Waiting" && (!place || h.place === place),
   );
 
 const inTeam = (dept: TeamDept, name: string) =>
@@ -331,12 +347,15 @@ const inTeam = (dept: TeamDept, name: string) =>
 const SHIFT_ORDER: ShiftName[] = ["Morning", "Afternoon", "Night"];
 /** The shift a handover closes: the one running at that time. */
 export const shiftAt = shiftRunningAt;
+/** The gate goes to people who work the gate; Security's whole handover, which names keys and rooms, to people who may see them. */
+const mayTake = (dept: TeamDept, name: string, place?: HandoverPlace) =>
+  place ? canStandAt(name, place) : dept !== "access-security" || postOpens(name, "SEC", "sec-handover");
 /** Who can take over: someone else in the department who is at work, those rostered on the next shift first. */
-export const takersFor = (dept: TeamDept, from: string) => {
+export const takersFor = (dept: TeamDept, from: string, place?: HandoverPlace) => {
   const next = SHIFT_ORDER[(SHIFT_ORDER.indexOf(shiftAt(now())) + 1) % 3],
     on = onShift(dept, today(), next);
   return teamPeople(dept)
-    .filter((p) => p.name !== from && atWork(p.name))
+    .filter((p) => p.name !== from && atWork(p.name) && mayTake(dept, p.name, place))
     .map((p) => p.name)
     .sort((a, b) => Number(on.includes(b)) - Number(on.includes(a)));
 };
@@ -345,16 +364,20 @@ export const takersFor = (dept: TeamDept, from: string) => {
 export const submitTeamHandover = (
   by: By,
   dept: TeamDept,
-  f: { to: string; notes: string; counted?: number; countNote?: string; cash?: [number, number][] },
+  f: { to: string; notes: string; counted?: number; countNote?: string; cash?: [number, number][]; place?: HandoverPlace },
 ): TeamHandover | string => {
   const team = teamOf(dept),
-    rule = countRule(dept);
+    rule = countRule(dept, f.place);
   if (!inTeam(dept, by.name))
     return `Only people in ${team.name} hand over its shift.`;
   if (!f.to) return "Choose who is taking over.";
   if (f.to === by.name)
     return "You cannot hand over to yourself. Choose who is taking over.";
   if (!inTeam(dept, f.to)) return `${f.to} is not in ${team.name}.`;
+  if (f.place && ![by.name, f.to].every((n) => canStandAt(n, f.place!)))
+    return "Only people who work the gate hand it over.";
+  if (!mayTake(dept, f.to, f.place))
+    return `${f.to}'s post does not open this handover.`;
   if (!atWork(f.to))
     return `${f.to} is not at work today. Choose someone who is.`;
   if (
@@ -380,7 +403,7 @@ export const submitTeamHandover = (
       notes: f.cash?.filter(([, n]) => n > 0),
     };
   }
-  if (f.notes.trim().length < 5)
+  if (!f.place && f.notes.trim().length < 5)
     return "Write what the next shift must know before submitting.";
   const at = now();
   const h: TeamHandover = {
@@ -390,14 +413,24 @@ export const submitTeamHandover = (
     from: by.name,
     to: f.to,
     shift: shiftAt(at),
-    items: openItems(dept),
+    ...(f.place ? { place: f.place, cardsOut: carsInside().length } : {}),
+    items: openItems(dept, f.place),
     count,
     notes: f.notes.trim(),
     status: "Waiting",
   };
   LIST.unshift(h);
+  // Cards that do not add up are the supervisor's business too.
+  const off = f.place && count ? count.counted - count.expected : 0;
+  if (off)
+    notify("gate.cardsWrong", {
+      title: `The gate is ${Math.abs(off)} card${Math.abs(off) === 1 ? "" : "s"} ${off < 0 ? "short" : "over"}`,
+      by: by.name,
+      body: `${by.name}: ${count!.note}`,
+      link: { screen: team.handover, label: "Shift Handover" },
+    });
   notify("handover.submitted", {
-    title: `Shift handover from ${by.name} waiting for you`,
+    title: `${f.place ?? "Shift"} handover from ${by.name} waiting for you`,
     by: by.name,
     people: [f.to],
     body: `${team.name}: ${h.items.length} open item${h.items.length === 1 ? "" : "s"} carried over. Read it and acknowledge it.`,
@@ -421,6 +454,8 @@ export const acknowledgeTeamHandover = (id: string, by: By): string | null => {
     acknowledgedBy: by.name,
     acknowledgedAt: now(),
   });
+  if (h.place && h.count)
+    recordInLog(h.place, by.name, `${by.name} took over from ${h.from}. ${h.count.counted} cards in the box, ${h.cardsOut ?? 0} with drivers.`);
   notify("handover.acknowledged", {
     title: `${by.name} acknowledged your handover`,
     by: by.name,
