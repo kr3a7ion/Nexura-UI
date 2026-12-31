@@ -64,6 +64,7 @@ import {
   type DoorEventKind,
   type Lock as DoorLock,
 } from "./mock/doors";
+import { postAllows } from "./mock/posts";
 import { postCharge } from "./mock/frontOffice";
 import { withVat } from "./mock/tax";
 import {
@@ -639,7 +640,7 @@ export function LocksAndDoors({
     kind: "Forced" as DoorEventKind,
     battery: "15",
   });
-  const direct = canUnlockDirectly(role);
+  const direct = canUnlockDirectly(role) && (role !== "SEC" || postAllows(staffName, role, "keys"));
   const alarms = openAlarms();
   const all = locks();
   const inChip = (l: DoorLock, c: LockChip) =>

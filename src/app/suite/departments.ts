@@ -63,7 +63,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Monitor", screen: "key-card-log" },
       { label: "Doors", screen: "room-access" },
     ],
-    screens: [group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"], ["Store requests", "my-store-requests"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Shifts", [["Roster", "sec-roster"], ["Shift Handover", "sec-handover"]]), group("Configuration", [["Access & Security Setup", "sec-setup"], ["Door Lock Settings", "door-lock-settings"]])],
+    screens: [group("Gate", [["Gate", "gate"], ["Vehicle Log", "vehicle-log"]]), group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"], ["Store requests", "my-store-requests"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Shifts", [["Roster", "sec-roster"], ["Shift Handover", "sec-handover"]]), group("Configuration", [["Access & Security Setup", "sec-setup"], ["Door Lock Settings", "door-lock-settings"]])],
   },
   {
     id: "housekeeping", name: "Housekeeping", icon: Bed, accent: DEPARTMENT_ACCENT.housekeeping,
@@ -124,7 +124,7 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "it-system", name: "IT & System", icon: Shield, accent: DEPARTMENT_ACCENT["it-system"],
     roles: ["MGT", "IT"], home: "dept-it-system",
-    screens: [group("Administration", [["Staff accounts", "user-management"], ["Devices", "device-management"], ["Locks", "it-locks"], ["Server and backups", "backup-restore"], ["Schema & App Updates", "schema-update"], ["Activity log", "audit-log"], ["Error log", "error-log"], ["Store requests", "my-store-requests"]])],
+    screens: [group("Administration", [["Staff accounts", "user-management"], ["Devices", "device-management"], ["Locks", "it-locks"], ["Server and backups", "backup-restore"], ["Schema & App Updates", "schema-update"], ["Activity log", "audit-log"], ["Error log", "error-log"], ["Security posts", "security-posts"], ["Store requests", "my-store-requests"]])],
   },
   {
     id: "properties-settings", name: "Properties & Settings", icon: Settings, accent: DEPARTMENT_ACCENT["properties-settings"],

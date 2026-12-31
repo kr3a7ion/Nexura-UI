@@ -4,6 +4,7 @@
 import { keep } from "../saved";
 import { EMPTY_HOTEL, type Role } from "../constants";
 import { NOTICE_EVENTS } from "./hotelPrefs";
+import { postHears } from "./posts";
 
 // Urgent: banner across the top until someone says they are on it, plus a sound.
 // High: a pop-up as it arrives. Normal: counted on the bell. Low: listed only, not counted.
@@ -89,6 +90,12 @@ export const ROUTES = {
   "room.backFromMaintenance": { level: "Normal", roles: ["HK"] },
   "dnd.overridden":        { level: "High",   roles: ["FD", "MGT"] },
   "dnd.welfare":           { level: "High",   roles: ["SEC", "FD"] },
+  "gate.asked":            { level: "High",   roles: ["SEC"] },
+  "gate.answered":         { level: "High",   roles: [] },
+  "gate.noCar":            { level: "High",   roles: ["SEC"] },
+  "gate.held":             { level: "High",   roles: ["SEC"] },
+  "gate.unanswered":       { level: "High",   roles: ["SEC"] },
+  "gate.stillInside":      { level: "Normal", roles: ["SEC"] },
   "folio.lateCharge":      { level: "Normal", roles: ["FIN"] },
   "foundItem.logged":      { level: "Low",    roles: ["FD"] },
 } satisfies Record<string, { level: Level; roles: Role[] }>;
@@ -168,6 +175,12 @@ export const EVENT_NAMES: Record<NoticeEvent, { name: string; dept: string; peop
   "staffkey.stopped": { name: "A staff key is stopped", dept: "Access & Security" },
   "key.lost": { name: "A guest key is lost", dept: "Access & Security" },
   "key.revoked": { name: "A guest key is cancelled", dept: "Access & Security" },
+  "gate.asked": { name: "The front desk asks about a car", dept: "Access & Security" },
+  "gate.answered": { name: "The gate answers about a car", dept: "Access & Security", people: true },
+  "gate.noCar": { name: "The gate says a guest's car never came in", dept: "Access & Security" },
+  "gate.held": { name: "A car is stopped at the gate", dept: "Access & Security" },
+  "gate.unanswered": { name: "The gate doesn't answer the front desk", dept: "Access & Security" },
+  "gate.stillInside": { name: "A visitor's car stays too late", dept: "Access & Security" },
   "lock.offline": { name: "A lock goes offline", dept: "IT & System" },
   "backup.failed": { name: "A backup fails", dept: "IT & System" },
   "device.lost": { name: "A device is lost", dept: "IT & System" },
@@ -218,7 +231,7 @@ export const notices = () => LIST;
 
 // A manager sees everything; everyone else what is sent to their role or to them by name. Never your own action.
 export const isFor = (x: Notice, name: string, role: Role) =>
-  x.by !== name && (role === "MGT" || x.roles.includes(role) || x.people.includes(name));
+  x.by !== name && (role === "MGT" || (x.roles.includes(role) && postHears(name, role, x.event)) || x.people.includes(name));
 export const noticesFor = (name: string, role: Role) =>
   LIST.filter(x => isFor(x, name, role)).map(x => name === me.name ? asHeard(x) : x).sort((a, b) => LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level) || b.at - a.at);
 export const isRead = (x: Notice, name: string) => x.readBy.includes(name);

@@ -20,6 +20,13 @@ import { SetupWizard } from "./SetupWizard";
 import { isSetUp, startFresh } from "./mock/hotelSetup";
 import { VehicleRequests } from "./VehicleRequestScreens";
 import { canOpen } from "./mock/staff";
+import { gateOnly, postOpens } from "./mock/posts";
+import { checkGate } from "./mock/gate";
+import { PageHead } from "./suite/kit";
+import { GateApp } from "./suite/gate/GateApp";
+import { GatePage } from "./suite/gate/GatePage";
+import { SecurityPostsPage } from "./suite/gate/SecurityPostsPage";
+import { VehicleLogPage } from "./suite/gate/VehicleLogPage";
 import { canSeeDoorHistory } from "./mock/doors";
 import { storesFor } from "./mock/stores";
 import { NavContext, OpensContext, type NavFn } from "./suite/opens";
@@ -139,6 +146,7 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   // A department's manager or HR can close screens for a person (Department Team).
   if (!canOpen(staffName, role, screen)) return <NoAccess what="This screen" who="people your department's manager has given it to" />;
   if (!roleReaches(role, screen)) return <NoAccess what="This screen" who="the departments that use it" />;
+  if (!postOpens(staffName, role, screen)) return <NoAccess what="This screen" who="the Security posts that need it" />;
   if ((screen as string) === "dept-front-office") return <FrontOfficeHome nav={nav} role={role} staffName={staffName} add={add} />;
   if ((screen as string) === "dept-access-security") return <AccessSecurityHome nav={nav} add={add} staffName={staffName} />;
   if ((screen as string) === "dept-housekeeping") return <HousekeepingHome nav={nav} />;
@@ -178,6 +186,9 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   if (screen === "walk-in") return <WalkInReg add={add} nav={nav} staffName={staffName} />;
   if (screen === "key-card") return <GuestKeys add={add} staffName={staffName} />;
   if (screen === "staff-keys") return <StaffKeys add={add} role={role} staffName={staffName} />;
+  if (screen === "gate") return <><PageHead title="Gate" sub="Cars in, cars out, and the front desk's questions." /><GatePage add={add} staffName={staffName} role={role} /></>;
+  if (screen === "vehicle-log") return <VehicleLogPage add={add} staffName={staffName} role={role} />;
+  if (screen === "security-posts") return <SecurityPostsPage add={add} role={role} />;
   if (screen === "room-access") return <LocksAndDoors add={add} role={role} staffName={staffName} />;
   if (screen === "door-history") return canSeeDoorHistory(role) ? <DoorHistory /> : <NoAccess what="Door History" who="Security and managers" />;
   if (screen === "key-card-log") return <KeyLog />;
@@ -391,6 +402,7 @@ function AppRoutes() {
   if (authState === "org-portal") return <>{lock}<OrgPortal onLogout={handleLogout} /></>;
   if (authState === "force-change-password") return <ForceChangePasswordScreen username={account?.username ?? ""} temporaryPassword={account?.password ?? ""} onComplete={password => { setAccount(current => current && { ...current, password }); setAuthState("hms"); }} />;
 
+  if (gateOnly(staffName, loggedRole)) return <>{lock}<GateApp staffName={staffName} onLogout={handleLogout} /></>;
   return <>{lock}<HMSApp initialRole={loggedRole} staffName={staffName} onLogout={handleLogout} onOpenPortal={portal => setAuthState(portal)} /></>;
 }
 
@@ -489,7 +501,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const [navParam, setNavParam] = useState("");
   const [role, setRole] = useState<Role>(initialRole);
   // One answer to "can this person open that screen?" for the menu, search, homes and links.
-  const opens = (s: string) => roleReaches(role, s) && canOpen(staffName, role, s) && (s !== "mx-setup" || canSetUp(staffName, role)) && (s !== "door-history" || canSeeDoorHistory(role));
+  const opens = (s: string) => roleReaches(role, s) && canOpen(staffName, role, s) && postOpens(staffName, role, s) && (s !== "mx-setup" || canSetUp(staffName, role)) && (s !== "door-history" || canSeeDoorHistory(role));
   const [currentDepartmentId, setCurrentDepartmentId] = useState<DepartmentId>(initialDepartments[0]?.id ?? "front-office");
   const [pinned, setPinned] = useState<DepartmentId[]>(initialDepartments.slice(0, 2).map(department => department.id));
   const [commandOpen, setCommandOpen] = useState(false);
@@ -598,7 +610,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   // Late jobs chase themselves: check every minute on the demo clock.
   // Planned jobs coming due are raised on the same check, as FacilityFlow's host sweep does.
   // Marked as left while signed in: the session ends at the next minute's check.
-  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); liftDueDnd(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
+  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); checkGate(); liftDueDnd(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
   const notices = noticesFor(staffName, role);
   // The bell counts the whole inbox: notices and chat messages (PRD E4).
   const unread = inboxUnread(staffName, role);
@@ -648,7 +660,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
             </div>
           </div>
         </header>
-        <UrgentBanner items={urgentFor(role)} onOpen={opens("room-access") ? () => nav("room-access" as SuiteScreen, "Locks & Doors") : undefined} />
+        <UrgentBanner items={postOpens(staffName, role, "room-access") ? urgentFor(role) : []} onOpen={opens("room-access") ? () => nav("room-access" as SuiteScreen, "Locks & Doors") : undefined} />
         {loadState === "error" ? <ServerDownStrip /> : offline && <OfflineStrip queued={changesSince(offlineMark.current)} onReconnect={goOnline} />}
 
 
