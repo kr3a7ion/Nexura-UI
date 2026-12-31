@@ -5,6 +5,9 @@
 export const SURFACE = {
   sidebar: "#111328",
   sidebarHover: "#1E2142",
+  /** On the sidebar: the open department, and a section header that is closed. */
+  sidebarOpen: "#2A2F5C",
+  sidebarSection: "#181B38",
   canvas: "#F4F6FC",
   card: "#FFFFFF",
   subtle: "#F8FAFC",

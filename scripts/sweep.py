@@ -103,17 +103,30 @@ async def sweep_part(url, out, user, password, chrome, depts, home):
                 rows.append({"dept": d, "screen": "(cannot open department)", "errors": [str(ex)[:160]]}); continue
             await measure(d, "Department home")
             screens = pg.locator("aside").get_by_role("group", name=f"{d} screens")
-            labels = [t.strip() for t in await screens.locator("button").all_inner_texts()]
-            for l in [l for l in labels if l and "·" not in l and "\n" not in l]:
+            # A section shows its screens only when its header is open, so open each header in turn and read what is under it.
+            links = screens.locator("button:not([data-section])")
+            link = lambda name: links.filter(has_text=re.compile(f"^{re.escape(name)}$")).first  # never the header, which can have the same name
+
+            async def show(section):
+                header = screens.locator(f'[data-section="{section}"]')
+                if section and await header.get_attribute("aria-expanded") == "false": await header.click(timeout=3000)
+
+            found = []
+            for section in await screens.locator("[data-section]").evaluate_all("els => els.map(e => e.dataset.section)") or [None]:
+                await show(section)
+                found += [(section, t.strip()) for t in await links.all_inner_texts() if t.strip()]
+            for section, l in found:
                 try:
-                    await screens.get_by_role("button", name=l, exact=True).first.click(timeout=3000)
+                    await show(section)
+                    await link(l).click(timeout=3000)
                     await measure(d, l)
                     # Setup holds pages that are on no menu: open each of its cards as well.
                     cards = await pg.locator("main [data-setup]").evaluate_all("els => els.map(e => e.dataset.setup)")
                     for c in cards:
                         await pg.locator(f'main [data-setup="{c}"]').click(timeout=3000)
                         await measure(d, f"{l}: {c}")
-                        await screens.get_by_role("button", name=l, exact=True).first.click(timeout=3000)
+                        await show(section)
+                        await link(l).click(timeout=3000)
                 except Exception as ex:
                     rows.append({"dept": d, "screen": l, "errors": ["could not open: " + str(ex)[:120]]})
                     if await pg.locator("aside").count() == 0:  # the app crashed: start again from sign-in
