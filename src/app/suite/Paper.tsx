@@ -5,12 +5,11 @@ import { useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Mail, Printer, Scissors } from "lucide-react";
 import { PROPERTY_PROFILE, display } from "../constants";
-import { Logo } from "../brand/Brand";
 import { BRAND_COLOR, INK, SURFACE, PAPER } from "../tokens";
 import { Drawer, MainButton, PlainButton } from "./layouts";
 import { hotelHeader, lastReceipt, paper, paperText, type Paper, type PaperKind } from "../mock/papers";
-import { nairaInWords } from "../mock/words";
 import { Barcode, QrCode } from "./codes";
+import { PageReceipt, TillReceipt } from "./ReceiptPass";
 import { SignatureMark } from "./Signature";
 import { StayLine, dayShort } from "./stayPass";
 import { printers, printsItself, type Printer as PrinterSetup, type PrintTrigger } from "../mock/hotelPrefs";
@@ -54,6 +53,26 @@ const PRINTER_FOR: Record<PaperKind, PrinterSetup["id"]> = { bill: "folio", conf
 /** The printer Print settings gives this kind of paper: its size, copies and template. */
 const setupFor = (kind: PaperKind) => printers().find(p => p.id === PRINTER_FOR[kind])!;
 
+/** The paper as this printer lays it out: a receipt goes on a till roll or on A4, whichever Print settings names. */
+const sized = (doc: Paper): Paper => doc.kind === "receipt" ? { ...doc, narrow: setupFor("receipt").paper.endsWith("roll") } : doc;
+
+/** A roll is cut to the length of what is printed on it, so no blank paper feeds out after a short receipt. */
+const ROLLS: Record<string, { page: string; width: number; side: number }> = { "80mm roll": { page: "roll80", width: 80, side: 4 }, "58mm roll": { page: "roll58", width: 58, side: 5 } };
+const ROLL_END = 4, MM = 96 / 25.4;
+const printPaper = () => {
+  const copy = document.querySelector<HTMLElement>(".print-copy"), roll = ROLLS[copy?.dataset.paper ?? ""];
+  if (!copy || !roll) return printWith("printing-paper");
+  copy.style.cssText = `display:block;position:absolute;visibility:hidden;width:${roll.width - roll.side * 2}mm`;
+  const tallest = Math.max(...[...copy.children].map(c => c.getBoundingClientRect().height));
+  copy.style.cssText = "";
+  const rule = document.createElement("style");
+  // 2 mm to spare: a rounded-up line must not spill onto a second cut.
+  rule.textContent = `@page ${roll.page} { size: ${roll.width}mm ${Math.ceil(tallest / MM) + ROLL_END * 2 + 2}mm; margin: ${ROLL_END}mm ${roll.side}mm; }`;
+  document.head.append(rule);
+  printWith("printing-paper");
+  rule.remove();
+};
+
 /** Prints one part of the page: `className` on <body> tells styles/index.css which. */
 export const printWith = (className: string) => {
   document.body.classList.add(className);
@@ -77,9 +96,8 @@ export function PaperSheet({ doc }: { doc: Paper }) {
   // Minimal keeps the tax number, which an invoice must show.
   const letterhead = { name: h.name, lines: template === "Minimal" ? h.lines.filter(l => l.startsWith("TIN ")) : h.lines };
   return <article data-as-written className={`@container leading-snug text-black ${doc.narrow ? "text-[12px]" : "text-[13px]"}`}>
-    {doc.narrow ? <RollSheet doc={doc} letterhead={letterhead} brand={brand} /> : <PageSheet doc={doc} letterhead={letterhead} brand={brand} monogram={template !== "Minimal"} />}
-    {/* Receipts only (Gideon, 31 Dec 2026). The hotel's own name stays first and largest. */}
-    {doc.kind === "receipt" && <footer className="mt-5 flex items-center justify-center gap-1.5 text-[11px]" style={{ color: PAPER.soft }}>Made with <Logo size={14} color={INK.primary} /></footer>}
+    {doc.kind === "receipt" ? doc.narrow ? <TillReceipt doc={doc} letterhead={letterhead} /> : <PageReceipt doc={doc} letterhead={letterhead} />
+      : doc.narrow ? <RollSheet doc={doc} letterhead={letterhead} brand={brand} /> : <PageSheet doc={doc} letterhead={letterhead} brand={brand} monogram={template !== "Minimal"} />}
   </article>;
 }
 type Look = { doc: Paper; letterhead: { name: string; lines: string[] }; brand: string };
@@ -90,17 +108,14 @@ function RollSheet({ doc, letterhead, brand }: Look) {
     <header className="text-center"><div className="text-[17px] font-extrabold" style={{ color: brand, fontFamily: display }}>{letterhead.name}</div>{letterhead.lines.map(l => <div key={l} className="text-[11px]">{l}</div>)}</header>
     <div className="my-3" style={DASH} />
     {doc.kind === "pass" ? <div className="rounded-lg py-1.5 text-center text-[15px] font-extrabold" style={{ border: `2px solid ${PAPER.ink}`, fontFamily: display }}>{doc.title}</div>
-      : <div className="flex items-center justify-between gap-3"><div><div className="text-[15px] font-extrabold" style={{ fontFamily: display }}>{doc.title}</div><div className="tabular-nums">{doc.number}</div><div className="tabular-nums">{doc.date}</div></div>
-        {doc.kind === "receipt" && <span className="rounded-lg px-3 py-0.5 text-[15px] font-extrabold" style={{ border: `2px solid ${PAPER.ink}`, fontFamily: display }}>Paid</span>}</div>}
+      : <div><div className="text-[15px] font-extrabold" style={{ fontFamily: display }}>{doc.title}</div><div className="tabular-nums">{doc.number}</div><div className="tabular-nums">{doc.date}</div></div>}
     {doc.to.length > 0 && <div className="mt-3">{doc.to.map((l, i) => <div key={l} className={i ? "" : "text-[16px] font-extrabold"}>{l}</div>)}</div>}
-    {doc.amount !== undefined && <div className="mt-3 text-center"><div>Amount received</div><div className="text-[34px] font-extrabold leading-[42px] tabular-nums" style={{ fontFamily: display }}>{naira(doc.amount)}</div><div className="text-[11px]">{nairaInWords(doc.amount)}</div></div>}
     {leg && <div className="mt-3"><StayLine leg={leg} small print /></div>}
     <div className="my-3" style={DASH} />
     <dl className="m-0">{doc.facts.map(([k, v]) => <Row key={k} k={k} v={v} />)}</dl>
     {doc.dishes && <ul className="m-0 mt-2 list-none p-0">{doc.dishes.map(d => <li key={d} className="py-2 text-[18px] font-bold" style={{ borderTop: `1px solid ${PAPER.line}` }}>{d}</li>)}</ul>}
     {doc.lines && <dl className="m-0 mt-3">{doc.lines.map((l, i) => <Row key={i} k={l.desc} v={naira(l.amount)} />)}</dl>}
-    {/* The amount received is already large at the top. */}
-    {doc.totals && doc.totals.length > (doc.amount === undefined ? 0 : 1) && <><div className="my-3" style={DASH} /><dl className="m-0">{doc.totals.slice(doc.amount === undefined ? 0 : 1).map(t => <Row key={t.label} k={t.label} v={naira(t.amount)} strong={t.strong} />)}</dl></>}
+    {doc.totals && <><div className="my-3" style={DASH} /><dl className="m-0">{doc.totals.map(t => <Row key={t.label} k={t.label} v={naira(t.amount)} strong={t.strong} />)}</dl></>}
     {doc.link && <><div className="my-3" style={DASH} /><div className="flex items-center gap-3"><QrCode text={doc.link} size={104} label="Opens the guest's own page" /><div><div className="font-bold">Scan for your stay</div><div className="mt-0.5 text-[11px]">See your bill, ask for towels or cleaning, or stay longer.</div></div></div></>}
     {doc.code && <><div className="my-3" style={DASH} /><CodeBox code={doc.code} /></>}
     {doc.notes.map(n => <p key={n} className="m-0 mt-3 text-center">{n}</p>)}
@@ -183,15 +198,16 @@ export const PrintCopy = ({ doc }: { doc: Paper }) => {
 
 export function PaperHost() {
   const queue = useSyncExternalStore(listen, () => current);
-  const open = queue[0], doc = open && paper(open.kind, open.id);
-  if (!open || !doc) return null;
+  const open = queue[0], found = open && paper(open.kind, open.id);
+  if (!open || !found) return null;
+  const doc = sized(found);
   const { label, copies, paper: size } = setupFor(open.kind);
   return (
     <>
       <Drawer eyebrow={doc.number} title={doc.title} onClose={() => show(queue.slice(1))}
-        footer={<><MainButton onClick={() => { printWith("printing-paper"); handle(open, "print"); }}><Printer size={15} />{copies > 1 ? `Print ${copies} copies` : "Print"}</MainButton>
+        footer={<><MainButton onClick={() => { printPaper(); handle(open, "print"); }}><Printer size={15} />{copies > 1 ? `Print ${copies} copies` : "Print"}</MainButton>
           {open.kind !== "kitchen" && <PlainButton onClick={() => emailPaper(open.kind, open.id)}><Mail size={15} />Write an email</PlainButton>}</>}>
-        <div className="rounded-lg border bg-white p-4" style={{ borderColor: SURFACE.lineStrong }}><PaperSheet doc={doc} /></div>
+        <div className="mx-auto rounded-lg border bg-white p-4" style={{ borderColor: SURFACE.lineStrong, maxWidth: size in ROLLS ? `${ROLLS[size].width}mm` : undefined }}><PaperSheet doc={doc} /></div>
         <p className="m-0 mt-3 text-[12px]" style={{ color: INK.caption }}>{label} print on {size}.{queue.length > 1 ? ` ${queue.length - 1} more ${queue.length === 2 ? "paper comes" : "papers come"} up when you close this one.` : ""}</p>
         {open.kind !== "kitchen" && <p className="m-0 mt-1 text-[12px]" style={{ color: INK.caption }}>{doc.email ? `The email opens in your mail app, addressed to ${doc.email}.` : "No email address is saved for this guest. The email opens in your mail app for you to address."} You send it from there.</p>}
       </Drawer>

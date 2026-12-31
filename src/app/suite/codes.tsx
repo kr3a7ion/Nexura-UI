@@ -14,8 +14,8 @@ export function QrCode({ text, size, label }: { text: string; size: number; labe
 }
 
 /** Stretches to its box, so the bars stay whole on an A4 stub and on an 80 mm roll. */
-export function Barcode({ text, height = 34 }: { text: string; height?: number }) {
+export function Barcode({ text, height = 34, color = INK.primary }: { text: string; height?: number; color?: string }) {
   const { bars, width } = barsOf(text);
   return <svg role="img" aria-label={`Barcode ${text}`} width="100%" height={height} viewBox={`0 0 ${width} 10`} preserveAspectRatio="none" className="block">
-    {bars.map(([x, w]) => <rect key={x} x={x} y={0} width={w} height={10} fill={INK.primary} />)}</svg>;
+    {bars.map(([x, w]) => <rect key={x} x={x} y={0} width={w} height={10} fill={color} />)}</svg>;
 }

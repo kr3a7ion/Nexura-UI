@@ -26,6 +26,7 @@ describe("papers", () => {
     takePayment(id, balanceOf(s), "Cash", "Ada");
     checkOut(id, "Ada");
     expect(paper("receipt", first)!.totals).toEqual(before.totals);
+    expect(before.stay).toMatchObject({ room: expect.any(String), nights: expect.any(Number) }); // the receipt is drawn as a pass
     expect(receiptsFor(id)).toHaveLength(2);
   });
 

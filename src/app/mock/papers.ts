@@ -37,7 +37,7 @@ export type Paper = {
   /** The guest's own page, for the QR code. */ link?: string;
   notes: string[];
   /** Lines to sign on, with the name when it is known. */ sign?: { label: string; name?: string; /** The signature drawn on screen, as an SVG path. */ drawing?: string }[];
-  /** A receipt fits an 80 mm till roll. */ narrow?: boolean;
+  /** Prints on a till roll. */ narrow?: boolean;
   email?: string;
 };
 
@@ -208,7 +208,7 @@ function receiptPaper(r: Receipt): Paper {
   const left = total !== undefined && paid !== undefined ? total - paid : undefined;
   const what = !r.booking ? "Company account" : left !== undefined && left <= 0 ? "The stay, paid in full" : mine[0]?.id === r.id ? `Deposit, ${nightsWord(p?.nights ?? 0)}` : "Part payment";
   return {
-    kind: "receipt", title: "Receipt", number: r.id, date: `${withYear(r.at)}${r.ms ? `, ${clock(demoTime(r.ms))}` : ""}`, to: [], narrow: true, email: p?.details.email, amount: r.amount, code: r.booking ?? r.invoice,
+    kind: "receipt", title: "Receipt", number: r.id, date: `${withYear(r.at)}${r.ms ? `, ${clock(demoTime(r.ms))}` : ""}`, to: [], narrow: true, email: p?.details.email, amount: r.amount, stay: r.booking ? legOf(r.booking) : undefined, code: r.booking ?? r.invoice,
     facts: known([["From", r.from], ["For", what], ["Room", p ? roomWord(p) : r.room], ["Stay", p && `${fmtDate(p.checkin)} to ${fmtDate(p.checkout)}`], ["Booking", r.booking], ["Bill", r.invoice], ["Paid by", r.method], ["Reference", r.ref], ["Taken by", r.by]]),
     totals: [{ label: "Amount received", amount: r.amount, strong: true },
       ...(left !== undefined ? [{ label: "Stay with VAT", amount: total! }, { label: "Paid so far", amount: paid! }, { label: left < 0 ? "Paid over the bill" : "Left to pay", amount: Math.abs(left), strong: true }] : [])],

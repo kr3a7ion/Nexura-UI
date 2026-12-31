@@ -65,11 +65,18 @@ export type Printer = {
   triggers: PrintTrigger[];
 };
 export const PRINT_TEMPLATES = ["Default", "Branded", "Minimal"] as const;
-const PRINTERS: Printer[] = [
+/** What each printer is for and the paper it can take. Kept apart from the saved settings, so a new size reaches every hotel. */
+const PRINTER_KIND: Record<Printer["id"], Pick<Printer, "label" | "papers">> = {
+  folio: { label: "Bills and invoices", papers: ["A4", "A5", "Letter"] },
+  // 58 mm is the roll in most card terminals.
+  receipt: { label: "Receipts", papers: ["80mm roll", "58mm roll", "A4"] },
+  kitchen: { label: "Kitchen tickets", papers: ["80mm roll", "58mm roll"] },
+  regcard: { label: "Registration cards", papers: ["A4"] },
+};
+type PrinterSettings = Omit<Printer, "label" | "papers">;
+const PRINTERS: PrinterSettings[] = [
   {
     id: "folio",
-    label: "Bills and invoices",
-    papers: ["A4", "A5", "Letter"],
     address: "192.168.1.46",
     paper: "A4",
     copies: 1,
@@ -78,8 +85,6 @@ const PRINTERS: Printer[] = [
   },
   {
     id: "receipt",
-    label: "Receipts (80 mm roll)",
-    papers: ["80mm roll"],
     address: "192.168.1.45",
     paper: "80mm roll",
     copies: 1,
@@ -88,8 +93,6 @@ const PRINTERS: Printer[] = [
   },
   {
     id: "kitchen",
-    label: "Kitchen tickets",
-    papers: ["80mm roll", "58mm roll"],
     address: "192.168.1.47",
     paper: "80mm roll",
     copies: 1,
@@ -98,8 +101,6 @@ const PRINTERS: Printer[] = [
   },
   {
     id: "regcard",
-    label: "Registration cards",
-    papers: ["A4"],
     address: "192.168.1.46",
     paper: "A4",
     copies: 2,
@@ -108,7 +109,7 @@ const PRINTERS: Printer[] = [
   },
 ];
 export const printers = (): Printer[] =>
-  PRINTERS.map((p) => ({ ...p, triggers: [...p.triggers] }));
+  PRINTERS.map((p) => ({ ...p, ...PRINTER_KIND[p.id], triggers: [...p.triggers] }));
 /** What each printer can print by itself. */
 export const PRINTER_TRIGGER: Record<Printer["id"], PrintTrigger> = {
   folio: "Bill on check-out",
@@ -129,16 +130,17 @@ export const savePrinters = (by: By, list: Printer[]): string | null => {
   for (const p of list) {
     const was = PRINTERS.find((x) => x.id === p.id);
     if (!was) return "There is no such printer.";
+    const { label, papers } = PRINTER_KIND[was.id];
     if (!isAddress(p.address.trim()))
-      return `${was.label}: give the printer's network address, such as 192.168.1.45.`;
-    if (!was.papers.includes(p.paper))
-      return `${was.label}: choose one of its paper sizes.`;
+      return `${label}: give the printer's network address, such as 192.168.1.45.`;
+    if (!papers.includes(p.paper))
+      return `${label}: choose one of its paper sizes.`;
     if (!Number.isInteger(p.copies) || p.copies < 1 || p.copies > 5)
-      return `${was.label}: copies must be 1 to 5.`;
+      return `${label}: copies must be 1 to 5.`;
     if (
       !PRINT_TEMPLATES.includes(p.template as (typeof PRINT_TEMPLATES)[number])
     )
-      return `${was.label}: choose a template.`;
+      return `${label}: choose a template.`;
   }
   for (const p of list)
     Object.assign(PRINTERS.find((x) => x.id === p.id)!, {
