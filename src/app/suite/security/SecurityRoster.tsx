@@ -29,7 +29,7 @@ export function SecurityRoster({ add, staffName, role }: { add: AddToast; staffN
   const rows = PLACES.flatMap(place => SHIFTS.filter(s => placeNeed(place, s.name) > 0 || days.some(date => at({ date, shift: s.name, place }).length)).map((s, i) => ({ place, shift: s.name, head: i === 0 })));
   const g = empty[0];
 
-  const Cell = ({ s }: { s: Slot }) => {
+  const cell = (s: Slot) => {
     const people = at(s), gap = !isPast(s) && gapAt(s), asked = people.some(p => asks.some(a => a.person === p && a.date === s.date));
     const label = `${s.place}, ${s.shift.toLowerCase()}, ${dayName(s.date)}: ${people.join(", ") || "nobody"}`;
     return <button type="button" aria-label={label} title={people.join(", ") || undefined} onClick={() => setOpen(s)} className="flex min-h-9 w-full items-center justify-center gap-1 rounded-[10px] border px-1.5 py-1.5 text-[13px] font-semibold"
@@ -50,13 +50,13 @@ export function SecurityRoster({ add, staffName, role }: { add: AddToast; staffN
     <section aria-label="Roster by post" className="overflow-hidden bg-white" style={{ border: `1px solid ${SURFACE.line}`, borderRadius: 16, boxShadow: CARD_SHADOW }}>
       {phone ? <><AgendaHead day={parseDay(day)} today={parseDay(T)} todayWord="Today" onPrev={() => setDay(addDays(day, -1))} onNext={() => setDay(addDays(day, 1))} onToday={() => setDay(T)} />
         <ul className="m-0 list-none p-0">{PLACES.flatMap(place => SHIFTS.map(s => ({ date: day, shift: s.name, place }))).filter(s => placeNeed(s.place, s.shift) > 0 || at(s).length).map(s => <li key={s.place + s.shift} className="flex items-center gap-3 border-t px-4 py-3" style={{ borderColor: SURFACE.line }}>
-          <span className="min-w-0 flex-1"><b className="block text-[14px] font-semibold" style={{ color: INK.primary }}>{s.place}</b><span className="text-[12px]" style={{ color: INK.caption, ...NUM }}>{s.shift}, {times(s.shift)}</span></span><span className="w-[128px]"><Cell s={s} /></span></li>)}</ul></>
+          <span className="min-w-0 flex-1"><b className="block text-[14px] font-semibold" style={{ color: INK.primary }}>{s.place}</b><span className="text-[12px]" style={{ color: INK.caption, ...NUM }}>{s.shift}, {times(s.shift)}</span></span><span className="w-[128px]">{cell(s)}</span></li>)}</ul></>
       : <><CalendarToolbar range={`${shortDate(parseDay(days[0]))} – ${shortDate(parseDay(days[6]))} ${parseDay(days[6]).getFullYear()}`} onPrev={() => setFrom(addDays(from, -7))} onNext={() => setFrom(addDays(from, 7))} onToday={() => setFrom(weekStart(T))} atToday={from === weekStart(T)} />
         <div className="overflow-x-auto"><table className="w-full min-w-[920px] table-fixed border-collapse text-left"><thead><tr><th className="w-[124px] px-4 pb-2 align-bottom text-[12px] font-semibold" style={{ color: INK.caption }}>Post</th><th className="w-[120px] pb-2 align-bottom text-[12px] font-semibold" style={{ color: INK.caption }}>Shift</th>
           {days.map((d, i) => <th key={d} className="font-normal" style={{ backgroundColor: dayTint(parseDay(d), parseDay(T)) }}><DayHead day={parseDay(d)} today={parseDay(T)} first={i === 0} /></th>)}</tr></thead>
           <tbody>{rows.map(r => <tr key={r.place + r.shift} style={{ borderTop: `${r.head ? 2 : 1}px solid ${SURFACE.line}` }}><th scope="row" className="px-4 py-2.5 align-top text-[14px] font-semibold" style={{ color: INK.primary }}>{r.head ? r.place : <span className="sr-only">{r.place}</span>}</th>
             <td className="py-2.5 text-[13px] font-semibold" style={{ color: INK.primary }}>{r.shift}<span className="block text-[12px] font-normal" style={{ color: INK.caption, ...NUM }}>{times(r.shift)}</span></td>
-            {days.map(d => <td key={d} className="px-1 py-2.5" style={{ backgroundColor: dayTint(parseDay(d), parseDay(T)) }}><Cell s={{ date: d, shift: r.shift, place: r.place }} /></td>)}</tr>)}</tbody></table></div></>}
+            {days.map(d => <td key={d} className="px-1 py-2.5" style={{ backgroundColor: dayTint(parseDay(d), parseDay(T)) }}>{cell({ date: d, shift: r.shift, place: r.place })}</td>)}</tr>)}</tbody></table></div></>}
       <p className="m-0 border-t px-5 py-3 text-[12px]" style={{ borderColor: SURFACE.line, color: INK.caption }}>{planner ? "Select a day to change who works it." : "Supervisors change who works."} Nobody works a morning straight after a night. How many people each post needs is set in Setup.</p>
     </section>}
     {ask && <AskCompany s={ask} by={by} add={add} onClose={() => { setAsk(undefined); redraw(n => n + 1); }} />}

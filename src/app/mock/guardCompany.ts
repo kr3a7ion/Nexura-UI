@@ -23,6 +23,11 @@ const SET: { provider: Provider; company: GuardCompany; rules: GuardRules } = {
 
 export const provider = () => SET.provider;
 export const usesCompany = () => SET.provider !== "own";
+// mock/guards.ts keeps the shifts and says here whether any month still has to go to Finance.
+let monthsOpen = () => false;
+export const setMonthsOpen = (f: () => boolean) => { monthsOpen = f; };
+/** The Guards page is needed while a company works here, and after it has gone until its last month is with Finance. */
+export const needsGuardsPage = () => usesCompany() || monthsOpen();
 export const guardCompany = (): Readonly<GuardCompany> => SET.company;
 export const guardRules = (): Readonly<GuardRules> => SET.rules;
 /** Low level: guards.ts checks and logs the change first. */

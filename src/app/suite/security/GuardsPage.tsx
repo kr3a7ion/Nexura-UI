@@ -5,7 +5,7 @@ import type { AddToast, Screen } from "../../constants";
 import { attendanceToday, clockIn, clockOut, markAbsent } from "../../mock/attendance";
 import { businessDay } from "../../mock/day";
 import { addGuard, agreedInWeek, countOf, daysTo, endWords, guardShifts, monthName, monthOf, monthsToSend, sendMonth, sentCounts, settleShift, stopGuard, type NewGuard } from "../../mock/guards";
-import { guardCompany, guardRules, guards, shortCompany, usesCompany } from "../../mock/guardCompany";
+import { guardCompany, guardRules, guards, needsGuardsPage, shortCompany, usesCompany } from "../../mock/guardCompany";
 import { now } from "../../mock/maintenance";
 import { outsidePosts, usualPlace } from "../../mock/posts";
 import { addDays, parseDay, weekStart } from "../../mock/roster";
@@ -37,11 +37,15 @@ export function GuardsPage({ add, staffName, role, nav }: { add: AddToast; staff
   useGateLive();
   const by: By = { name: staffName, role }, [, redraw] = useState(0), [picked, setPicked] = useState<string>(), [open, setOpen] = useState<"add" | "check" | "stop">(), [ask, setAsk] = useState<Slot>(), [issued, setIssued] = useState<{ name: string; username: string; temporaryPassword: string }>();
   const done = (no: string | null, title: string, body?: string) => { add(no ? { type: "error", title: no } : { type: "success", title, body }); redraw(n => n + 1); return !no; };
-  if (!usesCompany()) return <div><PageHead title="Guards" sub="The hotel uses its own staff for security. IT changes that in Setup, Who provides security." /></div>;
   const co = guardCompany(), list = guards(), month = monthOf(today()), rows = guardShifts(month), c = countOf(rows), left = daysTo(co.licenceEnds), due = monthsToSend()[0], sel = list.find(g => g.name === picked), last = sentCounts()[0];
   const recent = addDays(today(), -3), live = slotNow();
   const absent = list.filter(g => todayOf(g.name).text === "Did not come").map((g): Slot & { person: string } => ({ person: g.name, date: today(), shift: cell(DEPT, g.name, today()).shift ?? live.shift, place: placeOn(g.name, today()) }));
   const missed = [...absent, ...rows.filter(l => l.worked === false && l.date >= recent && !absent.some(a => a.person === l.person && a.date === l.date)).reverse()];
+  const bill = <Panel title="The company's bill"><p className="m-0 mb-3 text-[14px]" style={{ color: INK.secondary }}>{due ? `${monthName(due.month)} is over and Finance is waiting for the shifts worked, so the hotel pays only for guards who came.` : last ? `Finance has ${monthName(last.month)}: ${last.worked} of ${last.agreed} shifts worked. ${monthName(month)} can go when the month is over.` : `${monthName(month)} can go to Finance when the month is over.`}</p>
+        {due && <PlainButton onClick={() => setOpen("check")}>Check {monthName(due.month).split(" ")[0]} and send to Finance</PlainButton>}</Panel>;
+  const check = open === "check" && due && <CheckMonth month={due.month} company={due.company} by={by} onClose={() => { setOpen(undefined); redraw(n => n + 1); }} onSent={() => { setOpen(undefined); done(null, `${monthName(due.month)} is with Finance`); }} />;
+  // The company has gone: all that is left here is its last months, until Finance has them.
+  if (!usesCompany()) return <div><PageHead title="Guards" sub="The hotel uses its own staff for security now. IT changes that in Setup, Who provides security." />{needsGuardsPage() && <div className="max-w-xl">{bill}</div>}{check}</div>;
   return <div>
     <PageHead title={`Guards from ${co.name}`} sub="They work under Security. HR sees them, but the hotel does not pay them or plan their leave." actions={<><a href={`tel:${co.phone.replace(/[^\d+]/g, "")}`} className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border bg-white px-3.5 text-[13px] font-semibold no-underline" style={{ borderColor: SURFACE.lineStrong, color: INK.primary }}><Phone size={15} aria-hidden="true" />Call {co.contact}, {co.phone}</a><MainButton onClick={() => setOpen("add")}><Plus size={15} />Add a guard</MainButton></>} />
     <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -60,14 +64,13 @@ export function GuardsPage({ add, staffName, role, nav }: { add: AddToast; staff
     <div className="mt-5 grid gap-5 lg:grid-cols-2">
       <Panel title="A guard did not come">{missed.length ? <><ul className="m-0 mb-3 list-none p-0">{missed.map(m => <li key={m.person + m.date} className="border-t py-2.5 text-[14px] first:border-t-0" style={{ borderColor: SURFACE.line, color: INK.primary }}><b className="font-semibold">{m.person}</b>, {m.place.toLowerCase()}<span className="block text-[13px]" style={{ color: INK.secondary }}>{dayName(m.date)}, {m.shift.toLowerCase()} shift</span></li>)}</ul>
         <div className="flex flex-wrap gap-2">{absent[0] && <PlainButton onClick={() => setAsk(absent[0])}>Ask for a replacement</PlainButton>}<PlainButton onClick={() => nav("sec-roster", "Roster")}>{absent[0] ? "Put our own staff on" : "Open the roster"}</PlainButton></div></> : <p className="m-0 py-2 text-[13px]" style={{ color: INK.secondary }}>Everyone came in the last three days.</p>}</Panel>
-      <Panel title="The company's bill"><p className="m-0 mb-3 text-[14px]" style={{ color: INK.secondary }}>{due ? `${monthName(due.month)} is over and Finance is waiting for the shifts worked, so the hotel pays only for guards who came.` : last ? `Finance has ${monthName(last.month)}: ${last.worked} of ${last.agreed} shifts worked. ${monthName(month)} can go when the month is over.` : `${monthName(month)} can go to Finance when the month is over.`}</p>
-        {due && <PlainButton onClick={() => setOpen("check")}>Check {monthName(due.month).split(" ")[0]} and send to Finance</PlainButton>}</Panel>
+      {bill}
     </div>
     {sel && open !== "stop" && <GuardDrawer g={sel} by={by} onClose={() => setPicked(undefined)} done={done} onStop={() => setOpen("stop")} />}
     {sel && open === "stop" && <StopGuard g={sel} onClose={() => setOpen(undefined)} onSave={why => { const no = stopGuard(by, sel.name, why); if (!no) { setOpen(undefined); setPicked(undefined); done(null, `${sel.name} is stopped`, "Their sign-in is closed. Take their later shifts to someone else on the roster."); } return no; }} />}
     {open === "add" && <AddGuard onClose={() => setOpen(undefined)} onSave={g => { const r = addGuard(by, g); if (typeof r === "string") return r; setOpen(undefined); setIssued({ name: g.name.trim(), ...r }); return null; }} />}
     {issued && <Dialog title={`${issued.name} is added`} sub="Give them this now. The password is shown once and they choose their own at the first sign-in." onClose={() => setIssued(undefined)} footer={<MainButton onClick={() => setIssued(undefined)}>Done</MainButton>}><Facts rows={[["Username", <b key="u">{issued.username}</b>], ["Temporary password", <b key="p" style={NUM}>{issued.temporaryPassword}</b>]]} /></Dialog>}
-    {open === "check" && due && <CheckMonth month={due.month} company={due.company} by={by} onClose={() => { setOpen(undefined); redraw(n => n + 1); }} onSent={() => { setOpen(undefined); done(null, `${monthName(due.month)} is with Finance`); }} />}
+    {check}
     {ask && <AskCompany s={ask} by={by} add={add} onClose={() => setAsk(undefined)} />}
   </div>;
 }

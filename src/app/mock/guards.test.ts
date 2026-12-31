@@ -137,6 +137,22 @@ describe("the shifts worked", () => {
   });
 });
 
+describe("a company that is renamed or has gone", () => {
+  const settled = () => { for (const l of countOf(guardShifts("2026-05")).toCheck) settleShift(BOSS, l.id, true); };
+  test("putting the name right after a month was sent and billed does not ask for either again", () => {
+    settled(); expect(sendMonth(BOSS, "2026-05", CO)).toBeNull(); expect(enterGuardBill(FIN, "FIN", "2026-05", CO, 900000)).toBeNull();
+    expect(saveGuardSetup(IT, setup({ company: { ...guardCompany(), name: "Palm Shield Security Ltd" } }))).toBeNull();
+    expect(monthsToSend()).toEqual([]); expect(guardMonthsToBill()).toEqual([]);
+    expect(enterGuardBill(FIN, "FIN", "2026-05", "Palm Shield Security Ltd", 900000)).toMatch(/already entered/);
+    expect(bills().filter(b => b.guards)).toEqual([expect.objectContaining({ supplier: "Palm Shield Security Ltd", total: 900000 })]);
+  });
+  test("after the hotel goes back to its own staff, the last month can still be sent and paid", () => {
+    expect(saveGuardSetup(IT, setup({ provider: "own" }))).toBeNull();
+    expect(postOpens(BOSS.name, "SEC", "sec-guards")).toBe(true); expect(postOpens("Kemi Adebayo", "SEC", "sec-guards")).toBe(false);
+    settled(); expect(sendMonth(BOSS, "2026-05", CO)).toBeNull(); expect(enterGuardBill(FIN, "FIN", "2026-05", CO, 900000)).toBeNull();
+  });
+});
+
 test("HR is told once that the licence ends within 30 days", () => {
   expect(papersEnding()).toEqual([expect.objectContaining({ id: "licence", days: 24 })]);
   const told = () => noticesFor(HR.name, "HR").filter(n => /licence/.test(n.title)).length, was = told();

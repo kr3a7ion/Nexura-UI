@@ -6,7 +6,7 @@ import { EMPTY_HOTEL } from "../constants";
 import { accountOf, closeAccount, openGuardAccount } from "./accounts";
 import { cameInOn } from "./attendance";
 import { businessDay } from "./day";
-import { PROVIDERS, guardCompany, guardRules, guards, provider, recordCompany, shortCompany, usesCompany, type GuardCompany, type GuardRules, type Provider } from "./guardCompany";
+import { PROVIDERS, guardCompany, guardRules, guards, provider, recordCompany, setMonthsOpen, shortCompany, usesCompany, type GuardCompany, type GuardRules, type Provider } from "./guardCompany";
 import { now } from "./maintenance";
 import { notify } from "./notify";
 import { outsidePosts, placeWords, postOf, usualPlace, type Place, type Post } from "./posts";
@@ -53,6 +53,7 @@ export const saveGuardSetup = (by: By, next: { provider: Provider; company: Guar
   if (leaves) guards().forEach(g => stop(g, by, next.provider === "own" ? "The hotel now uses its own staff" : `The hotel now uses ${c.name}`));
   else if (c.name !== was.name) { // the same company, with its name put right
     guards().forEach(g => { g.agency = c.name; }); LINES.filter(l => l.company === was.name).forEach(l => { l.company = c.name; });
+    SENT.filter(s => s.company === was.name).forEach(s => { s.sentAs ??= was.name; s.company = c.name; });
   }
   recordCompany(next.provider, c, next.rules);
   return null;
@@ -111,7 +112,9 @@ export const noteAsked = (by: By, s: Slot): string | null => {
 // nobody marked them the line waits for a supervisor, so the hotel neither pays for a guard who stayed away nor cheats one.
 export type ShiftLine = { id: number; company: string; person: string; date: string; shift: ShiftName; place: Place; worked: boolean | null; by?: string };
 const LINES: ShiftLine[] = [];
-export type MonthCount = { month: string; company: string; agreed: number; worked: number; missed: number; by: string; at: Date };
+export type MonthCount = { month: string; company: string; agreed: number; worked: number; missed: number; by: string; at: Date;
+  /** The company's name when the month was sent, if it was put right later. Its bill is found by this name. */
+  sentAs?: string };
 const SENT: MonthCount[] = [];
 let upTo: Omit<Slot, "place"> | null = null;
 const line = (l: Omit<ShiftLine, "id">) => { LINES.push({ ...l, id: (LINES.at(-1)?.id ?? 0) + 1 }); };
@@ -145,6 +148,7 @@ export const monthsToSend = () => {
   for (const l of LINES) if (monthOf(l.date) < monthOf(T()) && !sentCount(monthOf(l.date), l.company)) open.set(`${monthOf(l.date)}|${l.company}`, { month: monthOf(l.date), company: l.company });
   return [...open.values()].sort((a, b) => a.month.localeCompare(b.month));
 };
+setMonthsOpen(() => LINES.some(l => !sentCount(monthOf(l.date), l.company)));
 export const sendMonth = (by: By, month: string, company: string): string | null => {
   if (!runsGuards(by)) return RUNS;
   if (month >= monthOf(T())) return `${monthName(month)} is not over yet.`;
