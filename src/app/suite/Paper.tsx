@@ -5,6 +5,7 @@ import { useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Mail, Printer, Scissors } from "lucide-react";
 import { PROPERTY_PROFILE, display } from "../constants";
+import { Logo } from "../brand/Brand";
 import { BRAND_COLOR, INK, SURFACE, PAPER } from "../tokens";
 import { Drawer, MainButton, PlainButton } from "./layouts";
 import { hotelHeader, lastReceipt, paper, paperText, type Paper, type PaperKind } from "../mock/papers";
@@ -77,6 +78,8 @@ export function PaperSheet({ doc }: { doc: Paper }) {
   const letterhead = { name: h.name, lines: template === "Minimal" ? h.lines.filter(l => l.startsWith("TIN ")) : h.lines };
   return <article data-as-written className={`@container leading-snug text-black ${doc.narrow ? "text-[12px]" : "text-[13px]"}`}>
     {doc.narrow ? <RollSheet doc={doc} letterhead={letterhead} brand={brand} /> : <PageSheet doc={doc} letterhead={letterhead} brand={brand} monogram={template !== "Minimal"} />}
+    {/* Receipts only (Gideon, 31 Dec 2026). The hotel's own name stays first and largest. */}
+    {doc.kind === "receipt" && <footer className="mt-5 flex items-center justify-center gap-1.5 text-[11px]" style={{ color: PAPER.soft }}>Made with <Logo size={14} color={INK.primary} /></footer>}
   </article>;
 }
 type Look = { doc: Paper; letterhead: { name: string; lines: string[] }; brand: string };
