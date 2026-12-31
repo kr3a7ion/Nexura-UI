@@ -2,7 +2,7 @@
 // Imported by App.tsx — no circular dependencies.
 import { vatOf, withVat, vatLabel } from "./mock/tax";
 import { useState, useEffect } from "react";
-import { Banknote, ChevronLeft, CircleAlert, CircleCheck, CircleMinus, CircleX, Download, FileText, Lock, LogOut, Mail, Plus, Receipt, Search, Star, TrendingDown, TrendingUp, TriangleAlert, Users } from "lucide-react";
+import { Banknote, CarFront, ChevronLeft, CircleAlert, CircleCheck, CircleMinus, CircleX, Download, FileText, Lock, LogOut, Mail, Plus, Receipt, Search, Star, TrendingDown, TrendingUp, TriangleAlert, Users } from "lucide-react";
 import { type Toast, type ToastType, type AddToast, BUSINESS_DATE, fmtDate, mono, display, PRIMARY, BLUE, SUCCESS, ERROR, BORDER, TEXT, MUTED, PROPERTY_PROFILE, ROOMS } from "./constants";
 import { TextOrDate } from "./DateInput";
 import { originOfCharge } from "./mock/handshake";
@@ -16,6 +16,7 @@ import { ROOM_TYPES, planRate, plansFor, roomPrice, roomTypeNames } from "./mock
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
 import { plainLine } from "./mock/papers";
 import { MoreMenu } from "./suite/MoreMenu";
+import { carOfBooking } from "./mock/gate";
 import { activeKeysFor, keysFor, stopAllKeys } from "./mock/access";
 import { addBooking, checkOut, nightOf, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, voidItemOrAsk, itemsOnCharge, deskMayDiscount, discountChange, earlyLeaving, leaveEarly, mealToBill, openMeals } from "./mock/hotel";
 import { requestApproval } from "./mock/approvals";
@@ -913,6 +914,7 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
   const off          = discountParts(selectedId);
   // Keys stop by themselves at check-out (mock/access.ts); stopped early only if every key was stopped from In-House.
   const liveKeys     = activeKeysFor(selectedId), keysEnded = !keysFor(selectedId).some(k => k.status === "Active"); // past check-out time is not stopped
+  const gateCar      = carOfBooking(selectedId);
   const gKey         = keyReturned[selectedId]   ?? false;
 
   const activeCharges = charges.filter(c => !c.reversed && !c.movedTo && c.cat !== "Discount");
@@ -1096,6 +1098,7 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
               <span><span className="block text-[14px] font-semibold" style={{ color: INK.primary }}>Key cards are back</span>
                 <span className="block text-[13px]" style={{ color: INK.secondary }}>{keysEnded ? "Every key is already stopped." : `${liveKeys.map(k => k.kind === "Card" ? `Card ${k.serial}` : "Door passcode").join(", ")} for room ${g.room}. They stop at check-out.`}</span></span>
             </label>
+            {gateCar && <p className="m-0 flex items-center gap-2 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.info.bg, color: TONE.info.ink }}><CarFront size={16} className="flex-none" />{gateCar.plate} is in the car park. Remind the guest to give gate card {gateCar.card} back at the gate.</p>}
             {!g.dueToday && <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}><b>Booked to {g.checkout}.</b> {early ? "If you check out now without ending the stay today, the guest pays for the unused nights." : "There are no unused nights to take off this bill."}</p>}
           </FormCard>
 

@@ -152,3 +152,5 @@ export const GRADIENT = {
 /** The logo gradient's three colours, for the mark, and the "now" line on the tape chart. */
 export const LOGO_STOPS = { from: "#00D2FF", mid: "#2D5BFF", to: "#7C3AED" } as const;
 export const NOW_LINE = "#06B6D4";
+/** The dots beside a car's colour at the gate: what the car looks like, not a meaning. */
+export const CAR_DOT: Record<string, string> = { Black: "#111328", White: "#FFFFFF", Silver: "#CBD5E1", Blue: "#2563EB", Red: "#DC2626", Other: "#F1F5F9" };

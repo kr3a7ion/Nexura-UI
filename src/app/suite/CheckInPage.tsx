@@ -17,6 +17,8 @@ import { roomPrice } from "../mock/property";
 import { lowerThanBooked, paymentAtCheckIn, quote } from "../mock/quickCheckIn";
 import { requestRush, rushOf } from "../mock/roomSignals";
 import { vatLabel } from "../mock/tax";
+import { settleCar } from "../mock/gate";
+import { GuestCar, newCarDraft, plateOf, type CarDraft } from "./gate/GuestCar";
 import { FinishedCheckIn } from "./finished";
 import { NUM } from "./glass";
 import { GuestCell } from "./guest";
@@ -35,7 +37,7 @@ const naira = (n: number) => `₦${n.toLocaleString("en-NG")}`;
 const nightsWord = (n: number) => `${n} night${n === 1 ? "" : "s"}`;
 const FEW = 4;
 
-const blankGuest = () => ({ nationality: "Nigerian", idType: ID_TYPES[0], idNumber: "", idExpiry: "", seen: false, phone: "", email: "", address: "", vehicle: "", adults: 1, children: 0 });
+const blankGuest = () => ({ nationality: "Nigerian", idType: ID_TYPES[0], idNumber: "", idExpiry: "", seen: false, phone: "", email: "", address: "", adults: 1, children: 0 });
 const SIGN = ["Sign on screen", "Sign on paper"] as const;
 
 /** A guest's price group: its heading, a quiet line, and the rooms. */
@@ -47,7 +49,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
   const [guest, setGuest] = useState(blankGuest), [roomId, setRoomId] = useState(""), [lowerWhy, setLowerWhy] = useState("");
   const [allUp, setAllUp] = useState(false), [showLower, setShowLower] = useState(false);
   const [signOn, setSignOn] = useState<(typeof SIGN)[number]>(SIGN[0]), [drawing, setDrawing] = useState(""), [signedAt, setSignedAt] = useState<Date>();
-  const [pay, setPay] = useState(newPayDraft), [key, setKey] = useState(newKeyDraft);
+  const [pay, setPay] = useState(newPayDraft), [key, setKey] = useState(newKeyDraft), [car, setCar] = useState<CarDraft>(newCarDraft);
   const patch = (p: Partial<ReturnType<typeof blankGuest>>) => setGuest(g => ({ ...g, ...p }));
 
   const a = ARRIVALS.find(x => x.id === bookingId);
@@ -61,9 +63,9 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
     setBookingId(id);
     // What the guest gave when booking is filled in; the desk checks it against the document.
     setGuest({ ...blankGuest(), nationality: NATIONALITIES.find(n => n === d?.nationality) ?? (d?.nationality ? "Other" : "Nigerian"), idType: ID_TYPES.find(t => t === d?.idType) ?? ID_TYPES[0], idNumber: d?.idNumber ?? "", idExpiry: d?.idExpiry ?? "",
-      phone: d?.phone ?? "", email: d?.email ?? "", address: d?.address ?? "", vehicle: d?.vehicle ?? "", adults: d?.adults || 1, children: d?.children ?? 0 });
+      phone: d?.phone ?? "", email: d?.email ?? "", address: d?.address ?? "", adults: d?.adults || 1, children: d?.children ?? 0 });
     setRoomId(kept && !isOutOfOrder(kept.id) && ["Clean", "Inspected"].includes(kept.hkSt) && roomFree(kept.id, BUSINESS_DATE, x.nights, x.id) ? kept.id : "");
-    setLowerWhy(""); setAllUp(false); setShowLower(false); setDrawing(""); setSignedAt(undefined); setSignOn(SIGN[0]); setPay(newPayDraft()); setKey(newKeyDraft());
+    setLowerWhy(""); setAllUp(false); setShowLower(false); setDrawing(""); setSignedAt(undefined); setSignOn(SIGN[0]); setPay(newPayDraft()); setKey(newKeyDraft()); setCar(newCarDraft(d?.vehicle));
   };
   useEffect(() => { if (initialReservationId) choose(initialReservationId); }, [initialReservationId]);
   // Each step starts at its top, not where the last one was left.
@@ -93,7 +95,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
     const paid = paymentAtCheckIn(due, pay.method, pay.method === "Cash" ? undefined : pay.ref.trim());
     // The room is asked for again first: another desk may have given it out since it was chosen.
     if (!roomFree(room.id, BUSINESS_DATE, a.nights, a.id)) { add({ type: "error", title: `Room ${room.id} was just taken`, body: "Choose another room." }); setRoomId(""); setStep(3); return; }
-    setBookingDetails(a.id, { nationality: guest.nationality, idType: guest.idType, idNumber: guest.idNumber.trim(), idExpiry: expires ? guest.idExpiry : "", phone: guest.phone.trim(), email: guest.email.trim(), address: guest.address.trim(), vehicle: guest.vehicle.trim(),
+    setBookingDetails(a.id, { nationality: guest.nationality, idType: guest.idType, idNumber: guest.idNumber.trim(), idExpiry: expires ? guest.idExpiry : "", phone: guest.phone.trim(), email: guest.email.trim(), address: guest.address.trim(), vehicle: plateOf(car),
       adults: guest.adults, children: guest.children, signature: signOn === SIGN[0] ? { drawing, at: signedAt ?? now() } : undefined });
     const note = (kind: string, text: string) => addArrivalNote(a.id, { kind, text, by: staffName, at: stampNow() });
     if (lower) note("Lower room", `${a.type} booked, given ${room.type} ${room.id} at ${naira(q!.nightly)} a night. ${lowerWhy.trim()}`);
@@ -101,10 +103,11 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
     const stay = checkIn(a.id, room.id, q!.nightly, paid, staffName, keyChoice(key));
     if (!stay) { add({ type: "error", title: `Room ${room.id} can't be given now`, body: "Go back and choose another room." }); setStep(3); return; }
     add({ type: "success", title: "Check-in complete", body: `${stay.guest} is in room ${stay.room}.` });
+    const carProblem = settleCar(stay.id, car); if (carProblem) add({ type: "error", title: carProblem, body: "Check the plate with the guest." });
     setDoneId(stay.id); papersFor(...arrivalPapers(stay.id, !!paid));
   };
 
-  const field = (k: "idNumber" | "phone" | "email" | "address" | "vehicle", label: string, placeholder: string, required = false) =>
+  const field = (k: "idNumber" | "phone" | "email" | "address", label: string, placeholder: string, required = false) =>
     <Field label={label} htmlFor={`ci-${k}`} required={required}><input id={`ci-${k}`} value={guest[k]} onChange={e => patch({ [k]: e.target.value })} placeholder={placeholder} className={controlClass} style={controlStyle()} /></Field>;
   const select = (k: "nationality" | "idType", label: string, options: string[]) =>
     <Field label={label} htmlFor={`ci-${k}`}><select id={`ci-${k}`} value={guest[k]} onChange={e => patch({ [k]: e.target.value })} className={controlClass} style={controlStyle()}>{options.map(o => <option key={o}>{o}</option>)}</select></Field>;
@@ -176,9 +179,10 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
 
         {step === 4 && <>
           <Panel title="Details for the registration card"><p className="m-0 -mt-1 text-[13px]" style={{ color: INK.secondary }}>Leave one empty and it prints as a line to fill in by hand.</p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">{field("phone", "Phone", "+234")}{field("email", "Email", "guest@email.com")}{field("address", "Home address", "Street and city")}{field("vehicle", "Vehicle plate", "Only if they drove")}
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">{field("phone", "Phone", "+234")}{field("email", "Email", "guest@email.com")}{field("address", "Home address", "Street and city")}
               <div><p className="m-0 mb-1.5 text-sm font-medium" style={{ color: INK.primary }}>Adults</p><CountField label="Adults" value={guest.adults} min={1} max={6} onChange={adults => patch({ adults })} /></div>
               <div><p className="m-0 mb-1.5 text-sm font-medium" style={{ color: INK.primary }}>Children</p><CountField label="Children" value={guest.children} min={0} max={6} onChange={children => patch({ children })} /></div></div></Panel>
+          <GuestCar value={car} onChange={setCar} by={staffName} bookingId={bookingId} />
           <Panel title="The guest agrees and signs" actions={<Segmented label="How the guest signs" options={SIGN} value={signOn} onChange={setSignOn} />}>
             <ul className="m-0 mb-4 mt-2 grid list-none gap-x-6 gap-y-2 p-0 text-[13px] sm:grid-cols-2" style={{ color: INK.secondary }}>{["Pay all charges for this stay", `Leave by ${PROPERTY_PROFILE.checkOutTime} on ${dayShort(leaves)}`, `Keep quiet hours, ${PROPERTY_PROFILE.quietHours.replace(/\s*[–-]\s*/, " to ")}`, "Pay for damage to hotel property"].map(t => <li key={t} className="flex gap-2"><Check size={16} className="mt-px flex-none" style={{ color: STATUS.ready.ink }} />{t}</li>)}</ul>
             {signOn === SIGN[0] ? <SignaturePad value={drawing} onChange={d => { setDrawing(d); setSignedAt(d ? now() : undefined); }} caption={`${a?.guest}${signedAt ? `, ${fmtDate(signedAt)}, ${clock(signedAt)}` : ""}`} />

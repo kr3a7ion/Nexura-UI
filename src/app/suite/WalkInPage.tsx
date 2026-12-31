@@ -17,6 +17,8 @@ import { guestsWord } from "../mock/papers";
 import { ROOM_TYPES, roomPrice } from "../mock/property";
 import { paymentAtCheckIn } from "../mock/quickCheckIn";
 import { vatLabel, vatOf, withVat } from "../mock/tax";
+import { settleCar } from "../mock/gate";
+import { GuestCar, newCarDraft, plateOf, type CarDraft } from "./gate/GuestCar";
 import { FinishedCheckIn } from "./finished";
 import { NUM, StatusPill } from "./glass";
 import { MainButton, PageHead, Panel, PlainButton } from "./kit";
@@ -31,7 +33,7 @@ const DAY = 86400000, MOST_NIGHTS = 60;
 const naira = (n: number) => `₦${n.toLocaleString("en-NG")}`;
 const nightsWord = (n: number) => `${n} night${n === 1 ? "" : "s"}`;
 const whole = (s: string) => parseInt(s.replace(/\D/g, ""), 10) || 0;
-const blankGuest = () => ({ firstName: "", lastName: "", phone: "", email: "", nationality: NATIONALITIES[0], idType: ID_TYPES[0], idNumber: "", idExpiry: "", address: "", company: "", vehicle: "", requests: "" });
+const blankGuest = () => ({ firstName: "", lastName: "", phone: "", email: "", nationality: NATIONALITIES[0], idType: ID_TYPES[0], idNumber: "", idExpiry: "", address: "", company: "", requests: "" });
 type Guest = ReturnType<typeof blankGuest>;
 
 export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; staffName: string }) {
@@ -40,8 +42,8 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
   const [guest, setGuest] = useState(blankGuest), [more, setMore] = useState(false);
   const [payOpen, setPayOpen] = useState(false), [ownDeposit, setOwnDeposit] = useState(""), [pay, setPay] = useState(newPayDraft), [key, setKey] = useState(newKeyDraft);
   const [askRate, setAskRate] = useState(false), [newRate, setNewRate] = useState(""), [why, setWhy] = useState("");
-  const [doneId, setDoneId] = useState("");
-  const reset = () => { setNights(1); setAdults(1); setChildren(0); setTypeName(""); setRoomId(""); setGuest(blankGuest()); setMore(false); setPayOpen(false); setOwnDeposit(""); setPay(newPayDraft()); setKey(newKeyDraft()); setAskRate(false); setNewRate(""); setWhy(""); setDoneId(""); };
+  const [doneId, setDoneId] = useState(""), [car, setCar] = useState<CarDraft>(newCarDraft);
+  const reset = () => { setNights(1); setAdults(1); setChildren(0); setTypeName(""); setRoomId(""); setGuest(blankGuest()); setMore(false); setPayOpen(false); setOwnDeposit(""); setPay(newPayDraft()); setKey(newKeyDraft()); setAskRate(false); setNewRate(""); setWhy(""); setDoneId(""); setCar(newCarDraft()); };
   if (doneId) return <FinishedCheckIn key={doneId} stayId={doneId} nextLabel="Next walk-in" onNext={id => id ? nav?.("check-in", "Check-In", id) : reset()} />;
 
   const leaves = new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + nights), people = adults + children;
@@ -68,11 +70,12 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
   const finish = () => {
     if (problem || !room) return;
     const { firstName: _f, lastName: _l, idExpiry, ...rest } = guest;
-    const details: BookingDetails = { ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v.trim()])), idExpiry: expires ? idExpiry : "", adults, children };
+    const details: BookingDetails = { ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v.trim()])), idExpiry: expires ? idExpiry : "", vehicle: plateOf(car), adults, children };
     const stay = walkIn({ guest: name, room: room.id, type: room.type, nights, rate, source: "Walk-in", details }, paymentAtCheckIn(deposit, pay.method, pay.method === "Cash" ? undefined : pay.ref.trim()), staffName, keyChoice(key));
     if (!stay) { add({ type: "error", title: `Room ${room.id} was just taken`, body: "Choose another room." }); setRoomId(""); return; }
     if (asks) requestApproval({ kind: "Rate override", dept: "Front Office", ref: stay.id, title: `${name}, room ${room.id}`, detail: `${naira(rate)} to ${naira(wanted)} a night for ${nightsWord(nights)}`, reason: why.trim(), requestedBy: staffName, change: rateChange(stay.id, wanted) });
     add({ type: "success", title: "Walk-in checked in", body: `${name} is in room ${room.id}.${asks ? " The new rate is waiting for approval." : ""}` });
+    const carProblem = settleCar(stay.id, car); if (carProblem) add({ type: "error", title: carProblem, body: "Check the plate with the guest." });
     setDoneId(stay.id); papersFor(...arrivalPapers(stay.id, deposit > 0));
   };
 
@@ -102,9 +105,11 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
         <Panel title="3. The guest"><div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {field("firstName", "First name", "", { required: true })}{field("lastName", "Last name", "", { required: true })}{field("phone", "Phone", "+234", { required: !guest.email.trim() })}
           {select("idType", "Type of ID", ID_TYPES)}{field("idNumber", "ID number", "As on the document", { required: true })}{select("nationality", "Nationality", NATIONALITIES)}</div>
-          <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="mt-3 inline-flex min-h-9 items-center gap-1.5 text-[13px] font-semibold" style={{ color: STATUS.checkedIn.ink }}>{more ? <ChevronDown size={15} className="rotate-180" /> : <Plus size={15} />}{more ? "Show fewer details" : "Email, address, company, vehicle or requests"}</button>
-          {more && <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{field("email", "Email", "guest@email.com")}{field("address", "Home address", "Street and city")}{field("company", "Company on the bill", "Only if a company pays")}{field("vehicle", "Vehicle plate", "Only if they drove")}{expires && field("idExpiry", "ID expires", "", { type: "date", error: expired ? "This ID has expired." : undefined })}{field("requests", "Special requests", "Food, access or room wishes")}</div>}
+          <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="mt-3 inline-flex min-h-9 items-center gap-1.5 text-[13px] font-semibold" style={{ color: STATUS.checkedIn.ink }}>{more ? <ChevronDown size={15} className="rotate-180" /> : <Plus size={15} />}{more ? "Show fewer details" : "Email, address, company or requests"}</button>
+          {more && <div className="mt-2 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{field("email", "Email", "guest@email.com")}{field("address", "Home address", "Street and city")}{field("company", "Company on the bill", "Only if a company pays")}{expires && field("idExpiry", "ID expires", "", { type: "date", error: expired ? "This ID has expired." : undefined })}{field("requests", "Special requests", "Food, access or room wishes")}</div>}
         </Panel>
+
+        <GuestCar value={car} onChange={setCar} by={staffName} />
 
         {open && room ? <>
           <Panel title="4. Payment">

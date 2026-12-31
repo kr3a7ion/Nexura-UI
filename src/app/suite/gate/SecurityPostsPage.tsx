@@ -1,0 +1,34 @@
+// Security posts (IT & System): who works where in Security, what each post opens, and the gate's own rules.
+import { useState } from "react";
+import type { AddToast } from "../../constants";
+import { carsInside, gateRules, setGateRules, stoppedCards } from "../../mock/gate";
+import { POSTS, RIGHTS, canSetPosts, postOf, postRights, securityPeople, setPost, setPostRight, type Post, type PostRight } from "../../mock/posts";
+import { BRAND_COLOR, INK, SURFACE } from "../../tokens";
+import { Field, controlClass, controlStyle } from "../../ui";
+import { SettingsShell } from "../settingsPage";
+
+const WHERE: Record<Post, string> = { "Gate officer": "The gate, on its own page", "Patrol officer": "Grounds and floors", "Control room": "Cameras and alarms", "Security supervisor": "Leads a shift", "Security manager": "Runs the department" };
+const read = () => ({ rights: Object.fromEntries(POSTS.map(p => [p, [...postRights(p)]])) as Record<Post, PostRight[]>, people: Object.fromEntries(securityPeople().map(p => [p.name, postOf(p.name)])) as Record<string, Post>, rules: Object.fromEntries(Object.entries(gateRules()).map(([k, v]) => [k, String(v)])) as Record<keyof ReturnType<typeof gateRules>, string> });
+const whole = (s: string) => /^\d+$/.test(s.replace(/[₦,\s]/g, "")) ? Number(s.replace(/[₦,\s]/g, "")) : NaN;
+
+export function SecurityPostsPage({ add, role }: { add: AddToast; role: string }) {
+  const may = canSetPosts(role), [saved, setSaved] = useState(read), [d, setD] = useState(read), [err, setErr] = useState<string | null>(null);
+  const moved = POSTS.flatMap(p => RIGHTS.filter(r => d.rights[p].includes(r.id) !== saved.rights[p].includes(r.id)).map(r => ({ p, r: r.id, on: d.rights[p].includes(r.id) })));
+  const people = Object.keys(d.people).filter(n => d.people[n] !== saved.people[n]), rules = (Object.keys(d.rules) as (keyof typeof d.rules)[]).filter(k => d.rules[k] !== saved.rules[k]);
+  const save = () => {
+    const problem = (rules.length ? setGateRules({ role }, { firstCard: whole(d.rules.firstCard), lastCard: whole(d.rules.lastCard), lostCardFee: whole(d.rules.lostCardFee), answerMinutes: whole(d.rules.answerMinutes), visitorsLeaveBy: d.rules.visitorsLeaveBy.trim() }) : null)
+      // Rights given come before rights taken away, so the rule that one post can always let a car out holds on the way.
+      ?? [...moved].sort((a, b) => Number(b.on) - Number(a.on)).reduce<string | null>((why, m) => why ?? setPostRight({ role }, m.p, m.r, m.on), null)
+      ?? people.reduce<string | null>((why, n) => why ?? setPost({ role }, n, d.people[n]), null);
+    setErr(problem); const next = read(); setSaved(next); if (problem) return; setD(next); add({ type: "success", title: "Security posts saved", body: "Each person sees the change at their next sign-in." });
+  };
+  const rule = (k: keyof typeof d.rules, label: string) => <Field label={label} htmlFor={`post-${k}`}><input id={`post-${k}`} disabled={!may} value={d.rules[k]} onChange={e => setD(x => ({ ...x, rules: { ...x.rules, [k]: e.target.value } }))} className={controlClass} style={controlStyle()} /></Field>;
+  return <SettingsShell title="Security posts" sub="Each person in Security has a post. The post decides what they see." lockedNote={may ? undefined : "Only IT and hotel managers change this."} changed={moved.length + people.length + rules.length} err={err} onDiscard={() => { setD(read()); setErr(null); }} onSave={save} sections={[
+    { title: "What each post opens", sub: "A gate officer never sees a guest's name, room or bill.", body: <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left text-[13px]"><thead><tr style={{ color: INK.secondary }}><th className="py-2 pr-3 font-semibold">Post</th>{RIGHTS.map(r => <th key={r.id} title={r.what} className="w-[88px] px-1 py-2 text-center text-[12px] font-semibold leading-4">{r.name}</th>)}</tr></thead>
+      <tbody>{POSTS.map(p => <tr key={p} className="border-t" style={{ borderColor: SURFACE.line }}><th scope="row" className="py-3 pr-3 font-semibold" style={{ color: INK.primary }}>{p}<span className="block text-[12px] font-normal" style={{ color: INK.caption }}>{WHERE[p]}</span></th>{RIGHTS.map(r => <td key={r.id} className="px-1 text-center"><input type="checkbox" aria-label={`${p}: ${r.name}`} disabled={!may} checked={d.rights[p].includes(r.id)} onChange={e => setD(x => ({ ...x, rights: { ...x.rights, [p]: e.target.checked ? [...x.rights[p], r.id] : x.rights[p].filter(i => i !== r.id) } }))} className="h-5 w-5 align-middle" style={{ accentColor: BRAND_COLOR.solid }} /></td>)}</tr>)}</tbody></table></div> },
+    { title: "Who works where", sub: "Someone new to Security starts as a gate officer, which opens the least.", body: Object.keys(d.people).length ? <ul className="m-0 list-none divide-y p-0" style={{ borderColor: SURFACE.line }}>{securityPeople().map(p => <li key={p.name} className="flex flex-wrap items-center justify-between gap-3 py-2.5" style={{ borderColor: SURFACE.line }}><span className="text-[14px] font-semibold" style={{ color: INK.primary }}>{p.name}<span className="block text-[12px] font-normal" style={{ color: INK.caption }}>{p.role}</span></span>
+      <select aria-label={`Post of ${p.name}`} disabled={!may} value={d.people[p.name]} onChange={e => setD(x => ({ ...x, people: { ...x.people, [p.name]: e.target.value as Post } }))} className={`${controlClass} !w-[220px]`} style={controlStyle()}>{POSTS.map(o => <option key={o}>{o}</option>)}</select></li>)}</ul> : <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>Nobody works in Security yet. HR adds staff.</p> },
+    { title: "Gate cards", sub: `${carsInside().length} cards are out now.${stoppedCards().length ? ` Lost: ${stoppedCards().join(", ")}.` : ""}`, body: <div className="grid gap-4 sm:grid-cols-3">{rule("firstCard", "First card")}{rule("lastCard", "Last card")}{rule("lostCardFee", "Lost card fee (₦)")}</div> },
+    { title: "Alerts from the gate", body: <div className="grid gap-4 sm:grid-cols-2">{rule("answerMinutes", "Tell the supervisor after (minutes)")}{rule("visitorsLeaveBy", "Visitors should leave by")}</div> },
+  ]} />;
+}

@@ -17,6 +17,7 @@ import { requisitions } from "./requisitions";
 import { closedOrders, openOrders, orderTotals, where } from "./restaurant";
 import { atWork, staffRecord } from "./staff";
 import { staffKeys, type StaffKey } from "./staffKeys";
+import { insideList, pastVisiting } from "./gate";
 import { isOut, vehicles, vehicleState } from "./vehicles";
 import { shiftRunningAt, teamOf, type ShiftName, type TeamDept } from "./teams";
 import { onShift, teamPeople, today } from "./teamRoster";
@@ -200,6 +201,17 @@ export const RULES: Record<
   },
   "access-security": {
     items: () => [
+      ...insideList()
+        .filter((v) => v.held || pastVisiting(v))
+        .map((v) => ({
+          id: `car-${v.id}`,
+          alert: true,
+          text: v.held
+            ? `Car held at the gate: ${v.plate}, ${v.held.why.toLowerCase()}`
+            : `Visitor's car still inside: ${v.plate}, card ${v.card}`,
+          screen: "vehicle-log" as Screen,
+          label: "Vehicle Log",
+        })),
       ...staffKeys()
         .filter((k) => k.status === "Out")
         .map((k) => ({
