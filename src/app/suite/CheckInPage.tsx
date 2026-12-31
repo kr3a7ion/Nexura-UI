@@ -2,7 +2,7 @@
 // steps fills in as the desk works, and the finished page (finished.tsx) shows the same pass complete.
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowDown, Bell, Check, ChevronDown, ChevronLeft, CircleCheck, Search, Star } from "lucide-react";
-import { BUSINESS_DATE, PROPERTY_PROFILE, display, fmtDate, stampNow, type Toast } from "../constants";
+import { BUSINESS_DATE, PROPERTY_PROFILE, fmtDate, stampNow, type Toast } from "../constants";
 import { BRAND_COLOR, INK, STATUS, SURFACE, TONE, WASH } from "../tokens";
 import { Field, Segmented, Stepper, controlClass, controlStyle } from "../ui";
 import { TextOrDate } from "../DateInput";
@@ -26,6 +26,7 @@ import { FormFooter } from "./layouts";
 import { arrivalPapers, papersFor } from "./Paper";
 import { PayNow, newPayDraft, payProblem } from "./PayNow";
 import { ReadyPill, RoomTiles } from "./RoomTiles";
+import { RoomTop } from "./RoomCard";
 import { SignaturePad } from "./Signature";
 import { StayCard, SumRow, SumTotal, dayShort } from "./stayPass";
 
@@ -116,13 +117,13 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
     const cleaning = free.filter(r => r.type === a.type && r.id !== kept?.id && !givable.includes(r)).length, more = (t: string) => quote(a, t).nightly - a.rate, asked = kept && rushOf(kept.id), keptOk = !!kept && givable.includes(kept);
     const upShown = allUp ? up : up.slice(0, FEW).concat(up.slice(FEW).filter(r => r.id === roomId));
     return <Panel title="Choose the room">
-      {kept && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[14px] border px-4 py-4" style={{ borderColor: roomId === kept.id ? BRAND_COLOR.solid : SURFACE.line, backgroundColor: roomId === kept.id ? WASH.picked : SURFACE.card, boxShadow: roomId === kept.id ? `0 0 0 1px ${BRAND_COLOR.solid}` : undefined }}>
-        <span className="text-[36px] font-extrabold leading-10" style={{ fontFamily: display, color: INK.primary, ...NUM }}>{kept.id}</span>
-        <div className="min-w-[200px] flex-1"><p className="m-0 flex flex-wrap items-center gap-2 text-[13px] font-semibold" style={{ color: INK.primary }}>Already kept for this guest <ReadyPill hkSt={kept.hkSt} /></p>
-          <p className="m-0 mt-1 text-[13px]" style={{ color: INK.secondary }}>{kept.type}, floor {kept.floor}.{!keptOk ? " It can't be given out until it is clean." : a.requests ? ` They asked for: ${a.requests}.` : ""}</p></div>
+      {kept && <div className="mt-2 overflow-hidden rounded-2xl border" style={{ borderColor: roomId === kept.id ? BRAND_COLOR.solid : SURFACE.line, backgroundColor: roomId === kept.id ? WASH.picked : SURFACE.card, boxShadow: roomId === kept.id ? `0 0 0 1px ${BRAND_COLOR.solid}` : undefined }}>
+        <RoomTop title={kept.id} type={kept.type} floor={kept.floor} large />
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5"><div className="min-w-[200px] flex-1"><p className="m-0 flex flex-wrap items-center gap-2 text-[13px] font-semibold" style={{ color: INK.primary }}>Already kept for this guest <ReadyPill hkSt={kept.hkSt} /></p>
+          {(!keptOk || a.requests) && <p className="m-0 mt-1 text-[13px]" style={{ color: INK.secondary }}>{!keptOk ? "It can't be given out until it is clean." : `They asked for: ${a.requests}.`}</p>}</div>
         <div className="flex flex-wrap gap-2">{kept.hkSt !== "Inspected" && (asked ? <span className="inline-flex h-10 items-center gap-1.5 text-[13px] font-semibold" style={{ color: STATUS.ready.ink }}><Check size={15} />Housekeeping was asked</span>
           : <PlainButton onClick={() => { const why = requestRush(kept.id, a.id, staffName); add(why ? { type: "error", title: why } : { type: "success", title: `Housekeeping was asked to do room ${kept.id} first` }); }}><Bell size={15} />{kept.hkSt === "Clean" ? "Ask for inspection" : "Ask to clean it first"}</PlainButton>)}
-          {keptOk && roomId !== kept.id && <PlainButton onClick={() => pickRoom(kept.id)}>Give this room</PlainButton>}</div>
+          {keptOk && roomId !== kept.id && <PlainButton onClick={() => pickRoom(kept.id)}>Give this room</PlainButton>}</div></div>
       </div>}
       <Group title={`${a.type}, as booked`} note={`Same price, ${naira(a.rate)} a night`}>{same.length ? <RoomTiles label={`${a.type} rooms`} rooms={same} chosen={roomId} onChoose={pickRoom} /> : <p className="m-0 mt-2 text-[13px]" style={{ color: INK.secondary }}>No other {a.type} room is clean and free for all {nightsWord(a.nights)}.</p>}
         {cleaning > 0 && <p className="m-0 mt-2 text-[12px]" style={{ color: INK.caption }}>{cleaning} more {a.type} room{cleaning === 1 ? " is" : "s are"} still being cleaned.</p>}</Group>

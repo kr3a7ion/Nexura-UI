@@ -1,7 +1,8 @@
 // The right side of In-house guests (design guide Screen 2, PRD B4.2): the selected guest, their stay overview and
 // room, when they leave, and the bill in brief with its next steps.
 import { vatLabel } from "../mock/tax";
-import { CalendarDays, CreditCard, DoorOpen, KeyRound, Phone, Receipt, UserRound } from "lucide-react";
+import { RoomTop } from "./RoomCard";
+import { CalendarDays, CreditCard, KeyRound, Phone, Receipt, UserRound } from "lucide-react";
 import { display, PROPERTY_PROFILE } from "../constants";
 import { STAYS, folioSummary, stayProgress } from "../mock/frontOffice";
 import { guestOfBooking } from "../mock/guests";
@@ -61,8 +62,8 @@ export function GuestStayPanel({ stayId, actions }: { stayId: string; actions: P
             {s.creditLimit && <StatusPill status="dirty" label="Over credit limit" />}
           </div>
         </Bento>
-        <Bento title="Room" icon={<DoorOpen size={18} strokeWidth={1.75} />}>
-          <p className="m-0 leading-8" style={{ color: INK.primary, ...NUM }}><span className="text-[28px] font-extrabold" style={{ fontFamily: display, letterSpacing: "-0.02em" }}>{s.room}</span> <span className="text-[13px]" style={{ color: INK.secondary }}>{s.type} · Floor {room?.floor ?? "?"}</span></p>
+        <Bento label="Room">
+          <RoomTop title={s.room} type={s.type} floor={room?.floor} large className="mb-3 rounded-xl" />
           <p className="m-0 mt-1 inline-flex items-center gap-1.5 text-[13px]" style={{ color: keys ? INK.secondary : STATUS.vip.ink }}><KeyRound size={14} strokeWidth={1.75} />{keys ? `${keys} key${keys === 1 ? "" : "s"} working` : "No working keys"}{keys > 0 && <button type="button" onClick={actions.revoke} className="ml-1.5 min-h-8 font-semibold underline-offset-2 hover:underline" style={{ color: STATUS.vip.ink }}>Stop every key</button>}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <PlainButton onClick={actions.request}>Guest request</PlainButton>

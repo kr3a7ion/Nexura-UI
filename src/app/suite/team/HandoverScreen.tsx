@@ -296,6 +296,8 @@ function HandoverDrawer({
         : h.to !== me
           ? `Waiting for ${h.to} to acknowledge it.`
           : null;
+  // What the big notes do not add up to was counted as smaller notes and coins.
+  const smaller = (h.count?.counted ?? 0) - (h.count?.notes ?? []).reduce((n, [v, c]) => n + v * c, 0);
   const diff = h.count ? h.count.counted - h.count.expected : 0;
   return (
     <Drawer
@@ -359,12 +361,12 @@ function HandoverDrawer({
                     : "None"}
                 </b>,
               ],
-              ...(h.count.notes?.length
+              ...(h.count.notes && h.count.counted > 0
                 ? [
                     [
                       "Notes counted",
                       <span style={NUM}>
-                        {h.count.notes.map(([v, n]) => `${n} × ${naira(v)}`).join(", ")}
+                        {[...h.count.notes.map(([v, n]) => `${n} × ${naira(v)}`), ...(smaller > 0 ? [`${naira(smaller)} in smaller notes and coins`] : [])].join(", ")}
                       </span>,
                     ] as [string, React.ReactNode],
                   ]
