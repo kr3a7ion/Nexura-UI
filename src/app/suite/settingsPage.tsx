@@ -228,7 +228,7 @@ export function Switch({
     >
       <span
         className="absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all duration-150 motion-reduce:transition-none"
-        style={{ left: on ? 22 : 2 }}
+        style={{ left: on ? "calc(100% - 1.25rem - 2px)" : 2 }}
       />
     </button>
   );

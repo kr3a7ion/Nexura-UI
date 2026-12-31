@@ -142,6 +142,10 @@ export const DEPARTMENT_ACCENT = {
 /** Printed paper is black on white. */
 export const PAPER = { ink: "#000000", soft: "#475569", line: "#CCCCCC" } as const;
 
+/** A receipt's header on A4 and email (Setup, Receipts and papers). White text reads on all of them. A till prints black. */
+export const RECEIPT_COLOR = { night: "#1E2142", blue: "#2D5BFF", green: "#0F766E", wine: "#9F1239", brown: "#78350F" } as const;
+export type ReceiptColor = keyof typeof RECEIPT_COLOR;
+
 /** Special gradients: the guest's card in check-in, the stay progress line and the sign-in wordmark. */
 export const GRADIENT = {
   guestCard: "linear-gradient(135deg, #111328 0%, #1E2142 60%, #2A2470 100%)",

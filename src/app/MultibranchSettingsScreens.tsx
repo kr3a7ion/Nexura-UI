@@ -394,9 +394,10 @@ export function PrintSettings({ add, staffName, role }: { add: (t: Omit<Toast, "
         <SettingRow id={`pr-${p.id}-paper`} label="Paper" dirty={p.paper !== saved[i].paper}>
           <select id={`pr-${p.id}-paper`} value={p.paper} disabled={!can || p.papers.length < 2} onChange={e => edit(p.id, { paper: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()}>{p.papers.map(x => <option key={x}>{x}</option>)}</select>
         </SettingRow>
-        <SettingRow id={`pr-${p.id}-tpl`} label="Template" dirty={p.template !== saved[i].template}>
+        {/* A receipt has styles of its own, in Setup, Receipts and papers. */}
+        {p.id !== "receipt" && <SettingRow id={`pr-${p.id}-tpl`} label="Template" dirty={p.template !== saved[i].template}>
           <select id={`pr-${p.id}-tpl`} value={p.template} disabled={!can} onChange={e => edit(p.id, { template: e.target.value })} className={`${controlClass} h-10`} style={controlStyle()}>{PRINT_TEMPLATES.map(x => <option key={x}>{x}</option>)}</select>
-        </SettingRow>
+        </SettingRow>}
         <SettingRow id={`pr-${p.id}-copies`} label="Copies" hint="1 to 5." dirty={Number(copies[p.id]) !== saved[i].copies}>
           <input id={`pr-${p.id}-copies`} inputMode="numeric" value={copies[p.id]} disabled={!can} onChange={e => { setCopies(c => ({ ...c, [p.id]: e.target.value.replace(/[^\d]/g, "") })); setErr(null); }} className={`${controlClass} h-10 text-right`} style={{ ...controlStyle(), ...NUM }} />
         </SettingRow>

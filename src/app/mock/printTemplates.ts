@@ -1,10 +1,9 @@
 import { PROPERTY_PROFILE } from "../constants";
 
-export type PrintTemplateId = "folio" | "receipt" | "registration" | "kitchen" | "trip" | "audit";
+export type PrintTemplateId = "folio" | "registration" | "kitchen" | "trip" | "audit";
 
 export const PRINT_TEMPLATE_OPTIONS: Array<{ id: PrintTemplateId; name: string; paper: string; description: string }> = [
   { id: "folio", name: "Guest Folio / Invoice", paper: "A4", description: "Itemised charges, taxes, payments and balance" },
-  { id: "receipt", name: "Payment Receipt", paper: "80mm, 58mm or A4", description: "Guest payment acknowledgement" },
   { id: "registration", name: "Registration Card", paper: "A4", description: "Guest identity, stay terms and signature" },
   { id: "kitchen", name: "Kitchen Ticket", paper: "80mm", description: "Large-type production ticket" },
   { id: "trip", name: "Trip Sheet / Waybill", paper: "A4", description: "Vehicle, route, fuel and signatures" },
