@@ -1,7 +1,8 @@
-// Access & Security inner screens (PRD F, List and Settings layouts).
+// Security inner screens (PRD F, List and Settings layouts).
 // Guest keys (cards and door passcodes) follow the stay, and every change lands in the key log (mock/access.ts).
 // Locks, door alarms, remote unlock and door history live in mock/doors.ts; staff keys in mock/staffKeys.ts.
 // The rules stay in those files: this one only shows them and calls them.
+import { canChangeSetup } from "./mock/settingsLog";
 import React, { useState } from "react";
 import {
   CreditCard,
@@ -80,7 +81,7 @@ import {
   cancelKey,
   lockSettings,
   setLockSettings,
-  canSetLockSettings,
+
   LOCK_PROVIDERS,
   credentialsFor,
   lockProvider,
@@ -1416,7 +1417,7 @@ export function DoorLockSettings({
   role: string;
   staffName: string;
 }) {
-  const can = canSetLockSettings(staffName, role);
+  const can = canChangeSetup(role);
   const [rules, setRules] = useState<LockSettings>(() => ({
     ...lockSettings(),
   }));

@@ -136,7 +136,7 @@ export const ROOM_DOT = { occupied: "#1D4ED8", arriving: "#0369A1", outOfOrder: 
 export const DEPARTMENT_ACCENT = {
   "front-office": "#0369A1", "access-security": "#4F46E5", housekeeping: "#7C3AED", maintenance: "#EA580C", "restaurant-pos": "#C2410C",
   finance: "#047857", inventory: "#B45309", hr: "#BE185D", communications: "#2563EB", fleet: "#0E7490", reports: "#6D28D9",
-  "it-system": "#334155", "properties-settings": "#475569",
+  "it-system": "#334155",
 } as const;
 
 /** Printed paper is black on white. */

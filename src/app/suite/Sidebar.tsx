@@ -1,7 +1,7 @@
 // The suite's sidebar (design guide, PRD B2): a dark rail that anchors the light canvas. Every department the role
 // may open is listed; the open one shows its screens. The active item is a gradient pill.
 import { ChevronLeft, ChevronRight, LayoutGrid, LogOut } from "lucide-react";
-import { EMPTY_HOTEL, PROPERTY_PROFILE, display, type Role } from "../constants";
+import { EMPTY_HOTEL, PROPERTY_PROFILE, display, type Role, type Screen } from "../constants";
 import { Logo, Mark } from "../brand/Brand";
 import { BRAND_COLOR, INK, SURFACE, ON_DARK } from "../tokens";
 import { businessDay } from "../mock/day";
@@ -79,7 +79,7 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
                             </div>
                           )}
                           {items.map(item => {
-                            const active = screen === item.screen;
+                            const active = screen === item.screen || (item.screen === "setup" && !!department.inside?.includes(screen as Screen));
                             return <button key={`${group.label}-${item.screen}`} onClick={() => onOpenScreen(item.screen, item.label)} aria-current={active ? "page" : undefined}
                               className="-ml-0.5 block w-full truncate rounded-r-lg border-l-2 px-3.5 py-[7px] text-left text-[13px] hover:bg-[var(--bg-sidebar-hover)]"
                               style={{ borderColor: active ? ON_DARK.mark : "transparent", backgroundColor: active ? SURFACE.sidebarHover : "transparent", color: active ? "white" : SOFT, fontWeight: active ? 600 : 400, fontFamily: "Inter, sans-serif" }}>{item.label}</button>;

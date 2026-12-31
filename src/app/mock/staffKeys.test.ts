@@ -37,11 +37,11 @@ describe("staff keys per shift", () => {
 });
 
 describe("door lock settings", () => {
-  test("Security leads and managers change them, within limits; new keys use them", () => {
+  test("IT and hotel managers change them, within limits; new keys use them", () => {
     const s = { ...lockSettings() };
-    expect(setLockSettings("Samuel Okafor", "SEC", { ...s, cardsPerStay: 2 })).toMatch(/Only Security's supervisors/);
-    expect(setLockSettings("Ibrahim Danladi", "SEC", { ...s, cardsPerStay: 0 })).toMatch(/1 to 8/);
-    expect(setLockSettings("Ibrahim Danladi", "SEC", { ...s, cardsPerStay: 2, passcodeLength: 8 })).toBeNull();
+    expect(setLockSettings("Ibrahim Danladi", "SEC", { ...s, cardsPerStay: 2 })).toMatch(/Only IT and hotel managers/);
+    expect(setLockSettings("Tunde Afolabi", "IT", { ...s, cardsPerStay: 0 })).toMatch(/1 to 8/);
+    expect(setLockSettings("Tunde Afolabi", "IT", { ...s, cardsPerStay: 2, passcodeLength: 8 })).toBeNull();
     const stay = STAYS[STAYS.length - 2];
     const out = issueStayKeys(stay.id, "Front desk", { cards: 5, passcode: true });
     expect(out.filter(k => k.kind === "Card")).toHaveLength(2);

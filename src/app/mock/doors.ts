@@ -20,9 +20,9 @@ export type Lock = { room: string; battery: number; online: boolean; faultRaised
 export const lowBattery = () => lockSettings().lowBattery;
 
 // Who approves the desk's remote unlocks: managers, and Security's supervisors and managers at work (not every officer).
-// Properties & Settings can name others as well; the Security leads keep approving.
-setApproverRoles("Access & Security", ["MGT"]);
-setApproverPeople("Access & Security", () => leadsOf("Security"), "Security supervisors and managers");
+// Setup can name others as well; the Security leads keep approving.
+setApproverRoles("Security", ["MGT"]);
+setApproverPeople("Security", () => leadsOf("Security"), "Security supervisors and managers");
 export const canUnlockDirectly = (role: Role | string) => role === "MGT" || role === "SEC";
 export const canSeeDoorHistory = canUnlockDirectly;
 
@@ -55,7 +55,7 @@ export const recordDoorEvent = (room: string, kind: DoorEventKind, detail?: stri
     l.battery = Number(detail ?? l.battery);
     if (!l.faultRaised) {
       l.faultRaised = true; // one report until the battery is changed
-      reportFault({ title: "Door lock battery low", location: `Room ${room}`, room, desc: `The lock reports ${l.battery}% battery. Change it before it stops opening.`, reportedBy: "Door lock", dept: "Access & Security", guestCannotUse: false, danger: false });
+      reportFault({ title: "Door lock battery low", location: `Room ${room}`, room, desc: `The lock reports ${l.battery}% battery. Change it before it stops opening.`, reportedBy: "Door lock", dept: "Security", guestCannotUse: false, danger: false });
     }
   }
   if (kind === "Offline") { l.online = false; notify("lock.offline", { title: `Room ${room}'s lock is offline`, body: "Keys still work on the lock, but changes and remote unlock wait until it is back.", link: { screen: "room-access", label: "Locks & Doors" } }); }
@@ -85,7 +85,7 @@ const openDoor = approvable("door.unlock", (approver, room: string, reason: stri
 export const askRemoteUnlock = (room: string, by: string, reason: string): string | null => {
   if (!lockOf(room)) return "There is no such room.";
   if (reason.trim().length < 3) return "Say why the door should be opened.";
-  requestApproval({ kind: "Remote unlock", dept: "Access & Security", ref: room, title: `Room ${room}`, detail: "Open the door remotely", reason: reason.trim(), requestedBy: by,
+  requestApproval({ kind: "Remote unlock", dept: "Security", ref: room, title: `Room ${room}`, detail: "Open the door remotely", reason: reason.trim(), requestedBy: by,
     change: openDoor(room, reason.trim(), by) });
   return null;
 };

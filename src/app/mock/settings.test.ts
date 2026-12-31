@@ -37,15 +37,15 @@ describe("role access", () => {
     expect(roleReaches("IT", "error-log")).toBe(true);
   });
 
-  test("managers can't lose a department or a screen, and only managers change the rules", () => {
+  test("managers can't lose a department or a screen, and only they change who opens what and who approves", () => {
     expect(setRoleDepartment(GM, "MGT", "finance", false)).toMatch(/managers always/i);
     expect(setRoleScreen(GM, "MGT", "payroll", false)).toMatch(/managers always/i);
-    expect(menu("MGT")).toContain("properties-settings");
+    expect(menu("MGT")).toContain("it-system");
     expect(canEditSettings("MGT")).toBe(true);
     expect(canEditSettings("IT")).toBe(false);
     expect(setRoleDepartment(IT, "HK", "inventory", true)).toMatch(/only managers/i);
-    expect(setEventRoute(IT, "door.alarm", "Low", ["SEC"])).toMatch(/only managers/i);
-    expect(setPriorityTargets(IT, "P2", 30, 600)).toMatch(/only managers/i);
+    expect(setEventRoute({ name: "Chioma Nwosu", role: "FD" }, "door.alarm", "Low", ["SEC"])).toMatch(/only IT and hotel managers/i);
+    expect(setPriorityTargets({ name: "Chioma Nwosu", role: "FD" }, "P2", 30, 600)).toMatch(/only IT and hotel managers/i);
     expect(setApprovers(IT, "Front Office", ["FD"], [])).toMatch(/only managers/i);
     expect(settingsLog()).toHaveLength(0);
   });
@@ -135,7 +135,7 @@ describe("hotel details", () => {
     const { hotelDetails, setHotelDetails } = await import("./settings");
     const { PROPERTY_PROFILE } = await import("../constants");
     const keep = hotelDetails();
-    expect(setHotelDetails(IT, { ...keep, name: "X" })).toMatch(/only managers/i);
+    expect(setHotelDetails({ name: "Chioma Nwosu", role: "FD" }, { ...keep, name: "X" })).toMatch(/only IT and hotel managers/i);
     expect(setHotelDetails(GM, { ...keep, checkOutTime: "25:00" })).toMatch(/check-out/i);
     expect(setHotelDetails(GM, { ...keep, quietHours: "22:00" })).toMatch(/quiet hours/i);
     expect(setHotelDetails(GM, { ...keep, email: "nope" })).toMatch(/email/i);

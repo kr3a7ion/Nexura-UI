@@ -113,7 +113,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
             <h2 className="mt-1 text-[22px] font-bold" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.01em" }}>{["Who owns this hotel", "About the property", "Room types and rooms", "Departments and shifts", "First staff accounts"][step - 1]}</h2>
             <p className="mt-1 text-sm" style={{ color: BRAND_INK }}>{[
               "The owner signs in as the hotel manager and can add everyone else.",
-              "Shown on bills and reports. You can change these later in Properties & Settings.",
+              "Shown on bills and reports. You can change these later in Setup.",
               "One card for each type of room. Write its room numbers with commas, or a run of rooms as 101-106.",
               "Choose the departments this hotel runs. Shifts are used by rosters and staff keys.",
               "Each person gets a temporary password and chooses their own at first sign-in. You can also do this later from Staff accounts.",
@@ -182,7 +182,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
                       </label>
                     ))}
                   </div>
-                  <p className="mt-2 text-[13px]" style={{ color: MUTED }}>Communications, HR & Staff, Reports & Insights, IT & System and Properties & Settings are always on.</p>
+                  <p className="mt-2 text-[13px]" style={{ color: MUTED }}>Communications, HR & Staff, Reports & Insights and IT & System are always on.</p>
                 </fieldset>
                 <fieldset>
                   <legend className="mb-2 text-sm font-medium" style={{ color: TEXT }}>Shifts</legend>

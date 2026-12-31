@@ -7,7 +7,7 @@ const desk = { name: "Ngozi Eze", role: "FO" };
 describe("hotel settings that save", () => {
   it("only IT or a manager changes sync, and the address must be https", () => {
     const now = syncSetup();
-    expect(saveSync(desk, { ...now, timeoutSec: 45 })).toMatch(/Only IT or a manager/);
+    expect(saveSync(desk, { ...now, timeoutSec: 45 })).toMatch(/Only IT and hotel managers/);
     expect(saveSync(it_, { ...now, url: "http://api.hadadesk.com/sync" })).toMatch(/https/);
     expect(saveSync(it_, { ...now, timeoutSec: 2 })).toMatch(/5 to 120/);
     expect(saveSync(it_, { ...now, interval: "Every 30 minutes", timeoutSec: 45 })).toBeNull();
@@ -21,7 +21,7 @@ describe("hotel settings that save", () => {
     expect(printers().find(p => p.id === "folio")!.copies).toBe(1);
     expect(savePrinters(it_, list.map(p => (p.id === "receipt" ? { ...p, paper: "A5" } : p)))).toMatch(/paper size/);
     expect(savePrinters(it_, list.map(p => (p.id === "receipt" ? { ...p, address: "not an address!" } : p)))).toMatch(/network address/);
-    expect(savePrinters(desk, list)).toMatch(/Only IT or a manager/);
+    expect(savePrinters(desk, list)).toMatch(/Only IT and hotel managers/);
     // Receipts can go to a card terminal's 58 mm roll.
     expect(savePrinters(it_, list.map(p => (p.id === "receipt" ? { ...p, paper: "58mm roll" } : p)))).toBeNull();
     expect(printers().find(p => p.id === "receipt")!.paper).toBe("58mm roll");

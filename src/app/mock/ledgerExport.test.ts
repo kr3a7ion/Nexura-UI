@@ -69,8 +69,8 @@ describe("accounting export", () => {
     expect(payOrder(o.id, "Cash", "Chika Obi")).toBeNull();
     const charged = Math.round(dish.price * 0.075);
     expect(dayTotals().vat - vatBefore).toBe(charged);
-    expect(setTaxSettings("FIN", { vatPct: 10 })).toBeNull();
+    expect(setTaxSettings({ name: "Tunde Afolabi", role: "IT" }, { vatPct: 10 })).toBeNull();
     expect(dayTotals().vat - vatBefore).toBe(charged);
-    expect(setTaxSettings("FIN", { vatPct: 7.5 })).toBeNull();
+    expect(setTaxSettings({ name: "Tunde Afolabi", role: "IT" }, { vatPct: 7.5 })).toBeNull();
   });
 });

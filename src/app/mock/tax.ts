@@ -3,6 +3,7 @@
 // bill keep the VAT they were charged with: a rate change is never applied backwards.
 import { keep } from "../saved";
 import { PROPERTY_PROFILE } from "../constants";
+import { canChangeSetup, logSettings, SETUP_REFUSED, type By } from "./settingsLog";
 
 export type TaxSettings = {
   /** Nigeria's VAT, 7.5% since February 2020. */ vatPct: number;
@@ -21,15 +22,18 @@ export const vatOf = (amount: number) => Math.round(amount * vatRate());
 
 const pct = (v: number, max: number) => Number.isFinite(v) && v >= 0 && v <= max && Math.round(v * 100) === v * 100;
 
-/** Only Finance staff and managers change tax settings. */
-export function setTaxSettings(role: string, patch: Partial<TaxSettings>): string | null {
-  if (role !== "MGT" && role !== "FIN") return "Only Finance and managers change tax settings";
+/** IT and hotel managers change tax, like the rest of the setup. Finance's manager reads it and asks. */
+export function setTaxSettings(by: By, patch: Partial<TaxSettings>): string | null {
+  if (!canChangeSetup(by.role)) return SETUP_REFUSED;
   if (patch.vatPct !== undefined && !pct(patch.vatPct, 25)) return "Set VAT between 0% and 25%, to at most two decimals";
   if (patch.whtPct !== undefined && !pct(patch.whtPct, 20)) return "Set withholding tax between 0% and 20%";
   if (patch.consumptionPct !== undefined && !pct(patch.consumptionPct, 20)) return "Set consumption tax between 0% and 20%";
   if (patch.tourismLevyPct !== undefined && !pct(patch.tourismLevyPct, 20)) return "Set the tourism levy between 0% and 20%";
   if (patch.tin !== undefined && patch.tin.trim() && !/^\d{8}-\d{4}$/.test(patch.tin.trim())) return "Enter the TIN as 8 digits, a dash and 4 digits, for example 12345678-0001";
+  const was = taxSettings();
   Object.assign(TAX, patch, patch.tin !== undefined ? { tin: patch.tin.trim() } : {});
+  logSettings(by.name, "Tax", [["VAT", `${was.vatPct}%`, `${TAX.vatPct}%`], ["Withholding tax", `${was.whtPct}%`, `${TAX.whtPct}%`],
+    ["Consumption tax", `${was.consumptionPct}%`, `${TAX.consumptionPct}%`], ["Tourism levy", `${was.tourismLevyPct}%`, `${TAX.tourismLevyPct}%`], ["Tax number (TIN)", was.tin || "empty", TAX.tin || "empty"]]);
   return null;
 }
 

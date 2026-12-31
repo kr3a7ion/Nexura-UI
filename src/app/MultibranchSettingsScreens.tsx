@@ -1,4 +1,4 @@
-// Properties & Settings: the head-office screens (branch overview, comparison and sync health) and the hotel's own
+// Setup: the head-office screens (branch overview, comparison and sync health) and the hotel's own
 // settings (sync timing, printers, my preferences). Door Lock Settings lives in AccessScreens.tsx.
 // The branch figures are a demo of a hotel group until head-office sync is built; the settings save for real.
 import { useState } from "react";
@@ -270,7 +270,6 @@ function SyncSettingsConnected({ add, staffName, role }: { add: (t: Omit<Toast, 
   const isHttp = draft.url.trim().startsWith("http://");
   return (
     <SettingsShell title="Sync settings" sub="How this hotel's server talks to the head office. The sync pill and Central Sync Status show them; the hotel server starts syncing on them once the head office is connected. Guest personal details never leave the hotel."
-      lockedNote={can ? undefined : "Only IT or a manager changes these. You can read them."}
       changed={changed.length} err={err} onDiscard={() => { setDraft(saved); setTimeoutText(String(saved.timeoutSec)); setErr(null); }} onSave={save}
       sections={[
         { title: "Connection", sub: "HadaDesk support gives the hotel its branch code and sync key when it joins a head office.", body: <>
@@ -387,7 +386,6 @@ export function PrintSettings({ add, staffName, role }: { add: (t: Omit<Toast, "
   const save = () => { const why = savePrinters(by, next); if (why) return setErr(why); const now = printers(); setSaved(now); reset(now); add({ type: "success", title: "Print settings saved" }); };
   return (
     <SettingsShell title="Print settings" sub="Which printer each kind of paper goes to, and what prints by itself. Size, copies and template apply to the next paper you print. Papers that print by themselves come up ready, and one press prints them on this computer's own printer; they go straight to the address below once the hotel server is in place."
-      lockedNote={can ? undefined : "Only IT or a manager changes these. You can read them."}
       changed={changed} err={err} onDiscard={() => reset(saved)} onSave={save}
       sections={draft.map((p, i) => ({ title: p.label, body: <>
         <SettingRow id={`pr-${p.id}-addr`} label="Printer address" hint="Its network address, such as 192.168.1.45." dirty={p.address !== saved[i].address}>

@@ -85,5 +85,5 @@ export const itLayers = (t = now()): Layer[] => {
   ];
   // A new hotel's server and locks have not reported, so their layers say that instead of made-up readings.
   return layers.map(l => l.name === "Hotel server" && !s.connected ? { ...l, headline: none, sub: "The hotel runs in this browser for now", figures: nothing, note: "Uptime and disk space show here once the hotel server is installed." }
-    : l.name === "Door locks" && !locksConnected() ? { ...l, headline: none, sub: `${all.length} rooms`, figures: nothing, note: "Connect the lock system in Access & Security, Setup." } : l);
+    : l.name === "Door locks" && !locksConnected() ? { ...l, headline: none, sub: `${all.length} rooms`, figures: nothing, note: "Connect the lock system in Security, Setup." } : l);
 };

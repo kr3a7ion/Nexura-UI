@@ -1,4 +1,4 @@
-// Role access: what Properties & Settings has changed about which departments and screens each role opens.
+// Role access: what Setup has changed about which departments and screens each role opens.
 // suite/departments.ts holds the starting access and reads these changes, so the sidebar and the router move together (PRD A6).
 // shortcut: kept in memory; the hotel server stores the changes and every device reads them at its next screen change.
 import { keep } from "../saved";

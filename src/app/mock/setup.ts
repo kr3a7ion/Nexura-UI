@@ -1,5 +1,5 @@
 // Maintenance setup, as FacilityFlow's admin keeps it (admin/Settings, admin/Supplies): the numbers the department
-// is judged by and the plant it runs. Demo values; Properties & Settings will show the same for the whole property.
+// is judged by and the plant it runs. Demo values; Setup will show the same for the whole property.
 // Seeds use no other mock file: mock/maintenance.ts imports this one.
 
 import { keep } from "../saved";

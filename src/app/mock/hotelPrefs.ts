@@ -3,10 +3,7 @@
 // shortcut: the hotel server keeps these and pushes printer and sync settings to every till and terminal.
 import { keep } from "../saved";
 import type { NoticeEvent } from "./notify";
-
-type By = { name: string; role: string };
-/** Hotel-wide settings are IT's and managers'. */
-const canSetHotel = (by: By) => by.role === "IT" || by.role === "MGT";
+import { canChangeSetup, logSettings, SETUP_REFUSED, type By } from "./settingsLog";
 
 // ─── Sync with the head office ─────────────────────────────────────────────────────────────────────────────
 export const SYNC_INTERVALS = [
@@ -34,7 +31,7 @@ const SYNC: SyncSetup = {
 };
 export const syncSetup = (): SyncSetup => ({ ...SYNC });
 export const saveSync = (by: By, v: SyncSetup): string | null => {
-  if (!canSetHotel(by)) return "Only IT or a manager changes sync settings.";
+  if (!canChangeSetup(by.role)) return SETUP_REFUSED;
   if (!/^https:\/\/[^\s/]+\.[^\s]+$/.test(v.url.trim()))
     return "The head office address must start with https:// and be a full web address.";
   if (!SYNC_INTERVALS.includes(v.interval)) return "Choose how often to sync.";
@@ -42,6 +39,7 @@ export const saveSync = (by: By, v: SyncSetup): string | null => {
     return "Choose what to do when a sync fails.";
   if (!Number.isInteger(v.timeoutSec) || v.timeoutSec < 5 || v.timeoutSec > 120)
     return "The time to wait must be 5 to 120 seconds.";
+  logSettings(by.name, "Head office sync", [["How often to sync", SYNC.interval, v.interval], ["When a sync fails", SYNC.retry, v.retry], ["Time to wait for an answer", `${SYNC.timeoutSec} seconds`, `${v.timeoutSec} seconds`], ["Head office address", SYNC.url, v.url.trim()]]);
   Object.assign(SYNC, { ...v, url: v.url.trim() });
   return null;
 };
@@ -126,7 +124,7 @@ const isAddress = (a: string) =>
     ? a.split(".").every((n) => Number(n) <= 255)
     : /^[a-z0-9][a-z0-9.-]{1,62}$/i.test(a);
 export const savePrinters = (by: By, list: Printer[]): string | null => {
-  if (!canSetHotel(by)) return "Only IT or a manager changes printer settings.";
+  if (!canChangeSetup(by.role)) return SETUP_REFUSED;
   for (const p of list) {
     const was = PRINTERS.find((x) => x.id === p.id);
     if (!was) return "There is no such printer.";
@@ -142,6 +140,8 @@ export const savePrinters = (by: By, list: Printer[]): string | null => {
     )
       return `${label}: choose a template.`;
   }
+  const said = (p: PrinterSettings) => `${p.paper}, ${p.copies} ${p.copies === 1 ? "copy" : "copies"}, ${p.address.trim()}, ${p.triggers.length ? "prints by itself" : "prints when asked"}`;
+  logSettings(by.name, "Printers", list.map(p => [PRINTER_KIND[p.id].label, said(PRINTERS.find(x => x.id === p.id)!), said(p)]));
   for (const p of list)
     Object.assign(PRINTERS.find((x) => x.id === p.id)!, {
       address: p.address.trim(),

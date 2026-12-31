@@ -4,6 +4,7 @@ import type { ElementType } from "react";
 import { Banknote, Bed, Building2, Car, ChartColumn, Key, MessageSquare, Package, Settings, Shield, Users, UtensilsCrossed, Wrench } from "lucide-react";
 import type { Role, Screen } from "../constants";
 import { departmentChange, isScreenHidden } from "../mock/roleAccess";
+import { canChangeSetup } from "../mock/settingsLog";
 
 export type DepartmentId =
   | "front-office"
@@ -17,11 +18,12 @@ export type DepartmentId =
   | "communications"
   | "fleet"
   | "reports"
-  | "it-system"
-  | "properties-settings";
+  | "it-system";
 
 export type DepartmentScreen = { label: string; screen: Screen };
-export type DepartmentGroup = { label: string; items: DepartmentScreen[] };
+export type DepartmentGroup = {
+  /** Only these roles see the group. Left out: everyone who opens the department. */
+  roles?: Role[]; label: string; items: DepartmentScreen[] };
 export type DepartmentFlowStep = { label: string; screen: Screen };
 
 export type Department = {
@@ -32,8 +34,10 @@ export type Department = {
   roles: Role[];
   home: `dept-${DepartmentId}`;
   screens: DepartmentGroup[];
-  /** The steps of the department's main job, shown as a panel on its home (Maintenance, Access & Security). */
+  /** The steps of the department's main job, shown as a panel on its home (Maintenance, Security). */
   flow?: DepartmentFlowStep[];
+  /** Screens opened from this department's Setup page, not from the menu. */
+  inside?: Screen[];
   /** A shared tool every department uses (Communications), not a department: no store, no team, listed apart. */
   shared?: true;
 };
@@ -43,6 +47,11 @@ const group = (label: string, items: Array<[string, Screen]>): DepartmentGroup =
   items: items.map(([itemLabel, screen]) => ({ label: itemLabel, screen })),
 });
 
+/** Every setup page. They all belong to IT & System; a department's manager also finds their own one in their menu. */
+const SETUP_SCREENS: Screen[] = ["hotel-config", "print-templates", "print-settings", "tax-config", "settings-sync", "door-lock-settings", "security-posts",
+  "settings-roles", "settings-told", "settings-approvers", "settings-deadlines",
+  "fo-setup", "hk-setup", "mx-setup", "rt-setup", "fin-setup", "sth-setup", "fleet-setup", "sec-setup"];
+
 export const DEPARTMENTS: Department[] = [
   {
     id: "front-office", name: "Front Office", icon: Building2, accent: DEPARTMENT_ACCENT["front-office"],
@@ -51,19 +60,20 @@ export const DEPARTMENTS: Department[] = [
       group("Overview", [["Management Overview", "dashboard-mgmt"]]),
       group("Reservations", [["Reservation Grid", "reservation-grid"], ["New Reservation", "new-reservation"], ["Group Bookings", "group-bookings"], ["Waitlist", "waitlist"], ["Rate Management", "rate-management"], ["Reservation Lookup", "reservation-search"], ["Cancellation & Refund", "cancellation"], ["Room Types", "room-types"], ["Rate Calendar", "rate-calendar"], ["Availability Board", "availability-board"]]),
       group("Guest Journey", [["Check-In", "check-in"], ["Check-Out", "check-out"], ["In-House Guests", "in-house-guests"], ["Guest Requests", "guest-requests"], ["Arrivals List", "arrivals"], ["Departures List", "departures"], ["Guest Profiles", "guest-profiles"], ["Room Assignment", "room-assignment"], ["Walk-In Registration", "walk-in"], ["Folio Management", "folio"], ["Fault Reports", "fault-reports"]]),
+      { ...group("Room Keys", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"]]), roles: ["MGT", "FD"] },
       group("Shifts", [["Roster", "fo-roster"], ["Shift Handover", "fo-handover"]]), group("Configuration", [["Front Office Setup", "fo-setup"]]),
     ],
   },
   {
-    id: "access-security", name: "Access & Security", icon: Key, accent: DEPARTMENT_ACCENT["access-security"],
-    roles: ["MGT", "FD", "IT", "SEC"], home: "dept-access-security", flow: [
+    id: "access-security", name: "Security", icon: Key, accent: DEPARTMENT_ACCENT["access-security"],
+    roles: ["MGT", "IT", "SEC"], home: "dept-access-security", flow: [
       { label: "Check-in", screen: "check-in" },
       { label: "Encode key", screen: "key-card" },
       { label: "Generate PIN", screen: "pin-management" },
       { label: "Monitor", screen: "key-card-log" },
       { label: "Doors", screen: "room-access" },
     ],
-    screens: [group("Gate", [["Gate", "gate"], ["Vehicle Log", "vehicle-log"]]), group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"], ["Store requests", "my-store-requests"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Shifts", [["Roster", "sec-roster"], ["Shift Handover", "sec-handover"]]), group("Configuration", [["Access & Security Setup", "sec-setup"], ["Door Lock Settings", "door-lock-settings"]])],
+    screens: [group("Gate", [["Gate", "gate"], ["Vehicle Log", "vehicle-log"]]), group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"], ["Store requests", "my-store-requests"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Shifts", [["Roster", "sec-roster"], ["Shift Handover", "sec-handover"]]), group("Configuration", [["Security Setup", "sec-setup"], ["Security Posts", "security-posts"], ["Door Lock Settings", "door-lock-settings"]])],
   },
   {
     id: "housekeeping", name: "Housekeeping", icon: Bed, accent: DEPARTMENT_ACCENT.housekeeping,
@@ -99,7 +109,7 @@ export const DEPARTMENTS: Department[] = [
   },
   {
     id: "hr", name: "HR & Staff", icon: Users, accent: DEPARTMENT_ACCENT.hr,
-    // Shift scheduler and Payroll stay off the menu until they run on the data (plan, decision 1). Role access lives in Properties & Settings.
+    // Shift scheduler and Payroll stay off the menu until they run on the data (plan, decision 1). Role access lives in Setup.
     roles: ["MGT", "HR"], home: "dept-hr",
     screens: [group("People", [["Staff", "staff-directory"], ["Attendance", "attendance"], ["Staff accounts", "user-management"], ["Leave", "leave-management"], ["Department team", "department-levels"], ["Store requests", "my-store-requests"]])],
   },
@@ -124,17 +134,13 @@ export const DEPARTMENTS: Department[] = [
   {
     id: "it-system", name: "IT & System", icon: Shield, accent: DEPARTMENT_ACCENT["it-system"],
     roles: ["MGT", "IT"], home: "dept-it-system",
-    screens: [group("Administration", [["Staff accounts", "user-management"], ["Devices", "device-management"], ["Locks", "it-locks"], ["Server and backups", "backup-restore"], ["Schema & App Updates", "schema-update"], ["Activity log", "audit-log"], ["Error log", "error-log"], ["Security posts", "security-posts"], ["Store requests", "my-store-requests"]])],
-  },
-  {
-    id: "properties-settings", name: "Properties & Settings", icon: Settings, accent: DEPARTMENT_ACCENT["properties-settings"],
-    roles: ["MGT", "IT"], home: "dept-properties-settings",
-    screens: [group("Rules", [["Role access", "settings-roles"], ["Who is told", "settings-told"], ["Approvers", "settings-approvers"], ["Deadlines", "settings-deadlines"]]), group("Multi-Branch", [["Branch Overview", "branch-overview"], ["Branch Comparison", "branch-comparison"], ["Central Sync Status", "sync-status"], ["Store requests", "my-store-requests"]]), group("Configuration", [["Hotel Configuration", "hotel-config"], ["Sync Settings", "settings-sync"], ["Print Settings", "print-settings"], ["Print Templates", "print-templates" as Screen], ["My Preferences", "my-preferences"]])],
+    inside: SETUP_SCREENS,
+    screens: [group("Setup", [["Setup", "setup"]]), group("Administration", [["Staff accounts", "user-management"], ["Devices", "device-management"], ["Locks", "it-locks"], ["Server and backups", "backup-restore"], ["Schema & App Updates", "schema-update"], ["Activity log", "audit-log"], ["Error log", "error-log"], ["Store requests", "my-store-requests"]]), group("Branches", [["Branch overview", "branch-overview"], ["Branch comparison", "branch-comparison"], ["Head office sync", "sync-status"]])],
   },
 ];
 
 // Departments every hotel runs; setup chooses the rest.
-export const CORE_DEPARTMENTS: DepartmentId[] = ["communications", "hr", "reports", "it-system", "properties-settings"];
+export const CORE_DEPARTMENTS: DepartmentId[] = ["communications", "hr", "reports", "it-system"];
 /** The department a sign-in role works in, when it is one the hotel can leave off; undefined for managers and IT, who
  *  only help out in those, and for HR. */
 export const departmentOfRole = (role: string) => ["MGT", "IT"].includes(role) ? undefined
@@ -161,19 +167,27 @@ export const roleReaches = (role: Role, screen: string) => {
   // A screen switched off for the role is refused even if anyone may usually open it.
   if (isScreenHidden(role, screen)) return false;
   if (ANYONE.has(screen)) return true;
-  const listed = (d: Department) => d.home === screen || PARKED[screen] === d.id || d.screens.some(g => g.items.some(i => i.screen === screen));
-  return !DEPARTMENTS.some(listed) || departmentsForRole(role).some(listed);
+  const listed = (d: Department) => PARKED[screen] === d.id || holdsScreen(d, screen);
+  // Take Setup from a role and every page inside it goes too.
+  const setupTaken = isScreenHidden(role, "setup") && SETUP_SCREENS.includes(screen as Screen) && canChangeSetup(role);
+  return !DEPARTMENTS.some(listed) || (!setupTaken && departmentsForRole(role).some(listed));
 };
-/** Does the role open this department? Starts from the department's roles; Properties & Settings can give or take it. Managers open every one. */
+/** Does the role open this department? Starts from the department's roles; Setup can give or take it. Managers open every one. */
 export const roleOpens = (role: Role, d: Department) => {
   if (role === "MGT") return true;
   return departmentChange(role, d.id) ?? d.roles.includes(role);
 };
 /** The departments a role opens, with any screens settings switched off for it left out of the menu. */
 export const departmentsForRole = (role: Role): Department[] =>
-  DEPARTMENTS.filter(d => isOn(d) && roleOpens(role, d)).map(d => role === "MGT" ? d : {
+  DEPARTMENTS.filter(d => isOn(d) && roleOpens(role, d)).map(d => ({
     ...d,
-    screens: d.screens.map(g => ({ ...g, items: g.items.filter(i => !isScreenHidden(role, i.screen)) })).filter(g => g.items.length > 0),
-  });
+    // IT and managers find every setup page under Setup, so the departments' own menus don't repeat them.
+    screens: d.screens.filter(g => !g.roles || g.roles.includes(role))
+      .map(g => ({ ...g, items: g.items.filter(i => !(role !== "MGT" && isScreenHidden(role, i.screen)) && !(canChangeSetup(role) && SETUP_SCREENS.includes(i.screen))) }))
+      .filter(g => g.items.length > 0),
+  }));
+/** Does the department hold this screen: its home, its menu, or a page inside its Setup? */
+export const holdsScreen = (d: Department, screen: string) =>
+  d.home === screen || !!d.inside?.includes(screen as Screen) || d.screens.some(g => g.items.some(i => i.screen === screen));
 
 keep("departments", { get chosen() { return chosen; }, set chosen(v) { chosen = v; } });

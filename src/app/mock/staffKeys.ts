@@ -1,4 +1,4 @@
-// Staff keys: master, floor and area cards, signed out per shift and signed back in (Access & Security A3).
+// Staff keys: master, floor and area cards, signed out per shift and signed back in (Security A3).
 // Only Security and managers hand them out, only to someone at work today. A key runs to the end of the holder's
 // shift (from their HR record); one not back by then is flagged to Security once. Someone HR marks as left has their
 // key stopped on the lock at once, and Security is told to recover it.

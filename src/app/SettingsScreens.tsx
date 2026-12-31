@@ -1,8 +1,7 @@
-// Properties & Settings (PRD E8): the rules the hotel runs on, changed from one place.
-// Home (concept A) lists every rule with what it is set to now; Role access (concept B) is a board of roles;
+// The hotel's rules (PRD E8), opened from Setup (suite/setup/SetupHome.tsx). Role access (concept B) is a board of roles;
 // Who is told (concept C) shows each event as a card with a preview of the bell. Deadlines and Approvers are plain lists.
-// Every change goes through mock/settings.ts, which checks it, makes it and logs it. Only managers change rules;
-// anyone else who opens these screens sees them read-only.
+// Every change goes through mock/settings.ts, which checks it, makes it and logs it. IT and hotel managers change them,
+// except who opens what and who approves: only hotel managers do, so IT can never give itself more.
 import { Check, Plus, ChevronUp, ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Role, Screen, Toast } from "./constants";
@@ -50,6 +49,8 @@ import {
   settingsLog,
 } from "./mock/settings";
 
+import { canChangeSetup } from "./mock/settingsLog";
+
 type Add = (t: Omit<Toast, "id">) => void;
 type Nav = (screen: Screen, label: string, param?: string) => void;
 type Props = { add: Add; staffName: string; role: Role; nav?: Nav };
@@ -69,7 +70,7 @@ const ReadOnly = ({ role }: { role: Role }) =>
         color: TONE.warning.ink,
       }}
     >
-      You can see these rules. Only managers can change them.
+      You can see these. Only hotel managers change who opens what and who approves.
     </p>
   );
 
@@ -134,196 +135,6 @@ const LEVEL_MEANS: Record<Level, string> = {
   Low: "Listed in the bell, not counted.",
 };
 
-// ── Home (concept A)
-export function SettingsHome({ role, nav }: Props) {
-  const on = departmentsOn();
-  const urgent = (Object.keys(EVENT_NAMES) as NoticeEvent[]).filter(
-    (e) => route(e).level === "Urgent",
-  );
-  // Departments whose approvers go beyond managers and posts: roles added, or people named.
-  const named = APPROVAL_DEPARTMENTS.filter(
-    (d) =>
-      approverRoles(d).some((r) => r !== "MGT") || approverNames(d).length,
-  ).map((d) => {
-    const extra = [
-      ...approverRoles(d)
-        .filter((r) => r !== "MGT")
-        .map((r) => ROLE_NAMES[r]),
-      ...approverNames(d),
-    ];
-    return `${extra.join(" and ")} for ${d}`;
-  });
-  const p1 = PRIORITIES.P1;
-  const groups: {
-    name: string;
-    rows: {
-      name: string;
-      what: string;
-      now: string;
-      screen: Screen;
-      label: string;
-    }[];
-  }[] = [
-    {
-      name: "Who can do what",
-      rows: [
-        {
-          name: "Role access",
-          what: "Which departments and screens each role opens",
-          now: `${EDITABLE_ROLES.length + 1} roles. Housekeeping opens ${
-            on
-              .filter((d) => roleOpens("HK", d))
-              .map((d) => d.name)
-              .join(", ") || "nothing"
-          }.`,
-          screen: "settings-roles",
-          label: "Role access",
-        },
-        {
-          name: "Approvers",
-          what: "Who approves each department's requests",
-          now: named.length
-            ? `Managers and the heads of department, plus ${named.join("; ")}.`
-            : "Managers, with Maintenance's head of department and Security's leads for their own requests.",
-          screen: "settings-approvers",
-          label: "Approvers",
-        },
-      ],
-    },
-    {
-      name: "How the hotel is told",
-      rows: [
-        {
-          name: "Who is told",
-          what: "Which roles hear about each event, and how loudly",
-          now: `${Object.keys(EVENT_NAMES).length} events. ${urgent.length} are Urgent, such as ${urgent
-            .slice(0, 3)
-            .map((e) => EVENT_NAMES[e].name.toLowerCase())
-            .join(", ")}.`,
-          screen: "settings-told",
-          label: "Who is told",
-        },
-        {
-          name: "Deadlines",
-          what: "How fast Maintenance answers each priority",
-          now: `${p1.name}: respond in ${hours(p1.respondMin)}, fix in ${hours(p1.resolveMin)}. ${(["P2", "P3", "P4"] as WOPriority[]).map((p) => `${PRIORITIES[p].name} ${hours(PRIORITIES[p].resolveMin)}`).join(", ")}.`,
-          screen: "settings-deadlines",
-          label: "Deadlines",
-        },
-      ],
-    },
-    {
-      name: "The hotel",
-      rows: [
-        {
-          name: "Hotel details",
-          what: "Name, address, contacts and the day's times",
-          now: `${PROPERTY_PROFILE.name}, ${PROPERTY_PROFILE.city}. Check-in ${PROPERTY_PROFILE.checkInTime}, check-out ${PROPERTY_PROFILE.checkOutTime}, quiet hours ${PROPERTY_PROFILE.quietHours}.`,
-          screen: "hotel-config",
-          label: "Hotel Configuration",
-        },
-      ],
-    },
-  ];
-  const changes = settingsLog().slice(0, 6);
-  return (
-    <div>
-      <PageHead
-        title="The rules the hotel runs on"
-        sub="Each row says what it is set to now. A change reaches each person at their next screen, and every change is logged."
-      />
-      <ReadOnly role={role} />
-      <div className="flex flex-col gap-5 xl:flex-row">
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          {groups.map((g, gi) => (
-            <section
-              key={g.name}
-              aria-label={g.name}
-              className="animate-in fade-in slide-in-from-bottom-1 fill-mode-both overflow-hidden rounded-2xl border bg-white duration-300"
-              style={{ borderColor: LINE, animationDelay: `${gi * 60}ms` }}
-            >
-              <h2
-                className="m-0 px-5 pb-2 pt-3 text-[13px] font-bold"
-                style={{ fontFamily: display, color: BRAND_INK }}
-              >
-                {g.name}
-              </h2>
-              {g.rows.map((r) => (
-                <div
-                  key={r.name}
-                  className="grid gap-x-5 gap-y-2 border-t px-5 py-3.5 md:grid-cols-[200px_minmax(0,1fr)_auto] md:items-center"
-                  style={{ borderColor: SURFACE.subtle }}
-                >
-                  <div>
-                    <p
-                      className="m-0 text-sm font-semibold"
-                      style={{ color: TEXT }}
-                    >
-                      {r.name}
-                    </p>
-                    <p className="m-0 mt-0.5 text-xs" style={{ color: INK.caption }}>
-                      {r.what}
-                    </p>
-                  </div>
-                  <p
-                    className="m-0 text-[13px] leading-snug"
-                    style={{ color: INK.secondary }}
-                  >
-                    {r.now}
-                  </p>
-                  <PlainButton
-                    className="justify-self-start"
-                    onClick={() => nav?.(r.screen, r.label)}
-                  >
-                    {canEditSettings(role)
-                      ? `Change ${r.name.toLowerCase()}`
-                      : `See ${r.name.toLowerCase()}`}
-                  </PlainButton>
-                </div>
-              ))}
-            </section>
-          ))}
-        </div>
-        <Panel title="Recent changes" className="xl:w-[320px] xl:shrink-0">
-          {!changes.length && (
-            <p className="m-0 text-sm" style={{ color: INK.caption }}>
-              No rule has been changed yet. Each change shows here with who made
-              it.
-            </p>
-          )}
-          <ol className="m-0 flex list-none flex-col p-0">
-            {changes.map((c, i) => (
-              <li
-                key={`${c.at.getTime()}-${c.what}-${i}`}
-                className="border-t py-2.5 first:border-t-0"
-                style={{ borderColor: SURFACE.subtle }}
-              >
-                <p
-                  className="m-0 text-[13px] font-semibold"
-                  style={{ color: TEXT }}
-                >
-                  {c.what}: {c.after}
-                </p>
-                <p className="m-0 mt-0.5 text-xs" style={{ color: INK.caption }}>
-                  Was {c.before}. {c.by}, {fmtWhen(c.at)}
-                </p>
-              </li>
-            ))}
-          </ol>
-          {nav && (
-            <PlainButton
-              className="mt-2"
-              onClick={() => nav("audit-log", "Activity log")}
-            >
-              Open the activity log
-            </PlainButton>
-          )}
-        </Panel>
-      </div>
-    </div>
-  );
-}
-
 // ── Role access (concept B)
 /** Other departments that list the same screen: switching it off for a role switches it off there as well. */
 const alsoIn = (screen: string, d: Department) =>
@@ -331,7 +142,7 @@ const alsoIn = (screen: string, d: Department) =>
     .filter((x) => x.id !== d.id && x.screens.some((g) => g.items.some((i) => i.screen === screen)))
     .map((x) => x.name)
     .join(", ");
-const screensOf = (d: Department) => d.screens.flatMap((g) => g.items);
+const screensOf = (d: Department, role: Role) => d.screens.filter((g) => !g.roles || g.roles.includes(role)).flatMap((g) => g.items);
 
 function RoleColumn({
   r,
@@ -374,7 +185,7 @@ function RoleColumn({
       <div className="flex flex-col gap-2 p-2.5">
         {opens.map((d) => {
           const key = `${r}:${d.id}`,
-            all = screensOf(d),
+            all = screensOf(d, r),
             off = all.filter((i) => isScreenHidden(r, i.screen)).length;
           return (
             <div
@@ -633,7 +444,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
   const [, redraw] = useState(0);
   const [show, setShow] = useState("All");
   const [picked, setPicked] = useState<NoticeEvent>("door.alarm");
-  const can = canEditSettings(role);
+  const can = canChangeSetup(role);
   const r = route(picked);
   const [level, setLevel] = useState<Level>(r.level);
   const [roles, setRoles] = useState<Role[]>(r.roles);
@@ -686,7 +497,6 @@ export function WhoIsTold({ add, staffName, role }: Props) {
         title="Who hears about what"
         sub={`Each card is something that happens in the hotel: ${EVENTS.length} in all. Pick one to set how loudly it is told and which roles hear it.`}
       />
-      <ReadOnly role={role} />
       <div className="flex flex-col gap-5 lg:flex-row">
         <section aria-label="Events" className="min-w-0 flex-1">
           <label
@@ -933,7 +743,7 @@ function TimeField({
 
 export function Deadlines({ add, staffName, role, nav }: Props) {
   const [, redraw] = useState(0);
-  const can = canEditSettings(role);
+  const can = canChangeSetup(role);
   const start = () =>
     Object.fromEntries(
       PRIORITY_LIST.map((p) => [
@@ -990,7 +800,6 @@ export function Deadlines({ add, staffName, role, nav }: Props) {
         title="How fast Maintenance answers"
         sub="Each priority has a time to respond and a time to fix. New jobs get these deadlines; jobs already raised keep the ones they were given."
       />
-      <ReadOnly role={role} />
       <div
         className="overflow-hidden rounded-2xl border bg-white"
         style={{ borderColor: LINE }}
@@ -1277,7 +1086,7 @@ const DETAIL_FIELDS: { key: keyof HotelDetails; label: string; hint?: string; ty
 ];
 
 export function HotelConfiguration({ add, staffName, role, nav }: Props) {
-  const can = canEditSettings(role);
+  const can = canChangeSetup(role);
   const [form, setForm] = useState<HotelDetails>(hotelDetails);
   const [quietFrom, quietTo] = form.quietHours.split("–");
   const saved = hotelDetails();
@@ -1305,7 +1114,6 @@ export function HotelConfiguration({ add, staffName, role, nav }: Props) {
           </>
         )}
       />
-      <ReadOnly role={role} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)]">
         <Panel title="The property">
           <div className="grid gap-3 sm:grid-cols-2">

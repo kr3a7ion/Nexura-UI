@@ -166,7 +166,7 @@ const HOME: Record<Role, (name: string) => { stats: HomeStat[]; alerts: HomeAler
       stat("Low batteries", String(locks().filter(l => l.battery < lowBattery()).length), "Maintenance changes them", "room-access", "Locks & Doors"),
       stat("Active guest keys", String(keys().filter(k => keyState(k) === "Active").length), "Cards and passcodes", "key-card", "Guest Keys"),
     ],
-    alerts: openAlarms().map(e => alert(`Room ${e.room}: door ${e.kind.toLowerCase()}`, "Access & Security", fmtWhen(e.at), "error", "room-access", "Locks & Doors")),
+    alerts: openAlarms().map(e => alert(`Room ${e.room}: door ${e.kind.toLowerCase()}`, "Security", fmtWhen(e.at), "error", "room-access", "Locks & Doors")),
   }),
   HR: () => {
     const h = hrToday();
@@ -208,6 +208,5 @@ const LINE: Record<DepartmentId, (name: string, role: Role) => string> = {
   fleet: () => openTrips().length ? count(openTrips().length, "trip") + " under way" : "No trips under way",
   reports: () => `Occupancy tonight ${occ()}`,
   "it-system": () => { const items = itAttention(), u = items.filter(i => i.level === "Urgent").length; return !items.length ? "Nothing needs IT" : u ? `${u} urgent, ${items.length - u} to look at` : `${items.length} to look at`; },
-  "properties-settings": () => { const c = settingsLog()[0]; return c ? `Last change: ${c.what}` : "No rule changed yet"; },
 };
 export const departmentLine = (id: DepartmentId, name: string, role: Role) => LINE[id](name, role);

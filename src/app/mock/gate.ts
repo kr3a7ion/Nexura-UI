@@ -3,6 +3,7 @@
 // booking. The gate never sees a guest's name, room or bill (viewForGate).
 // shortcut: kept in this browser; the hotel server stores it and carries the desk's questions to the gate tablet.
 import { keep } from "../saved";
+import { logSettings } from "./settingsLog";
 import { BUSINESS_DATE, sample } from "../constants";
 import { ARRIVALS, STAYS, endedStays, postCharge, postLateCharge, setBookingDetails } from "./frontOffice";
 import { now } from "./maintenance";
@@ -29,12 +30,14 @@ type By = { name: string; role: string };
 const RULES = { firstCard: 1, lastCard: 60, lostCardFee: 5000, answerMinutes: 10, visitorsLeaveBy: "22:00" };
 export type GateRules = typeof RULES;
 export const gateRules = (): Readonly<GateRules> => RULES;
-export const setGateRules = (by: { role: string }, next: GateRules): string | null => {
+export const setGateRules = (by: { name?: string; role: string }, next: GateRules): string | null => {
   if (by.role !== "MGT" && by.role !== "IT") return "Only IT and hotel managers change this.";
   if (!(next.firstCard >= 1 && next.lastCard > next.firstCard && next.lastCard <= 999)) return "Cards run from a lower number to a higher one, up to 999.";
   if (!(next.lostCardFee >= 0)) return "The lost card fee can't be below ₦0.";
   if (!(next.answerMinutes >= 1 && next.answerMinutes <= 120)) return "Choose between 1 and 120 minutes.";
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(next.visitorsLeaveBy)) return "Write the time as 22:00.";
+  logSettings(by.name ?? "IT", "Gate", [["Gate cards", `${RULES.firstCard} to ${RULES.lastCard}`, `${next.firstCard} to ${next.lastCard}`], ["Lost card fee", `₦${RULES.lostCardFee.toLocaleString("en-NG")}`, `₦${next.lostCardFee.toLocaleString("en-NG")}`],
+    ["Time to answer the front desk", `${RULES.answerMinutes} minutes`, `${next.answerMinutes} minutes`], ["Visitors leave by", RULES.visitorsLeaveBy, next.visitorsLeaveBy]]);
   Object.assign(RULES, next); return null;
 };
 

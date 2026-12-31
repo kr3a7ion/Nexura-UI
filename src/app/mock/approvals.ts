@@ -25,12 +25,12 @@ export const approvable = <A extends unknown[]>(name: string, make: (approvedBy:
   return (...args: A): Change => ({ name, args });
 };
 
-// Who may approve each department's requests. Properties & Settings changes this (mock/settings.ts).
+// Who may approve each department's requests. Setup changes this (mock/settings.ts).
 const APPROVERS: Record<string, Role[]> = { "Front Office": ["MGT"] };
 export const approverRoles = (dept: string) => APPROVERS[dept] ?? ["MGT"];
 export const setApproverRoles = (dept: string, roles: Role[]) => { APPROVERS[dept] = roles.includes("MGT") ? roles : ["MGT", ...roles]; };
 /** The departments whose requests wait for approval; only these have approvers to set. */
-export const APPROVAL_DEPARTMENTS = ["Front Office", "Access & Security", "Maintenance", "Restaurant & POS", "Finance", "Store House"];
+export const APPROVAL_DEPARTMENTS = ["Front Office", "Security", "Maintenance", "Restaurant & POS", "Finance", "Store House"];
 // A department can also have people who approve because of the post they hold, for when a role is too wide: the
 // Maintenance role covers technicians, but only its head of department approves its purchases. This list follows the
 // post, so a new head of department approves from the day they start.
@@ -38,7 +38,7 @@ const BY_POST: Record<string, { label: string; who: () => string[] }> = {};
 export const setApproverPeople = (dept: string, who: () => string[], label = "Department leads") => { BY_POST[dept] = { label, who }; };
 /** Who approves because of their post, if the department has such a rule. Settings shows it, but can't remove it. */
 export const approversByPost = (dept: string) => BY_POST[dept] ? { label: BY_POST[dept].label, people: BY_POST[dept].who() } : null;
-// People named one by one on Properties & Settings, on top of those approving by post.
+// People named one by one on Setup, on top of those approving by post.
 const NAMED: Record<string, string[]> = {};
 export const approverNames = (dept: string) => NAMED[dept] ?? [];
 /** Name extra approvers for a department. Managers, and anyone approving by post, still can. */

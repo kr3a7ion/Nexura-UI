@@ -108,6 +108,12 @@ async def sweep_part(url, out, user, password, chrome, depts, home):
                 try:
                     await screens.get_by_role("button", name=l, exact=True).first.click(timeout=3000)
                     await measure(d, l)
+                    # Setup holds pages that are on no menu: open each of its cards as well.
+                    cards = await pg.locator("main [data-setup]").evaluate_all("els => els.map(e => e.dataset.setup)")
+                    for c in cards:
+                        await pg.locator(f'main [data-setup="{c}"]').click(timeout=3000)
+                        await measure(d, f"{l}: {c}")
+                        await screens.get_by_role("button", name=l, exact=True).first.click(timeout=3000)
                 except Exception as ex:
                     rows.append({"dept": d, "screen": l, "errors": ["could not open: " + str(ex)[:120]]})
                     if await pg.locator("aside").count() == 0:  # the app crashed: start again from sign-in
