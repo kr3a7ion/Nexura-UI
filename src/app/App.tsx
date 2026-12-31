@@ -2,7 +2,7 @@
 // All screen components live in Screens.tsx. All data/constants in constants.ts.
 import { bookingsToFind } from "./mock/invoices";
 import { accessVersion } from "./mock/roleAccess";
-import { Approvers, Deadlines, HotelConfiguration, RoleAccess, SettingsHome, WhoIsTold } from "./SettingsScreens";
+import { Approvers, Deadlines, HotelConfiguration, RoleAccess, WhoIsTold } from "./SettingsScreens";
 import { CityLedger, FinanceFolios, NightAuditScreen, PaymentsToday, RefundsAndWriteOffs } from "./FinanceScreens";
 import { DiningReservations, KitchenBoard, MenuSetup, PosTerminal, RoomChargesToday, RoomServiceOrders, TakingsToday } from "./RestaurantScreens";
 import { seedDemoBills } from "./mock/restaurant";
@@ -37,7 +37,7 @@ import { TeamHandoverScreen } from "./suite/team/HandoverScreen";
 import { TeamSetup } from "./suite/team/SetupScreen";
 import { Component, type ReactNode, useContext, useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { lazy, Suspense } from "react";
-import { BedDouble, Bell, BriefcaseMedical, Car, ChevronDown, CircleX, Clock, LayoutGrid, Lock, LogOut, Menu, Package, Plus, Search, Shield, TriangleAlert, User, Users } from "lucide-react";
+import { ChevronLeft, BedDouble, Bell, BriefcaseMedical, Car, ChevronDown, CircleX, Clock, LayoutGrid, Lock, LogOut, Menu, Package, Plus, Search, Shield, TriangleAlert, User, Users } from "lucide-react";
 
 // ─── Shared data & types ─────────────────────────────────────────────────────
 import {
@@ -74,7 +74,10 @@ import { backToSample, openSaved, startSaving } from "./saved";
 import { liftDueDnd } from "./mock/roomSignals";
 import { generateDue } from "./mock/ppm";
 import { PowerStrip, seesPowerStrip } from "./PlantScreens";
-import { canSetUp } from "./mock/roster";
+import { setupOpens } from "./mock/setupHome";
+import { canChangeSetup } from "./mock/settingsLog";
+import { SetupHome } from "./suite/setup/SetupHome";
+import { AskIT } from "./suite/setup/AskIT";
 import { Safety, IncidentDialog } from "./SafetyScreens";
 import { Stores } from "./StoreScreens";
 import { GuestKeys, KeyLog, DoorPasscodes, LocksAndDoors, DoorHistory, StaffKeys } from "./AccessScreens";
@@ -87,7 +90,7 @@ import { subscribeMessages, messagesVersion } from "./mock/messages";
 import { pendingArrival } from "./mock/quickCheckIn";
 import { CheckInDrawer } from "./suite/CheckInDrawer";
 import {
-  departmentsForRole, roleReaches,
+  DEPARTMENTS, departmentsForRole, holdsScreen, roleReaches,
   type Department, type DepartmentId,
 } from "./suite/departments";
 import { accountOf } from "./mock/accounts";
@@ -147,6 +150,7 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   if (!canOpen(staffName, role, screen)) return <NoAccess what="This screen" who="people your department's manager has given it to" />;
   if (!roleReaches(role, screen)) return <NoAccess what="This screen" who="the departments that use it" />;
   if (!postOpens(staffName, role, screen)) return <NoAccess what="This screen" who="the Security posts that need it" />;
+  if (!setupOpens(staffName, role, screen)) return <NoAccess what="This setup page" who="IT, hotel managers and the department's own manager" />;
   if ((screen as string) === "dept-front-office") return <FrontOfficeHome nav={nav} role={role} staffName={staffName} add={add} />;
   if ((screen as string) === "dept-access-security") return <AccessSecurityHome nav={nav} add={add} staffName={staffName} />;
   if ((screen as string) === "dept-housekeeping") return <HousekeepingHome nav={nav} />;
@@ -157,7 +161,7 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   if ((screen as string) === "dept-hr") return <HrHome nav={nav} />;
   if ((screen as string) === "dept-communications") return <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-white" />}><CommunicationsHome nav={nav} staffName={staffName} role={role} /></Suspense>;
   if ((screen as string) === "dept-reports") return <ReportsHome add={add} nav={nav} />;
-  if ((screen as string) === "dept-properties-settings") return <SettingsHome add={add} nav={nav as (s: Screen, l: string, p?: string) => void} staffName={staffName} role={role} />;
+  if (screen === "setup") return <SetupHome add={add} nav={nav as (s: Screen, l: string, p?: string) => void} staffName={staffName} role={role} />;
   if ((screen as string) === "dept-it-system") return <ITHome add={add} nav={nav as (s: Screen, l: string, p?: string) => void} staffName={staffName} role={role} />;
   if ((screen as string) === "dept-fleet") return <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-white" />}><FleetHome nav={nav} add={add} staffName={staffName} role={role} /></Suspense>;
   if (screen === "dashboard-mgmt") return <DashboardMgmt add={add} nav={nav} />;
@@ -188,7 +192,7 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   if (screen === "staff-keys") return <StaffKeys add={add} role={role} staffName={staffName} />;
   if (screen === "gate") return <><PageHead title="Gate" sub="Cars in, cars out, and the front desk's questions." /><GatePage add={add} staffName={staffName} role={role} /></>;
   if (screen === "vehicle-log") return <VehicleLogPage add={add} staffName={staffName} role={role} />;
-  if (screen === "security-posts") return <SecurityPostsPage add={add} role={role} />;
+  if (screen === "security-posts") return <SecurityPostsPage add={add} role={role} staffName={staffName} />;
   if (screen === "room-access") return <LocksAndDoors add={add} role={role} staffName={staffName} />;
   if (screen === "door-history") return canSeeDoorHistory(role) ? <DoorHistory /> : <NoAccess what="Door History" who="Security and managers" />;
   if (screen === "key-card-log") return <KeyLog />;
@@ -206,7 +210,7 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   // Maintenance
   if (screen === "fault-reports") return <FaultReports add={add} nav={nav} role={role} staffName={staffName} dept={DEPT_OF[role] ?? "Management"} inMaintenance={department === "maintenance"} />;
   if (screen === "work-orders") return <WorkOrders add={add} nav={nav} staffName={staffName} />;
-  if (screen === "mx-setup") return canSetUp(staffName, role) ? <MaintenanceSetup add={add} staffName={staffName} role={role} /> : <NoAccess what="Maintenance Setup" who="managers, Maintenance's head of department and its supervisors" />;
+  if (screen === "mx-setup") return <MaintenanceSetup add={add} staffName={staffName} role={role} />;
   if (screen === "store-requests") return <StoreRequests add={add} staffName={staffName} role={role} />;
   if (screen === "my-store-requests") return <DepartmentStoreRequests add={add} staffName={staffName} role={role} />;
   if (screen === "mx-stores" || screen === "inv-stores") return <Stores key={`${screen}-${navParam}`} add={add} staffName={staffName} role={role} stores={screen === "inv-stores" ? storesFor(staffName, role) : ["Maintenance store"]} initial={navParam as StoreName} />;
@@ -217,7 +221,7 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   const team = teamScreen(screen);
   if (team?.kind === "roster") return <TeamRoster key={screen} dept={team.team.id} add={add} staffName={staffName} role={role} />;
   if (team?.kind === "handover") return <TeamHandoverScreen key={screen} dept={team.team.id} add={add} staffName={staffName} role={role} />;
-  if (team?.kind === "setup") return <TeamSetup key={screen} dept={team.team.id} add={add} staffName={staffName} role={role} />;
+  if (team?.kind === "setup") return <TeamSetup key={`${screen}-${navParam}`} dept={team.team.id} add={add} staffName={staffName} role={role} find={navParam} />;
   if (screen === "work-order-detail") return <WorkOrderDetail key={navParam} add={add} nav={nav} id={navParam} staffName={staffName} />;
   if (screen === "asset-register") return <AssetRegister add={add} nav={nav} staffName={staffName} />;
   if (screen === "preventive-schedule") return <PlannedWork add={add} nav={nav} />;
@@ -239,7 +243,7 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   // Finance — Batch 11
   if (screen === "night-audit") return <NightAuditScreen add={add} nav={nav} staffName={staffName} role={role} />;
   if (screen === "city-ledger") return <CityLedger add={add} staffName={staffName} role={role} />;
-  if (screen === "tax-config") return <TaxConfiguration add={add} role={role} />;
+  if (screen === "tax-config") return <TaxConfiguration add={add} role={role} staffName={staffName} />;
   if (screen === "refund-processing") return <RefundsAndWriteOffs add={add} staffName={staffName} role={role} />;
   // Finance
   if (screen === "invoices") return <InvoiceReceipts />;
@@ -289,7 +293,7 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   if (screen === "my-preferences") return <MyPreferences add={add} staffName={staffName} />;
   if (screen === "settings-sync") return <SyncSettings add={add} staffName={staffName} role={role} />;
   if (screen === "print-settings") return <PrintSettings add={add} staffName={staffName} role={role} />;
-  if ((screen as string) === "print-templates") return <PrintTemplates />;
+  if (screen === "print-templates") return <PrintTemplates />;
   // Fleet
   if (screen === "dispatch-board") return <DispatchColumns add={add} staffName={staffName} role={role} />;
   if (screen === "fleet-trips") return <TripsScreen add={add} staffName={staffName} role={role} />;
@@ -501,7 +505,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const [navParam, setNavParam] = useState("");
   const [role, setRole] = useState<Role>(initialRole);
   // One answer to "can this person open that screen?" for the menu, search, homes and links.
-  const opens = (s: string) => roleReaches(role, s) && canOpen(staffName, role, s) && postOpens(staffName, role, s) && (s !== "mx-setup" || canSetUp(staffName, role)) && (s !== "door-history" || canSeeDoorHistory(role));
+  const opens = (s: string) => roleReaches(role, s) && canOpen(staffName, role, s) && postOpens(staffName, role, s) && setupOpens(staffName, role, s) && (s !== "door-history" || canSeeDoorHistory(role));
   const [currentDepartmentId, setCurrentDepartmentId] = useState<DepartmentId>(initialDepartments[0]?.id ?? "front-office");
   const [pinned, setPinned] = useState<DepartmentId[]>(initialDepartments.slice(0, 2).map(department => department.id));
   const [commandOpen, setCommandOpen] = useState(false);
@@ -533,6 +537,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const allowedDepartments = useMemo(() => departmentsForRole(role), [role, screen, access]);
   // On Suite Home no department is open, so the sidebar lists departments.
   const currentDepartment = screen === "suite-home" ? undefined : allowedDepartments.find(department => department.id === currentDepartmentId) ?? allowedDepartments[0];
+  const setupPage = DEPARTMENTS.some(d => d.inside?.includes(screen as Screen));
   const searchableScreens = useMemo(() => {
     const seen = new Set<string>();
     return allowedDepartments.flatMap(department => department.screens.flatMap(group => group.items.map(item => ({ ...item, department })))).filter(item => {
@@ -563,8 +568,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   const nav = (nextScreen: SuiteScreen, label: string, param = "") => {
     // A screen can sit in several departments (Fault Reports): stay in the open one if it has it,
     // otherwise move to the first department this person may open that does.
-    const has = (d: Department) => d.home === nextScreen || d.screens.some(g => g.items.some(i => i.screen === nextScreen));
-    const department = currentDepartment && has(currentDepartment) ? currentDepartment : allowedDepartments.find(has);
+    const department = currentDepartment && holdsScreen(currentDepartment, nextScreen) ? currentDepartment : allowedDepartments.find(d => holdsScreen(d, nextScreen));
     if (department) setCurrentDepartmentId(department.id);
     setScreen(nextScreen);
     setActiveLabel(label);
@@ -671,10 +675,12 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
             <ScreenErrorBoundary key={screen} screen={activeLabel || screen} who={staffName} onHome={() => nav("suite-home", "Suite Home")}>
             {loadState === "loading" ? <ScreenLoading /> : loadState === "error" ? <ScreenError onRetry={retry} /> : screen === "suite-home" ? (
               <SuiteHome staffName={staffName} role={role} departments={allowedDepartments} offline={offline} pinned={pinned.filter(id => allowedDepartments.some(department => department.id === id))} onTogglePin={togglePin} onOpenDepartment={openDepartment} onOpenScreen={(nextScreen, label) => nav(nextScreen, label)} onOpenPortal={onOpenPortal} />
-            ) : (screen as string).startsWith("dept-") && !["dept-front-office", "dept-access-security", "dept-housekeeping", "dept-maintenance", "dept-restaurant-pos", "dept-finance", "dept-inventory", "dept-hr", "dept-communications", "dept-fleet", "dept-reports", "dept-it-system", "dept-properties-settings"].includes(screen as string) && currentDepartment ? (
+            ) : (screen as string).startsWith("dept-") && !["dept-front-office", "dept-access-security", "dept-housekeeping", "dept-maintenance", "dept-restaurant-pos", "dept-finance", "dept-inventory", "dept-hr", "dept-communications", "dept-fleet", "dept-reports", "dept-it-system"].includes(screen as string) && currentDepartment ? (
               <DepartmentHome department={currentDepartment} nav={(nextScreen, label) => nav(nextScreen, label)} />
             ) : (
-              <NavContext.Provider value={screenNav}><Router screen={screen as Screen} add={add} role={role} nav={screenNav} staffName={staffName} navParam={navParam} department={currentDepartment?.id} /></NavContext.Provider>
+              <NavContext.Provider value={screenNav}>{setupPage && (canChangeSetup(role)
+                ? <button type="button" onClick={() => nav("setup", "Setup")} className="-ml-1 mb-2 inline-flex min-h-9 items-center gap-1 rounded-lg px-1 text-[13px] font-semibold" style={{ color: TONE.info.ink }}><ChevronLeft size={16} aria-hidden="true" />Setup</button>
+                : opens(screen) && <AskIT add={add} staffName={staffName} role={role} screen={screen as Screen} page={activeLabel} />)}<Router screen={screen as Screen} add={add} role={role} nav={screenNav} staffName={staffName} navParam={navParam} department={currentDepartment?.id} /></NavContext.Provider>
             )}
             </ScreenErrorBoundary>
             </OpensContext.Provider>

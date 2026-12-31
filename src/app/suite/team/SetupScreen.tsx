@@ -1,8 +1,8 @@
 // A department's Setup (guide v2.1, 5.3), one screen for every department that runs shifts: the Settings layout,
 // a card per section, and a save bar that floats at the bottom once anything is changed. Everything is saved at once.
-// People who cannot change the setup see the same page with the fields locked.
-import { useMemo, useState } from "react";
-import { ArrowRight, Lock } from "lucide-react";
+// IT and hotel managers change it. The department's manager sees the same page with the fields locked.
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import type { AddToast, Screen } from "../../constants";
 import { display } from "../../constants";
 import { PageHeader } from "../../UIKit";
@@ -14,13 +14,13 @@ import { useNav } from "../opens";
 import { priceFields, priceLine, type PriceFields } from "../../mock/priceLines";
 import { teamOf, type TeamDept } from "../../mock/teams";
 import {
-  canSetUpTeam,
   saveSetup,
   sectionsFor,
   valuesFor,
   type Setting,
   type Value,
 } from "../../mock/deptSetup";
+import { canChangeSetup } from "../../mock/settingsLog";
 
 /** A locked field reads as plain text on a grey well, not as a box to type in. */
 const LOCKED = { backgroundColor: SURFACE.subtle, borderColor: SURFACE.line, color: INK.secondary };
@@ -187,16 +187,20 @@ export function TeamSetup({
   add,
   staffName,
   role,
+  find,
 }: {
   dept: TeamDept;
   add: AddToast;
   staffName: string;
   role: string;
+  /** The setting to show first, when it was found by search. */
+  find?: string;
 }) {
   const team = teamOf(dept),
     nav = useNav(),
     by = { name: staffName, role };
-  const locked = !canSetUpTeam(by, dept);
+  const locked = !canChangeSetup(role);
+  useEffect(() => { if (find) document.getElementById(`row-${find}`)?.scrollIntoView({ block: "center" }); }, [find]);
   const [saved, setSaved] = useState(() => valuesFor(dept));
   const [draft, setDraft] = useState(saved);
   const [err, setErr] = useState<string | null>(null);
@@ -224,18 +228,8 @@ export function TeamSetup({
     <div className="pb-24">
       <PageHeader
         title={`${team.name} Setup`}
-        sub={`${team.name}'s own rules. The hotel-wide ones stay in Properties & Settings.`}
+        sub={`${team.name}'s own rules.`}
       />
-      {locked && (
-        <p
-          className="m-0 mb-4 flex items-center gap-2 rounded-xl px-4 py-3 text-[13px]"
-          style={{ backgroundColor: TONE.neutral.bg, color: TONE.neutral.ink }}
-        >
-          <Lock size={15} aria-hidden="true" />
-          Only {team.name}'s manager or a hotel manager changes these. You can
-          read them.
-        </p>
-      )}
 
       <div className="grid gap-5 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="Sections" className="hidden lg:block">
@@ -284,8 +278,9 @@ export function TeamSetup({
                   return (
                     <div
                       key={s.key}
+                      id={`row-${s.key}`}
                       className={`flex gap-x-6 gap-y-2 border-t py-3 first:border-t-0 ${s.kind === "list" ? "flex-col" : "flex-wrap items-center justify-between"}`}
-                      style={{ borderColor: SURFACE.line }}
+                      style={{ borderColor: SURFACE.line, ...(find === s.key ? { boxShadow: `inset 3px 0 0 ${TONE.info.ink}`, paddingLeft: 14 } : {}) }}
                     >
                       <div className="min-w-0 max-w-[460px]">
                         <label

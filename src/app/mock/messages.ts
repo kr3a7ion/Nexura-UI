@@ -13,7 +13,7 @@ type By = { name: string; role: Role };
 
 const MAX = 2000;
 /** Departments that are teams people work in; reports and settings are places, not teams. */
-const NOT_TEAMS: DepartmentId[] = ["communications", "reports", "properties-settings", "hr"];
+const NOT_TEAMS: DepartmentId[] = ["communications", "reports", "hr"];
 export const teamDepartments = () => departmentsOn().filter(d => !NOT_TEAMS.includes(d.id));
 const dept = (id?: DepartmentId) => DEPARTMENTS.find(d => d.id === id);
 /** Roles that belong to a department's team. Managers read every thread but are not members of each. */

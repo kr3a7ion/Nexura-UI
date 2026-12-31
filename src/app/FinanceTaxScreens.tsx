@@ -1,5 +1,6 @@
 // Tax configuration and the accounting export (PRD E2, F). Tax is the Settings layout: sections down the left, a card per
 // section, one save for everything. The export is the List layout: pick a day, check the journal balances, download it.
+import { canChangeSetup } from "./mock/settingsLog";
 import { useState } from "react";
 import { Download, Lock } from "lucide-react";
 import type { Toast } from "./constants";
@@ -28,6 +29,7 @@ import {
 
 type Add = (t: Omit<Toast, "id">) => void;
 const naira = (n: number) => `₦${n.toLocaleString()}`;
+/** Finance's own work on this file's other screens. Tax is part of the hotel's setup. */
 const canEdit = (role: string) => role === "MGT" || role === "FIN";
 
 /** One labelled row of a settings card: the words on the left, the control on the right. */
@@ -97,8 +99,8 @@ const SECTIONS = [
   { id: "tax-other", title: "Other taxes" },
 ] as const;
 
-export function TaxConfiguration({ add, role }: { add: Add; role: string }) {
-  const locked = !canEdit(role);
+export function TaxConfiguration({ add, role, staffName }: { add: Add; role: string; staffName: string }) {
+  const locked = !canChangeSetup(role);
   const saved = taxSettings();
   const asText = (t: TaxSettings) => ({
     vatPct: String(t.vatPct),
@@ -114,7 +116,7 @@ export function TaxConfiguration({ add, role }: { add: Add; role: string }) {
   const sample = 50000,
     vatNow = Number(form.vatPct) || 0;
   const save = () => {
-    const r = setTaxSettings(role, {
+    const r = setTaxSettings({ name: staffName, role }, {
       vatPct: Number(form.vatPct),
       whtPct: Number(form.whtPct),
       consumptionPct: Number(form.consumptionPct),

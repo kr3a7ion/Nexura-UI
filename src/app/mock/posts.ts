@@ -3,6 +3,7 @@
 // set the posts (Security Posts). Everyone outside Security is untouched by this file.
 // shortcut: only the web app checks this; the hotel server must refuse the same data the same way.
 import { keep } from "../saved";
+import { canChangeSetup, logSetting, logSettings } from "./settingsLog";
 import { staffAll, staffRecord } from "./staff";
 
 export const POSTS = ["Gate officer", "Patrol officer", "Control room", "Security supervisor", "Security manager"] as const;
@@ -52,19 +53,22 @@ const ALERT_NEEDS: Record<string, PostRight> = {
 };
 export const postHears = (name: string, role: string, event: string) => role !== "SEC" || !ALERT_NEEDS[event] || postAllows(name, role, ALERT_NEEDS[event]);
 
-export const canSetPosts = (role: string) => role === "MGT" || role === "IT";
+type Setter = { name?: string; role: string };
+export const canSetPosts = canChangeSetup;
 const REFUSED = "Only IT and hotel managers set security posts.";
 export const securityPeople = () => staffAll().filter(s => s.dept === "Security" && s.status !== "Left");
-export const setPost = (by: { role: string }, name: string, post: Post): string | null => {
+export const setPost = (by: Setter, name: string, post: Post): string | null => {
   if (!canSetPosts(by.role)) return REFUSED;
   const s = staffRecord(name); if (!s || s.dept !== "Security") return "That person does not work in Security.";
+  logSettings(by.name ?? "IT", "Security posts", [[s.name, postOf(s.name), post]]);
   s.post = post; return null;
 };
-export const setPostRight = (by: { role: string }, post: Post, right: PostRight, on: boolean): string | null => {
+export const setPostRight = (by: Setter, post: Post, right: PostRight, on: boolean): string | null => {
   if (!canSetPosts(by.role)) return REFUSED;
   const next = RULES[post].filter(r => r !== right); if (on) next.push(right);
   // Someone must always be able to let a held car out.
   if (right === "release" && !on && !POSTS.some(p => p !== post && RULES[p].includes("release"))) return "At least one post must be able to let a held car out.";
+  if (RULES[post].includes(right) !== on) logSetting({ by: by.name ?? "IT", area: "Security posts", what: `${post}: ${RIGHTS.find(r => r.id === right)?.name ?? right}`, before: on ? "Off" : "On", after: on ? "On" : "Off" });
   RULES[post] = next; return null;
 };
 

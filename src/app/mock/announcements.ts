@@ -14,7 +14,7 @@ export const TITLE_MAX = 120;
 
 let LIST: Announcement[] = [];
 let nextId = 1;
-// Roles follow Properties & Settings: a role given a department hears its announcements.
+// Roles follow Setup: a role given a department hears its announcements.
 const rolesOf = (ids: DepartmentId[]): Role[] => ALL_ROLES.filter(r => r !== "MGT" && DEPARTMENTS.some(d => ids.includes(d.id) && roleOpens(r, d)));
 /** The teams this person's sign-in role works in. */
 const ownTeams = (role: Role) => teamDepartments().filter(d => roleOpens(role, d)).map(d => d.id);

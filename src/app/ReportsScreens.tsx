@@ -58,7 +58,7 @@ function TypeTable() {
     <section aria-label="Tonight by room type">
       <h2 className="mb-2 mt-0 text-[15px] font-bold" style={{ fontFamily: display, color: INK.primary }}>Tonight by room type</h2>
       <DataTable rows={t.byType} rowKey={x => x.type} rowLabel={x => `${x.type}, ${x.sold} of ${x.rooms} sold`}
-        empty={{ title: "No rooms set up yet", body: "Room types are added in Properties & Settings." }}
+        empty={{ title: "No rooms set up yet", body: "Room types are added in Setup." }}
         columns={[
           { label: "Type", cell: x => <b style={{ color: INK.primary }}>{x.type}</b> },
           { label: "Sold", cell: x => <span style={NUM}>{x.sold} of {x.rooms}</span>, align: "right" },

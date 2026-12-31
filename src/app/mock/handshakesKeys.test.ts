@@ -13,7 +13,7 @@ import { ROUTES } from "./notify";
 const SEC = { name: "Ibrahim Danladi", role: "SEC" };
 
 describe("H11 a staff key not back after the shift", () => {
-  it("the holder's own department sees it in its handover, as an alert with a From: Access & Security chip", () => {
+  it("the holder's own department sees it in its handover, as an alert with a From: Security chip", () => {
     const k = staffKeys().find((x) => x.id === "MK-03")!;
     expect(k).toMatchObject({
       status: "Out",
@@ -27,7 +27,7 @@ describe("H11 a staff key not back after the shift", () => {
     );
     expect(item!.note).toMatch(/Due back 07:00/);
     expect(originOfStaffKey(item!.key!)).toMatchObject({
-      dept: "Access & Security",
+      dept: "Security",
       detail: "MK-03",
     });
     expect(openItems("housekeeping").some((i) => i.id === "key-MK-03")).toBe(

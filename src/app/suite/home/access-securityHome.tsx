@@ -45,26 +45,26 @@ export default function AccessSecurityHome({ nav, add, staffName }: { nav: Nav; 
   ];
 
   if (viewState === "Loading") {
-    return <div><PageHeader title="Access & Security" sub="Loading credentials and lock status…" /><div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 4 }, (_, index) => <div key={index} className="h-40 animate-pulse rounded-2xl border bg-white" style={{ borderColor: BORDER }} />)}</div><div className="mt-5 h-80 animate-pulse rounded-2xl border bg-white" style={{ borderColor: BORDER }} /></div>;
+    return <div><PageHeader title="Security" sub="Loading credentials and lock status…" /><div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 4 }, (_, index) => <div key={index} className="h-40 animate-pulse rounded-2xl border bg-white" style={{ borderColor: BORDER }} />)}</div><div className="mt-5 h-80 animate-pulse rounded-2xl border bg-white" style={{ borderColor: BORDER }} /></div>;
   }
 
   if (viewState === "Error") {
-    return <div><PageHeader title="Access & Security" sub="Credential and smart-lock operations" /><div className="rounded-2xl border bg-white" style={{ borderColor: BORDER }}><EmptyState icon={CircleAlert} message="Access data could not be loaded from the local lock gateway." cta="Try again" onCta={() => setViewState("Ready")} /></div></div>;
+    return <div><PageHeader title="Security" sub="Credential and smart-lock operations" /><div className="rounded-2xl border bg-white" style={{ borderColor: BORDER }}><EmptyState icon={CircleAlert} message="Access data could not be loaded from the local lock gateway." cta="Try again" onCta={() => setViewState("Ready")} /></div></div>;
   }
 
   if (viewState === "Empty") {
-    return <div><PageHeader title="Access & Security" sub="Credential and smart-lock operations" /><div className="rounded-2xl border bg-white" style={{ borderColor: BORDER }}><EmptyState icon={Key} message="There are no credential requests or lock events requiring action." cta={opens("key-card") ? "Issue key card" : undefined} onCta={() => nav("key-card", "Key Card Management")} /></div></div>;
+    return <div><PageHeader title="Security" sub="Credential and smart-lock operations" /><div className="rounded-2xl border bg-white" style={{ borderColor: BORDER }}><EmptyState icon={Key} message="There are no credential requests or lock events requiring action." cta={opens("key-card") ? "Issue key card" : undefined} onCta={() => nav("key-card", "Key Card Management")} /></div></div>;
   }
 
   return (
     <div>
-      <PageHeader title="Access & Security command centre" sub="Live credential, room-access and smart-lock operations." />
+      <PageHeader title="Security command centre" sub="Live credential, room-access and smart-lock operations." />
       <div className="mb-5"><WelfareChecks add={add} staffName={staffName} /></div>
 
       <section className="mb-5 flex flex-col gap-4 rounded-2xl border bg-white p-5 lg:flex-row lg:items-center" style={{ borderColor: BORDER }}>
         <div className="flex h-14 w-14 flex-none items-center justify-center rounded-2xl" style={{ backgroundColor: `${accent}14`, color: accent }}><Key size={27} /></div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2"><h1 className="text-lg font-bold" style={{ color: TEXT, fontFamily: display }}>Access & Security</h1><Badge label="Lock gateway live" colors={{ bg: `${accent}12`, text: accent }} /></div>
+          <div className="flex flex-wrap items-center gap-2"><h1 className="text-lg font-bold" style={{ color: TEXT, fontFamily: display }}>Security</h1><Badge label="Lock gateway live" colors={{ bg: `${accent}12`, text: accent }} /></div>
           <p className="mt-1 text-sm" style={{ color: MUTED }}>Issue secure guest credentials, monitor every hotel lock and investigate access events.</p>
           <div className="mt-3 flex flex-wrap gap-2"><Badge label="Manager" colors={{ bg: BG, text: PRIMARY }} /><Badge label="Front Desk" colors={{ bg: BG, text: PRIMARY }} /><Badge label="IT Administrator" colors={{ bg: BG, text: PRIMARY }} /></div>
         </div>
@@ -127,7 +127,7 @@ export default function AccessSecurityHome({ nav, add, staffName }: { nav: Nav; 
       </section>
 
       <section className="mt-5">
-        <div className="mb-3"><h2 className="text-sm font-bold" style={{ color: TEXT }}>All screens in this app</h2><p className="mt-0.5 text-xs" style={{ color: MUTED }}>Complete Access & Security toolkit.</p></div>
+        <div className="mb-3"><h2 className="text-sm font-bold" style={{ color: TEXT }}>All screens in this app</h2><p className="mt-0.5 text-xs" style={{ color: MUTED }}>Complete Security toolkit.</p></div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {department.screens.flatMap(group => group.items.filter(item => opens(item.screen)).map(item => ({ ...item, group: group.label }))).map(item => <button key={`${item.group}-${item.screen}`} onClick={() => nav(item.screen, item.label)} className="group flex min-h-20 items-center gap-3 rounded-xl border bg-white p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-sm" style={{ borderColor: BORDER }}><div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: `${accent}12`, color: accent }}>{item.group === "Configuration" ? <Settings size={19} /> : <Key size={19} />}</div><div className="min-w-0 flex-1"><div className="truncate text-xs font-semibold" style={{ color: TEXT }}>{item.label}</div><div className="mt-1 text-xs uppercase tracking-wider" style={{ color: SUBTLE }}>{item.group}</div></div><ArrowRight size={13} className="flex-none transition-transform group-hover:translate-x-0.5" style={{ color: accent }} /></button>)}
         </div>

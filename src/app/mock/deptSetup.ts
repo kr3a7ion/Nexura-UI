@@ -1,5 +1,5 @@
-// Department Setup (guide v2.1, 5.3): each department's manager sets the department's own rules here, without going
-// into the hotel-wide Properties & Settings. One screen for all seven departments; this table says what each one has.
+// Department Setup (guide v2.1, 5.3): a department's own rules. IT and hotel managers change them, under Setup; the
+// department's manager reads them and asks. One screen for all seven departments; this table says what each one has.
 // A setting either changes a value the app already uses (shift cover on the Roster, check-in time, the kitchen's red
 // edge, the 12-point checklist) or is kept here for the screens that will use it, which the hint says.
 // Maintenance keeps its own setup (mock/setup.ts, SetupScreens.tsx).
@@ -15,6 +15,7 @@ import {
 } from "./restaurant-posHome";
 import { bookingPolicy, setBookingPolicy, type BookingPolicy } from "./bookingPolicy";
 import { laundryLineProblem, laundryLines, setLaundryLines } from "./guestRequests";
+import { canChangeSetup, logSettings, SETUP_REFUSED, type By } from "./settingsLog";
 import { staffRecord } from "./staff";
 import { SHIFTS, shiftHours, teamOf, type TeamDept } from "./teams";
 
@@ -355,6 +356,18 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
       ],
     },
     {
+      title: "Gate and posts",
+      settings: [
+        {
+          key: "posts",
+          label: "Gate cards, the lost card fee, and what each post opens",
+          kind: "link",
+          screen: "security-posts",
+          linkLabel: "Security posts",
+        },
+      ],
+    },
+    {
       title: "Alarms",
       settings: [
         {
@@ -529,12 +542,9 @@ const all = (dept: TeamDept) =>
 export const valuesFor = (dept: TeamDept): Record<string, Value> =>
   Object.fromEntries(all(dept).map((s) => [s.key, s.get!()]));
 
-/** Department managers and hotel managers set up a department. Supervisors read it. */
-export const canSetUpTeam = (
-  by: { name: string; role: string },
-  dept: TeamDept,
-) => {
-  if (by.role === "MGT") return true;
+/** The department's own manager reads its setup. Supervisors and staff don't open it. */
+export const readsTeamSetup = (by: By, dept: TeamDept) => {
+  if (canChangeSetup(by.role)) return true;
   const me = staffRecord(by.name);
   return (
     !!me &&
@@ -569,14 +579,23 @@ export const whyNot = (s: Setting, v: Value): string | null => {
   return null;
 };
 
+/** Before and after, as people read them. A long list shows only the lines that differ. */
+const said = (s: Setting, before: Value, after: Value): [string, string] => {
+  if (Array.isArray(before) && Array.isArray(after)) {
+    const only = (a: string[], b: string[]) => a.map((x) => x.trim()).filter((x) => !b.some((y) => y.trim() === x)).join(", ");
+    return [only(before, after) || "not there", only(after, before) || (after.length < before.length ? "removed" : "new order")];
+  }
+  const one = (v: Value) => (typeof v === "boolean" ? (v ? "On" : "Off") : s.unit ? `${v} ${s.unit}` : String(v));
+  return [one(before), one(after)];
+};
+
 /** Save every changed value at once. Nothing is saved if any value is wrong. Returns why not, or null. */
 export const saveSetup = (
-  by: { name: string; role: string },
+  by: By,
   dept: TeamDept,
   next: Record<string, Value>,
 ): string | null => {
-  if (!canSetUpTeam(by, dept))
-    return `Only ${teamOf(dept).name}'s manager or a hotel manager changes its setup.`;
+  if (!canChangeSetup(by.role)) return SETUP_REFUSED;
   const settings = all(dept),
     changed = settings.filter(
       (s) =>
@@ -587,6 +606,7 @@ export const saveSetup = (
     const why = whyNot(s, next[s.key]);
     if (why) return why;
   }
+  logSettings(by.name, `${teamOf(dept).name} setup`, changed.map((s) => [s.label, ...said(s, s.get!(), next[s.key])]));
   for (const s of changed)
     s.set!(
       s.kind === "list"

@@ -115,7 +115,7 @@ export const checkOutFromRoom = (room: string) => {
 
 /** H11: a staff key still out with someone, as their department and HR see it. */
 export const originOfStaffKey = (k: StaffKey): Origin => ({
-  dept: "Access & Security", detail: k.id, title: `${k.kind} key ${k.id}`,
+  dept: "Security", detail: k.id, title: `${k.kind} key ${k.id}`,
   rows: [["Opens", k.opens], ["Holder", k.holder ?? "Nobody"], ...(k.outAt ? [["Signed out", fmtWhen(k.outAt)] as [string, string]] : []),
     ...(k.dueBack ? [["Due back", fmtWhen(k.dueBack)] as [string, string]] : []),
     ["Status", k.status === "Stopped" ? "Stopped on the locks; the card must still be recovered" : k.flagged ? "Not signed back after the shift ended" : "Out for this shift"],

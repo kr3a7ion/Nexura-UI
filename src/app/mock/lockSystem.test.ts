@@ -8,8 +8,8 @@ describe("Door Lock Settings: the lock system", () => {
     expect(LOCK_PROVIDERS[0].id).toBe("ttlock");
   });
 
-  test("only Security's supervisors and managers, or a hotel manager, can change it", () => {
-    expect(setLockSystem("Samuel Okafor", "SEC", { ...lockSystem(), queueBufferMinutes: 30 })).toMatch(/Only Security's supervisors/);
+  test("only IT and hotel managers can change it", () => {
+    expect(setLockSystem("Samuel Okafor", "SEC", { ...lockSystem(), queueBufferMinutes: 30 })).toMatch(/Only IT and hotel managers/);
     expect(lockSystem().queueBufferMinutes).toBe(15);
   });
 

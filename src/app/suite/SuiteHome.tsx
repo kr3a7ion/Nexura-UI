@@ -25,8 +25,7 @@ const META: Record<DepartmentId, { description: string }> = {
   communications: { description: "Staff chat, guest messages and handovers." },
   fleet: { description: "Dispatch, drivers, vehicles and fuel." },
   reports: { description: "Hotel performance and operating insights." },
-  "it-system": { description: "Devices, users, backups and system health." },
-  "properties-settings": { description: "Role access, who is told, deadlines and approvers." },
+  "it-system": { description: "Setup, devices, staff accounts and backups." },
 };
 
 const ROLE_LABELS: Record<Role, string> = {

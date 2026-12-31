@@ -26,7 +26,7 @@ export type Screen =
   | "rp-daily" | "rp-occupancy" | "rp-revenue" | "rp-department" | "rp-guest" | "rp-inventory" | "rp-staff"
   | "settings-roles" | "settings-told" | "settings-deadlines" | "settings-approvers"
   | "user-management" | "it-locks" | "system-health" | "device-management" | "backup-restore" | "audit-log" | "schema-update" | "error-log"
-  | "hotel-config" | "settings-sync" | "my-preferences" | "door-lock-settings" | "print-settings"
+  | "setup" | "hotel-config" | "print-templates" | "settings-sync" | "my-preferences" | "door-lock-settings" | "print-settings"
   | "reservation-detail" | "staff-profile-detail" | "leave-management"
   | "complaint-management" | "complaint-dashboard"
   | "dispatch-board" | "new-trip" | "driver-roster" | "fleet-costing" | "driver-access-log"
@@ -54,7 +54,7 @@ export const MUTED = INK.secondary;
 export const SUBTLE = INK.caption;
 export const BG = SURFACE.canvas;
 
-// The hotel's details. First-run setup writes them; Properties & Settings, Hotel Configuration, changes them.
+// The hotel's details. First-run setup writes them; Setup, Hotel Configuration, changes them.
 export const PROPERTY_PROFILE = {
   name: "Grand Palms Hotel",
   legalName: "Grand Palms Hospitality Ltd",

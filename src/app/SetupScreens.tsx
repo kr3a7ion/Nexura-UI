@@ -11,9 +11,11 @@ import { DataTable, Facts, MainButton, PlainButton } from "./suite/layouts";
 import { NUM } from "./suite/glass";
 import { Select } from "./WorkOrderScreens";
 import { PRIORITIES, HOLD_REASONS, WO_CATEGORIES, setTarget, addTrade, addHoldReason, removeHoldReason, slaRules, saveRule, removeRule, workOrders, GUEST_ROOMS, type WOPriority, type SlaRule } from "./mock/maintenance";
-import { canSetAuthority, staffList, teams, teamMembers, patterns, setPerson, addTeam, addPattern, ROLES, type StaffRole } from "./mock/roster";
+import { staffList, teams, teamMembers, patterns, setPerson, addTeam, addPattern, ROLES, type StaffRole } from "./mock/roster";
 import { money, setMoney, gensets, saveGenset, tanks, addTank, parseChart, supplies, addSupply, isIncomer, type GensetProfile, type TankKind, type SupplyKind } from "./mock/setup";
 import { asset, assets } from "./mock/ppm";
+import { logMaintenance, maintenanceSettings } from "./mock/maintenanceSetup";
+import { canChangeSetup } from "./mock/settingsLog";
 import { items, addItem, editItem, removeItem, onHand, type Item, type ItemInput, type StoreName } from "./mock/stores";
 
 type Add = (t: Omit<Toast, "id">) => void;
@@ -33,13 +35,17 @@ const Section = ({ title, sub, footer, children }: { title: string; sub?: string
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>{children}</p>;
 
 export function MaintenanceSetup({ add, staffName, role }: { add: Add; staffName: string; role: string }) {
-  // Roles and money decide who may approve what: never in a supervisor's hands, so nobody sets their own authority.
-  const tabs = canSetAuthority(staffName, role) ? TABS : TABS.filter(t => t !== "People and teams" && t !== "Money");
-  const [tab, setTab] = useState<Tab>(tabs[0]);
-  const [dialog, setDialog] = useState<null | { kind: "person"; name: string } | { kind: "team" | "shift" | "tank" | "supply" } | { kind: "genset"; assetId: string } | { kind: "rule"; rule?: SlaRule }>(null);
+  const may = canChangeSetup(role);
+  const [tab, setTab] = useState<Tab>(TABS[0]);
+  // The settings as last recorded, so each save writes down only what it changed.
+  const [recorded] = useState(() => ({ current: maintenanceSettings() }));
+  const [dialog, openDialog] = useState<null | { kind: "person"; name: string } | { kind: "team" | "shift" | "tank" | "supply" } | { kind: "genset"; assetId: string } | { kind: "rule"; rule?: SlaRule }>(null);
+  // Reading only: no row or button opens a form.
+  const setDialog: typeof openDialog = d => { if (may) openDialog(d); };
   const [, redraw] = useState(0);
   const result = (ok: string) => (refused: string | null) => {
     if (refused) { add({ type: "error", title: refused }); return false; }
+    recorded.current = logMaintenance(staffName, recorded.current);
     add({ type: "success", title: ok }); setDialog(null); redraw(n => n + 1); return true;
   };
   return (
@@ -48,15 +54,15 @@ export function MaintenanceSetup({ add, staffName, role }: { add: Add; staffName
       <div className="grid gap-5 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav aria-label="Setup sections">
           <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0 lg:sticky lg:top-4 lg:block lg:space-y-0.5">
-            {tabs.map(t => <li key={t}><button type="button" aria-current={tab === t ? "page" : undefined} onClick={() => setTab(t)}
+            {TABS.map(t => <li key={t}><button type="button" aria-current={tab === t ? "page" : undefined} onClick={() => setTab(t)}
               className="block w-full rounded-[10px] px-3 py-2 text-left text-[13px] font-medium"
               style={tab === t ? { backgroundColor: SURFACE.card, color: BRAND_COLOR.solid, boxShadow: CARD_SHADOW } : { color: INK.secondary }}>{t}</button></li>)}
           </ul>
         </nav>
-        <div className="min-w-0 space-y-4">
+        <fieldset disabled={!may} className="m-0 min-w-0 space-y-4 border-0 p-0">
 
       {tab === "People and teams" && <div className="space-y-4">
-        <Section title="People" sub="Their records come from HR. Here Maintenance sets each person's trade, team and role, which decide what they can be given and who a late job goes to. Pick a person to change them.">
+        <Section title="People" sub="Their records come from HR. Here you set each person's trade, team and role, which decide what they can be given and who a late job goes to. Pick a person to change them.">
           <DataTable rows={staffList()} rowKey={s => s.name} rowLabel={s => `Edit ${s.name}`} onRow={s => setDialog({ kind: "person", name: s.name })}
             empty={{ title: "Nobody yet", body: "People come from HR." }}
             columns={[
@@ -98,8 +104,8 @@ export function MaintenanceSetup({ add, staffName, role }: { add: Add; staffName
       </div>}
 
       {tab === "Store" && <StoreItems add={add} />}
-      {tab === "Money" && <MoneyCard onSaved={result("Settings saved")} />}
-        </div>
+      {tab === "Money" && <MoneyCard onSaved={result("Approval limits and labour rate saved")} />}
+        </fieldset>
       </div>
 
       {dialog?.kind === "person" && <PersonDialog name={dialog.name} onClose={() => setDialog(null)} onSave={(p) => result(`${dialog.name} updated`)(setPerson(dialog.name, p))} />}

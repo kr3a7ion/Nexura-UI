@@ -74,7 +74,7 @@ export const TEAMS: Team[] = [
     Afternoon: 1,
     Night: 0,
   }),
-  team("access-security", "Access & Security", "Security", "sec", {
+  team("access-security", "Security", "Security", "sec", {
     Morning: 1,
     Afternoon: 0,
     Night: 1,

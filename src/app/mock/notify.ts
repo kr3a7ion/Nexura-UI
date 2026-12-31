@@ -18,7 +18,7 @@ export type Notice = {
   readBy: string[];
 };
 
-// Who is told about each event, and how loudly, when the hotel starts. Properties & Settings changes the copy below (route).
+// Who is told about each event, and how loudly, when the hotel starts. Setup changes the copy below (route).
 export const ROUTES = {
   "booking.made":          { level: "Normal", roles: ["RSV", "FD"] },
   "guest.checkedIn":       { level: "Low",    roles: ["HK"] },
@@ -96,6 +96,8 @@ export const ROUTES = {
   "gate.held":             { level: "High",   roles: ["SEC"] },
   "gate.unanswered":       { level: "High",   roles: ["SEC"] },
   "gate.stillInside":      { level: "Normal", roles: ["SEC"] },
+  "setup.asked":           { level: "Normal", roles: ["IT"] },
+  "setup.answered":        { level: "Normal", roles: [] },
   "folio.lateCharge":      { level: "Normal", roles: ["FIN"] },
   "foundItem.logged":      { level: "Low",    roles: ["FD"] },
 } satisfies Record<string, { level: Level; roles: Role[] }>;
@@ -104,7 +106,7 @@ export type NoticeEvent = keyof typeof ROUTES;
 // Plain names for each event and the department it comes from, for the who-is-told screen.
 // "people" says the event also goes to the people involved by name (the guest's housekeeper, the person who asked), whatever the roles.
 // "bySeverity" says the event's level normally follows what happened (the job's priority, how dangerous a fault is)
-// until Properties & Settings sets one; from then on the set level is used.
+// until Setup sets one; from then on the set level is used.
 export const EVENT_NAMES: Record<NoticeEvent, { name: string; dept: string; people?: true; bySeverity?: true }> = {
   "booking.made": { name: "A booking is made", dept: "Front Office" },
   "guest.checkedIn": { name: "A guest checks in", dept: "Front Office" },
@@ -170,23 +172,25 @@ export const EVENT_NAMES: Record<NoticeEvent, { name: string; dept: string; peop
   "trip.dispatched": { name: "A driver sets off", dept: "Fleet", people: true },
   "trip.back": { name: "A driver is back", dept: "Fleet", people: true },
   "trip.cancelled": { name: "A trip is cancelled", dept: "Fleet", people: true },
-  "door.alarm": { name: "A door alarm goes off", dept: "Access & Security" },
-  "staffkey.overdue": { name: "A staff key isn't returned", dept: "Access & Security" },
-  "staffkey.stopped": { name: "A staff key is stopped", dept: "Access & Security" },
-  "key.lost": { name: "A guest key is lost", dept: "Access & Security" },
-  "key.revoked": { name: "A guest key is cancelled", dept: "Access & Security" },
-  "gate.asked": { name: "The front desk asks about a car", dept: "Access & Security" },
-  "gate.answered": { name: "The gate answers about a car", dept: "Access & Security", people: true },
-  "gate.noCar": { name: "The gate says a guest's car never came in", dept: "Access & Security" },
-  "gate.held": { name: "A car is stopped at the gate", dept: "Access & Security" },
-  "gate.unanswered": { name: "The gate doesn't answer the front desk", dept: "Access & Security" },
-  "gate.stillInside": { name: "A visitor's car stays too late", dept: "Access & Security" },
+  "door.alarm": { name: "A door alarm goes off", dept: "Security" },
+  "staffkey.overdue": { name: "A staff key isn't returned", dept: "Security" },
+  "staffkey.stopped": { name: "A staff key is stopped", dept: "Security" },
+  "key.lost": { name: "A guest key is lost", dept: "Security" },
+  "key.revoked": { name: "A guest key is cancelled", dept: "Security" },
+  "gate.asked": { name: "The front desk asks about a car", dept: "Security" },
+  "gate.answered": { name: "The gate answers about a car", dept: "Security", people: true },
+  "gate.noCar": { name: "The gate says a guest's car never came in", dept: "Security" },
+  "gate.held": { name: "A car is stopped at the gate", dept: "Security" },
+  "gate.unanswered": { name: "The gate doesn't answer the front desk", dept: "Security" },
+  "gate.stillInside": { name: "A visitor's car stays too late", dept: "Security" },
+  "setup.asked": { name: "A manager asks for a setup change", dept: "IT & System" },
+  "setup.answered": { name: "IT answers a setup change", dept: "IT & System", people: true },
   "lock.offline": { name: "A lock goes offline", dept: "IT & System" },
   "backup.failed": { name: "A backup fails", dept: "IT & System" },
   "device.lost": { name: "A device is lost", dept: "IT & System" },
 };
 
-// The table in use. It starts as ROUTES; Properties & Settings changes it through mock/settings.ts.
+// The table in use. It starts as ROUTES; Setup changes it through mock/settings.ts.
 type Route = { level: Level; roles: Role[] };
 const copy = (): Record<NoticeEvent, Route> => Object.fromEntries(Object.entries(ROUTES).map(([k, v]) => [k, { level: v.level as Level, roles: [...v.roles] as Role[] }])) as Record<NoticeEvent, Route>;
 let TABLE = copy();

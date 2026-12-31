@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { PROPERTY_PROFILE } from "../constants";
 import { CHECKLIST } from "./housekeeping";
 import { kitchenLateMinutes } from "./restaurant-posHome";
-import { canSetUpTeam, saveSetup, sectionsFor, valuesFor } from "./deptSetup";
+import { readsTeamSetup, saveSetup, sectionsFor, valuesFor } from "./deptSetup";
 import { shortShifts, today } from "./teamRoster";
 import { TEAMS } from "./teams";
 
@@ -17,18 +17,13 @@ describe("department setup (guide v2.1, 5.3)", () => {
     }
   });
 
-  test("only the department's manager or a hotel manager changes it", () => {
-    expect(
-      canSetUpTeam({ name: "Fatima Ibrahim", role: "FD" }, "front-office"),
-    ).toBe(true); // Reservations Manager
-    expect(
-      canSetUpTeam({ name: "Ibrahim Danladi", role: "SEC" }, "access-security"),
-    ).toBe(false); // supervisor
-    expect(
-      saveSetup({ name: "Chioma Nwosu", role: "FD" }, "front-office", {
-        checkIn: "13:00",
-      }),
-    ).toMatch(/manager/);
+  test("IT and hotel managers change it; the department's manager reads it; supervisors don't open it", () => {
+    const fatima = { name: "Fatima Ibrahim", role: "FD" }; // Reservations Manager
+    expect(readsTeamSetup(fatima, "front-office")).toBe(true);
+    expect(readsTeamSetup(fatima, "housekeeping")).toBe(false);
+    expect(saveSetup(fatima, "front-office", { checkIn: "13:00" })).toMatch(/only IT and hotel managers/i);
+    expect(readsTeamSetup({ name: "Ibrahim Danladi", role: "SEC" }, "access-security")).toBe(false); // supervisor
+    expect(saveSetup({ name: "Tunde Afolabi", role: "IT" }, "front-office", { checkIn: PROPERTY_PROFILE.checkInTime })).toBeNull();
   });
 
   test("a wrong value saves nothing", () => {

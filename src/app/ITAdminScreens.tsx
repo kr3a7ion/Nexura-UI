@@ -476,7 +476,7 @@ export function ITLocks({ add, role, nav, param }: Props) {
           {!all.length && (
             <Panel>
               <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>
-                Rooms are set up in Properties & Settings. Each room's lock
+                Rooms are set up in Setup. Each room's lock
                 shows here once it has one.
               </p>
             </Panel>

@@ -1,29 +1,24 @@
-// Properties & Settings: the one place the hotel's rules are changed. Each change is checked here, made in the module
+// The hotel's rules, under Setup: the one place the hotel's rules are changed. Each change is checked here, made in the module
 // that owns the rule, and written to the change log with who, when, and the before and after.
 // shortcut: kept in memory; the hotel server stores the rules and the log.
-import { keep } from "../saved";
 import { PROPERTY_PROFILE, type Role } from "../constants";
 import { DEPARTMENTS, roleOpens, type DepartmentId } from "../suite/departments";
 import { approverNames, approverRoles, setApproverNames, setApproverRoles } from "./approvals";
 import { now, PRIORITIES, setTarget, type WOPriority } from "./maintenance";
 import { EVENT_NAMES, recordRoute, route, type Level, type NoticeEvent, ROUTES } from "./notify";
+import { canChangeSetup, logSetting as log, SETUP_REFUSED, useHotelClock } from "./settingsLog";
 import { isScreenHidden, recordDepartment, recordScreen, ROLE_NAMES } from "./roleAccess";
 
-export type SettingArea = "Role access" | "Who is told" | "Deadlines" | "Approvers" | "Hotel details";
-export type SettingChange = { at: Date; by: string; area: SettingArea; what: string; before: string; after: string };
 
-let LOG: SettingChange[] = [];
-const log = (c: Omit<SettingChange, "at">) => { LOG = [{ ...c, at: now() }, ...LOG]; };
-/** Every change to the hotel's rules, newest first. */
-export const settingsLog = () => LOG;
-/** Empties the log (tests). */
-export const resetSettingsLog = () => { LOG = []; };
+export { resetSettingsLog, settingsLog } from "./settingsLog";
+useHotelClock(now);
 
-/** Who may change the rules. Everyone else who opens Properties & Settings sees them read-only. */
+/** Who may change what each role opens and who approves money: hotel managers only, so IT can never give itself more.
+ *  The rest of the hotel's setup is IT's as well (canChangeSetup). */
 export const canEditSettings = (role: Role) => role === "MGT";
 /** The person making a change. Every change below is refused unless they may edit settings. */
 export type Editor = { name: string; role: Role };
-const NOT_ALLOWED = "Only managers can change the hotel's rules.";
+const NOT_ALLOWED = "Only managers can change who opens what and who approves.";
 
 const names = (roles: Role[]) => roles.length ? roles.map(r => ROLE_NAMES[r]).join(", ") : "nobody";
 /** Minutes as people say them: "15 min", "4 h", "1 h 30 min". */
@@ -57,7 +52,7 @@ export const setRoleScreen = (by: Editor, role: Role, screen: string, on: boolea
 // ── Who is told
 /** Change how loudly an event is told and to which roles. An Urgent event that goes to roles can't be left with none. */
 export const setEventRoute = (by: Editor, event: NoticeEvent, level: Level, roles: Role[]): string | null => {
-  if (!canEditSettings(by.role)) return NOT_ALLOWED;
+  if (!canChangeSetup(by.role)) return SETUP_REFUSED;
   const e = EVENT_NAMES[event];
   if (!e) return "There is no such event.";
   const startedWithRoles = ROUTES[event].roles.length > 0;
@@ -73,7 +68,7 @@ export const setEventRoute = (by: Editor, event: NoticeEvent, level: Level, role
 // ── Deadlines
 /** Change a priority's respond and resolve times. Jobs already raised keep the deadlines they were given. */
 export const setPriorityTargets = (by: Editor, p: WOPriority, respondMin: number, resolveMin: number): string | null => {
-  if (!canEditSettings(by.role)) return NOT_ALLOWED;
+  if (!canChangeSetup(by.role)) return SETUP_REFUSED;
   if (!Number.isInteger(respondMin) || !Number.isInteger(resolveMin) || respondMin <= 0 || resolveMin <= 0) return "Enter both times as whole minutes or hours, more than zero.";
   if (respondMin > resolveMin) return `${p}: the time to respond can't be longer than the time to fix.`;
   const was = { ...PRIORITIES[p] };
@@ -114,7 +109,7 @@ export const hotelDetails = (): HotelDetails => {
 /** Change the hotel's details. The name shows in the sidebar, on registration cards and printouts; the times on
  *  arrivals, stays and check-out. Each field that changes gets its own line in the change log. */
 export const setHotelDetails = (by: Editor, input: HotelDetails): string | null => {
-  if (!canEditSettings(by.role)) return NOT_ALLOWED;
+  if (!canChangeSetup(by.role)) return SETUP_REFUSED;
   const d = Object.fromEntries(Object.entries(input).map(([k, v]) => [k, String(v).trim()])) as HotelDetails;
   if (!d.name || !d.address || !d.city) return "Enter the hotel's name, address and city.";
   if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) return "Enter the email as name@example.com, or leave it empty.";
@@ -130,5 +125,3 @@ export const setHotelDetails = (by: Editor, input: HotelDetails): string | null 
   });
   return null;
 };
-
-keep("settings", { get LOG() { return LOG; }, set LOG(v) { LOG = v; } });

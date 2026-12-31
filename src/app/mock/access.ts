@@ -8,10 +8,10 @@ import { keep } from "../saved";
 import { EMPTY_HOTEL } from "../constants";
 import { STAYS, stayDates } from "./frontOffice";
 import { notify } from "./notify";
-import { leadsOf } from "./staff";
+import { canChangeSetup, logSettings, SETUP_REFUSED } from "./settingsLog";
 import { now } from "./maintenance";
 
-/** Door Lock Settings. Security's supervisors and managers, and hotel managers, change them; the check-out time
+/** Door Lock Settings. IT and hotel managers change them, under Setup; the check-out time
  *  (when guest keys stop) belongs to the property's setup. */
 export type LockSettings = { cardsPerStay: number; passcodeLength: number; heldOpenMinutes: number; lowBattery: number };
 const SETTINGS: LockSettings = { cardsPerStay: 4, passcodeLength: 6, heldOpenMinutes: 2, lowBattery: 20 };
@@ -19,13 +19,13 @@ export const lockSettings = () => SETTINGS;
 const RANGE: Record<keyof LockSettings, [number, number, string]> = {
   cardsPerStay: [1, 8, "Cards per stay"], passcodeLength: [4, 8, "Passcode length"], heldOpenMinutes: [1, 10, "Held-open limit"], lowBattery: [5, 50, "Low battery level"],
 };
-export const canSetLockSettings = (by: string, role: string) => role === "MGT" || leadsOf("Security").includes(by);
 export const setLockSettings = (by: string, role: string, next: LockSettings): string | null => {
-  if (!canSetLockSettings(by, role)) return "Only Security's supervisors and managers, or a hotel manager, change these.";
+  if (!canChangeSetup(role)) return SETUP_REFUSED;
   for (const k of Object.keys(RANGE) as (keyof LockSettings)[]) {
     const [lo, hi, label] = RANGE[k], v = next[k];
     if (!Number.isInteger(v) || v < lo || v > hi) return `${label} must be a whole number from ${lo} to ${hi}.`;
   }
+  logSettings(by, "Locks and doors", (Object.keys(RANGE) as (keyof LockSettings)[]).map(k => [RANGE[k][2], String(SETTINGS[k]), String(next[k])]));
   Object.assign(SETTINGS, next); return null;
 };
 /** The lock system the property connects to, and how keys behave while it is unreachable. TTLock (cloud API, with a
@@ -55,11 +55,19 @@ export const credentialsFor = (id: LockProviderId): Record<string, string> =>
   Object.fromEntries(lockProvider(id).fields.map(f => [f.key, id === SYSTEM.provider ? SYSTEM.credentials[f.key] ?? "" : ""]));
 /** Saves the lock system. Same people as the key and lock rules; credentials keep only the fields that provider has. */
 export const setLockSystem = (by: string, role: string, next: LockSystem): string | null => {
-  if (!canSetLockSettings(by, role)) return "Only Security's supervisors and managers, or a hotel manager, change these.";
+  if (!canChangeSetup(role)) return SETUP_REFUSED;
   const p = LOCK_PROVIDERS.find(x => x.id === next.provider);
   if (!p) return "Choose a lock system.";
   if (!Number.isInteger(next.queueBufferMinutes) || next.queueBufferMinutes < 0 || next.queueBufferMinutes > 120) return "The wait after check-out must be a whole number from 0 to 120 minutes.";
-  Object.assign(SYSTEM, { ...next, credentials: Object.fromEntries(p.fields.map(f => [f.key, (next.credentials[f.key] ?? "").trim()])) });
+  if (SYSTEM.provider !== next.provider) logSettings(by, "Locks and doors", [["Lock system", LOCK_PROVIDERS.find(x => x.id === SYSTEM.provider)?.name ?? "None", p.name]]);
+  const credentials = Object.fromEntries(p.fields.map(f => [f.key, (next.credentials[f.key] ?? "").trim()])), was = credentialsFor(next.provider), onOff = (v: boolean) => (v ? "On" : "Off");
+  // A secret is never written to the record, only that it changed.
+  logSettings(by, "Locks and doors", [
+    ...p.fields.filter(f => was[f.key] !== credentials[f.key]).map(f => (f.secret ? [f.label, "Hidden", credentials[f.key] ? "New one saved" : "Removed"] : [f.label, was[f.key] || "Empty", credentials[f.key] || "Empty"]) as [string, string, string]),
+    ["Queue keys while offline", onOff(SYSTEM.queueWhenOffline), onOff(next.queueWhenOffline)], ["Tell managers when a key can't be stopped", onOff(SYSTEM.tellManagersOnOfflineStop), onOff(next.tellManagersOnOfflineStop)],
+    ["Wait after check-out", `${SYSTEM.queueBufferMinutes} minutes`, `${next.queueBufferMinutes} minutes`],
+  ]);
+  Object.assign(SYSTEM, { ...next, credentials });
   return null;
 };
 export type KeyKind = "Card" | "Passcode";
