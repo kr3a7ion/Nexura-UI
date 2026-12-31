@@ -143,14 +143,14 @@ function ClassicReceipt({ doc, head, color }: { doc: Paper; head: ReceiptHead; c
   </div>;
 }
 
-/** The least paper: who paid what, how, what is left, and the number that finds the rest. */
+/** The least paper: who paid what, what for, how, what is left, and the number that finds the rest. */
 function ShortReceipt({ doc, head, color }: { doc: Paper; head: ReceiptHead; color: string }) {
-  const { leg, from, facts, sums } = partsOf(doc), left = sums.at(-1), paidBy = facts.find(([k]) => k === "Paid by")?.[1];
+  const { leg, from, facts, sums } = partsOf(doc), left = sums.at(-1), fact = (key: string) => facts.find(([k]) => k === key)?.[1], paidBy = fact("Paid by"), what = fact("For");
   return <div style={{ ...KEEP, color: PAPER.ink }}>
     <header className="flex items-center justify-between gap-2" style={{ color }}><Name head={head} size={26} className="text-[1.2em] leading-5" color={color} mono={color === PAPER.ink} /><span className="font-bold" style={{ fontFamily: display }}>{doc.title}</span></header>
     <div className="my-1.5" style={CUT} />
     <div className="flex items-baseline justify-between gap-2"><span className="text-[1.9em] leading-tight" style={{ ...BIG, color }}>{naira(doc.amount ?? 0)}</span>{leg?.room && <span className="text-[1.2em] font-extrabold" style={{ fontFamily: display }}>Room {leg.room}</span>}</div>
-    <dl className="m-0"><Line k={from ?? "Paid by"} v={[paidBy, doc.date].filter(Boolean).join(", ")} />{left && <Line k={left.label} v={naira(left.amount)} />}<Line k="Receipt" v={doc.number} /></dl>
+    <dl className="m-0"><Line k={from ?? "Paid by"} v={[paidBy, doc.date].filter(Boolean).join(", ")} />{what && <Line k="For" v={what} />}{left && <Line k={left.label} v={naira(left.amount)} />}<Line k="Receipt" v={doc.number} /></dl>
     <div className="mt-1.5" style={CUT} /><SlipEnd doc={doc} head={head} />
   </div>;
 }

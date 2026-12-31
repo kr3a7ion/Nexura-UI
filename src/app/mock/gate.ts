@@ -3,11 +3,11 @@
 // booking. The gate never sees a guest's name, room or bill (viewForGate).
 // shortcut: kept in this browser; the hotel server stores it and carries the desk's questions to the gate tablet.
 import { keep } from "../saved";
-import { logSettings } from "./settingsLog";
+import { canChangeSetup, logSettings, SETUP_REFUSED, type By as SetBy } from "./settingsLog";
 import { BUSINESS_DATE, sample } from "../constants";
 import { ARRIVALS, STAYS, endedStays, postCharge, postLateCharge, setBookingDetails } from "./frontOffice";
 import { now } from "./maintenance";
-import { notify } from "./notify";
+import { forgetNotices, notify } from "./notify";
 import { postAllows } from "./posts";
 
 export const CAR_KINDS = ["Guest", "Visitor", "Staff", "Delivery", "Taxi"] as const;
@@ -16,7 +16,7 @@ export const CAR_MAKES = ["Toyota", "Honda", "Lexus", "Mercedes", "Suzuki", "Kia
 export const CAR_COLOURS = ["Black", "White", "Silver", "Blue", "Red", "Other"] as const;
 export type HoldWhy = "Plate and card differ" | "Card lost";
 export type Visit = {
-  id: number; plate: string; make: string; colour: string; kind: CarKind; card: number; inAt: Date; inBy: string;
+  id: number; /** Empty once it is older than the hotel keeps plates. */ plate: string; make: string; colour: string; kind: CarKind; card: number; inAt: Date; inBy: string;
   /** Added after the car was already inside, when the desk asked. */ late?: boolean;
   /** The booking this car belongs to, once the desk has given it to a guest. */ bookingId?: string;
   held?: { why: HoldWhy; at: Date; by: string };
@@ -39,6 +39,32 @@ export const setGateRules = (by: { name?: string; role: string }, next: GateRule
   logSettings(by.name ?? "IT", "Gate", [["Gate cards", `${RULES.firstCard} to ${RULES.lastCard}`, `${next.firstCard} to ${next.lastCard}`], ["Lost card fee", `₦${RULES.lostCardFee.toLocaleString("en-NG")}`, `₦${next.lostCardFee.toLocaleString("en-NG")}`],
     ["Time to answer the front desk", `${RULES.answerMinutes} minutes`, `${next.answerMinutes} minutes`], ["Visitors leave by", RULES.visitorsLeaveBy, next.visitorsLeaveBy]]);
   Object.assign(RULES, next); return null;
+};
+
+// ── How long plates are kept. A plate can lead to a person, so the hotel chooses. Kept apart from RULES, so a hotel
+// that saved its rules before this setting existed still starts at 90 days.
+export const PLATE_KEEPING = [{ days: 30, name: "30 days" }, { days: 90, name: "90 days" }, { days: 0, name: "Forever" }] as const;
+export type PlateDays = (typeof PLATE_KEEPING)[number]["days"];
+const RECORDS: { plateDays: PlateDays } = { plateDays: 90 };
+export const plateDays = () => RECORDS.plateDays;
+const olderThan = (days: PlateDays, t: Date) => (d?: Date) => !!days && !!d && t.getTime() - d.getTime() >= days * 86400000;
+/** Cars that left longer ago than this and still show their plate. A car inside always keeps its plate. */
+export const platesPast = (days: PlateDays, t = now()) => { const old = olderThan(days, t); return VISITS.filter(v => v.plate && old(v.outAt)); };
+/** Takes old plates off the log, and drops the old questions and alerts that name one. The visit itself stays. */
+const clearOldPlates = (t = now()) => {
+  if (!RECORDS.plateDays) return;
+  for (const v of platesPast(RECORDS.plateDays, t)) v.plate = "";
+  const old = olderThan(RECORDS.plateDays, t);
+  for (let i = QUESTIONS.length - 1; i >= 0; i--) if (old(QUESTIONS[i].at)) QUESTIONS.splice(i, 1);
+  // Alerts carry the computer's own time, not the hotel day's.
+  const alertOld = olderThan(RECORDS.plateDays, new Date()); forgetNotices(n => n.event.startsWith("gate.") && alertOld(new Date(n.at)));
+};
+export const setPlateDays = (by: SetBy, days: PlateDays): string | null => {
+  if (!canChangeSetup(by.role)) return SETUP_REFUSED;
+  const name = (d: PlateDays) => PLATE_KEEPING.find(o => o.days === d)?.name;
+  if (!name(days)) return "Choose how long to keep plate numbers.";
+  logSettings(by.name, "Gate", [["Keep plate numbers for", name(RECORDS.plateDays)!, name(days)!]]);
+  RECORDS.plateDays = days; clearOldPlates(); return null;
 };
 
 // ── Plates. "kja-482fg" and "KJA 482 FG" are the same car.
@@ -76,7 +102,7 @@ export const stoppedCards = (): readonly number[] => STOPPED;
 export const insideWith = (plate: string) => carsInside().find(v => plateKey(v.plate) === plateKey(plate));
 
 /** The guest a car belongs to: the one the desk gave it to, or the guest in house who gave this plate. */
-export const bookingOf = (v: Visit) => v.bookingId ?? (v.kind === "Staff" || v.kind === "Delivery" ? undefined : STAYS.find(s => s.details?.vehicle && plateKey(s.details.vehicle) === plateKey(v.plate))?.id);
+export const bookingOf = (v: Visit) => v.bookingId ?? (!v.plate || v.kind === "Staff" || v.kind === "Delivery" ? undefined : STAYS.find(s => s.details?.vehicle && plateKey(s.details.vehicle) === plateKey(v.plate))?.id);
 const LEFT = (id?: string) => !!id && endedStays().some(s => s.id === id);
 /** All the gate may know about the guest: nothing but whether they have checked out. */
 export const viewForGate = (v: Visit) => ({ checkedOut: LEFT(bookingOf(v)) });
@@ -247,8 +273,9 @@ export const answerDesk = (id: number, a: { answer: "found"; visitId: number } |
   return null;
 };
 
-/** Runs every minute: a question nobody answered, and visitors who stayed too long, go to the supervisor once. */
+/** Runs every minute: a question nobody answered, and visitors who stayed too long, go to the supervisor once. Old plates go. */
 export const checkGate = (t = now()) => {
+  clearOldPlates(t);
   for (const q of openQuestions()) if (!q.toldLate && t.getTime() - q.at.getTime() >= RULES.answerMinutes * 60000) {
     q.toldLate = true; notify("gate.unanswered", { title: "The gate has not answered the front desk", body: `${q.plate}, ${carWord(q)}. Asked at ${timeNow(q.at)}.`, link: toGate, by: "System" });
   }
@@ -257,4 +284,4 @@ export const checkGate = (t = now()) => {
   }
 };
 
-keep("gate", { RULES, VISITS, QUESTIONS, STOPPED, get nextId() { return nextId; }, set nextId(v) { nextId = v; } });
+keep("gate", { RULES, RECORDS, VISITS, QUESTIONS, STOPPED, get nextId() { return nextId; }, set nextId(v) { nextId = v; } });

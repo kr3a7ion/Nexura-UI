@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ARRIVALS, CHARGES, STAYS, setBookingDetails } from "./frontOffice";
-import { answerDesk, askGate, bookingOf, carIn, carOfBooking, carOut, checkGate, closeCars, differs, dropQuestion, expectedToday, findCars, freeCards, gateRules, holdCar, insideList, insideWith, nearlySame, openQuestions, plateShown, releaseCar, settleCar, setGateRules, stoppedCards, visit, viewForGate, visits, wrongCardTyped, type Visit } from "./gate";
+import { answerDesk, askGate, bookingOf, carIn, carOfBooking, carOut, checkGate, closeCars, differs, dropQuestion, expectedToday, findCars, freeCards, gateRules, holdCar, plateDays, platesPast, setPlateDays, insideList, insideWith, nearlySame, openQuestions, plateShown, releaseCar, settleCar, setGateRules, stoppedCards, visit, viewForGate, visits, wrongCardTyped, type Visit } from "./gate";
 import { checkOut } from "./hotel";
-import { noticesFor } from "./notify";
+import { noticesFor, notices } from "./notify";
 import { gateOnly, postAllows, postHears, postOpens, setPost, setPostRight } from "./posts";
 
 const officer = { name: "Kemi Adebayo", role: "SEC" }, boss = { name: "Ibrahim Danladi", role: "SEC" }, desk = "Chioma Nwosu";
@@ -125,4 +125,29 @@ describe("posts", () => {
   });
   it("the gate's rules are checked", () => { expect(setGateRules({ role: "SEC" }, { ...gateRules() })).toContain("Only IT"); expect(setGateRules({ role: "IT" }, { ...gateRules(), lastCard: 0 })).toContain("Cards"); expect(setGateRules({ role: "IT" }, { ...gateRules() })).toBeNull(); });
   it("shows plates one way", () => expect(plateShown(" lnd204kl ")).toBe("LND 204 KL"));
+});
+
+describe("how long plates are kept", () => {
+  const it_ = { name: "Tunde Afolabi", role: "IT" }, DAY = 86400000;
+  const leftDaysAgo = (plate: string, days: number) => { const v = enter(plate); carOut(v.id, officer); v.outAt = new Date(v.outAt!.getTime() - days * DAY); return v; };
+  it("starts at 90 days, and only IT and hotel managers change it", () => {
+    expect(plateDays()).toBe(90); expect(setPlateDays(boss, 30)).toContain("Only IT"); expect(setPlateDays(it_, 7 as 30)).toContain("Choose"); expect(plateDays()).toBe(90);
+  });
+  it("removes the plate and keeps the visit; a car still inside keeps its plate", () => {
+    const old = leftDaysAgo("OLD 100 AA", 91), young = leftDaysAgo("NEW 100 AA", 89), inside = enter("STY 100 AA"); inside.inAt = new Date(inside.inAt.getTime() - 200 * DAY);
+    checkGate();
+    expect(old.plate).toBe(""); expect(visits()).toContain(old); expect(old.outBy).toBe(officer.name); expect(bookingOf(old)).toBeUndefined();
+    expect(young.plate).toBe("NEW 100 AA"); expect(inside.plate).toBe("STY 100 AA");
+  });
+  it("30 days removes more at once, forever removes nothing", () => {
+    setPlateDays(it_, 0); const v = leftDaysAgo("FOR 100 AA", 400), w = leftDaysAgo("FOR 200 AA", 31);
+    checkGate(); expect(v.plate).toBe("FOR 100 AA"); expect(platesPast(30)).toEqual(expect.arrayContaining([v, w]));
+    expect(setPlateDays(it_, 30)).toBeNull(); expect(v.plate).toBe(""); expect(w.plate).toBe("");
+    setPlateDays(it_, 90);
+  });
+  it("old questions and alerts that name a plate go too", () => {
+    const q = askGate({ plate: "QUE 100 AA", make: "Kia", colour: "Red" }, desk) as { id: number; at: Date }, n = notices().find(x => x.body.includes("QUE 100 AA"))!;
+    q.at = new Date(q.at.getTime() - 95 * DAY); n.at -= 95 * DAY; checkGate();
+    expect(openQuestions().some(x => x.id === q.id)).toBe(false); expect(notices().some(x => x.body.includes("QUE 100 AA"))).toBe(false);
+  });
 });
