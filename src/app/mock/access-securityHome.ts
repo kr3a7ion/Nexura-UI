@@ -5,13 +5,15 @@ import { now, fmtWhen } from "./maintenance";
 import { locks, openAlarms, lowBattery } from "./doors";
 import { insideList } from "./gate";
 import { placeWords } from "./posts";
+import { guardCompany, shortCompany } from "./guardCompany";
+import { countOf, endWords, guardShifts, monthName, monthOf, monthsToSend, papersEnding } from "./guards";
 import { addDays } from "./roster";
 import { cannotCome, dayName, gaps, slotNow } from "./securityRoster";
 import { staffKeys } from "./staffKeys";
 import { waitingFor } from "./teamHandover";
 
 /** One thing on Security's list, with the screen where it is dealt with. */
-export type SecurityNeed = { id: string; kind: "post" | "away" | "car" | "alarm" | "key" | "lock" | "battery" | "handover"; urgent?: true; title: string; detail: string; action: string; screen: string; label: string };
+export type SecurityNeed = { id: string; kind: "post" | "away" | "car" | "alarm" | "key" | "lock" | "battery" | "handover" | "paper"; urgent?: true; title: string; detail: string; action: string; screen: string; label: string };
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 /** Guest keys (mock/access.ts) and locks (mock/doors.ts). */
@@ -42,6 +44,12 @@ export const securityNeeds = (name: string): SecurityNeed[] => {
     ...locks().filter(l => !l.online).map((l): SecurityNeed => ({ id: `off-${l.room}`, kind: "lock", title: `Room ${l.room}'s lock is offline`, detail: "Keys still open it. Remote unlock waits until it is back.", ...doors })),
     ...locks().filter(l => l.battery < lowBattery()).map((l): SecurityNeed => ({ id: `bat-${l.room}`, kind: "battery", title: `Room ${l.room}'s lock battery is at ${l.battery}%`, detail: "Maintenance has a fault report to change it.", ...doors })),
   ];
+  const page = { screen: "sec-guards", label: "Guards" }, unmarked = countOf(guardShifts(monthOf(live.date))).toCheck.length, due = monthsToSend()[0];
+  list.push(
+    ...papersEnding().map((p): SecurityNeed => ({ id: `paper-${p.id}`, kind: "paper", ...(p.days < 0 ? { urgent: true as const } : {}), title: `${shortCompany()}'s ${p.name} ${endWords(p.days)}`, detail: `Ask ${guardCompany().contact} for the new one. HR is told too.`, action: "Open guards", ...page })),
+    ...(unmarked ? [{ id: "guard-check", kind: "away" as const, title: `${unmarked} guard ${unmarked === 1 ? "shift was" : "shifts were"} not marked`, detail: "Say whether the guard came, before the month goes to Finance.", action: "Open guards", ...page }] : []),
+    ...(due ? [{ id: "guard-month", kind: "paper" as const, title: `${monthName(due.month)}'s guard shifts are not with Finance yet`, detail: "Check who came, then send the count.", action: "Check and send", ...page }] : []),
+  );
   const mine = waitingFor("access-security", name);
   return [...(mine ? [{ id: mine.id, kind: "handover" as const, title: `${mine.from} handed over to you`, detail: "Read it and accept it.", action: "Read handover", screen: "sec-handover", label: "Shift Handover" }] : []), ...list].sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent));
 };

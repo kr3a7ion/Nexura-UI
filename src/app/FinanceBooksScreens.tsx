@@ -2,7 +2,8 @@
 // records (mock/invoices.ts, mock/payables.ts), so a payment at the desk or a delivery at the store shows here at once.
 import { useState } from "react";
 import type { Toast } from "./constants";
-import { INK, type Status } from "./tokens";
+import { INK, TONE, type Status } from "./tokens";
+import { monthName, type MonthCount } from "./mock/guards";
 import { Dialog, Field, Segmented, controlClass, controlStyle } from "./ui";
 import { NUM, StatusPill } from "./suite/glass";
 import { Figure, MainButton, PageHead, PlainButton } from "./suite/kit";
@@ -24,6 +25,8 @@ import {
   PAY_METHODS,
   bill,
   bills,
+  enterGuardBill,
+  guardMonthsToBill,
   payBill,
   type BillMethod,
   type BillStatus,
@@ -449,6 +452,7 @@ export function AccountsPayable({
   const [chip, setChip] = useState<BillChip>("open");
   const [openId, setOpenId] = useState<string>();
   const [paying, setPaying] = useState(false);
+  const [entering, setEntering] = useState<MonthCount>();
   const all = bills();
   const rows = all.filter(
     (b) => inBill(chip, b.status) && has(q, b.id, b.po, b.supplier),
@@ -464,6 +468,21 @@ export function AccountsPayable({
         title="Accounts payable"
         sub="What the hotel owes its suppliers. A bill appears when the store house receives an order, and is due by the supplier's terms."
       />
+      {guardMonthsToBill().map((m) => (
+        <div
+          key={m.month + m.company}
+          className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border px-5 py-3.5"
+          style={{ borderColor: TONE.info.line, backgroundColor: TONE.info.bg }}
+        >
+          <p className="m-0 min-w-[220px] flex-1 text-[14px]" style={{ color: INK.primary }}>
+            <b className="block font-semibold">
+              {m.company}, {monthName(m.month)}: {m.worked} shifts worked
+            </b>
+            Security confirmed the count. {m.agreed} were agreed and {m.missed} were missed, so check the company's bill against {m.worked}.
+          </p>
+          <PlainButton onClick={() => setEntering(m)}>Enter the company's bill</PlainButton>
+        </div>
+      ))}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Figure
           label="Owed to suppliers"
@@ -573,14 +592,23 @@ export function AccountsPayable({
               ["Owed", <b key="o">{money(open.owed)}</b>],
             ]}
           />
-          <Sub>Delivered</Sub>
+          <Sub>{open.guards ? "Shifts, confirmed by Security" : "Delivered"}</Sub>
           <Facts
-            rows={open.lines.map(
-              (l): Row => [
-                `${l.qty} × ${item(l.sku)?.name ?? l.sku}`,
-                money(l.qty * l.unitCost),
-              ],
-            )}
+            rows={
+              open.guards
+                ? [
+                    ["Agreed", open.guards.agreed],
+                    ["Worked", open.guards.worked],
+                    ["Missed", open.guards.missed],
+                    ["Confirmed by", open.guards.by],
+                  ]
+                : open.lines.map(
+                    (l): Row => [
+                      `${l.qty} × ${item(l.sku)?.name ?? l.sku}`,
+                      money(l.qty * l.unitCost),
+                    ],
+                  )
+            }
           />
           {open.payments.length > 0 && (
             <>
@@ -596,6 +624,19 @@ export function AccountsPayable({
             </>
           )}
         </Drawer>
+      )}
+      {entering && (
+        <GuardBillDialog
+          count={entering}
+          onClose={() => setEntering(undefined)}
+          onSave={(total) => {
+            const r = enterGuardBill(staffName, role, entering.month, entering.company, total);
+            if (r) return r;
+            add({ type: "success", title: `${entering.company}'s bill is entered`, body: `${naira(total)} for ${monthName(entering.month)}` });
+            setEntering(undefined);
+            return null;
+          }}
+        />
       )}
       {open && paying && (
         <PayBillDialog
@@ -619,6 +660,57 @@ export function AccountsPayable({
         />
       )}
     </div>
+  );
+}
+
+function GuardBillDialog({
+  count,
+  onClose,
+  onSave,
+}: {
+  count: MonthCount;
+  onClose: () => void;
+  onSave: (total: number) => string | null;
+}) {
+  const [total, setTotal] = useState(""),
+    [err, setErr] = useState("");
+  return (
+    <Dialog
+      title={`${count.company}, ${monthName(count.month)}`}
+      sub={`Security confirmed ${count.worked} shifts worked. Enter the total on the company's bill. It is due in 30 days.`}
+      onClose={onClose}
+      footer={
+        <>
+          <PlainButton onClick={onClose}>Cancel</PlainButton>
+          <MainButton onClick={() => setErr(onSave(Number(total)) ?? "")}>Enter the bill</MainButton>
+        </>
+      }
+    >
+      <Field label="Total on the bill (₦)" htmlFor="guard-bill">
+        <input
+          id="guard-bill"
+          autoFocus
+          inputMode="numeric"
+          value={total}
+          onChange={(e) => {
+            setTotal(e.target.value.replace(/\D/g, ""));
+            setErr("");
+          }}
+          className={controlClass}
+          style={controlStyle()}
+        />
+      </Field>
+      {Number(total) > 0 && count.worked > 0 && (
+        <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>
+          That is {naira(Math.round(Number(total) / count.worked))} for each shift worked.
+        </p>
+      )}
+      {err && (
+        <p role="alert" className="m-0 text-[13px] font-semibold" style={{ color: TONE.danger.ink }}>
+          {err}
+        </p>
+      )}
+    </Dialog>
   );
 }
 

@@ -5,7 +5,7 @@ export type StaffStatus = "Active" | "On Leave" | "Inactive" | "Left";
 export type Level = "Staff" | "Supervisor" | "Manager";
 export const LEVELS: Level[] = ["Staff", "Supervisor", "Manager"];
 // level: what the person may sign off in their own department. HR sets it; see setLevel below.
-export type StaffRecord = { id: string; name: string; role: string; dept: string; phone: string; email: string; empType: string; hireDate: string; status: StaffStatus; shift: string; gender?: "M" | "F"; level?: Level; levelSetBy?: string; blocked?: string[]; /** Where a security person works (mock/posts.ts). */ post?: string; leftOn?: string; leftReason?: string };
+export type StaffRecord = { id: string; name: string; role: string; dept: string; phone: string; email: string; empType: string; hireDate: string; status: StaffStatus; shift: string; gender?: "M" | "F"; level?: Level; levelSetBy?: string; blocked?: string[]; /** The outside guard company that employs them; empty for the hotel's own staff. */ agency?: string; badge?: string; /** The company's supervisor. */ agencyLead?: true; /** Where a security person works (mock/posts.ts). */ post?: string; leftOn?: string; leftReason?: string };
 const STAFF: StaffRecord[] = [
   { id:"EMP-001", name:"John Abubakar",    role:"Front Desk Officer",  dept:"Front Desk",  phone:"0803-001-1001", email:"j.abubakar@grandpalms.ng",   empType:"Full-time",  hireDate:"3 Jan 2022", status:"Active",   shift:"Morning 07:00–15:00", gender:"M" },
   { id:"EMP-002", name:"Amaka Osei",       role:"Housekeeping Attendant",dept:"Housekeeping",phone:"0802-002-2002",email:"a.osei@grandpalms.ng",       empType:"Full-time",  hireDate:"15 Mar 2021", status:"Active",   shift:"Morning 06:00–14:00", gender:"F" },
@@ -45,11 +45,11 @@ const STAFF: StaffRecord[] = [
   { id:"EMP-036", name:"Grace Effiong", role:"Control Room Officer", dept:"Security", phone:"0836-036-1036", email:"g.effiong@grandpalms.ng", empType:"Full-time", hireDate:"12 Jan 2026", status:"Active", shift:"Morning 07:00–15:00", gender:"F", post:"Control room" },
   { id:"EMP-037", name:"Tobi Ade", role:"Control Room Officer", dept:"Security", phone:"0837-037-1037", email:"t.ade@grandpalms.ng", empType:"Full-time", hireDate:"12 Jan 2026", status:"Active", shift:"Night 23:00–07:00", gender:"M", post:"Control room" },
   { id:"EMP-038", name:"Hassan Lawan", role:"Security Officer", dept:"Security", phone:"0838-038-1038", email:"h.lawan@grandpalms.ng", empType:"Full-time", hireDate:"12 Jan 2026", status:"Active", shift:"Rotating", gender:"M", post:"Gate officer" },
-  { id:"EMP-039", name:"Sani Bello", role:"Security Officer", dept:"Security", phone:"0839-039-1039", email:"s.bello@grandpalms.ng", empType:"Full-time", hireDate:"12 Jan 2026", status:"Active", shift:"Evening 15:00–23:00", gender:"M", post:"Gate officer" },
-  { id:"EMP-040", name:"Joy Okoro", role:"Security Officer", dept:"Security", phone:"0840-040-1040", email:"j.okoro@grandpalms.ng", empType:"Full-time", hireDate:"12 Jan 2026", status:"Active", shift:"Evening 15:00–23:00", gender:"F", post:"Gate officer" },
-  { id:"EMP-041", name:"Peter Udo", role:"Security Officer", dept:"Security", phone:"0841-041-1041", email:"p.udo@grandpalms.ng", empType:"Full-time", hireDate:"12 Jan 2026", status:"Active", shift:"Night 23:00–07:00", gender:"M", post:"Gate officer" },
-  { id:"EMP-042", name:"Yusuf Ali", role:"Patrol Officer", dept:"Security", phone:"0842-042-1042", email:"y.ali@grandpalms.ng", empType:"Full-time", hireDate:"12 Jan 2026", status:"Active", shift:"Evening 15:00–23:00", gender:"M", post:"Patrol officer" },
-  { id:"EMP-043", name:"Musa Kolo", role:"Patrol Officer", dept:"Security", phone:"0843-043-1043", email:"m.kolo@grandpalms.ng", empType:"Full-time", hireDate:"12 Jan 2026", status:"Active", shift:"Night 23:00–07:00", gender:"M", post:"Patrol officer" },
+  { id:"EMP-039", name:"Sani Bello", role:"Security Officer", dept:"Security", phone:"0839-039-1039", email:"", empType:"Outside company", hireDate:"12 Jan 2026", status:"Active", shift:"Evening 15:00–23:00", gender:"M", post:"Gate officer", agency:"Palm Shield Guards Ltd", badge:"P-104" },
+  { id:"EMP-040", name:"Joy Okoro", role:"Security Officer", dept:"Security", phone:"0840-040-1040", email:"", empType:"Outside company", hireDate:"12 Jan 2026", status:"Active", shift:"Evening 15:00–23:00", gender:"F", post:"Gate officer", agency:"Palm Shield Guards Ltd", badge:"P-115" },
+  { id:"EMP-041", name:"Peter Udo", role:"Security Officer", dept:"Security", phone:"0841-041-1041", email:"", empType:"Outside company", hireDate:"12 Jan 2026", status:"Active", shift:"Night 23:00–07:00", gender:"M", post:"Gate officer", agency:"Palm Shield Guards Ltd", badge:"P-107" },
+  { id:"EMP-042", name:"Yusuf Ali", role:"Patrol Officer", dept:"Security", phone:"0842-042-1042", email:"", empType:"Outside company", hireDate:"12 Jan 2026", status:"Active", shift:"Evening 15:00–23:00", gender:"M", post:"Patrol officer", agency:"Palm Shield Guards Ltd", badge:"P-110", agencyLead:true },
+  { id:"EMP-043", name:"Musa Kolo", role:"Patrol Officer", dept:"Security", phone:"0843-043-1043", email:"", empType:"Outside company", hireDate:"12 Jan 2026", status:"Active", shift:"Night 23:00–07:00", gender:"M", post:"Patrol officer", agency:"Palm Shield Guards Ltd", badge:"P-112" },
 ];export const staffAll = () => STAFF;
 /** A person who gets a sign-in also gets an HR record, so they count as at work. HR fills in the rest. */
 export const hireStaff = (p: { name: string; role: string; dept: string; level?: Level }) => {
@@ -61,6 +61,8 @@ export const hireStaff = (p: { name: string; role: string; dept: string; level?:
 export const unhire = (name: string) => { const i = STAFF.findIndex(s => s.name === name); if (i >= 0) STAFF.splice(i, 1); };
 /** Empties the staff list (first-run setup on a new server). */
 export const clearStaff = () => { STAFF.length = 0; };
+/** The hotel's own people. An outside company's guards are listed under the company and never counted as staff. */
+export const hotelStaff = () => STAFF.filter(s => !s.agency);
 export const staffRecord = (name: string) => STAFF.find(s => s.name === name);
 /** At work today: not on leave, inactive or gone. Only they sign off or approve. */
 export const atWork = (name: string) => staffRecord(name)?.status === "Active";
@@ -76,6 +78,7 @@ export const leadsOf = (dept: string) => STAFF.filter(s => s.dept === dept && s.
 export const whyNotManage = (by: string, byRole: string, target: string): string | null => {
   const t = staffRecord(target), me = staffRecord(by);
   if (!t || t.status === "Left") return "That person is not on the staff list.";
+  if (t.agency) return `${t.agency} employs them. Security adds and stops its guards on the Guards page.`;
   if (by === target) return "Nobody changes their own level, title or access.";
   if (byRole === "MGT" || me?.dept === "HR") return null;
   if (me?.level === "Manager" && me.dept === t.dept) return t.level === "Manager" ? "Only HR changes a manager." : null;

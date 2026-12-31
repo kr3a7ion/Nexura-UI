@@ -1,6 +1,6 @@
 // Security's home: who is on each post now, what needs someone, and what was written in the log today.
 import { useState } from "react";
-import { AlertTriangle, ArrowRight, BatteryWarning, CarFront, CircleCheck, Clock, KeyRound, Lock, Pencil, UserX, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BatteryWarning, CarFront, CircleCheck, Clock, FileClock, KeyRound, Lock, Pencil, UserX, type LucideIcon } from "lucide-react";
 import { display, type AddToast, type Screen } from "../../constants";
 import { securityNeeds, type SecurityNeed } from "../../mock/access-securityHome";
 import { attendanceToday } from "../../mock/attendance";
@@ -20,9 +20,10 @@ import { MainButton, PageHead, Panel, PlainButton } from "../kit";
 import { useOpens } from "../opens";
 import { WelfareChecks } from "../roomSignals";
 import { dayShort } from "../stayPass";
-import { Face, WriteInLog, times } from "./parts";
+import { usesCompany } from "../../mock/guardCompany";
+import { EmployerTag, Face, WriteInLog, times } from "./parts";
 
-const ICON: Record<SecurityNeed["kind"], LucideIcon> = { post: AlertTriangle, away: UserX, car: CarFront, alarm: AlertTriangle, key: KeyRound, lock: Lock, battery: BatteryWarning, handover: Clock };
+const ICON: Record<SecurityNeed["kind"], LucideIcon> = { post: AlertTriangle, away: UserX, car: CarFront, alarm: AlertTriangle, key: KeyRound, lock: Lock, paper: FileClock, battery: BatteryWarning, handover: Clock };
 type Nav = (screen: Screen, label: string, param?: string) => void;
 
 export default function SecurityHome({ nav, add, staffName, role }: { nav: Nav; add: AddToast; staffName: string; role: string }) {
@@ -51,7 +52,7 @@ function PostCard({ place }: { place: Place }) {
   return <section aria-label={place} className="flex flex-col overflow-hidden rounded-2xl border bg-white" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
     <div className="flex min-h-12 items-center justify-between gap-2 px-5 py-2.5" style={{ backgroundImage: GRADIENT.guestCard, color: INK.onDark }}><h2 className="m-0 text-[16px] font-bold" style={{ fontFamily: display }}>{place}</h2>
       {place === "Main gate" ? <Tag bg={TONE.info.bg} ink={TONE.info.ink}>{cars} {cars === 1 ? "car" : "cars"} inside</Tag> : place === "Control room" && alarms > 0 && <Tag bg={TONE.danger.bg} ink={TONE.danger.ink}>{alarms} door {alarms === 1 ? "alarm" : "alarms"}</Tag>}</div>
-    <div className="flex flex-1 flex-col gap-3 px-5 py-4">{people.length ? people.map(p => <div key={p} className="flex items-center gap-3"><Face name={p} /><p className="m-0 min-w-0 text-[15px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{p}<span className="block text-[13px] font-normal" style={{ color: inAt(p) ? INK.secondary : TONE.warning.ink }}>{inAt(p) ? `On since ${hhmm(inAt(p)!)}` : "Not clocked in yet"}</span></p></div>)
+    <div className="flex flex-1 flex-col gap-3 px-5 py-4">{people.length ? people.map(p => <div key={p} className="flex items-center gap-3"><Face name={p} /><p className="m-0 min-w-0 text-[15px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{p}<span className="block text-[13px] font-normal" style={{ color: inAt(p) ? INK.secondary : TONE.warning.ink }}>{inAt(p) ? `On since ${hhmm(inAt(p)!)}` : "Not clocked in yet"}</span></p>{usesCompany() && <span className="ml-auto self-start"><EmployerTag name={p} /></span>}</div>)
       : <div className="flex items-center gap-3">{needed ? <AlertTriangle size={26} aria-hidden="true" style={{ color: TONE.danger.ink }} /> : <Clock size={26} aria-hidden="true" style={{ color: INK.caption }} />}<p className="m-0 text-[15px] font-bold" style={{ color: needed ? TONE.danger.ink : INK.primary, fontFamily: display }}>{needed ? "Nobody is here" : "Nobody on now"}<span className="block text-[13px] font-normal" style={{ color: INK.secondary }}>{needed ? "Choose someone on the roster" : "Not needed this shift"}</span></p></div>}
       <p className="m-0 mt-auto border-t pt-3 text-[13px]" style={{ borderColor: SURFACE.line, color: next && !next.people.length ? TONE.danger.ink : INK.secondary }}>{next ? `Next: ${next.people.join(", ") || "nobody"}${when?.includes(" ") ? "," : " at"} ${when}` : "Nobody else is planned in the next two days"}</p></div>
   </section>;

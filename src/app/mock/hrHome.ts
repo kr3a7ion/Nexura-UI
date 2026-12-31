@@ -5,13 +5,13 @@ import { attendanceToday, type AttendanceState } from "./attendance";
 import { businessDay } from "./day";
 import { leaves } from "./leave";
 import { dayKey } from "./roster";
-import { staffAll } from "./staff";
+import { hotelStaff, staffRecord } from "./staff";
 import { staffKeys } from "./staffKeys";
 
 const IN: AttendanceState[] = ["In", "Late"];
 
 export function hrToday() {
-  const rows = attendanceToday();
+  const rows = attendanceToday().filter(r => !staffRecord(r.name)?.agency); // an outside company's guards are not the hotel's staff
   const count = (s: AttendanceState) => rows.filter(r => r.state === s).length;
   const expected = rows.filter(r => r.state !== "Off" && r.state !== "On leave");
   const depts = [...new Set(rows.map(r => r.dept))].sort();
@@ -27,6 +27,6 @@ export function hrToday() {
     leaveWaiting: leaves().filter(l => l.status === "Requested").length,
     firstSignIn: accountsAll().filter(a => a.kind === "staff" && a.mustChange && !a.closed).length,
     keysToRecover: staffKeys().filter(k => k.status === "Stopped").length,
-    leftThisMonth: staffAll().filter(s => s.status === "Left" && s.leftOn?.startsWith(month)).length,
+    leftThisMonth: hotelStaff().filter(s => s.status === "Left" && s.leftOn?.startsWith(month)).length,
   };
 }

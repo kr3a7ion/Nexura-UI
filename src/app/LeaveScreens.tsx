@@ -10,7 +10,7 @@ import { DataTable, DetailCard, Drawer, Facts, FilterBar } from "./suite/layouts
 import { Select } from "./WorkOrderScreens";
 import { DateInput } from "./DateInput";
 import { leaves, leave, decideLeave, recordLeave, cancelLeave, usedDays, days, fmt, LEAVE_TYPES, ENTITLEMENT, type LeaveType, type LeaveStatus } from "./mock/leave";
-import { staffAll, staffRecord } from "./mock/staff";
+import { hotelStaff, staffRecord } from "./mock/staff";
 import { dayKey } from "./mock/roster";
 import { now } from "./mock/maintenance";
 
@@ -77,7 +77,7 @@ export function LeaveManagement({ add, staffName }: { add: Add; staffName: strin
           <Field label="Reason" htmlFor="lv-why" required><textarea id="lv-why" rows={3} value={note} onChange={e => setNote(e.target.value)} className="w-full px-3.5 py-2.5 text-sm outline-none resize-none" style={controlStyle()} /></Field>
         </Dialog>
       )}
-      {dialog === "record" && <LeaveDialog title="Record leave" sub="For leave HR already knows about (a sick note, a call in). It is approved at once and marks the roster." people={staffAll().filter(s => s.status !== "Left").map(s => s.name)}
+      {dialog === "record" && <LeaveDialog title="Record leave" sub="For leave HR already knows about (a sick note, a call in). It is approved at once and marks the roster." people={hotelStaff().filter(s => s.status !== "Left").map(s => s.name)}
         onClose={() => setDialog(null)} onSave={r => { const l = recordLeave(r, staffName); done(typeof l === "string" ? "" : `Leave recorded for ${l.staff}`, typeof l === "string" ? l : null); }} />}
     </div>
   );

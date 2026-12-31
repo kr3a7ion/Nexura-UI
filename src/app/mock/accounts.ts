@@ -100,6 +100,21 @@ export const isManagerLogin = (username: string, password: string) => {
 const canManageAccounts = (by: { name: string; role: string }) =>
   staffRecord(by.name)?.status !== "Left" && (by.role === "MGT" || by.role === "IT" || staffRecord(by.name)?.dept === "HR");
 
+/** A temporary password and a sign-in in one role. The caller has checked who asks. */
+const openAccount = (name: string, username: string, role: string): { reason: string } | { username: string; temporaryPassword: string } => {
+  if (!/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(username)) return { reason: "Use only letters, numbers and dots in a username, for example tola.bello" };
+  if (taken(username)) return { reason: "That username is taken" };
+  const password = temporaryPassword();
+  ACCOUNTS.push({ username, password, name, role, roleName: ROLES[role][0], destination: "hms", branches: 1, kind: "staff", mustChange: true });
+  return { username, temporaryPassword: password };
+};
+/** A sign-in for an outside company's guard, in Security only. guards.ts checks who asks. */
+export const openGuardAccount = (name: string) => {
+  const base = norm(name).replace(/[^a-z0-9]+/g, ".").replace(/^\.|\.$/g, ""); let username = base, n = 2;
+  while (taken(username)) username = `${base}${n++}`;
+  return openAccount(name, username, "SEC");
+};
+
 export function createAccount(by: { name: string; role: string }, input: { name: string; username: string; role: string }): { reason: string } | { username: string; temporaryPassword: string } {
   if (!canManageAccounts(by)) return { reason: "Only HR, IT or a manager can create accounts" };
   const username = norm(input.username);
@@ -107,13 +122,11 @@ export function createAccount(by: { name: string; role: string }, input: { name:
   const role = ROLES[input.role];
   if (!role) return { reason: "Choose a role" };
   if (MANAGER_GIVES.includes(input.role) && by.role !== "MGT") return { reason: "Only a manager can create manager, IT or HR accounts" };
-  if (!/^[a-z0-9]+([._-][a-z0-9]+)*$/.test(username)) return { reason: "Use only letters, numbers and dots in a username, for example tola.bello" };
-  if (taken(username)) return { reason: "That username is taken" };
-  const password = temporaryPassword();
   const name = input.name.trim();
-  ACCOUNTS.push({ username, password, name, role: input.role, roleName: role[0], destination: "hms", branches: 1, kind: "staff", mustChange: true });
+  if (staffRecord(name)?.agency && input.role !== "SEC") return { reason: "An outside company's guard works in Security only" };
+  const made = openAccount(name, username, input.role); if ("reason" in made) return made;
   hireStaff({ name, role: role[0], dept: role[1], level: input.role === "MGT" ? "Manager" : "Staff" });
-  return { username, temporaryPassword: password };
+  return made;
 }
 
 /** Accounts nobody has signed in to yet, with their temporary passwords, for whoever is setting the hotel up. */
@@ -174,6 +187,7 @@ export function setAccountRole(by: { name: string; role: string }, username: str
   if (a.closed) return "That account is closed.";
   const next = ROLES[role];
   if (!next) return "Choose a role.";
+  if (staffRecord(a.name)?.agency && role !== "SEC") return "An outside company's guard works in Security only.";
   if ([role, a.role].some(r => MANAGER_GIVES.includes(r)) && by.role !== "MGT") return "Only a manager can give the manager, IT or HR role.";
   if (role !== "MGT" && isLastManager(a.username)) return "The hotel needs at least one manager account.";
   Object.assign(a, { role, roleName: next[0] });

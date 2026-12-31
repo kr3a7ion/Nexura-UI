@@ -60,6 +60,7 @@ export const signOutKey = (id: string, holder: string, by: string, role: Role | 
   if (!canHandOut(role)) return "Only Security or a manager hands out staff keys.";
   if (k.status !== "In") return `${k.id} is not in the key cabinet.`;
   if (!atWork(holder)) return `${holder} is not at work today.`;
+  if (k.kind === "Master" && staffRecord(holder)?.agency) return "A master key never goes to an outside company's guard.";
   Object.assign(k, { status: "Out", holder, outAt: now(), dueBack: shiftEnd(holder), flagged: false });
   log(k, "Signed out", by, `Back by ${k.dueBack!.toTimeString().slice(0, 5)}`); return null;
 };

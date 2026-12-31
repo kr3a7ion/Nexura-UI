@@ -65,6 +65,9 @@ import SecurityHome from "./suite/security/SecurityHome";
 import { SecurityLogPage } from "./suite/security/SecurityLogPage";
 import { SecurityRoster } from "./suite/security/SecurityRoster";
 import { checkPlaces } from "./mock/securityRoster";
+import { checkGuardPapers, recordGuardShifts } from "./mock/guards";
+import { GuardsPage } from "./suite/security/GuardsPage";
+import { GuardCompanyPage } from "./suite/security/GuardCompanyPage";
 import HousekeepingHome from "./suite/home/housekeepingHome";
 import MaintenanceHome from "./suite/home/maintenanceHome";
 import RestaurantPosHome from "./suite/home/restaurant-posHome";
@@ -197,6 +200,8 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   if (screen === "security-log") return <SecurityLogPage add={add} staffName={staffName} role={role} />;
   if (screen === "sec-roster") return <SecurityRoster add={add} staffName={staffName} role={role} />;
   if (screen === "vehicle-log") return <VehicleLogPage add={add} staffName={staffName} role={role} />;
+  if (screen === "security-company") return <GuardCompanyPage add={add} role={role} staffName={staffName} />;
+  if (screen === "sec-guards") return <GuardsPage add={add} role={role} staffName={staffName} nav={nav} />;
   if (screen === "security-posts") return <SecurityPostsPage add={add} role={role} staffName={staffName} />;
   if (screen === "room-access") return <LocksAndDoors add={add} role={role} staffName={staffName} />;
   if (screen === "door-history") return canSeeDoorHistory(role) ? <DoorHistory /> : <NoAccess what="Door History" who="Security and managers" />;
@@ -619,7 +624,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   // Late jobs chase themselves: check every minute on the demo clock.
   // Planned jobs coming due are raised on the same check, as FacilityFlow's host sweep does.
   // Marked as left while signed in: the session ends at the next minute's check.
-  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); checkGate(); checkPlaces(); liftDueDnd(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
+  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); checkGate(); checkPlaces(); recordGuardShifts(); checkGuardPapers(); liftDueDnd(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
   const notices = noticesFor(staffName, role);
   // The bell counts the whole inbox: notices and chat messages (PRD E4).
   const unread = inboxUnread(staffName, role);

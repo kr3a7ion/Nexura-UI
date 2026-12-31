@@ -34,6 +34,7 @@ const overlaps = (a: Pick<Leave, "from" | "to">, b: Pick<Leave, "from" | "to">) 
 /** A request from a department (or the person). HR decides it. */
 export const requestLeave = (r: { staff: string; type: LeaveType; from: string; to: string; reason: string }, by: string, source: string, tellHR = true): Leave | string => {
   if (!staffRecord(r.staff)) return "Choose who the time off is for.";
+  const agency = staffRecord(r.staff)!.agency; if (agency) return `${agency} employs ${r.staff}. The company plans their leave and sends someone else.`;
   if (!r.from || !r.to || r.to < r.from) return "The last day cannot be before the first.";
   if (!r.reason.trim()) return "Say why.";
   if (LIST.some(l => l.staff === r.staff && ["Requested", "Approved"].includes(l.status) && overlaps(l, r))) return `${r.staff} already has leave asked for or approved on some of those days.`;
