@@ -25,6 +25,7 @@ import { ROOM_TYPES, addRoom, planRate, replaceRoomTypes, roomPrice } from "./mo
 import { removeRoom } from "./mock/hotel";
 import { roomState } from "./mock/rooms";
 import { ReportFaultDialog } from "./FaultScreens";
+import { RoomTop } from "./suite/RoomCard";
 
 
 /** Ready rooms shown before "Show all": enough to see what is free, short enough to keep the board on one screen. */
@@ -110,33 +111,26 @@ export function HKBoard({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) =
               <BoardColumn key={col.id} id={col.id} title={col.label} tone={col.tone} count={colRooms.length} hint={col.empty}>
                 {(col.id === "Inspected" && !allReady ? colRooms.slice(0, READY_SHOWN) : colRooms).map(r => {
                   const sel = selected.includes(r.id);
+                  const top = <RoomTop title={r.id} type={r.type} floor={r.floor} className="-mx-5 -mt-5" pick={<label className="-m-2 flex p-2" onPointerDown={e => e.stopPropagation()}><input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 accent-[var(--ring)]" /></label>} />;
                   // Ready rooms are done: a short card, so the column of finished rooms stays easy to scan.
                   if (col.id === "Inspected") return (
                     <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, Ready`} ring={sel ? BRAND_COLOR.solid : undefined}>
-                      <label className="flex items-center gap-2" onPointerDown={e => e.stopPropagation()}>
-                        <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 accent-[var(--ring)]" />
-                        <span className="whitespace-nowrap text-[22px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{r.id}</span>
-                      </label>
+                      {top}
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap gap-1">{vip.has(r.id) && <StatusPill status="vip" />}{r.guestState !== "Vacant" && <StatusPill status={GUEST[r.guestState]} label={r.guestState} />}</div>
                         {r.note && <p className="m-0 line-clamp-2 text-[12px]" style={{ color: INK.secondary }} title={r.note}>{r.note}</p>}
                       </div>
-                      <BoardProgress done={4} total={4} tone="done" label={r.type} />
+                      <BoardProgress done={4} total={4} tone="done" label="Turnover" />
                     </BoardCard>
                   );
                   const rush = rushOf(r.id), left = rush ? rushDue(rush, PROPERTY_PROFILE.checkInTime).getTime() - now().getTime() : 0;
                   const outStay = r.hkSt === "Dirty" ? checkOutFromRoom(r.id) : undefined, checkedOut = outStay ? originOfCheckOut(outStay) : undefined; // H2: why the room is dirty
                   return (
                     <BoardCard key={r.id} id={r.id} label={`Room ${r.id}, ${col.label}, ${r.attendant ?? "unassigned"}${rush ? ", rush" : ""}`} ring={sel ? BRAND_COLOR.solid : undefined} urgency={rush ? STATUS.vip.ink : r.priority ? STATUS.dirty.ink : undefined}>
-                      <div className="flex items-start justify-between gap-2">
-                        <label className="flex items-baseline gap-2" onPointerDown={e => e.stopPropagation()}>
-                          <input type="checkbox" checked={sel} onChange={() => toggleSel(r.id)} aria-label={`Select room ${r.id}`} className="h-4 w-4 self-center accent-[var(--ring)]" />
-                          <span className="text-[28px] font-bold leading-none" style={{ color: INK.primary, fontFamily: display, ...NUM }}>{r.id}</span>
-                        </label>
-                        <div className="flex flex-wrap justify-end gap-1">{vip.has(r.id) && <StatusPill status="vip" />}<StatusPill status={GUEST[r.guestState]} label={r.guestState} /></div>
-                      </div>
+                      {top}
+                      <div className="flex flex-wrap gap-1">{vip.has(r.id) && <StatusPill status="vip" />}<StatusPill status={GUEST[r.guestState]} label={r.guestState} /></div>
                       <div className="space-y-2">
-                        <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>{r.type} · Floor {r.floor} · since {r.since}</p>
+                        <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>{col.label} since {r.since}</p>
                         <div className="flex items-center gap-2 text-[14px]">
                           {r.attendant ? <><Initials text={r.attendant.split(" ").map(w => w[0]).join("").slice(0, 2)} size={30} /><span className="font-semibold" style={{ color: INK.primary }}>{r.attendant}</span></> : <span className="font-semibold" style={{ color: STATUS.dirty.ink }}>Nobody assigned</span>}
                         </div>
@@ -239,7 +233,6 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
 
   const PRESETS = ["Room Service","Daily Housekeeping","Parking","Airport Shuttle","Pool Access","Gym Access","Spa Access","Business Centre","Laundry Service","Pet Friendly","Connecting Rooms","Sea View","City View","Butler Service","Kitchenette"];
 
-  const tC = (code: string) => code==="STE" ? ORANGE : code==="DLX" ? BLUE : BRAND_COLOR.solid;
 
   /* mutate helpers — keep roomTypes array + selected in sync */
   const patchType = (code: string, patch: Partial<RT>) => {
@@ -313,15 +306,17 @@ export function RoomTypeManagement({ add }: { add: (t: Omit<Toast, "id">) => voi
       <PageHeader title="Room types" sub="Each kind of room the hotel sells: its rate, beds, amenities and which rooms belong to it."
         actions={<MainButton onClick={() => setShowAddType(true)}><Plus size={15} />Add room type</MainButton>} />
 
-      <DataTable rows={roomTypes} rowKey={t => t.code} rowLabel={t => `${t.name}, ${t.available} of ${t.count} free`} onRow={t => { setSelected(t); setOpenCode(t.code); }}
-        empty={{ title: "No room types yet", body: "Add the kinds of room you sell, for example Standard, Deluxe and Suite, then put rooms in each.", action: <MainButton onClick={() => setShowAddType(true)}><Plus size={15} />Add room type</MainButton> }}
-        columns={[
-          { label: "Room type", cell: t => <span><b className="font-semibold">{t.name}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{t.code} · {t.beds} · {t.size} · up to {t.maxOcc}</span></span> },
-          { label: "Rooms", align: "right", cell: t => t.count },
-          { label: "Free now", align: "right", cell: t => <span style={{ color: t.count && t.available <= 2 ? STATUS.dirty.ink : INK.primary, fontWeight: 600 }}>{t.available}</span> },
-          { label: "Rate before VAT", align: "right", cell: t => `₦${t.base.toLocaleString()}` },
-          { label: "Amenities", cell: t => <span className="text-[12px]" style={{ color: INK.secondary }}>{t.amenities.slice(0, 3).join(", ")}{t.amenities.length > 3 ? ` +${t.amenities.length - 3}` : ""}{!t.amenities.length && "None yet"}</span> },
-        ]} />
+      {roomTypes.length === 0 ? <DataTable rows={[]} rowKey={String} rowLabel={String} columns={[]} empty={{ title: "No room types yet", body: "Add the kinds of room you sell, for example Standard, Deluxe and Suite, then put rooms in each.", action: <MainButton onClick={() => setShowAddType(true)}><Plus size={15} />Add room type</MainButton> }} />
+        : <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))" }}>{roomTypes.map(t => (
+          <button key={t.code} type="button" aria-label={`${t.name}, ${t.available} of ${t.count} free`} onClick={() => { setSelected(t); setOpenCode(t.code); }}
+            className="flex flex-col overflow-hidden rounded-2xl border bg-white text-left transition-shadow duration-150 hover:shadow-[var(--shadow-hover)]" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
+            <RoomTop title={t.name} type={t.name} className="w-full" mark={<span className="text-[12px] font-semibold" style={{ color: INK.onDarkSoft }}>{t.code}</span>} />
+            <span className="flex w-full flex-1 flex-col gap-3 px-4 py-4">
+              <span className="flex items-end justify-between gap-3"><span className="text-[12px]" style={{ color: INK.caption }}><b className="block text-[20px] font-bold leading-7" style={{ color: INK.primary, fontFamily: display, ...NUM }}>₦{t.base.toLocaleString()}</b>a night before VAT</span>
+                <span className="text-right text-[12px]" style={{ color: INK.caption }}><b className="block text-[20px] font-bold leading-7" style={{ color: t.count && t.available <= 2 ? STATUS.dirty.ink : INK.primary, fontFamily: display, ...NUM }}>{t.available} of {t.count}</b>free now</span></span>
+              <span className="border-t pt-3 text-[12px] leading-[18px]" style={{ borderColor: SURFACE.line, color: INK.secondary }}>{t.amenities.join(", ") || "No amenities yet"}</span>
+            </span>
+          </button>))}</div>}
 
       {open && !showEdit && !showManage && !showAmenity && (
         <Drawer eyebrow={`Room type · ${open.code}`} title={open.name} onClose={() => setOpenCode(null)}
