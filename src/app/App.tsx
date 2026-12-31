@@ -563,7 +563,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   };
 
   // A "Check in" button on any screen opens the slide-in check-in over that screen (design guide Screen 4).
-  // The menu and search still open the full seven-step Check-In screen. A person or role without Check-In access
+  // The menu and search still open the full six-step Check-In screen. A person or role without Check-In access
   // goes on to the screen itself, which shows why it is closed.
   const [checkInFor, setCheckInFor] = useState<string | null>(null);
   const screenNav = (nextScreen: string, label: string, param = "") => {

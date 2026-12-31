@@ -2,10 +2,10 @@
 export { Badge, EmptyState, ScreenLoading, ScreenError, ToastC, StatCard, PageHeader, BtnP, BtnO, Inp, Sel, ReservationGrid, NewReservation, CheckOut, InHouseGuests, FolioScreen } from "./UIKit";
 export { DashboardMgmt } from "./DashboardScreens";
 export { HKBoard, RoomTypeManagement, RateCalendar, AvailabilityBoard } from "./OperationsScreens";
-export { CheckInWizard, ArrivalsScreen, DeparturesScreen, LostFound, DNDLog } from "./FrontDeskScreens";
+export { ArrivalsScreen, DeparturesScreen, LostFound, DNDLog } from "./FrontDeskScreens";
 export { ShiftScheduler, ReservationSearch, RoomAssignmentBoard, ComplaintManagement, ComplaintDashboard } from "./AdminScreens";
 export { CancellationRefund } from "./CancellationScreen";
-export { WalkInReg, InspectionLog, LinenSupplies, HousekeepingSchedule, PayrollSummary, GroupBookings, Waitlist, RateManagement, HKMyTasks, VendorContacts } from "./PropertyScreens";
+export { InspectionLog, LinenSupplies, HousekeepingSchedule, PayrollSummary, GroupBookings, Waitlist, RateManagement, HKMyTasks, VendorContacts } from "./PropertyScreens";
 export { ReportsHome, DailyReport, OccupancyReports, RevenueReports, DepartmentReports, GuestAnalytics, InventoryReports, StaffReports } from "./ReportsScreens";
 export { ITHome, ITLocks, DeviceManagement, BackupRestore, AuditLog, ErrorLog } from "./ITAdminScreens";
 export { SchemaUpdateStatus } from "./SchemaScreens";
@@ -29,3 +29,5 @@ export { InvoiceReceipts, CreditNotes, AccountsPayable } from "./FinanceBooksScr
 export { TaxConfiguration, AccountingExport } from "./FinanceTaxScreens";
 export { GuestProfiles } from "./GuestProfilesScreen";
 export { ReservationDetail } from "./ReservationScreen";
+export { CheckInWizard } from "./suite/CheckInPage";
+export { WalkInReg } from "./suite/WalkInPage";

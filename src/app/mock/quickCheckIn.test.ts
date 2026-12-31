@@ -24,6 +24,12 @@ describe("slide-in check-in", () => {
     expect(q.vat).toBe(Math.round(q.rooms * 0.075));
     expect(quote(a, a.type)).toMatchObject({ nightly: a.rate, upgrade: false });
   });
+  test("a lower room drops the price to that room's own, but never raises one booked for less", () => {
+    const a = { ...pendingArrival("BK-2857")!, type: "Suite", rate: roomPrice("Suite") };
+    expect(quote(a, "Deluxe")).toMatchObject({ nightly: roomPrice("Deluxe"), lower: true, upgrade: false });
+    expect(quote({ ...a, rate: 20000 }, "Deluxe")).toMatchObject({ nightly: 20000, lower: true });
+    expect(quote({ ...a, type: "Standard", rate: 20000 }, "Standard")).toMatchObject({ nightly: 20000, lower: false });
+  });
   test("asks only for what the booking has not paid yet", () => {
     expect(quote(pendingArrival("BK-2855")!)).toMatchObject({ balance: 0, deposit: 0 }); // paid in full when booking
     expect(quote(pendingArrival("BK-2857")!).deposit).toBe(37625); // nothing paid: one night with VAT

@@ -80,10 +80,10 @@ export const checkIn = (arrivalId: string, room: string, rate: number, payment: 
 };
 
 // A walk-in is a booking for tonight checked in straight away.
-export const walkIn = (b: Omit<NewBooking, "checkin" | "status" | "payment">, payment: PaymentIn | null, by = "Front desk") => {
+export const walkIn = (b: Omit<NewBooking, "checkin" | "status" | "payment">, payment: PaymentIn | null, by = "Front desk", keys?: KeyChoice) => {
   if (occupied(b.room)) return null;
   const id = addBooking({ ...b, checkin: BUSINESS_DATE });
-  return id ? checkIn(id, b.room, b.rate, payment, by) : null;
+  return id ? checkIn(id, b.room, b.rate, payment, by, keys) : null;
 };
 
 /** Room service bills still open for this guest's room. They must be charged or closed before the guest leaves. */

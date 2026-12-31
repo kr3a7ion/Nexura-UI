@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { type Toast, fmtN, BUSINESS_DATE, fmtDate, display, mono, PRIMARY, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, RATE_PLANS, PAYROLL_DATA, propertyLabel } from "./constants";
 import { BRAND_COLOR, CARD_SHADOW, CHIP, INK, STATUS, SURFACE, TONE } from "./tokens";
-import { DataTable, Drawer, Facts, FilterBar, FormCard, FormFooter, MainButton, PlainButton, isoDay } from "./suite/layouts";
+import { DataTable, Drawer, Facts, FilterBar, MainButton, PlainButton } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
 import { Dialog, Field, controlClass, controlStyle } from "./ui";
 
@@ -21,184 +21,12 @@ import { ROOM_TYPES, planRate, roomPrice, roomTypeNames } from "./mock/property"
 import { GROUPS, type Group, type RoomingGuest } from "./mock/groups";
 import { WAITLIST, type WLEntry } from "./mock/waitlist";
 import { useKept } from "./suite/useKept";
-import { hkRooms } from "./mock/housekeeping";
-import { ID_TYPES } from "./mock/guests";
+
+
 import { downloadCsv } from "./ui";
-import { arrivalPapers, papersFor } from "./suite/Paper";
-import { FinishedCheckIn } from "./suite/finished";
-import { walkIn, rateChange } from "./mock/hotel";
-import { bookingPolicy } from "./mock/bookingPolicy";
-import { requestApproval } from "./mock/approvals";
-export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">) => void; nav?: (s: string, label: string, param?: string) => void; staffName: string }) {
-  const [step, setStep] = useState(1);
-  const [selRoom, setSelRoom] = useState<{ id: string; type: string; rate: number } | null>(null);
-  const [rateOverride, setRateOverride] = useState("");
-  const [showOverride, setShowOverride] = useState(false);
-  const [overrideReason, setOverrideReason] = useState("");
-  const [bookingId, setBookingId] = useState("");
-  const [roomType, setRoomType] = useState("All");
-  const [tried, setTried] = useState(false); // errors show under their fields after the first try, not while typing
-  const initialForm = {
-    firstName: "", lastName: "", phone: "", email: "", nationality: "Nigerian", address: "",
-    idType: "International Passport", idNumber: "", checkout: isoDay(new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + 1)),
-    adults: "1", children: "0", deposit: "", paymentMethod: "Cash", paymentRef: "", specialRequests: "",
-  };
-  const [form, setForm] = useState(initialForm);
-  const updateForm = (key: keyof typeof initialForm, value: string) => setForm(previous => ({ ...previous, [key]: value }));
-  // Free rooms that Housekeeping has cleaned or inspected, priced from the property's room types.
-  const AVAIL_ROOMS = hkRooms().filter(r => r.guestState === "Vacant" && (r.hkSt === "Clean" || r.hkSt === "Inspected") && !r.note.startsWith("Out of order"))
-    .map(r => ({ id: r.id, type: r.type, floor: r.floor, rate: roomPrice(r.type), hkSt: r.hkSt }));
-  const requestedRate = parseInt(rateOverride.replace(/,/g, ""), 10) || 0;
-  // The guest checks in at the standard rate; an override changes the bill only once it is approved.
-  const effectiveRate = selRoom?.rate;
-  const asksOverride = showOverride && requestedRate > 0 && requestedRate !== selRoom?.rate;
-  // A walk-in arrives now, so only the check-out date is asked.
-  const nights = form.checkout ? Math.max(0, Math.round((new Date(form.checkout).getTime() - new Date(isoDay(BUSINESS_DATE)).getTime()) / 86400000)) : 0;
-  const subtotal = (effectiveRate ?? 0) * nights, policy = bookingPolicy();
-  const vat = vatOf(subtotal);
-  const total = subtotal + vat;
-  const deposit = form.deposit ? parseInt(form.deposit.replace(/,/g, ""), 10) || 0 : policy.walkInFull ? total : withVat((effectiveRate ?? 0) * Math.min(nights, policy.depositNights));
-  const guestName = `${form.firstName.trim()} ${form.lastName.trim()}`.trim();
-  const most = ROOM_TYPES.find(t => t.name === selRoom?.type)?.maxOcc, guestsN = (parseInt(form.adults, 10) || 0) + (parseInt(form.children, 10) || 0);
-  const tooMany = most && guestsN > most ? `Room ${selRoom?.id} takes up to ${most} guest${most === 1 ? "" : "s"}.` : "";
-  // The same checks registerWalkIn makes, in words under the field each belongs to.
-  const errors: Partial<Record<"room" | "firstName" | "lastName" | "contact" | "idNumber" | "dates" | "adults" | "deposit" | "paymentRef" | "reason", string>> = {
-    ...(!selRoom && { room: "Choose a room." }),
-    ...(!form.firstName.trim() && { firstName: "Enter the first name." }),
-    ...(!form.lastName.trim() && { lastName: "Enter the last name." }),
-    ...(!form.phone.trim() && !form.email.trim() && { contact: "Give a phone number or an email." }),
-    ...(!form.idNumber.trim() && { idNumber: "Record the ID number before check-in." }),
-    ...(nights < 1 && { dates: "Check-out must be after check-in." }),
-    ...((parseInt(form.adults, 10) || 0) < 1 && { adults: "At least one adult." }),
-    ...(tooMany && { adults: tooMany }),
-    ...((deposit < 0 || deposit > total) && { deposit: "The deposit can't be more than the stay costs." }),
-    ...(form.paymentMethod !== "Cash" && deposit > 0 && !form.paymentRef.trim() && { paymentRef: `Enter the ${form.paymentMethod} reference.` }),
-    ...(asksOverride && !overrideReason.trim() && { reason: "Say why. The approver sees this." }),
-  };
-  const err = (k: keyof typeof errors) => (tried ? errors[k] : undefined);
-  const registerWalkIn = () => {
-    setTried(true);
-    if (!selRoom) { add({ type: "error", title: "Select a room first" }); return; }
-    if (!form.firstName.trim() || !form.lastName.trim() || (!form.phone.trim() && !form.email.trim())) { add({ type: "error", title: "Guest details incomplete", body: "Enter first and last name plus a phone number or email." }); return; }
-    if (!form.idNumber.trim()) { add({ type: "error", title: "Identification required", body: "Record the guest’s ID number before check-in." }); return; }
-    if (nights < 1) { add({ type: "error", title: "Invalid stay dates", body: "Check-out must be after check-in." }); return; }
-    if ((parseInt(form.adults, 10) || 0) < 1 || (parseInt(form.children, 10) || 0) < 0) { add({ type: "error", title: "Invalid guest count", body: "At least one adult is required." }); return; }
-    if (deposit < 0 || deposit > total) { add({ type: "error", title: "Invalid deposit", body: "Deposit cannot exceed the stay total." }); return; }
-    if (form.paymentMethod !== "Cash" && deposit > 0 && !form.paymentRef.trim()) { add({ type: "error", title: "Payment reference required", body: `Enter the ${form.paymentMethod} transaction reference.` }); return; }
-    if (asksOverride && !overrideReason.trim()) { add({ type: "error", title: "Say why the rate should change", body: "The approver sees this reason." }); return; }
-    const stay = walkIn({ guest: guestName, room: selRoom.id, type: selRoom.type, nights, rate: effectiveRate ?? selRoom.rate, source: "Walk-in",
-      details: { phone: form.phone.trim(), email: form.email.trim(), nationality: form.nationality, idType: form.idType, idNumber: form.idNumber.trim(), address: form.address.trim(), adults: Number(form.adults), children: Number(form.children), requests: form.specialRequests.trim() },
-    }, deposit > 0 ? { amount: deposit, method: form.paymentMethod, ref: form.paymentRef } : null, staffName);
-    if (!stay) { add({ type: "error", title: `Room ${selRoom.id} is not free for those nights`, body: "Choose another room or fewer nights." }); return; }
-    const id = stay.id;
-    if (asksOverride) requestApproval({ kind: "Rate override", dept: "Front Office", ref: id, title: `${guestName}, room ${selRoom.id}`,
-      detail: `₦${selRoom.rate.toLocaleString()} to ₦${requestedRate.toLocaleString()} a night for ${nights} night${nights === 1 ? "" : "s"}`,
-      reason: overrideReason.trim(), requestedBy: staffName, change: rateChange(id, requestedRate) });
-    setBookingId(id);
-    setStep(2);
-    papersFor(...arrivalPapers(id, deposit > 0));
-    add({ type: "success", title: "Walk-in registered and checked in", body: `${id} · ${guestName} · Room ${selRoom.id}${asksOverride ? ". The new rate is waiting for approval." : ""}` });
-  };
-  const reset = () => { setStep(1); setSelRoom(null); setRateOverride(""); setShowOverride(false); setOverrideReason(""); setBookingId(""); setForm(initialForm); setTried(false); };
-  const money = (n: number) => `₦${n.toLocaleString()}`;
-  const input = (key: keyof typeof initialForm, e?: string, p: { type?: string; placeholder?: string } = {}) =>
-    <TextOrDate id={`wi-${key}`} type={p.type ?? "text"} value={form[key]} onChange={ev => updateForm(key, ev.target.value)} placeholder={p.placeholder} aria-invalid={!!e || undefined} className={controlClass} style={controlStyle(!!e)} />;
-  const select = (key: keyof typeof initialForm, options: string[]) =>
-    <select id={`wi-${key}`} value={form[key]} onChange={e => updateForm(key, e.target.value)} className={controlClass} style={controlStyle()}>{options.map(o => <option key={o}>{o}</option>)}</select>;
-  const summaryRows: [string, React.ReactNode][] = [
-    ["Guest", guestName || "Not entered"], ["Room", selRoom ? `${selRoom.id} · ${selRoom.type}` : "Not chosen"],
-    ["Check-in", fmtDate(BUSINESS_DATE)], ["Check-out", form.checkout ? fmtDate(form.checkout) : "Not chosen"],
-    ["Guests", `${form.adults || "0"} adult${form.adults === "1" ? "" : "s"}, ${form.children || "0"} children`],
-    ["Rate a night", selRoom ? money(selRoom.rate) : "–"], [`Room, ${nights} night${nights === 1 ? "" : "s"}`, money(subtotal)], [vatLabel(), money(vat)],
-    ["Total", <b key="t" style={NUM}>{money(total)}</b>], ["Deposit now", money(deposit)],
-  ];
 
-  if (step === 2) return <FinishedCheckIn key={bookingId} stayId={bookingId} nextLabel="Next walk-in" onNext={id => id ? nav?.("check-in", "Check-In", id) : reset()} />;
 
-  return (
-    <div>
-      <PageHeader title="Walk-In Registration" sub="A guest with no booking: give them a clean, free room and check them in in one go." />
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,640px)_320px]">
-        <div className="min-w-0 space-y-5">
-          <FormCard title="Room" sub="Free rooms Housekeeping has cleaned, with the room type's price a night.">
-            {AVAIL_ROOMS.length === 0 ? <p className="m-0 text-[13px]" style={{ color: TONE.danger.ink }}>No clean, free room right now. Ask Housekeeping on the board, or put the guest on the Waitlist.</p> : (<>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Room type">
-                {["All", ...Array.from(new Set(AVAIL_ROOMS.map(r => r.type)))].map(t => <button key={t} type="button" aria-pressed={roomType === t} onClick={() => setRoomType(t)}
-                  className="h-8 rounded-full border px-3 text-[12px] font-semibold" style={roomType === t ? CHIP.on : CHIP.off}>{t} <span style={NUM}>{AVAIL_ROOMS.filter(r => t === "All" || r.type === t).length}</span></button>)}
-              </div>
-              <div role="radiogroup" aria-label="Room" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                {AVAIL_ROOMS.filter(r => roomType === "All" || r.type === roomType || r.id === selRoom?.id).map(r => { const on = selRoom?.id === r.id; return (
-                  <button key={r.id} type="button" role="radio" aria-checked={on} aria-label={`Room ${r.id}, ${r.type}, ${money(r.rate)} a night, ${r.hkSt}`} onClick={() => setSelRoom({ id: r.id, type: r.type, rate: r.rate })}
-                    className="rounded-xl border px-3 py-2.5 text-left transition-shadow duration-150 motion-reduce:transition-none"
-                    style={{ borderColor: on ? BRAND_COLOR.solid : SURFACE.line, backgroundColor: on ? STATUS.checkedIn.pill : SURFACE.card, boxShadow: on ? `0 0 0 1px ${BRAND_COLOR.solid}` : undefined }}>
-                    <span className="flex items-baseline justify-between gap-2"><span className="text-[15px] font-bold" style={{ color: on ? STATUS.checkedIn.ink : INK.primary, fontFamily: display, ...NUM }}>{r.id}</span>
-                      <span className="text-[11px]" style={{ color: r.hkSt === "Inspected" ? STATUS.ready.ink : STATUS.inspect.ink }}>{r.hkSt}</span></span>
-                    <span className="block truncate text-[12px]" style={{ color: INK.caption }}>{r.type}</span>
-                    <span className="block text-[13px] font-semibold" style={{ color: INK.primary, ...NUM }}>{money(r.rate)}</span>
-                  </button>); })}
-              </div>
-            </>)}
-            {err("room") && <p role="alert" className="m-0 text-sm" style={{ color: TONE.danger.ink }}>{err("room")}</p>}
-          </FormCard>
 
-          <FormCard title="Guest" sub="As written on their ID.">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="First name" htmlFor="wi-firstName" required error={err("firstName")}>{input("firstName", err("firstName"), { placeholder: "Chukwuemeka" })}</Field>
-              <Field label="Last name" htmlFor="wi-lastName" required error={err("lastName")}>{input("lastName", err("lastName"), { placeholder: "Okafor" })}</Field>
-              <Field label="Phone" htmlFor="wi-phone" error={err("contact")} hint="A phone number or an email is needed.">{input("phone", err("contact"), { placeholder: "+234 801 234 5678" })}</Field>
-              <Field label="Email" htmlFor="wi-email">{input("email", undefined, { type: "email", placeholder: "guest@email.com" })}</Field>
-              <Field label="Nationality" htmlFor="wi-nationality">{select("nationality", ["Nigerian", "Ghanaian", "Kenyan", "South African", "British", "American", "Other"])}</Field>
-              <Field label="Address" htmlFor="wi-address">{input("address", undefined, { placeholder: "12 Murtala Mohammed Way, Abuja" })}</Field>
-              <Field label="ID type" htmlFor="wi-idType" required>{select("idType", ID_TYPES)}</Field>
-              <Field label="ID number" htmlFor="wi-idNumber" required error={err("idNumber")}>{input("idNumber", err("idNumber"), { placeholder: "A12345678" })}</Field>
-            </div>
-          </FormCard>
-
-          <FormCard title="Stay">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Check-in" htmlFor="wi-checkin" hint="A walk-in arrives today."><input id="wi-checkin" value={fmtDate(BUSINESS_DATE)} readOnly className={controlClass} style={{ ...controlStyle(), backgroundColor: SURFACE.subtle }} /></Field>
-              <Field label="Check-out" htmlFor="wi-checkout" required error={err("dates")}>{input("checkout", err("dates"), { type: "date" })}</Field>
-              <Field label="Adults" htmlFor="wi-adults" error={err("adults")}>{input("adults", err("adults"), { type: "number" })}</Field>
-              <Field label="Children" htmlFor="wi-children">{input("children", undefined, { type: "number" })}</Field>
-            </div>
-            <Field label="Special requests" htmlFor="wi-specialRequests">{input("specialRequests", undefined, { placeholder: "Accessibility, diet, transfer or room preferences" })}</Field>
-          </FormCard>
-
-          <FormCard title="Payment" sub="The deposit is taken now and opens the guest's bill.">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Deposit (₦)" htmlFor="wi-deposit" error={err("deposit")} hint={policy.walkInFull ? "Leave empty to take the whole stay with VAT." : `Leave empty to take ${policy.depositNights} night${policy.depositNights === 1 ? "" : "s"} with VAT.`}>{input("deposit", err("deposit"), { placeholder: deposit.toLocaleString() })}</Field>
-              <Field label="Paid by" htmlFor="wi-paymentMethod">{select("paymentMethod", ["Cash", "POS / Card", "Bank Transfer"])}</Field>
-            </div>
-            {form.paymentMethod !== "Cash" && <Field label={form.paymentMethod === "POS / Card" ? "POS receipt number" : "Transfer reference"} htmlFor="wi-paymentRef" required error={err("paymentRef")}>{input("paymentRef", err("paymentRef"), { placeholder: "Transaction or terminal reference" })}</Field>}
-            <div className="border-t pt-4" style={{ borderColor: SURFACE.line }}>
-              <button type="button" onClick={() => setShowOverride(!showOverride)} aria-expanded={showOverride} className="inline-flex h-9 items-center gap-1.5 text-[13px] font-semibold" style={{ color: showOverride ? TONE.warning.ink : BRAND_COLOR.solid }}>
-                <AlertTriangle size={14} />{showOverride ? "Keep the standard rate" : "Ask for a different rate"}
-              </button>
-              {showOverride && (
-                <div className="mt-3 space-y-4 rounded-xl px-4 py-4" style={{ backgroundColor: TONE.warning.bg }}>
-                  <p className="m-0 text-[13px]" style={{ color: TONE.warning.ink }}>The guest checks in at the standard rate now. The new rate goes on the bill once a manager approves it from their dashboard.</p>
-                  <Field label="New rate (₦ a night)" htmlFor="wi-rate"><input id="wi-rate" value={rateOverride} onChange={e => setRateOverride(e.target.value)} placeholder={String(selRoom?.rate ?? "")} className={controlClass} style={controlStyle()} /></Field>
-                  <Field label="Why the rate should change" htmlFor="wi-reason" required error={err("reason")}><input id="wi-reason" value={overrideReason} onChange={e => setOverrideReason(e.target.value)} placeholder="Corporate agreement, service recovery, approved discount" className={controlClass} style={controlStyle(!!err("reason"))} /></Field>
-                </div>
-              )}
-            </div>
-          </FormCard>
-
-          <FormFooter summary={<><b className="text-[15px]" style={{ color: INK.primary, ...NUM }}>{money(total)}</b> for {nights} night{nights === 1 ? "" : "s"} with VAT · deposit now <b style={{ color: INK.primary, ...NUM }}>{money(deposit)}</b>
-            {tried && Object.keys(errors).length > 0 && <span className="block" role="alert" style={{ color: TONE.danger.ink }}>{Object.keys(errors).length} thing{Object.keys(errors).length === 1 ? "" : "s"} to fix above.</span>}</>}>
-            <MainButton onClick={registerWalkIn}><CheckCircle2 size={15} />Register and check in</MainButton>
-          </FormFooter>
-        </div>
-        <aside className="hidden xl:sticky xl:top-0 xl:block">
-          <section aria-label="Summary" className="rounded-2xl border bg-white p-5" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
-            <h2 className="m-0 mb-2 text-[15px] font-bold" style={{ color: INK.primary, fontFamily: display }}>Summary</h2>
-            <Facts rows={summaryRows} />
-          </section>
-        </aside>
-      </div>
-    </div>
-  );
-}
 
 
 // InspectionLog, LinenSupplies, HousekeepingSchedule, HKMyTasks → HKOpsScreens.tsx

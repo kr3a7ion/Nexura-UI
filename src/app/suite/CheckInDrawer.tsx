@@ -24,6 +24,7 @@ import {
   pendingArrival,
   pendingArrivals,
   quote,
+  lowerThanBooked,
   roomsForArrival,
   stepProblem,
   suggestedRoom,
@@ -66,7 +67,7 @@ type Done = {
   until: string;
 };
 
-/** `arrivalId` "" opens on today's arrivals to pick from. `onClose` closes; `openFull` goes to the seven-step screen. */
+/** `arrivalId` "" opens on today's arrivals to pick from. `onClose` closes; `openFull` goes to the full six-step screen. */
 export function CheckInDrawer({
   arrivalId,
   staffName,
@@ -95,7 +96,8 @@ export function CheckInDrawer({
   };
 
   const a = picked ? pendingArrival(picked) : undefined;
-  const rooms = a ? roomsForArrival(a) : [];
+  // A lower room needs a reason, which the full screen asks for.
+  const rooms = a ? roomsForArrival(a).filter((r) => r.booked || !lowerThanBooked(a, r.type)) : [];
   const chosen = rooms.find((r) => r.id === s.room);
   const q = a ? quote(a, chosen?.type) : null;
   const problem = a && q ? stepProblem(step, s, q.deposit) : null;

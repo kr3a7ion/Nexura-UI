@@ -10,6 +10,7 @@ import { Drawer, MainButton, PlainButton } from "./layouts";
 import { hotelHeader, lastReceipt, paper, paperText, type Paper, type PaperKind } from "../mock/papers";
 import { nairaInWords } from "../mock/words";
 import { Barcode, QrCode } from "./codes";
+import { SignatureMark } from "./Signature";
 import { StayLine, dayShort } from "./stayPass";
 import { printers, printsItself, type Printer as PrinterSetup, type PrintTrigger } from "../mock/hotelPrefs";
 
@@ -153,7 +154,7 @@ function PageSheet({ doc, letterhead, brand, monogram }: Look & { monogram: bool
     {doc.agreed && <><Heading>What was agreed</Heading><div className="grid grid-cols-2 gap-3 rounded-xl px-4 py-3 @[34rem]:grid-cols-4" style={{ border: `1px solid ${PAPER.soft}` }}>{doc.agreed.map(([k, v]) => <Cell key={k} k={k} v={v || "Not set"} />)}</div></>}
     {doc.terms && <><Heading>I agree to</Heading><ol className="m-0 grid list-inside list-decimal gap-x-7 gap-y-1.5 p-0 text-[12px] @[34rem]:grid-cols-2">{doc.terms.map(t => <li key={t}>{t}</li>)}</ol></>}
     {doc.notes.map(n => <p key={n} className="m-0 mt-4">{n}</p>)}
-    {doc.sign && <div className="mt-4 grid grid-cols-2 gap-10" style={{ breakInside: "avoid" }}>{doc.sign.map(s => <div key={s.label}><div className="flex h-12 items-end pb-1 font-semibold">{s.name}</div><div className="pt-1 text-[12px]" style={{ borderTop: `1.5px solid ${PAPER.ink}` }}>{s.label}</div></div>)}</div>}
+    {doc.sign && <div className="mt-4 grid grid-cols-2 gap-10" style={{ breakInside: "avoid" }}>{doc.sign.map(s => <div key={s.label}><div className="flex h-12 items-end pb-1 font-semibold">{s.drawing ? <SignatureMark drawing={s.drawing} color={PAPER.ink} /> : s.name}</div><div className="pt-1 text-[12px]" style={{ borderTop: `1.5px solid ${PAPER.ink}` }}>{s.label}</div></div>)}</div>}
 
     {doc.kind === "registration" && leg ? <div className="mt-7" style={{ breakInside: "avoid" }}>
       <div className="mb-3 flex items-center gap-2.5 text-[12px]"><i className="flex-1" style={DASH} /><Scissors size={13} />Guest's part<i className="flex-1" style={DASH} /></div>

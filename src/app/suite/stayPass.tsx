@@ -65,3 +65,23 @@ export function StayPass({ hotel, strip, leg, facts, stub }: { hotel: string; st
     </div>
   </section>;
 }
+
+/** The same pass standing up, beside the work: it fills in as the desk chooses the room and the guest gives details. */
+export function StayCard({ strip, id, leg, facts, children }: { strip: string; id: string; leg: StayLeg; facts: [string, ReactNode][]; children: ReactNode }) {
+  return <section aria-label={strip} className="overflow-hidden rounded-[20px] bg-white" style={{ boxShadow: CARD_SHADOW, border: `1px solid ${SURFACE.line}`, color: INK.primary }}>
+    <div className="px-5 pb-4 pt-3.5" style={{ backgroundImage: GRADIENT.guestCard, color: INK.onDark }}>
+      <div className="flex justify-between gap-3 text-[12px]" style={{ color: INK.onDarkSoft }}><span>{strip}</span><span style={NUM}>{id}</span></div>
+      <div className="mt-2 flex items-end justify-between gap-3"><div className={`font-extrabold leading-[54px] ${leg.room ? "text-[52px]" : "text-[22px]"}`} style={{ fontFamily: display, ...NUM }}>{leg.room || "No room yet"}</div>
+        <div className="pb-1.5 text-right text-[13px] font-semibold">{leg.type}{leg.floor !== undefined && <span className="block text-[12px] font-normal" style={{ color: INK.onDarkSoft }}>Floor {leg.floor}</span>}</div></div>
+    </div>
+    <div className="px-5 py-5"><StayLine leg={leg} small /><div className="mt-4 grid grid-cols-2 gap-3.5">{facts.map(([k, v]) => <Fact key={k} label={k}>{v}</Fact>)}</div></div>
+    <div className="relative border-t-2 border-dashed px-5 py-4" style={{ borderColor: SURFACE.lineStrong }}>
+      <i aria-hidden="true" className="absolute -left-[11px] -top-[11px] h-5 w-5 rounded-full" style={{ backgroundColor: SURFACE.canvas }} /><i aria-hidden="true" className="absolute -right-[11px] -top-[11px] h-5 w-5 rounded-full" style={{ backgroundColor: SURFACE.canvas }} />
+      {children}
+    </div>
+  </section>;
+}
+export const SumRow = ({ label, children }: { label: string; children: ReactNode }) =>
+  <div className="flex justify-between gap-3 py-1.5 text-[13px]"><span style={{ color: INK.secondary }}>{label}</span><span className="text-right font-semibold" style={NUM}>{children}</span></div>;
+export const SumTotal = ({ label, children }: { label: string; children: ReactNode }) =>
+  <div className="mt-1 flex items-center justify-between gap-3 border-t pt-2.5 text-[13px] font-semibold" style={{ borderColor: SURFACE.line }}><span>{label}</span><span className="text-[20px] font-extrabold leading-7" style={{ fontFamily: display, ...NUM }}>{children}</span></div>;

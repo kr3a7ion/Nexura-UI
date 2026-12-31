@@ -36,7 +36,7 @@ export type Paper = {
   /** The number in the barcode. */ code?: string;
   /** The guest's own page, for the QR code. */ link?: string;
   notes: string[];
-  /** Lines to sign on, with the name when it is known. */ sign?: { label: string; name?: string }[];
+  /** Lines to sign on, with the name when it is known. */ sign?: { label: string; name?: string; /** The signature drawn on screen, as an SVG path. */ drawing?: string }[];
   /** A receipt fits an 80 mm till roll. */ narrow?: boolean;
   email?: string;
 };
@@ -126,7 +126,7 @@ function registration(id: string): Paper | undefined {
       ["ID", d.idNumber ? d.idType : "", 1], ["ID number", d.idNumber, 1], ["Expires", expiry, 1], ["Adults and children", guestsWord(d), 1], ["Company", d.company, 1], ["Vehicle plate", d.vehicle, 1]] as [string, string | undefined, 1 | 2 | 3][])
       .map(([label, value, span]) => ({ label, value: value ?? "", span })),
     agreed, terms, notes: [],
-    sign: [{ label: "Guest's signature and date" }, { label: "Checked in by", name: checkInRecord(id)?.by }],
+    sign: [d.signature?.drawing ? { label: `Guest's signature, signed on screen ${fmtDate(d.signature.at)}, ${clock(d.signature.at)}`, drawing: d.signature.drawing } : { label: "Guest's signature and date" }, { label: "Checked in by", name: checkInRecord(id)?.by }],
   };
 }
 

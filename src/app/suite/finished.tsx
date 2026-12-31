@@ -88,7 +88,7 @@ export function FinishedCheckIn({ stayId, onNext, nextLabel = "Next guest" }: { 
         <ul className="m-0 list-none p-0">
           {cards.length > 0 && <Task icon={CreditCard} tone="ready" title={`Key card${cards.length > 1 ? "s" : ""} for room ${stay.room}`} note={`${cards.map(c => `Card ${c.serial}`).join(", ")}, encoded ${clock(cards[0].issuedAt)}`}>{cardsGiven ? <Done>Given</Done> : <PlainButton onClick={() => setCardsGiven(true)}><Check size={15} />Mark as given</PlainButton>}</Task>}
           {code && <Task icon={KeyRound} tone="ready" title="Show the guest their door code" note="Turn the screen to the guest. It is never printed.">{codeSeen ? <Done>Shown</Done> : <PlainButton onClick={() => showCode(true)}><Eye size={15} />Show the code</PlainButton>}</Task>}
-          <Task icon={FileText} tone="checkedIn" title="Registration card" note="Print it, let the guest sign it and keep it for the file."><PaperButtons kind="registration" id={stayId} /></Task>
+          <Task icon={FileText} tone="checkedIn" title="Registration card" note={stay.details?.signature?.drawing ? `Signed on screen at ${clock(stay.details.signature.at)}. Print one copy for the file.` : "Print it, let the guest sign it and keep it for the file."}><PaperButtons kind="registration" id={stayId} /></Task>
           {receipt && money && <Task icon={ReceiptText} tone="checkedIn" title={`Receipt ${receipt}, ${naira(money.amount)}`} note={`Paid by ${byMethod(money.method)}.`}><PaperButtons kind="receipt" id={receipt} /></Task>}
           <Task icon={Ticket} tone="group" title="Stay pass for the guest's pocket" note="If they want one: the dates and the code for their own page, without the room number."><PaperButtons kind="pass" id={stayId} /></Task>
         </ul>

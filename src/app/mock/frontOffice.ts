@@ -161,6 +161,7 @@ export type BookingDetails = {
   phone?: string; email?: string; nationality?: string; idType?: string; idNumber?: string; idExpiry?: string; address?: string;
   company?: string; companyAddress?: string; companyTin?: string; // who the bill is made out to, when not the guest
   adults?: number; children?: number; requests?: string; eta?: string; vehicle?: string;
+  /** The registration card: signed on screen when it has a drawing, otherwise the guest signs the printed card. */ signature?: { drawing?: string; at: Date };
 };
 /** Something ordered with the booking, priced before VAT for the whole stay. It goes on the bill at check-in. */
 export type BookingExtra = { name: string; price: number };
@@ -275,7 +276,7 @@ export const arrivalToStay = (arrivalId: string, room: string, rate: number) => 
   const type = roomType(room), amount = rate * a.nights;
   const stay: Stay = { id: a.id, folio: `FO-${bkNum(a.id)}`, guest: a.guest, av: a.av, room, type, checkin: today(), checkout: short(addDays(businessDay(), a.nights)),
     nights: a.nights, vip: a.vip, phone: a.details?.phone ?? "", visits: 1, paid: a.paid, method: payKind(PAYMENTS.find(p => p.stayId === a.id)?.method), checkoutTime: "11:00", lateCheckout: false, dnd: false,
-    requests: a.requests ? 1 : 0, complaints: 0, lastActivity: "Just now", creditLimit: false, unposted: false, details: a.details, source: a.source, prepaid: true,
+    requests: a.requests ? 1 : 0, complaints: 0, lastActivity: "Just now", creditLimit: false, unposted: false, details: a.requests ? { ...a.details, requests: a.requests } : a.details, source: a.source, prepaid: true,
     notes: [...(a.requests ? [{ kind: "Request", text: a.requests, by: "Booking", at: today() }] : []), ...(a.notes ?? [])] };
   CHARGES[a.id] = [{ date: today(), cat: "Room", desc: `${type} Room ${room} × ${a.nights} night${a.nights === 1 ? "" : "s"}`, qty: a.nights, unit: rate, amount, by: "System", tax: vatOf(amount), reversed: false, day: dayNo() }];
   STAYS.push(stay);
