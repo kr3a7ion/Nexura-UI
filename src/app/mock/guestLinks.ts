@@ -21,6 +21,8 @@ const newToken = () => {
 };
 
 export const guestLinkPath = (token: string) => `#guest/${token}`;
+/** The whole address, for a QR code, an email or to copy. */
+export const guestLinkUrl = (token: string) => `${globalThis.location?.origin ?? ""}${globalThis.location?.pathname ?? ""}${guestLinkPath(token)}`;
 export const linkOf = (stayId: string) => LINKS.find(l => l.stayId === stayId && STAYS.some(s => s.id === stayId));
 
 export function issueGuestLink(by: { name: string; role: string }, stayId: string): Link | string {

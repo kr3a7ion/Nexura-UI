@@ -4,7 +4,7 @@ import { vatOf, withVat, vatLabel } from "./mock/tax";
 import React, { useState } from "react";
 import {
   CalendarDays, BedDouble, DollarSign, Users, Settings, ChevronLeft, User, ChevronDown, ChevronUp, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle2, Plus, ArrowRight, Layers, X, Lock, Clock, FileText, Edit3, Download, Send, UserCheck
+  AlertTriangle, CheckCircle2, Plus, ArrowRight, Layers, X, Clock, FileText, Edit3, Download, Send, UserCheck
 } from "lucide-react";
 import { type Toast, fmtN, BUSINESS_DATE, fmtDate, display, mono, PRIMARY, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, RATE_PLANS, PAYROLL_DATA, propertyLabel } from "./constants";
 import { BRAND_COLOR, CARD_SHADOW, CHIP, INK, STATUS, SURFACE, TONE } from "./tokens";
@@ -24,8 +24,8 @@ import { useKept } from "./suite/useKept";
 import { hkRooms } from "./mock/housekeeping";
 import { ID_TYPES } from "./mock/guests";
 import { downloadCsv } from "./ui";
-import { lastReceipt } from "./mock/papers";
-import { arrivalPapers, openPaper, papersFor } from "./suite/Paper";
+import { arrivalPapers, papersFor } from "./suite/Paper";
+import { FinishedCheckIn } from "./suite/finished";
 import { walkIn, rateChange } from "./mock/hotel";
 import { bookingPolicy } from "./mock/bookingPolicy";
 import { requestApproval } from "./mock/approvals";
@@ -113,23 +113,7 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
     ["Total", <b key="t" style={NUM}>{money(total)}</b>], ["Deposit now", money(deposit)],
   ];
 
-  if (step === 2) return (
-    <div>
-      <PageHeader title="Walk-In Registration" sub="A guest with no booking: a clean room and check-in in one go." />
-      <section aria-label="Checked in" className="mx-auto max-w-[560px] rounded-2xl border bg-white p-6 sm:p-8" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
-        <span className="flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}><CheckCircle2 size={26} /></span>
-        <h2 className="m-0 mt-4 text-[20px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{guestName} is checked in</h2>
-        <p className="m-0 mt-1 text-[13px]" style={{ color: INK.secondary }}>The bill is open and the room shows occupied on every board.</p>
-        <div className="mt-5"><Facts rows={[["Booking", bookingId], ["Room", `${selRoom?.id ?? "–"}, ${selRoom?.type ?? ""}`], ["Nights", String(nights)], ["Deposit", `${money(deposit)} by ${form.paymentMethod}`]]} /></div>
-        <div className="mt-6 flex flex-wrap gap-2">
-          <MainButton onClick={reset}><Plus size={15} />Next walk-in</MainButton>
-          <PlainButton onClick={() => nav?.("room-access", "Room Access Management", selRoom?.id)}><Lock size={15} />Give room access</PlainButton>
-          {lastReceipt(bookingId) && <PlainButton onClick={() => openPaper("receipt", lastReceipt(bookingId)!)}><FileText size={15} />Receipt</PlainButton>}
-          <PlainButton onClick={() => openPaper("registration", bookingId)}><FileText size={15} />Registration card</PlainButton>
-        </div>
-      </section>
-    </div>
-  );
+  if (step === 2) return <FinishedCheckIn key={bookingId} stayId={bookingId} nextLabel="Next walk-in" onNext={id => id ? nav?.("check-in", "Check-In", id) : reset()} />;
 
   return (
     <div>

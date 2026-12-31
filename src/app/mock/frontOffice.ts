@@ -160,7 +160,7 @@ export type ArrivalNote = { kind: string; text: string; by: string; at: string }
 export type BookingDetails = {
   phone?: string; email?: string; nationality?: string; idType?: string; idNumber?: string; idExpiry?: string; address?: string;
   company?: string; companyAddress?: string; companyTin?: string; // who the bill is made out to, when not the guest
-  adults?: number; children?: number; requests?: string; eta?: string;
+  adults?: number; children?: number; requests?: string; eta?: string; vehicle?: string;
 };
 /** Something ordered with the booking, priced before VAT for the whole stay. It goes on the bill at check-in. */
 export type BookingExtra = { name: string; price: number };
@@ -342,15 +342,22 @@ export const moveCharges = (stayId: string, lines: number[], to: string) => {
 // Every payment, from the booking's deposit to the last one at check-out, with its method and reference. Only the demo's
 // own bookings have money paid before these records began; paymentsFor() shows that as one line.
 // shortcut: kept in memory until reload; Finance's ledger keeps them once the hotel server is wired.
-export type Payment = { stayId: string; amount: number; method: string; ref?: string; by: string; at: string; day: number };
+export type Payment = { stayId: string; amount: number; method: string; ref?: string; by: string; at: string; day: number;
+  /** The moment it was taken, and what the stay cost and had been paid just after, so its receipt never changes. */ ms?: number; total?: number; paidAfter?: number };
 const PAYMENTS: Payment[] = [];
 const payKind = (method = ""): Stay["method"] => /card|pos/i.test(method) ? "Card" : /transfer/i.test(method) ? "Transfer" : "Cash";
 // Money can come in on a booking for any day, or on a stay.
 const payer = (id: string): { paid?: number } | undefined => STAYS.find(x => x.id === id) ?? ARRIVALS.find(x => x.id === id) ?? LATER.find(x => x.id === id);
+/** What the guest owes for the stay or booking in all, before anything paid. */
+export const owedInAll = (id: string) => {
+  const b = openBooking(id);
+  return b ? bookingTotal(b) : chargesTotal(id) - discountOf(id);
+};
 export const takePayment = (id: string, amount: number, method: string, by: string, ref?: string) => {
   const p = payer(id);
   if (!p || !Number.isFinite(amount) || amount <= 0) return false;
-  p.paid = (p.paid ?? 0) + amount; PAYMENTS.push({ stayId: id, amount, method: methodName(method), ref: ref?.trim() || undefined, by, at: today(), day: dayNo() }); return true;
+  p.paid = (p.paid ?? 0) + amount;
+  PAYMENTS.push({ stayId: id, amount, method: methodName(method), ref: ref?.trim() || undefined, by, at: today(), day: dayNo(), ms: Date.now(), total: owedInAll(id), paidAfter: p.paid }); return true;
 };
 // Money going back to a guest. A manager approves it, then someone hands it over: only then does it count as paid.
 export type RefundDue = { id: string; booking: string; guest: string; amount: number; why: string; approvedBy: string; at: string; paid?: { method: string; ref?: string; by: string; at: string } };

@@ -8,7 +8,7 @@ import { TextOrDate } from "./DateInput";
 import { originOfCharge } from "./mock/handshake";
 import { HandshakeChip } from "./suite/handshake";
 import { ApprovalPill, useApprovalsLive } from "./suite/ApprovalPill";
-import { approvalFor, approvalsForStay } from "./mock/approvals";
+import { approvalFor } from "./mock/approvals";
 import { accounts, askRefund, billCompany } from "./mock/finance";
 import { refundsToPay, CHARGES, endedStays, checkoutGuests, inHouseGuests, STAYS, balanceOf, leavesToday, gridBookings, unassignedArrivals, type GridBooking, stayDates, unassignedFuture } from "./mock/frontOffice";
 import { UI, Dialog, downloadCsv, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row, useIsPhone } from "./ui";
@@ -24,7 +24,9 @@ import { bookingPolicy } from "./mock/bookingPolicy";
 import { receiptsFor } from "./mock/invoices";
 import { RefundsToPay } from "./suite/RefundsToPay";
 import { openPaper, papersFor } from "./suite/Paper";
+import { BillApprovals } from "./suite/BillApprovals";
 import { BillToDrawer } from "./suite/BillToDrawer";
+import { FinishedCheckOut } from "./suite/finished";
 import { ReportFaultDialog } from "./FaultScreens";
 import { PAY_METHODS, paymentCovers } from "./mock/settle";
 import { GuestStayPanel } from "./suite/GuestStayPanel";
@@ -837,13 +839,13 @@ export function NewReservation({ add, nav, initialGuestName = "", staffName }: {
 export function CheckOut({ add, initialReservationId = "", staffName, role }: { add: (t: Omit<Toast, "id">) => void; initialReservationId?: string; staffName: string; role: string }) {
   useApprovalsLive();
 
-  // The list as the screen opened, so a guest just checked out stays on screen with their receipt.
-  const [ALL_GUESTS] = useState(checkoutGuests);
+  // The list as the screen opened. It is read again when the desk moves on from a finished check-out.
+  const [ALL_GUESTS, setGuests] = useState(checkoutGuests);
 
   
   const [selectedId, setSelectedId]         = useState(() => (ALL_GUESTS.find(d => d.dueToday) ?? ALL_GUESTS[0])?.id ?? ""); // who leaves first, else anyone in house
   const [, redrawBill] = useState(0); // the bill lives in mock/frontOffice; this only redraws after a change
-  const [checkedOutIds, setCheckedOutIds]   = useState<string[]>([]);
+  const [finishedId, setFinishedId]         = useState(""); // the guest just checked out, until the desk moves on
   const [payMethod, setPayMethod]           = useState("Cash");
   const [cashAmt, setCashAmt]               = useState("");
   const [cardAmt, setCardAmt]               = useState("");
@@ -904,7 +906,6 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
     add({ type: "info", title: "Void sent for approval", body: `${c?.desc}. Above ₦${DESK_LIMIT.toLocaleString()}, a manager approves it from their dashboard.` });
   };
 
-  const isCheckedOut = checkedOutIds.includes(selectedId);
   const stay         = STAYS.find(s => s.id === selectedId); // gone once the guest has checked out
   const off          = discountParts(selectedId);
   // Keys stop by themselves at check-out (mock/access.ts); stopped early only if every key was stopped from In-House.
@@ -933,7 +934,7 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
     payMethod === "Cash + POS" ? cashNum + cardNum : balance;
   const changeAmt    = Math.max(0, totalReceived - balance);
   const balanceCovered = paymentCovers(payMethod, balance, { cash: cashNum, card: cardNum, cardRef, bankRef, account: corporateAccount, accountRef: corporateRef });
-  const canCheckOut  = !!stay && balanceCovered && owedBack === 0 && meals.length === 0 && gKey && !isCheckedOut;
+  const canCheckOut  = !!stay && balanceCovered && owedBack === 0 && meals.length === 0 && gKey;
   const releaseConfirmed = g.dueToday || !!earlyDepartureReason.trim();
   const splitTotal = splitLines.reduce((sum, index) => {
     const charge = charges[index];
@@ -956,6 +957,13 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
   const closeLate = () => { setShowLateCharge(false); setLateChargeDesc(""); setLateChargeAmt(""); };
   const closeVoid = () => { setVoidLine(null); setVoidReason(""); setVoidItem(null); };
 
+  const pick = (id: string) => {
+    setSelectedId(id); setPayMethod("Cash"); setCashAmt(""); setCardAmt(""); setCardRef(""); setBankRef(""); setCorporateRef("");
+    setEarlyDepartureReason(""); setShowReleaseConfirm(false);
+    setShowSplitFolio(false); setSplitLines([]); setShowTransferCharge(false); setTransferLine(null); setShowExtendStay(false);
+  };
+  if (finishedId) return <FinishedCheckOut key={finishedId} stayId={finishedId} visits={g.visits} onBillTo={to => add({ type: "success", title: `The bill is made out to ${to}` })}
+    onNext={id => { const guests = checkoutGuests(); setGuests(guests); setFinishedId(""); pick(id ?? guests[0]?.id ?? ""); }} />;
   if (ALL_GUESTS.length === 0) return (
     <div>
       <PageHeader title="Check-Out" sub="Settle the bill, take the keys back and close the stay." />
@@ -970,38 +978,18 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
   const inList = LIST.find(([l]) => l === listFilter)?.[1] ?? (() => true);
   const shown = ALL_GUESTS.filter(d => inList(d) && (!q || d.guest.toLowerCase().includes(q) || d.room.includes(q)));
 
-  const pick = (id: string) => {
-    setSelectedId(id); setPayMethod("Cash"); setCashAmt(""); setCardAmt(""); setCardRef(""); setBankRef(""); setCorporateRef("");
-    setEarlyDepartureReason(""); setShowReleaseConfirm(false);
-    setShowSplitFolio(false); setSplitLines([]); setShowTransferCharge(false); setTransferLine(null); setShowExtendStay(false);
-  };
   const steps: [boolean, string][] = [[balanceCovered && owedBack === 0, owedBack > 0 ? "Refund due" : balance === 0 ? "Nothing to pay" : "Bill settled"], [gKey, "Key cards back"]];
-  const mainLabel = isCheckedOut ? "Checked out" : meals.length ? "Bill the open meal first" : owedBack > 0 ? "Deal with the refund first" : !gKey ? "Confirm the keys are back" : !balanceCovered ? "Settle the bill first" : "Check out and release the room";
+  const mainLabel = meals.length ? "Bill the open meal first" : owedBack > 0 ? "Deal with the refund first" : !gKey ? "Confirm the keys are back" : !balanceCovered ? "Settle the bill first" : "Check out and release the room";
 
   return (
     <div>
       <PageHeader title="Check-Out" sub="Settle the bill, take the keys back and close the stay. The room then goes to Housekeeping to be cleaned." />
       <DetailLayout label="Guests in house" items={shown.map(d => ({ key: d.id, title: d.guest, initials: initialsOf(d.guest), vip: d.vip,
-          sub: `Rm ${d.room} · ${checkedOutIds.includes(d.id) ? "Checked out" : `leaves ${datesNow(d).checkout}`}` }))}
+          sub: `Rm ${d.room} · leaves ${datesNow(d).checkout}` }))}
         selected={selectedId} onSelect={pick} total={ALL_GUESTS.length}
         query={guestSearch} onQuery={setGuestSearch} placeholder="Name or room"
         chips={LIST.map(([l, f]) => ({ id: l, label: l, count: ALL_GUESTS.filter(f).length }))} chip={listFilter} onChip={setListFilter}
         empty="No guests match." backLabel="All guests">
-        {isCheckedOut ? (
-          <DetailCard label="Checked out">
-            <BillApprovals stayId={selectedId} />
-            <span className="flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: STATUS.ready.pill, color: STATUS.ready.ink }}><CircleCheck size={26} /></span>
-            <h2 className="m-0 mt-4 text-[20px] font-bold" style={{ color: INK.primary, fontFamily: display }}>{g.guest} has checked out</h2>
-            <p className="m-0 mt-1 text-[13px]" style={{ color: INK.secondary }}>The bill is closed, the keys are stopped and room {g.room} is on the Housekeeping board to be cleaned.</p>
-            <div className="mt-5"><Facts rows={[["Booking", g.id], ["Room", `${g.room}, ${g.type}`], ["Nights", String(g.nights)]]} /></div>
-            <div className="mt-6 flex flex-wrap gap-2">
-              {ALL_GUESTS.some(d => !checkedOutIds.includes(d.id)) && <MainButton onClick={() => { const next = ALL_GUESTS.find(d => !checkedOutIds.includes(d.id)); if (next) pick(next.id); }}>Next guest</MainButton>}
-              <PlainButton onClick={() => openPaper("bill", selectedId)}><FileText size={15} />Invoice</PlainButton>
-              {receiptsFor(selectedId).map(r => <PlainButton key={r.id} onClick={() => openPaper("receipt", r.id)}><Receipt size={15} />Receipt, {money(r.amount)}</PlainButton>)}
-              <PlainButton onClick={() => setBillTo(true)}>Bill to a company</PlainButton>
-            </div>
-          </DetailCard>
-        ) : <>
           <DetailCard label="Guest">
             <div className="flex flex-wrap items-center gap-4">
               <Initials text={initialsOf(g.guest)} size={52} />
@@ -1112,7 +1100,6 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
           </span>}>
             <MainButton disabled={!canCheckOut} onClick={() => { setEarlyDepartureReason(""); setShowReleaseConfirm(true); }}><LogOut size={15} />{mainLabel}</MainButton>
           </FormFooter>
-        </>}
       </DetailLayout>
 
       {showSplitFolio && (
@@ -1206,7 +1193,7 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
                 } else takePayment(selectedId, balance, payMethod, staffName, payMethod === "Bank Transfer" ? bankRef : payMethod === "POS / Card" ? cardRef : undefined);
               }
               if (!checkOut(selectedId, staffName)) { setShowReleaseConfirm(false); add({ type: "error", title: `${g.guest} was not checked out`, body: "Something changed on this stay. Check the bill for an open meal, then try again." }); return; }
-              setCheckedOutIds(p => p.includes(selectedId) ? p : [...p, selectedId]);
+              setFinishedId(selectedId);
               setShowReleaseConfirm(false);
               add({ type: "success", title: "Check-out complete", body: `Room ${g.room} is on the Housekeeping board to be cleaned.` });
               papersFor(...(balance > 0 && payMethod !== "Corporate Account" ? [["Receipt on payment", selectedId] as const] : []), ["Bill on check-out", selectedId]);
@@ -1724,17 +1711,3 @@ function VoidWhat({ stayId, line, item, onItem }: { stayId: string; line: number
   );
 }
 
-/** Money requests about this bill and where each stands, so the desk sees the answer without asking the manager. */
-function BillApprovals({ stayId }: { stayId: string }) {
-  useApprovalsLive();
-  const list = approvalsForStay(stayId);
-  if (!list.length) return null;
-  return (
-    <DetailCard label="Approvals on this bill">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[13px] font-semibold" style={{ color: INK.secondary }}>Approvals</span>
-        {list.map(a => <ApprovalPill key={a.id} approval={a} />)}
-      </div>
-    </DetailCard>
-  );
-}

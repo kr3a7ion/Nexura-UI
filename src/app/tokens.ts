@@ -102,6 +102,9 @@ export const AMBER = "#F59E0B";
 /** Soft brand washes behind something picked, hovered or due today, lightest first. */
 export const WASH = { hover: "rgba(45, 91, 255, 0.05)", picked: "#F5F7FF", today: "#E8F0FF", todayColumn: "#F3F7FF" } as const;
 
+/** The dashed line between arrival and departure on a stay pass. */
+export const ACCENT_LINE = "#C7D6FF";
+
 /** The dimmed page behind a drawer (light) or a dialog (darker). */
 export const SCRIM = { drawer: "rgba(17, 19, 40, 0.3)", dialog: "rgba(17, 19, 40, 0.5)" } as const;
 
@@ -137,7 +140,7 @@ export const DEPARTMENT_ACCENT = {
 } as const;
 
 /** Printed paper is black on white. */
-export const PAPER = { ink: "#000000", line: "#CCCCCC" } as const;
+export const PAPER = { ink: "#000000", soft: "#475569", line: "#CCCCCC" } as const;
 
 /** Special gradients: the guest's card in check-in, the stay progress line and the sign-in wordmark. */
 export const GRADIENT = {
