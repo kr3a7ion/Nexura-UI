@@ -1,5 +1,6 @@
 {
-  "description": "Create stunning premium designs effortlessly using uploaded files as guidelines, perfect for designers and businesses seeking professional results.",
+  "title": "HadaDesk",
+  "description": "The hotel management suite that runs on the hotel's own server.",
   "robots": {
     "index": false
   },

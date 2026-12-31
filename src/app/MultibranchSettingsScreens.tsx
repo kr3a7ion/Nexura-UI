@@ -254,7 +254,7 @@ function CentralSyncStatusConnected({ add }: { add: (t: Omit<Toast, "id">) => vo
 // ─── 5. SyncSettings ─────────────────────────────────────────────────────────
 
 export function SyncSettings(p: Parameters<typeof SyncSettingsConnected>[0]) {
-  return EMPTY_HOTEL ? <NoHeadOffice title="Sync Settings" message="Not connected to a head office. Nexura support gives the hotel its branch ID and sync key when it joins one." /> : <SyncSettingsConnected {...p} />;
+  return EMPTY_HOTEL ? <NoHeadOffice title="Sync Settings" message="Not connected to a head office. HadaDesk support gives the hotel its branch ID and sync key when it joins one." /> : <SyncSettingsConnected {...p} />;
 }
 function SyncSettingsConnected({ add, staffName, role }: { add: (t: Omit<Toast, "id">) => void; staffName: string; role: string }) {
   const by = { name: staffName, role }, can = role === "IT" || role === "MGT";
@@ -273,12 +273,12 @@ function SyncSettingsConnected({ add, staffName, role }: { add: (t: Omit<Toast, 
       lockedNote={can ? undefined : "Only IT or a manager changes these. You can read them."}
       changed={changed.length} err={err} onDiscard={() => { setDraft(saved); setTimeoutText(String(saved.timeoutSec)); setErr(null); }} onSave={save}
       sections={[
-        { title: "Connection", sub: "Nexura support gives the hotel its branch code and sync key when it joins a head office.", body: <>
+        { title: "Connection", sub: "HadaDesk support gives the hotel its branch code and sync key when it joins a head office.", body: <>
           <SettingRow id="sync-url" label="Head office address" hint={isHttp ? "Plain http:// is refused: sync carries money totals and keys, so it must use https://." : "Must start with https://."} dirty={draft.url !== saved.url} stacked>
             <input id="sync-url" value={draft.url} disabled={!can} onChange={e => set({ url: e.target.value })} className={`${controlClass} h-10`} style={{ ...controlStyle(isHttp), fontFamily: mono }} />
           </SettingRow>
           <SettingRow label="Branch code" hint="Set by the head office." small><span className="text-[13px] font-semibold" style={{ color: INK.primary, fontFamily: mono }}>GRND-PALMS-ABJ-001</span></SettingRow>
-          <SettingRow label="Sync key" hint="Changed by Nexura support, on the hotel server." small>
+          <SettingRow label="Sync key" hint="Changed by HadaDesk support, on the hotel server." small>
             <span className="flex items-center gap-2 text-[13px]" style={{ color: INK.primary, fontFamily: mono }}>{showKey ? "sk_live_gp_abj_7x4m2qnr9c" : "sk_live_••••••••••••"}
               <button type="button" aria-label={showKey ? "Hide the key" : "Show the key"} onClick={() => setShowKey(v => !v)} style={{ color: INK.caption }}>{showKey ? <EyeOff size={14} /> : <Eye size={14} />}</button></span>
           </SettingRow>

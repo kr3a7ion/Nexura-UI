@@ -3,6 +3,7 @@
 // click or key press, and read back before the first screen shows. Records that point at each other still do afterwards.
 // shortcut: one browser on one computer, and passwords are kept as plainly as everything else. The hotel server replaces
 // this file: it is for trying the system out, not for running a hotel.
+// The key keeps the software's old name on purpose: a new key would lose what people have saved.
 const KEY = "nexura.hotel";
 /** Raise this when a record changes shape, so an older picture is not read into newer screens. */
 const SHAPE = 1;

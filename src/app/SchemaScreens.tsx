@@ -90,7 +90,7 @@ function SchemaHistory({ add }: { add: (t: Omit<Toast, "id">) => void }) {
             {[
               ["Current version",       "v2.14.1"],
               ["Image digest",          "sha256:a3f8c…d42e"],
-              ["Signature verified",    "Valid, Nexura Systems"],
+              ["Signature verified",    "Valid, HadaDesk Systems"],
               ["Available update",      "v2.15.0"],
               ["Rollout ring",          "Stable"],
               ["Last health-check",     "10:09 — PASSED"],

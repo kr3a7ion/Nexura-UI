@@ -1,7 +1,7 @@
 import { BRAND_COLOR, CARD_SHADOW, INK, SURFACE, TONE } from "./tokens";
 import { useState } from "react";
 import { Check, Copy, Pencil, Plus, Trash2 } from "lucide-react";
-import { AuthChrome, NEXURA_INK } from "./AuthFrame";
+import { AuthChrome, BRAND_INK } from "./AuthFrame";
 import { Field, controlClass, controlStyle } from "./ui";
 import { BORDER, ERROR, MUTED, BLUE, BLUE_INK, TEXT, display } from "./constants";
 import { CORE_DEPARTMENTS, DEPARTMENTS } from "./suite/departments";
@@ -75,7 +75,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
     <AuthChrome kind="staff" label="New hotel setup">
       <section aria-label="Recovery code" className="mx-auto max-w-[560px] px-6 pb-16 pt-10">
         <h1 className="m-0 text-[30px] font-bold leading-tight" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.02em" }}>{property.name.trim()} is ready</h1>
-        <p className="mb-5 mt-2 text-sm" style={{ color: NEXURA_INK }}>Write down your recovery code and keep it somewhere safe. If you forget your password, it is how you, the owner, get back in. It is shown only now.</p>
+        <p className="mb-5 mt-2 text-sm" style={{ color: BRAND_INK }}>Write down your recovery code and keep it somewhere safe. If you forget your password, it is how you, the owner, get back in. It is shown only now.</p>
         <RecoveryCode code={code} />
         <button type="button" onClick={onDone} className="mt-6 h-11 rounded-[10px] px-6 text-sm font-semibold text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}>I have saved it, go to sign in</button>
       </section>
@@ -86,7 +86,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
       <div className="mx-auto flex max-w-[760px] flex-col gap-6 px-4 pb-16 pt-6 sm:px-6 sm:pt-9">
       <nav aria-label="Setup steps">
         <h1 className="m-0 text-[28px] font-bold leading-tight" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.02em" }}>Set up your hotel</h1>
-        <p className="mt-2 text-sm" style={{ color: NEXURA_INK }}>Five steps, all on this hotel's own server.</p>
+        <p className="mt-2 text-sm" style={{ color: BRAND_INK }}>Five steps, all on this hotel's own server.</p>
         {/* The guide's horizontal stepper: done steps fill in, the line between them fills as you go. */}
         <ol className="mt-5 flex items-start">
           {STEPS.map((name, i) => {
@@ -111,7 +111,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
       <section aria-label={`Step ${step} of 5`} className="min-w-0 rounded-2xl border bg-white p-5 sm:p-8" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
             <p className="text-[13px] font-semibold" style={{ color: BLUE_INK }}>Step {step} of 5</p>
             <h2 className="mt-1 text-[22px] font-bold" style={{ color: TEXT, fontFamily: display, letterSpacing: "-0.01em" }}>{["Who owns this hotel", "About the property", "Room types and rooms", "Departments and shifts", "First staff accounts"][step - 1]}</h2>
-            <p className="mt-1 text-sm" style={{ color: NEXURA_INK }}>{[
+            <p className="mt-1 text-sm" style={{ color: BRAND_INK }}>{[
               "The owner signs in as the hotel manager and can add everyone else.",
               "Shown on bills and reports. You can change these later in Properties & Settings.",
               "One card for each type of room. Write its room numbers with commas, or a run of rooms as 101-106.",
@@ -234,7 +234,7 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t pt-5" style={{ borderColor: SURFACE.line }}>
           <button type="button" onClick={() => { setError(""); setStep(step - 1); }} disabled={step === 1} className="h-11 rounded-[10px] border px-5 text-sm font-medium disabled:opacity-40" style={{ borderColor: SURFACE.lineStrong, color: TEXT }}>Back</button>
           <div className="flex items-center gap-3">
-            {step === 5 && made.length === 0 && <span className="text-[13px]" style={{ color: NEXURA_INK }}>You can add staff later</span>}
+            {step === 5 && made.length === 0 && <span className="text-[13px]" style={{ color: BRAND_INK }}>You can add staff later</span>}
             <button type="button" onClick={next} className="h-11 rounded-[10px] px-6 text-sm font-semibold text-white" style={{ backgroundImage: BRAND_COLOR.gradient }}>
               {step === 5 ? (made.length ? "Finish setup" : "Skip for now and finish setup") : `Continue to ${STEPS[step].toLowerCase()}`}
             </button>

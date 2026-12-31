@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Role, Screen, Toast } from "./constants";
 import { display } from "./constants";
-import { NEXURA_DEEP } from "./AuthFrame";
+import { BRAND_DEEP } from "./AuthFrame";
 import { MainButton as Main, PlainButton as Plain, PageHead as Head, LINE, Figure } from "./suite/kit";
 import { DataTable, DetailCard, Drawer, Facts, FilterBar } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
@@ -142,7 +142,7 @@ export function FleetYard({ add, staffName, role, nav }: Props) {
             {role !== "DRV" && <h2 className="mb-2 text-base font-bold" style={{ fontFamily: display, color: INK.primary }}>{waiting.length ? `${waiting.length} waiting to go` : "Nothing waiting"}</h2>}
             <div className="space-y-2.5">{waiting.map(t => (
               <DragCard key={t.id} id={t.id} label={`${t.id}, ${route(t)} at ${t.scheduledTime}`} className="rounded-[14px] border bg-white px-3.5 py-3" style={{ borderColor: LINE }}>
-                <div className="flex justify-between text-xs" style={{ color: INK.caption }}><span>{t.id}</span><b style={{ color: NEXURA_DEEP }}>{t.scheduledTime}</b></div>
+                <div className="flex justify-between text-xs" style={{ color: INK.caption }}><span>{t.id}</span><b style={{ color: BRAND_DEEP }}>{t.scheduledTime}</b></div>
                 <p className="mt-1.5 text-sm font-semibold" style={{ color: INK.primary }}>{route(t)}</p>
                 <p className="text-xs" style={{ color: INK.caption }}>{who(t)}</p>
                 {isFleet(role) && <Plain className="mt-2.5 w-full" onPointerDown={e => e.stopPropagation()} onClick={() => setAsk({ kind: "assign", trip: t })}>Give a vehicle and driver</Plain>}
@@ -194,11 +194,11 @@ export function DispatchColumns({ add, staffName, role }: Props) {
         actions={isFleet(role) && <Main onClick={() => { downloadText(`trips-${today()}.csv`, tripsCsv()); add({ type: "success", title: "Trips exported" }); }}>Export trips</Main>} />
       <div className="grid items-start gap-4 lg:grid-cols-3">{cols.map(c => (
         <section key={c.title} aria-label={c.title} className="rounded-2xl p-3.5" style={{ backgroundColor: SURFACE.subtle }}>
-          <div className="flex items-baseline justify-between px-1 pb-2.5"><h2 className="m-0 text-base font-bold" style={{ fontFamily: display, color: INK.primary }}>{c.title}</h2><b className="text-[22px]" style={{ fontFamily: display, color: NEXURA_DEEP }}>{c.list.length}</b></div>
+          <div className="flex items-baseline justify-between px-1 pb-2.5"><h2 className="m-0 text-base font-bold" style={{ fontFamily: display, color: INK.primary }}>{c.title}</h2><b className="text-[22px]" style={{ fontFamily: display, color: BRAND_DEEP }}>{c.list.length}</b></div>
           {!c.list.length && <p className="px-1 pb-1 text-[13px]" style={{ color: INK.caption }}>Nothing here.</p>}
           <div className="space-y-2">{c.list.map(t => { const a = action(t), v = vehicle(t.vehicle); return (
             <article key={t.id} className="rounded-xl border bg-white px-3.5 py-3" style={{ borderColor: LINE }}>
-              <div className="flex justify-between text-xs" style={{ color: INK.caption }}><span>{t.id}</span><b style={{ color: NEXURA_DEEP }}>{t.status === "cancelled" ? "Cancelled" : t.scheduledTime}</b></div>
+              <div className="flex justify-between text-xs" style={{ color: INK.caption }}><span>{t.id}</span><b style={{ color: BRAND_DEEP }}>{t.status === "cancelled" ? "Cancelled" : t.scheduledTime}</b></div>
               <p className="mt-1 text-sm font-semibold" style={{ color: INK.primary }}>{route(t)}</p>
               <p className="text-xs" style={{ color: INK.caption }}>{v ? `${v.plate} with ${t.driver}` : who(t)}{t.odomStart !== undefined ? `, start ${t.odomStart.toLocaleString()} km` : ""}{distanceKm(t) !== undefined ? `, ${distanceKm(t)} km` : ""}{t.status === "cancelled" ? `. ${t.cancelNote}` : ""}</p>
               {(a || (isFleet(role) && c.title !== "Back today")) && <div className="mt-2.5 flex gap-2">

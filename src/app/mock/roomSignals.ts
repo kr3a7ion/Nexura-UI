@@ -199,7 +199,7 @@ export const announceWelfareChecks = () => {
     notify("dnd.welfare", {
       title: `Welfare check: room ${s.room}`,
       body: `${s.guest} has had Do not disturb on for ${Math.floor(dndHours(s))} hours. Knock first. If nobody answers, tell the duty manager and enter with a second person.`,
-      by: "Nexura",
+      by: "HadaDesk",
       link: { screen: "dnd-log", label: "DND Log" },
     });
   }
