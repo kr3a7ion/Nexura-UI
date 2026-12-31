@@ -146,6 +146,16 @@ describe("a company that is renamed or has gone", () => {
     expect(enterGuardBill(FIN, "FIN", "2026-05", "Palm Shield Security Ltd", 900000)).toMatch(/already entered/);
     expect(bills().filter(b => b.guards)).toEqual([expect.objectContaining({ supplier: "Palm Shield Security Ltd", total: 900000 })]);
   });
+  test("a paid month stays paid after a rename, and never pays another company's bill for the same month", () => {
+    settled(); sendMonth(BOSS, "2026-05", CO); enterGuardBill(FIN, "FIN", "2026-05", CO, 900000);
+    const paid = bills().find(b => b.guards)!;
+    expect(payBill(FIN, "FIN", paid.id, 900000, "Transfer", "TRF-2")).toBeNull();
+    expect(saveGuardSetup(IT, setup({ company: { ...guardCompany(), name: "Palm Shield Security Ltd" } }))).toBeNull();
+    const after = bills().find(b => b.id === paid.id)!;
+    expect(after).toMatchObject({ status: "Paid", supplier: "Palm Shield Security Ltd" });
+    expect(after.po).toBe(paid.po); // the key its payments are saved under
+    expect(paid.po).toContain(CO);
+  });
   test("after the hotel goes back to its own staff, the last month can still be sent and paid", () => {
     expect(saveGuardSetup(IT, setup({ provider: "own" }))).toBeNull();
     expect(postOpens(BOSS.name, "SEC", "sec-guards")).toBe(true); expect(postOpens("Kemi Adebayo", "SEC", "sec-guards")).toBe(false);

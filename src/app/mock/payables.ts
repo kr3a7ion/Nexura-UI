@@ -92,7 +92,8 @@ export function enterGuardBill(by: string, role: string, month: string, company:
 export function bills(): Bill[] {
   const forGuards = GUARD_BILLS.map((b, i) => {
     const guards = countFor(b), supplier = guards?.company ?? b.company;
-    return withPayments({ id: `BILL-G${i + 1}`, po: `Guards, ${monthName(b.month)}`, supplier, terms: b.terms, lines: [], guards, total: b.total, receivedAt: b.at });
+    // Payments are saved under `po`, so it uses the name the month was sent under and never changes.
+    return withPayments({ id: `BILL-G${i + 1}`, po: `Guards, ${monthName(b.month)}, ${b.company}`, supplier, terms: b.terms, lines: [], guards, total: b.total, receivedAt: b.at });
   });
   return [...forGuards, ...purchaseOrders()
     .filter((p) => p.status === "Received" && p.receivedAt)
