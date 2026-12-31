@@ -1,7 +1,7 @@
 // Shows a paper (mock/papers.ts) and prints or emails it. Any screen calls openPaper("bill", bookingId); PaperHost, once
 // in App, does the rest. There is no mail server yet, so Email opens the person's own mail app with the text written:
 // nothing here says "sent".
-import { useSyncExternalStore, type CSSProperties } from "react";
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Mail, Printer, Scissors } from "lucide-react";
 import { PROPERTY_PROFILE, display } from "../constants";
@@ -9,7 +9,8 @@ import { BRAND_COLOR, INK, SURFACE, PAPER } from "../tokens";
 import { Drawer, MainButton, PlainButton } from "./layouts";
 import { hotelHeader, lastReceipt, paper, paperText, type Paper, type PaperKind } from "../mock/papers";
 import { Barcode, QrCode } from "./codes";
-import { PageReceipt, TillReceipt } from "./ReceiptPass";
+import { receiptHead } from "../mock/receiptLook";
+import { ReceiptSheet } from "./ReceiptPass";
 import { SignatureMark } from "./Signature";
 import { StayLine, dayShort } from "./stayPass";
 import { printers, printsItself, type Printer as PrinterSetup, type PrintTrigger } from "../mock/hotelPrefs";
@@ -57,9 +58,10 @@ const setupFor = (kind: PaperKind) => printers().find(p => p.id === PRINTER_FOR[
 const sized = (doc: Paper): Paper => doc.kind === "receipt" ? { ...doc, narrow: setupFor("receipt").paper.endsWith("roll") } : doc;
 
 /** A roll is cut to the length of what is printed on it, so no blank paper feeds out after a short receipt. */
-const ROLLS: Record<string, { page: string; width: number; side: number }> = { "80mm roll": { page: "roll80", width: 80, side: 4 }, "58mm roll": { page: "roll58", width: 58, side: 5 } };
+export const ROLLS: Record<string, { page: string; width: number; side: number }> = { "80mm roll": { page: "roll80", width: 80, side: 4 }, "58mm roll": { page: "roll58", width: 58, side: 5 } };
 const ROLL_END = 4, MM = 96 / 25.4;
-const printPaper = () => {
+/** Prints what the page's PrintSheets holds. */
+export const printPaper = () => {
   const copy = document.querySelector<HTMLElement>(".print-copy"), roll = ROLLS[copy?.dataset.paper ?? ""];
   if (!copy || !roll) return printWith("printing-paper");
   copy.style.cssText = `display:block;position:absolute;visibility:hidden;width:${roll.width - roll.side * 2}mm`;
@@ -92,12 +94,12 @@ const DASH: CSSProperties = { borderTop: `1.5px dashed ${PAPER.ink}` };
 /** One paper. It lays itself out by the width it is given, so the preview in a drawer, A4, A5 and a till roll all read well.
  *  `narrow` is the till roll's own layout: centred, one column, no table. */
 export function PaperSheet({ doc }: { doc: Paper }) {
+  if (doc.kind === "receipt") return <ReceiptSheet doc={doc} head={receiptHead()} narrow={!!doc.narrow} />;
   const template = setupFor(doc.kind).template, h = hotelHeader(), brand = template === "Branded" ? BRAND_COLOR.solid : PAPER.ink;
   // Minimal keeps the tax number, which an invoice must show.
   const letterhead = { name: h.name, lines: template === "Minimal" ? h.lines.filter(l => l.startsWith("TIN ")) : h.lines };
   return <article data-as-written className={`@container leading-snug text-black ${doc.narrow ? "text-[12px]" : "text-[13px]"}`}>
-    {doc.kind === "receipt" ? doc.narrow ? <TillReceipt doc={doc} letterhead={letterhead} /> : <PageReceipt doc={doc} letterhead={letterhead} />
-      : doc.narrow ? <RollSheet doc={doc} letterhead={letterhead} brand={brand} /> : <PageSheet doc={doc} letterhead={letterhead} brand={brand} monogram={template !== "Minimal"} />}
+    {doc.narrow ? <RollSheet doc={doc} letterhead={letterhead} brand={brand} /> : <PageSheet doc={doc} letterhead={letterhead} brand={brand} monogram={template !== "Minimal"} />}
   </article>;
 }
 type Look = { doc: Paper; letterhead: { name: string; lines: string[] }; brand: string };
@@ -191,9 +193,11 @@ export const mailPaper = (doc: Paper) =>
 export const emailPaper = (kind: PaperKind, id: string) => { const doc = paper(kind, id); if (doc) { window.location.href = mailPaper(doc); handle({ kind, id }, "email"); } };
 
 /** What the printer gets: kept outside the app, hidden on screen (styles/index.css). */
+export const PrintSheets = ({ size, copies = 1, children }: { size: string; copies?: number; children: ReactNode }) =>
+  createPortal(<div className="print-copy" data-paper={size}>{Array.from({ length: copies }, (_, i) => <div key={i} className="print-sheet">{children}</div>)}</div>, document.body);
 export const PrintCopy = ({ doc }: { doc: Paper }) => {
   const { paper: size, copies } = setupFor(doc.kind);
-  return createPortal(<div className="print-copy" data-paper={size}>{Array.from({ length: copies }, (_, i) => <div key={i} className="print-sheet"><PaperSheet doc={doc} /></div>)}</div>, document.body);
+  return <PrintSheets size={size} copies={copies}><PaperSheet doc={doc} /></PrintSheets>;
 };
 
 export function PaperHost() {

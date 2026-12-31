@@ -11,6 +11,7 @@ import { NO_EXPIRY } from "./guests";
 import { checkOutRecord, keysFor } from "./access";
 import { guestLinkUrl, linkOf } from "./guestLinks";
 import { demoTime } from "./maintenance";
+import { receiptHead } from "./receiptLook";
 import { menuItem, order, where } from "./restaurant";
 import { ROOMS } from "./property";
 import { vatLabel, vatOf, vatRate } from "./tax";
@@ -220,12 +221,12 @@ export const lastReceipt = (booking: string) => receiptsFor(booking).at(-1)?.id;
 
 /** The same paper as plain text, for an email. */
 export const paperText = (p: Paper) => {
-  const h = hotelHeader();
+  const look = p.kind === "receipt" ? receiptHead() : undefined, h = look ? { name: look.name, lines: [look.under, ...look.lines].filter(Boolean) } : hotelHeader();
   return [
     h.name, ...h.lines, "", `${p.title} ${p.number}`, p.date, "", ...p.to, "",
     ...p.facts.map(([k, v]) => `${k}: ${v}`), "", ...(p.dishes ?? []),
     ...(p.lines ?? []).map(l => `${l.date ? `${l.date}  ` : ""}${l.desc}${l.detail ? `, ${l.detail}` : ""}: ${naira(l.amount)}`), ...(p.lines?.length ? [""] : []),
     ...(p.totals ?? []).map(t => `${t.label}: ${naira(t.amount)}`), "", ...(p.kind === "pass" && p.stay ? [`${p.stay.from.word} ${fmtDate(p.stay.from.day)}. ${p.stay.to.word} ${fmtDate(p.stay.to.day)}, ${p.stay.to.note.toLowerCase()}.`, ""] : []),
-    ...(p.terms ? ["I agree to:", ...p.terms.map((t, i) => `${i + 1}. ${t}`), ""] : []), ...(p.link ? [`Your stay page: ${p.link}`, ""] : []), ...p.notes,
+    ...(p.terms ? ["I agree to:", ...p.terms.map((t, i) => `${i + 1}. ${t}`), ""] : []), ...(p.link ? [`Your stay page: ${p.link}`, ""] : []), ...(look?.message ? [look.message] : p.notes),
   ].join("\n").replace(/\n{3,}/g, "\n\n").trim();
 };

@@ -10,6 +10,7 @@ import { gateRules } from "./gate";
 import { printers, syncSetup } from "./hotelPrefs";
 import { ALL_ROLES } from "./roleAccess";
 import { canSetAuthority } from "./roster";
+import { RECEIPT_STYLES, receiptLook } from "./receiptLook";
 import { canChangeSetup } from "./settingsLog";
 import { gensets, tanks } from "./setup";
 import { taxSettings } from "./tax";
@@ -52,7 +53,7 @@ export const setupGroups = (): SetupGroup[] => {
   return [
     { name: "The hotel", sub: "How the whole hotel runs", cards: [
       { id: "hotel", name: "Hotel details", note: `${PROPERTY_PROFILE.name}, ${PROPERTY_PROFILE.city}`, screen: "hotel-config", finds: words("Hotel name", "Legal name", "Address and city", "Phone and email", "Bank account", "Check-in and check-out times", "Quiet hours", "Rooms and floors") },
-      { id: "papers", name: "Receipts and papers", note: "How each paper looks", screen: "print-templates", finds: words("Receipt", "Invoice", "Registration card", "Kitchen ticket") },
+      { id: "papers", name: "Receipts and papers", note: `${RECEIPT_STYLES.find(s => s.id === receiptLook().style)!.name} receipts`, screen: "print-templates", finds: words("Receipt style", "Receipt header", "Hotel logo", "Header colour", "Message to the guest", "Invoice", "Registration card", "Kitchen ticket") },
       { id: "printers", name: "Printers", note: many(printers().length, "printer"), screen: "print-settings", finds: words("Printer address", "Paper size", "Copies", "What prints by itself") },
       { id: "tax", name: "Tax", note: `VAT ${taxSettings().vatPct}%`, screen: "tax-config", finds: words("VAT", "Tax number (TIN)", "Withholding tax", "Consumption tax", "Tourism levy") },
       { id: "sync", name: "Head office sync", note: syncSetup().interval, screen: "settings-sync", finds: words("How often to sync", "When a sync fails", "Head office address", "What is sent") },

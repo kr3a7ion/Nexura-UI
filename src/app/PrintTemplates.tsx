@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Bus, CookingPot, FileText, IdCard, MoonStar, Printer, Receipt } from "lucide-react";
+import { Bus, CookingPot, FileText, IdCard, MoonStar, Printer } from "lucide-react";
 import { mono, sans } from "./constants";
 import { EmptyState } from "./UIKit";
 import { MainButton, PageHead } from "./suite/kit";
@@ -8,12 +8,11 @@ import {
   HOTEL_PRINT_DETAILS, KITCHEN_TICKET, NIGHT_AUDIT_REPORT, PRINT_TEMPLATE_OPTIONS, TRIP_SHEET, type PrintTemplateId,
 } from "./mock/printTemplates";
 import { reservations } from "./mock/frontOffice";
-import { lastReceipt, paper } from "./mock/papers";
+import { paper } from "./mock/papers";
 import { PaperSheet } from "./suite/Paper";
 
 const TEMPLATE_ICONS = {
   folio: FileText,
-  receipt: Receipt,
   registration: IdCard,
   kitchen: CookingPot,
   trip: Bus,
@@ -49,22 +48,21 @@ function NightAuditReport() {
 
 export function PrintTemplates() {
   const [selected, setSelected] = useState<PrintTemplateId>("folio");
-  const [receiptSize, setReceiptSize] = useState<"80mm" | "58mm" | "A4">("80mm");
   // The guest papers show a real booking, newest first; the other three are still sample layouts.
   const bookings = reservations().filter(r => r.status === "Checked In" || r.status === "Checked Out").sort((a, b) => b.id.localeCompare(a.id));
   const [booking, setBooking] = useState(bookings[0]?.id ?? "");
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   useEffect(() => { const timer = window.setTimeout(() => setStatus("ready"), 350); return () => window.clearTimeout(timer); }, []);
   const option = PRINT_TEMPLATE_OPTIONS.find(item => item.id === selected)!;
-  const thermal = selected === "kitchen" || (selected === "receipt" && receiptSize !== "A4");
-  const guestPaper = selected === "folio" || selected === "receipt" || selected === "registration";
-  const doc = selected === "folio" ? paper("bill", booking) : selected === "receipt" ? paper("receipt", lastReceipt(booking) ?? "") : selected === "registration" ? paper("registration", booking) : undefined;
+  const thermal = selected === "kitchen";
+  const guestPaper = selected === "folio" || selected === "registration";
+  const doc = selected === "folio" ? paper("bill", booking) : selected === "registration" ? paper("registration", booking) : undefined;
   const preview = selected === "kitchen" ? <KitchenTicket /> : selected === "trip" ? <TripSheet /> : selected === "audit" ? <NightAuditReport />
-    : doc ? <PaperSheet doc={{ ...doc, narrow: thermal }} /> : <p className="m-0 text-sm">{booking ? "Nothing has been paid on this booking, so there is no receipt." : "Papers show here once a guest has checked in."}</p>;
+    : doc ? <PaperSheet doc={{ ...doc, narrow: thermal }} /> : <p className="m-0 text-sm">Papers show here once a guest has checked in.</p>;
   return (
     <div style={{ fontFamily: sans }}>
       <style>{`@media print { body * { visibility: hidden !important; } .print-preview-paper, .print-preview-paper * { visibility: visible !important; } .print-preview-paper { position: absolute !important; inset: 0 !important; margin: 0 !important; width: 100% !important; max-width: none !important; border: 0 !important; } .no-print { display: none !important; } @page { margin: 12mm; } }`}</style>
-      <div className="no-print"><PageHead title="Print templates" sub="See each paper the hotel prints, with a real booking where there is one." actions={<MainButton onClick={() => window.print()}><Printer size={15} aria-hidden="true" />Print</MainButton>} /></div>
+      <div className="no-print"><PageHead title="Other papers" sub="See each paper the hotel prints, with a real booking where there is one." actions={<MainButton onClick={() => window.print()}><Printer size={15} aria-hidden="true" />Print</MainButton>} /></div>
       <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-5">
         <aside className="no-print bg-white rounded-xl border overflow-hidden h-fit" style={{ borderColor: SURFACE.line }}>
           <div className="px-4 py-3 border-b" style={{ borderColor: SURFACE.line }}><div className="text-xs font-semibold uppercase tracking-wider" style={{ color: INK.secondary }}>Templates</div></div>
@@ -78,9 +76,9 @@ export function PrintTemplates() {
           })}</div>}
         </aside>
         <section className="min-w-0">
-          <div className="no-print flex items-center justify-between gap-3 mb-3"><div><div className="text-sm font-semibold" style={{ color: INK.primary }}>{option.name}</div><div className="text-xs" style={{ color: INK.secondary }}>Paper size: {selected === "receipt" ? receiptSize : option.paper}{guestPaper ? "" : ". A sample layout, not a real record."}</div></div>{guestPaper && bookings.length > 0 && <select aria-label="Booking to show" value={booking} onChange={e => setBooking(e.target.value)} className="h-9 rounded-xl border bg-white px-3 text-xs" style={{ borderColor: SURFACE.line, color: INK.primary }}>{bookings.map(r => <option key={r.id} value={r.id}>{r.guest}, {r.id}</option>)}</select>}{selected === "receipt" && <div className="flex border rounded-xl overflow-hidden" style={{ borderColor: SURFACE.line }}>{(["80mm", "58mm", "A4"] as const).map(size => <button key={size} onClick={() => setReceiptSize(size)} className="px-3 py-2 text-xs font-semibold" style={{ backgroundColor: "white", color: receiptSize === size ? INK.primary : INK.secondary, borderBottom: receiptSize === size ? `2px solid ${INK.primary}` : "2px solid transparent" }}>{size}</button>)}</div>}</div>
+          <div className="no-print flex items-center justify-between gap-3 mb-3"><div><div className="text-sm font-semibold" style={{ color: INK.primary }}>{option.name}</div><div className="text-xs" style={{ color: INK.secondary }}>Paper size: {option.paper}{guestPaper ? "" : ". A sample layout, not a real record."}</div></div>{guestPaper && bookings.length > 0 && <select aria-label="Booking to show" value={booking} onChange={e => setBooking(e.target.value)} className="h-9 rounded-xl border bg-white px-3 text-xs" style={{ borderColor: SURFACE.line, color: INK.primary }}>{bookings.map(r => <option key={r.id} value={r.id}>{r.guest}, {r.id}</option>)}</select>}</div>
           <div className="overflow-auto rounded-xl border p-4 sm:p-8" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.canvas }}>
-            <div className={`print-preview-paper mx-auto bg-white text-black border border-black ${thermal ? "p-4" : "p-6 sm:p-10"}`} style={{ width: selected === "receipt" && receiptSize === "58mm" ? "58mm" : thermal ? "80mm" : "210mm", minHeight: thermal ? "120mm" : "297mm", maxWidth: "100%", fontFamily: sans, boxShadow: "none" }}>{preview}</div>
+            <div className={`print-preview-paper mx-auto bg-white text-black border border-black ${thermal ? "p-4" : "p-6 sm:p-10"}`} style={{ width: thermal ? "80mm" : "210mm", minHeight: thermal ? "120mm" : "297mm", maxWidth: "100%", fontFamily: sans, boxShadow: "none" }}>{preview}</div>
           </div>
         </section>
       </div>

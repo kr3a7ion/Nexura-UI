@@ -47,7 +47,7 @@ import { LoginScreen, ForceChangePasswordScreen, LockScreen, ChooseHotelScreen }
 import type { LoginAccount } from "./mock/staffLogin";
 import AdminConsole from "./PlatformAdminConsole";
 import OrgPortal from "./OrgPortalScreens";
-import { PrintTemplates } from "./PrintTemplates";
+import { ReceiptsAndPapers } from "./suite/setup/ReceiptsAndPapers";
 import { PaperHost } from "./suite/Paper";
 import { FieldApp } from "./FieldApp";
 import { GuestPortalClosed } from "./GuestPortalClosed";
@@ -293,7 +293,7 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   if (screen === "my-preferences") return <MyPreferences add={add} staffName={staffName} />;
   if (screen === "settings-sync") return <SyncSettings add={add} staffName={staffName} role={role} />;
   if (screen === "print-settings") return <PrintSettings add={add} staffName={staffName} role={role} />;
-  if (screen === "print-templates") return <PrintTemplates />;
+  if (screen === "print-templates") return <ReceiptsAndPapers add={add} staffName={staffName} role={role} />;
   // Fleet
   if (screen === "dispatch-board") return <DispatchColumns add={add} staffName={staffName} role={role} />;
   if (screen === "fleet-trips") return <TripsScreen add={add} staffName={staffName} role={role} />;

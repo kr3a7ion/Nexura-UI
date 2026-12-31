@@ -14,7 +14,6 @@ export { DoorLockSettings } from "./AccessScreens";
 export { VehicleRequestForm } from "./VehicleRequestForm";
 export { DriverRoster, FleetCosting, DriverAccessLog } from "./FleetScreens";
 export { PowerDiesel } from "./PowerScreens";
-export { PrintTemplates } from "./PrintTemplates";
 export { FieldApp } from "./FieldApp";
 export { GuestPortal } from "./GuestPortal";
 
