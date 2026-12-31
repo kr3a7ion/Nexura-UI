@@ -2,24 +2,21 @@
 // Imported by App.tsx — no circular dependencies.
 import { vatOf, withVat, vatLabel } from "./mock/tax";
 import React, { useState } from "react";
-import {
-  CalendarDays, BedDouble, DollarSign, Users, Settings, ChevronLeft, User, ChevronDown, ChevronUp, TrendingUp, TrendingDown,
-  AlertTriangle, CheckCircle2, Plus, ArrowRight, Layers, X, Clock, FileText, Edit3, Download, Send, UserCheck
-} from "lucide-react";
+import { CalendarDays, BedDouble, DollarSign, Users, Settings, ChevronLeft, User, TrendingUp, TrendingDown, AlertTriangle, CheckCircle2, Plus, ArrowRight, Layers, X, Clock, FileText, Edit3, Download, Send, UserCheck } from "lucide-react";
 import { type Toast, fmtN, BUSINESS_DATE, fmtDate, display, mono, PRIMARY, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, RATE_PLANS, PAYROLL_DATA, propertyLabel } from "./constants";
 import { BRAND_COLOR, CARD_SHADOW, CHIP, INK, STATUS, SURFACE, TONE } from "./tokens";
 import { DataTable, Drawer, Facts, FilterBar, MainButton, PlainButton } from "./suite/layouts";
-import { NUM, StatusPill } from "./suite/glass";
-import { Dialog, Field, controlClass, controlStyle } from "./ui";
+import { NUM } from "./suite/glass";
+import { Field, controlClass, controlStyle } from "./ui";
 
 // ─── UI Primitives ──────────────────────────────────────────────────────────
 // ─── PREMIUM UI PRIMITIVES ────────────────────────────────────────────────────
 
 import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 import { DateInput, TextOrDate } from "./DateInput";
-import { ROOM_TYPES, planRate, roomPrice, roomTypeNames } from "./mock/property";
+import { planRate, roomPrice, roomTypeNames } from "./mock/property";
 import { GROUPS, type Group, type RoomingGuest } from "./mock/groups";
-import { WAITLIST, type WLEntry } from "./mock/waitlist";
+
 import { useKept } from "./suite/useKept";
 
 
@@ -1009,169 +1006,6 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
   );
 }
 
-export function Waitlist({ add }: { add: (t: Omit<Toast, "id">) => void }) {
-  const ROOM_TYPES  = roomTypeNames();
-  const SOURCES     = ["Walk-in", "Phone", "Online", "Referral"];
-
-  const [entries, setEntries] = useKept(WAITLIST);
-
-  const [dismissed,     setDismissed]     = useState<string[]>([]);
-  const [filterType,    setFilterType]    = useState("All");
-  const [searchTerm,    setSearchTerm]    = useState("");
-  const [showAdd,       setShowAdd]       = useState(false);
-  const [editingId,     setEditingId]     = useState<string | null>(null);
-  const [showPromoteId, setShowPromoteId] = useState<string | null>(null);
-  const [openId,        setOpenId]        = useState<string | null>(null);
-  const [roomAvailType, setRoomAvailType] = useState<string | null>("Suite");
-  const [form, setForm] = useState({ guest:"", phone:"", email:"", type:"Suite", dates:"", source:"Walk-in", notes:"" });
-  const upd = (k: string, v: string) => setForm(p => ({ ...p, [k]: v }));
-
-  const list    = entries.filter(e =>
-    !dismissed.includes(e.id) &&
-    (filterType === "All" || e.type === filterType) &&
-    (!searchTerm || e.guest.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      e.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      e.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      e.phone.includes(searchTerm))
-  );
-  const sorted  = [...list].sort((a, b) => a.priority - b.priority);
-  const matches = roomAvailType ? sorted.filter(e => e.type === roomAvailType) : [];
-  const avgWait = list.length ? (list.reduce((s, e) => s + e.waitDays, 0) / list.length).toFixed(1) : "0";
-  const contactedCount = list.filter(e => e.contacted).length;
-
-  const doPromote = (e: WLEntry) => {
-    add({ type:"success", title:`${e.guest} promoted to reservation`, body:`${e.type} · ${e.dates}` });
-    setDismissed(d => [...d, e.id]);
-    setShowPromoteId(null);
-    if (e.availMatch) setRoomAvailType(null);
-  };
-
-  const closeForm = () => { setShowAdd(false); setEditingId(null); setForm({ guest:"", phone:"", email:"", type:"Suite", dates:"", source:"Walk-in", notes:"" }); };
-  const startEdit = (e: WLEntry) => { setForm({ guest:e.guest, phone:e.phone, email:e.email, type:e.type, dates:e.dates, source:e.source, notes:e.notes }); setEditingId(e.id); setOpenId(null); setShowAdd(true); };
-
-  const doContact = (e: WLEntry) => {
-    setEntries(prev => prev.map(x => x.id === e.id ? { ...x, contacted:true, contactedAt:"Just now" } : x));
-    add({ type:"info", title:`${e.guest} marked as contacted` });
-  };
-
-  const doRemove = (e: WLEntry) => {
-    add({ type:"warning", title:`${e.guest} removed from waitlist` });
-    setDismissed(d => [...d, e.id]);
-  };
-
-  const doMove = (id: string, dir: -1 | 1) => {
-    setEntries(prev => {
-      const arr  = [...prev];
-      const idx  = arr.findIndex(e => e.id === id);
-      const tgt  = arr.findIndex(e => e.priority === arr[idx].priority + dir);
-      if (tgt === -1) return prev;
-      [arr[idx].priority, arr[tgt].priority] = [arr[tgt].priority, arr[idx].priority];
-      return arr;
-    });
-  };
-
-  const doAdd = () => {
-    if (!form.guest.trim()) { add({ type:"warning", title:"Guest name is required" }); return; }
-    if (editingId) {
-      setEntries(prev => prev.map(e => e.id === editingId ? {
-        ...e, guest:form.guest.trim(), phone:form.phone, email:form.email,
-        type:form.type, dates:form.dates, source:form.source, notes:form.notes,
-      } : e));
-      add({ type:"success", title:`${form.guest} updated` });
-    } else {
-      const maxP  = entries.length ? Math.max(...entries.map(e => e.priority)) : 0;
-      const newId = `WL-0${String(entries.length + 13).padStart(2,"0")}`;
-      setEntries(prev => [...prev, {
-        id:newId, guest:form.guest.trim(), phone:form.phone, email:form.email,
-        type:form.type, dates:form.dates, waitDays:0, priority:maxP + 1,
-        source:form.source, notes:form.notes, contacted:false, contactedAt:null, availMatch:false,
-      }]);
-      add({ type:"success", title:`${form.guest} added to waitlist`, body:`${form.type} · Priority ${maxP + 1}` });
-    }
-    setShowAdd(false);
-    setEditingId(null);
-    setForm({ guest:"", phone:"", email:"", type:"Suite", dates:"", source:"Walk-in", notes:"" });
-  };
-
-  const typeCount = (t: string) => entries.filter(e => !dismissed.includes(e.id) && (t === "All" || e.type === t)).length;
-  const open = sorted.find(e => e.id === openId);
-  const promoting = sorted.find(e => e.id === showPromoteId);
-
-  return (
-    <div>
-      <PageHeader title="Waitlist" sub="Guests waiting for a room type that is full. Offer them the room as soon as one frees up."
-        actions={<MainButton onClick={() => { closeForm(); setShowAdd(true); }}><Plus size={15} />Add to waitlist</MainButton>} />
-
-      {roomAvailType && matches.length > 0 && (
-        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border px-5 py-3.5" style={{ backgroundColor: STATUS.ready.pill, borderColor: SURFACE.line }}>
-          <p className="m-0 min-w-0 flex-1 text-[13px]" style={{ color: INK.primary }}>
-            <b>A {roomAvailType} room is free.</b> {matches.length} {matches.length === 1 ? "guest is" : "guests are"} waiting for one: {matches.map(m => m.guest).join(", ")}.
-          </p>
-          <MainButton onClick={() => setShowPromoteId(matches[0].id)}>Offer to {matches[0].guest}</MainButton>
-        </div>
-      )}
-
-      <FilterBar query={searchTerm} onQuery={setSearchTerm} placeholder="Search name, phone, email or ID"
-        chips={["All", ...ROOM_TYPES].map(t => ({ id: t, label: t, count: typeCount(t) }))} chip={filterType} onChip={setFilterType}>
-        <span className="text-[13px]" style={{ color: INK.secondary }}>Average wait <b style={{ color: INK.primary, ...NUM }}>{avgWait} days</b> · {contactedCount} of {list.length} contacted</span>
-      </FilterBar>
-
-      <DataTable rows={sorted} rowKey={e => e.id} rowLabel={e => `${e.guest}, ${e.type}, ${e.dates}`} onRow={e => setOpenId(e.id)}
-        empty={{ title: searchTerm || filterType !== "All" ? "Nobody matches" : "Nobody is waiting", body: "When a room type is full, add the guest here and offer them the first room that frees up.",
-          action: <MainButton onClick={() => setShowAdd(true)}><Plus size={15} />Add to waitlist</MainButton> }}
-        columns={[
-          { label: "Guest", cell: e => <span className="flex items-center gap-2.5"><span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[12px] font-bold" style={{ backgroundColor: e.priority === 1 ? STATUS.vip.pill : SURFACE.subtle, color: e.priority === 1 ? STATUS.vip.ink : INK.secondary, ...NUM }}>{e.priority}</span>
-            <span className="min-w-0"><b className="font-semibold">{e.guest}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{e.id} · {e.phone}</span></span></span> },
-          { label: "Room type", cell: e => <span className="flex items-center gap-2">{e.type}{roomAvailType === e.type && <StatusPill status="ready" label="Free now" />}</span> },
-          { label: "Dates", cell: e => e.dates || "Any" },
-          { label: "Waiting", align: "right", cell: e => `${e.waitDays} ${e.waitDays === 1 ? "day" : "days"}` },
-          { label: "Source", cell: e => e.source },
-          { label: "Contacted", cell: e => e.contacted ? <StatusPill status="checkedIn" label={e.contactedAt ?? "Yes"} /> : <StatusPill status="dirty" label="Not yet" /> },
-          { label: "Order", phoneHide: true, cell: e => <span className="flex gap-1" onClick={ev => ev.stopPropagation()}>
-            <button type="button" aria-label={`Move ${e.guest} up`} disabled={e.priority === 1} onClick={() => doMove(e.id, -1)} className="flex h-7 w-7 items-center justify-center rounded-lg border disabled:opacity-30" style={{ borderColor: SURFACE.line, color: INK.secondary }}><ChevronUp size={14} /></button>
-            <button type="button" aria-label={`Move ${e.guest} down`} disabled={e.priority === sorted.length} onClick={() => doMove(e.id, 1)} className="flex h-7 w-7 items-center justify-center rounded-lg border disabled:opacity-30" style={{ borderColor: SURFACE.line, color: INK.secondary }}><ChevronDown size={14} /></button>
-          </span> },
-        ]} />
-
-      {open && (
-        <Drawer eyebrow={`Waitlist · priority ${open.priority}`} title={open.guest} onClose={() => setOpenId(null)}
-          footer={<><MainButton full onClick={() => { setOpenId(null); setShowPromoteId(open.id); }}>Make a reservation</MainButton>
-            <PlainButton onClick={() => doContact(open)}>{open.contacted ? "Mark as contacted again" : "Mark as contacted"}</PlainButton>
-            <PlainButton onClick={() => startEdit(open)}>Edit</PlainButton>
-            <PlainButton danger onClick={() => { doRemove(open); setOpenId(null); }}>Remove</PlainButton></>}>
-          <Facts rows={[["Room type", open.type], ["Dates", open.dates || "Any"], ["Waiting", `${open.waitDays} days`], ["Phone", open.phone], ["Email", open.email || "None"], ["Came by", open.source], ["Contacted", open.contacted ? open.contactedAt ?? "Yes" : "Not yet"]]} />
-          {open.notes && <p className="m-0 mt-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: SURFACE.subtle, color: INK.primary }}>{open.notes}</p>}
-        </Drawer>
-      )}
-
-      {showAdd && (
-        <Drawer eyebrow="Waitlist" title={editingId ? `Edit ${form.guest || "entry"}` : "Add a guest"} onClose={closeForm}
-          footer={<><MainButton full onClick={doAdd} disabled={!form.guest.trim()}>{editingId ? "Save changes" : "Add to waitlist"}</MainButton><PlainButton onClick={closeForm}>Cancel</PlainButton></>}>
-          <div className="space-y-4">
-            <Field label="Guest name" htmlFor="wl-guest" required error={form.guest.trim() ? undefined : "Enter the guest's name."}><input id="wl-guest" value={form.guest} onChange={e => upd("guest", e.target.value)} className={controlClass} style={controlStyle(!form.guest.trim())} /></Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Phone" htmlFor="wl-phone"><input id="wl-phone" value={form.phone} onChange={e => upd("phone", e.target.value)} className={controlClass} style={controlStyle()} /></Field>
-              <Field label="Email" htmlFor="wl-email"><input id="wl-email" value={form.email} onChange={e => upd("email", e.target.value)} className={controlClass} style={controlStyle()} /></Field>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Room type" htmlFor="wl-type"><select id="wl-type" value={form.type} onChange={e => upd("type", e.target.value)} className={controlClass} style={controlStyle()}>{ROOM_TYPES.map(t => <option key={t}>{t}</option>)}</select></Field>
-              <Field label="Came by" htmlFor="wl-source"><select id="wl-source" value={form.source} onChange={e => upd("source", e.target.value)} className={controlClass} style={controlStyle()}>{SOURCES.map(t => <option key={t}>{t}</option>)}</select></Field>
-            </div>
-            <Field label="Dates wanted" htmlFor="wl-dates" hint="For example 6–9 May. Leave empty for any dates."><input id="wl-dates" value={form.dates} onChange={e => upd("dates", e.target.value)} className={controlClass} style={controlStyle()} /></Field>
-            <Field label="Notes" htmlFor="wl-notes"><textarea id="wl-notes" rows={3} value={form.notes} onChange={e => upd("notes", e.target.value)} className={`${controlClass} py-2.5`} style={controlStyle()} /></Field>
-          </div>
-        </Drawer>
-      )}
-
-      {promoting && (
-        <Dialog title={`Make a reservation for ${promoting.guest}?`} sub={`${promoting.type} · ${promoting.dates || "any dates"}. They come off the waitlist.`} onClose={() => setShowPromoteId(null)}
-          footer={<><PlainButton onClick={() => setShowPromoteId(null)}>Cancel</PlainButton><MainButton onClick={() => doPromote(promoting)}>Make reservation</MainButton></>}>
-          {promoting.notes ? <p className="m-0 text-[13px]" style={{ color: INK.secondary }}>{promoting.notes}</p> : null}
-        </Dialog>
-      )}
-    </div>
-  );
-}
 
 export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void }) {
   // A plan's base is the price of the cheapest room type; other types keep the same ratio as their own prices.

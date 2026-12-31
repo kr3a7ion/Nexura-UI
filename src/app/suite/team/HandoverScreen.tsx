@@ -1,28 +1,23 @@
 // A department's shift handover (guide v2.1, 5.2), one screen for every department that runs shifts.
 // Top: a handover waiting for you, then what the next shift inherits right now (read from live records).
 // Below: the log of handovers. A handover opens in the side drawer, where the incoming person acknowledges it.
-// "Hand over my shift" opens the same drawer as a short form: who takes over, the count, and notes.
+// "Hand over my shift" opens the steps in HandOverPage.tsx: what is open, the count, notes, and both signatures.
 import type React from "react";
 import { useState } from "react";
-import { ArrowRight, CircleCheck, Clock, TriangleAlert } from "lucide-react";
+import { ArrowRight, CircleCheck, Clock } from "lucide-react";
 import type { AddToast, Screen } from "../../constants";
 import { PageHeader } from "../../UIKit";
-import { Field, controlClass, controlStyle } from "../../ui";
 import { CARD_SHADOW, INK, STATUS, SURFACE, TONE } from "../../tokens";
 import { NUM, Initials } from "../glass";
 import { Drawer, Facts, MainButton, PlainButton } from "../layouts";
 import { useNav } from "../opens";
-import { HandshakeChip } from "../handshake";
-import { originOfStaffKey } from "../../mock/handshake";
+import { HandOverPage, OpenRows } from "./HandOverPage";
 import { teamOf, type TeamDept } from "../../mock/teams";
 import { teamPeople } from "../../mock/teamRoster";
 import {
   acknowledgeTeamHandover,
-  countRule,
   naira,
   openItems,
-  submitTeamHandover,
-  takersFor,
   teamHandovers,
   waitingFor,
   type OpenItem,
@@ -66,71 +61,6 @@ function StatePill({ h }: { h: TeamHandover }) {
   );
 }
 
-/** The open items as a list; each one opens the screen where it is dealt with. */
-function Items({
-  items,
-  empty,
-  onOpen,
-}: {
-  items: OpenItem[];
-  empty: string;
-  onOpen?: (i: OpenItem) => void;
-}) {
-  if (!items.length)
-    return (
-      <p className="m-0 text-[13px]" style={{ color: INK.caption }}>
-        {empty}
-      </p>
-    );
-  return (
-    <ul className="m-0 list-none space-y-1.5 p-0">
-      {items.map((i) => (
-        <li
-          key={i.id}
-          className="flex items-start gap-2.5 rounded-xl px-3 py-2"
-          style={{
-            backgroundColor: i.alert ? TONE.danger.bg : SURFACE.subtle,
-            border: `1px solid ${i.alert ? TONE.danger.line : SURFACE.line}`,
-          }}
-        >
-          {i.alert && (
-            <TriangleAlert
-              size={15}
-              className="mt-0.5 flex-none"
-              style={{ color: TONE.danger.ink }}
-              aria-label="Must not be missed"
-            />
-          )}
-          <span
-            className="min-w-0 flex-1 text-[13px]"
-            style={{
-              color: i.alert ? TONE.danger.ink : INK.primary,
-              fontWeight: i.alert ? 600 : 400,
-            }}
-          >
-            {i.text}
-            {i.key && (
-              <span className="mt-1 block">
-                <HandshakeChip origin={originOfStaffKey(i.key)} />
-              </span>
-            )}
-          </span>
-          {onOpen && i.screen && (
-            <button
-              type="button"
-              onClick={() => onOpen(i)}
-              className="flex-none text-[12px] font-semibold"
-              style={{ color: STATUS.checkedIn.ink }}
-            >
-              {i.label}
-            </button>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export function TeamHandoverScreen({
   dept,
   add,
@@ -155,6 +85,24 @@ export function TeamHandoverScreen({
     i.screen && nav?.(i.screen as Screen, i.label ?? "");
   const current =
     open && open !== "new" ? list.find((h) => h.id === open) : undefined;
+
+  if (open === "new")
+    return (
+      <HandOverPage
+        dept={dept}
+        by={by}
+        onBack={() => setOpen(null)}
+        onOpen={go}
+        onDone={(h) => {
+          add({
+            type: "success",
+            title: `Handed over to ${h.to}`,
+            body: `${h.items.length} open item${h.items.length === 1 ? "" : "s"} carried over. ${h.to} has been told.`,
+          });
+          setOpen(null);
+        }}
+      />
+    );
 
   return (
     <div>
@@ -233,11 +181,7 @@ export function TeamHandoverScreen({
           >
             Carried into the next handover automatically.
           </p>
-          <Items
-            items={live}
-            empty="Nothing open. The next shift starts clean."
-            onOpen={go}
-          />
+          <OpenRows items={live} onOpen={go} />
         </section>
 
         <section
@@ -301,22 +245,6 @@ export function TeamHandoverScreen({
         </section>
       </div>
 
-      {open === "new" && (
-        <NewHandover
-          dept={dept}
-          by={by}
-          onClose={() => setOpen(null)}
-          onDone={(h) => {
-            add({
-              type: "success",
-              title: `Handed over to ${h.to}`,
-              body: `${h.items.length} open item${h.items.length === 1 ? "" : "s"} carried over. ${h.to} has been told.`,
-            });
-            setOpen(null);
-            redraw((n) => n + 1);
-          }}
-        />
-      )}
       {current && (
         <HandoverDrawer
           h={current}
@@ -395,7 +323,7 @@ function HandoverDrawer({
       >
         Open items carried over ({h.items.length})
       </h3>
-      <Items items={h.items} empty="Nothing was open." onOpen={onOpen} />
+      <OpenRows items={h.items} onOpen={onOpen} />
       {h.count && (
         <>
           <h3
@@ -431,6 +359,16 @@ function HandoverDrawer({
                     : "None"}
                 </b>,
               ],
+              ...(h.count.notes?.length
+                ? [
+                    [
+                      "Notes counted",
+                      <span style={NUM}>
+                        {h.count.notes.map(([v, n]) => `${n} × ${naira(v)}`).join(", ")}
+                      </span>,
+                    ] as [string, React.ReactNode],
+                  ]
+                : []),
               ...(h.count.note
                 ? [["Why", h.count.note] as [string, React.ReactNode]]
                 : []),
@@ -486,166 +424,6 @@ function HandoverDrawer({
           {err}
         </p>
       )}
-    </Drawer>
-  );
-}
-
-/** The outgoing person's form: who takes over, the count (where the department has one), and notes. */
-function NewHandover({
-  dept,
-  by,
-  onClose,
-  onDone,
-}: {
-  dept: TeamDept;
-  by: { name: string; role: string };
-  onClose: () => void;
-  onDone: (h: TeamHandover) => void;
-}) {
-  const rule = countRule(dept),
-    takers = takersFor(dept, by.name),
-    items = openItems(dept);
-  const [to, setTo] = useState(takers[0] ?? "");
-  const [counted, setCounted] = useState("");
-  const [countNote, setCountNote] = useState("");
-  const [notes, setNotes] = useState("");
-  const [err, setErr] = useState<string | null>(null);
-  const expected = rule?.expected() ?? 0,
-    n =
-      counted.trim() === ""
-        ? undefined
-        : Number(counted.replace(/[,\s₦]/g, ""));
-  const diff = n != null && Number.isFinite(n) ? n - expected : 0;
-  const submit = () => {
-    const r = submitTeamHandover(by, dept, {
-      to,
-      notes,
-      counted: n,
-      countNote,
-    });
-    if (typeof r === "string") setErr(r);
-    else onDone(r);
-  };
-  return (
-    <Drawer
-      eyebrow={teamOf(dept).name}
-      title="Hand over my shift"
-      onClose={onClose}
-      footer={
-        <>
-          <MainButton full onClick={submit}>
-            Submit handover
-          </MainButton>
-          <PlainButton onClick={onClose}>Cancel</PlainButton>
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <Field
-          label="Taking over"
-          htmlFor="ho-to"
-          hint={
-            takers.length
-              ? "Someone in the department who is at work today."
-              : undefined
-          }
-        >
-          {takers.length ? (
-            <select
-              id="ho-to"
-              value={to}
-              onChange={(e) => {
-                setTo(e.target.value);
-                setErr(null);
-              }}
-              className={controlClass}
-              style={controlStyle()}
-            >
-              {takers.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          ) : (
-            <p className="m-0 text-[13px]" style={{ color: TONE.danger.ink }}>
-              Nobody else in the department is at work today.
-            </p>
-          )}
-        </Field>
-        <div>
-          <p
-            className="m-0 mb-2 text-[13px] font-bold"
-            style={{ color: INK.primary }}
-          >
-            Carried over ({items.length})
-          </p>
-          <Items items={items} empty="Nothing open." />
-        </div>
-        {rule && (
-          <Field
-            label={rule.label}
-            htmlFor="ho-count"
-            hint={`Expected ${amount(expected, rule.money)}. ${rule.how}`}
-          >
-            <input
-              id="ho-count"
-              inputMode="numeric"
-              value={counted}
-              onChange={(e) => {
-                setCounted(e.target.value);
-                setErr(null);
-              }}
-              placeholder={
-                rule.money ? "Total counted, in naira" : "Number counted"
-              }
-              className={controlClass}
-              style={{ ...controlStyle(), ...NUM }}
-            />
-          </Field>
-        )}
-        {rule && diff !== 0 && (
-          <Field
-            label={`Why is it ${amount(Math.abs(diff), rule.money)} ${diff < 0 ? "short" : "over"}?`}
-            htmlFor="ho-why"
-          >
-            <input
-              id="ho-why"
-              value={countNote}
-              onChange={(e) => {
-                setCountNote(e.target.value);
-                setErr(null);
-              }}
-              className={controlClass}
-              style={controlStyle()}
-            />
-          </Field>
-        )}
-        <Field
-          label="Notes for the next shift"
-          htmlFor="ho-notes"
-          hint="Only what the system cannot know: promises to guests, things to watch."
-        >
-          <textarea
-            id="ho-notes"
-            rows={4}
-            value={notes}
-            onChange={(e) => {
-              setNotes(e.target.value);
-              setErr(null);
-            }}
-            className={`${controlClass} py-2.5`}
-            style={{ ...controlStyle(), height: "auto" }}
-          />
-        </Field>
-        {err && (
-          <p
-            role="alert"
-            className="m-0 rounded-xl px-3 py-2 text-[13px]"
-            style={{ backgroundColor: TONE.danger.bg, color: TONE.danger.ink }}
-          >
-            {err}
-          </p>
-        )}
-      </div>
     </Drawer>
   );
 }

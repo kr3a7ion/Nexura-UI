@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { deskQueue, housekeepingLive, matrixStatus, occupancyCard, tapeRooms, tapeStays, vipAlerts } from "./front-officeHome";
+import { arrivingToday, leavingRows, notReady, occupancyCard, tapeRooms, tapeStays } from "./front-officeHome";
+import { hkStatus } from "./housekeeping";
 import { liveCounts } from "../suite/live";
 import { ARRIVALS, gridBookings } from "./frontOffice";
 import { ROOMS } from "./property";
-import { isOutOfOrder } from "./maintenance";
 import { businessDay } from "./day";
 
 describe("Front Office home reads the record", () => {
@@ -20,19 +20,19 @@ describe("Front Office home reads the record", () => {
     expect(rows).toEqual(ROOMS.map(r => r.id).filter(id => rows.includes(id)));
     expect(rows).toContain("502");
   });
-  test("the queue counts every arrival once", () => {
-    const q = deskQueue();
-    expect(q.count).toBe(ARRIVALS.length);
-    expect(q.ready + q.notReady + q.noRoom).toBe(ARRIVALS.length);
+  test("every arrival is listed once, and one without a room says so", () => {
+    const rows = arrivingToday();
+    expect(rows.map(r => r.id).sort()).toEqual(ARRIVALS.map(a => a.id).sort());
+    expect(rows.find(r => r.guest === "Peter Okafor")).toMatchObject({ hasRoom: false, room: { word: "No room" } });
   });
-  test("an out-of-order room shows as out of order, and is counted", () => {
-    const ooo = ROOMS.filter(r => isOutOfOrder(r.id));
-    expect(housekeepingLive().outOfOrder).toBe(ooo.length);
-    for (const r of ooo) expect(matrixStatus(r.id).status).toBe("outOfOrder");
+  test("a clean room nobody has checked is not called ready", () => {
+    const a = ARRIVALS.find(x => x.room && hkStatus(x.room) === "Clean")!;
+    expect(arrivingToday().find(r => r.id === a.id)!.room.word).toBe("To inspect");
+    expect(notReady().toInspect).toBeGreaterThan(0);
   });
-  test("VIP arrivals come first, and an arrival without a room is asked to get one", () => {
-    const alerts = vipAlerts();
-    expect(alerts[0].name).toBe("Chief Emeka Okafor");
-    expect(alerts.find(a => a.name === "Peter Okafor")?.action.screen).toBe("room-assignment");
+  test("guests who still owe money are listed before those who have paid", () => {
+    const owes = leavingRows().filter(r => !r.late).map(r => r.owes);
+    expect(owes).toEqual([...owes].sort((a, b) => b - a));
+    expect(owes[0]).toBeGreaterThan(0);
   });
 });

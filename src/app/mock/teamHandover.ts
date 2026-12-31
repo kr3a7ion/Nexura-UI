@@ -25,6 +25,8 @@ import { onShift, teamPeople, today } from "./teamRoster";
 export type OpenItem = {
   id: string;
   text: string;
+  /** The quiet second line: when, or how much. */
+  note?: string;
   alert?: boolean;
   screen?: Screen;
   label?: string;
@@ -44,6 +46,8 @@ export type Count = {
   expected: number;
   counted: number;
   note?: string;
+  /** How many of each note were in the drawer, when cash was counted note by note. */
+  notes?: [value: number, count: number][];
 };
 export type TeamHandover = {
   id: string;
@@ -98,7 +102,8 @@ const askedOf = (dept: RequestDept): OpenItem[] =>
     .filter((r) => r.dept === dept && isOpenRequest(r))
     .map((r) => ({
       id: r.id,
-      text: `Room ${requestRoom(r)}, ${r.guest}: ${r.kind.toLowerCase()}${r.note ? ` (${r.note})` : ""}, wanted ${fmtWhen(requestDue(r))}`,
+      text: `Room ${requestRoom(r)}, ${r.guest}: ${r.kind === "Something else" && r.note ? r.note : `${r.kind.toLowerCase()}${r.note ? ` (${r.note})` : ""}`}`,
+      note: `Wanted by ${fmtWhen(requestDue(r))}`,
       screen: "guest-requests" as Screen,
       label: "Guest Requests",
     }));
@@ -115,13 +120,15 @@ export const RULES: Record<
         .filter((d) => d.balance > 0)
         .map((d) => ({
           id: `dep-${d.id}`,
-          text: `Room ${d.room}, ${d.guest}: check-out today with ${naira(d.balance)} still to collect`,
+          text: `Room ${d.room}, ${d.guest} leaves today`,
+          note: `${naira(d.balance)} still to collect`,
           screen: "departures" as Screen,
           label: "Departures",
         })),
       ...ARRIVALS.filter((a) => depositDue(a) > 0).map((a) => ({
         id: `arr-${a.id}`,
-        text: `${a.guest} arriving ${a.eta || "today"}: deposit of ${naira(depositDue(a))} not collected yet`,
+        text: `${a.guest} is due ${a.eta ? `at ${a.eta}` : "today"}`,
+        note: `Deposit of ${naira(depositDue(a))} not collected`,
         screen: "arrivals" as Screen,
         label: "Arrivals",
       })),
@@ -280,7 +287,8 @@ const keysWithTeam = (dept: TeamDept): OpenItem[] =>
         .map((k) => ({
           id: `key-${k.id}`,
           alert: k.flagged || k.status === "Stopped",
-          text: `${k.flagged || k.status === "Stopped" ? "Unreturned" : "Out:"} ${k.kind.toLowerCase()} key ${k.id} with ${k.holder}${k.dueBack ? `, due back ${time(k.dueBack)}` : ""}. Return it to Security.`,
+          text: `${k.flagged || k.status === "Stopped" ? "Unreturned" : "Out:"} ${k.kind.toLowerCase()} key ${k.id} with ${k.holder}`,
+          note: `${k.dueBack ? `Due back ${time(k.dueBack)}. ` : ""}Return it to Security.`,
           key: k,
         }));
 export const openItems = (dept: TeamDept) => [...keysWithTeam(dept), ...RULES[dept].items()];
@@ -325,7 +333,7 @@ export const takersFor = (dept: TeamDept, from: string) => {
 export const submitTeamHandover = (
   by: By,
   dept: TeamDept,
-  f: { to: string; notes: string; counted?: number; countNote?: string },
+  f: { to: string; notes: string; counted?: number; countNote?: string; cash?: [number, number][] },
 ): TeamHandover | string => {
   const team = teamOf(dept),
     rule = countRule(dept);
@@ -357,6 +365,7 @@ export const submitTeamHandover = (
       expected,
       counted: f.counted,
       note: off !== 0 ? f.countNote!.trim() : undefined,
+      notes: f.cash?.filter(([, n]) => n > 0),
     };
   }
   if (f.notes.trim().length < 5)

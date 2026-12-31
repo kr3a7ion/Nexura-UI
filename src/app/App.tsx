@@ -159,7 +159,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "reservation-search") return <ReservationSearch add={add} nav={nav} />;
   if (screen === "reservation-detail") return <ReservationDetail add={add} nav={nav} resId={navParam} />;
   if (screen === "group-bookings") return <GroupBookings add={add} />;
-  if (screen === "waitlist") return <Waitlist add={add} />;
+  if (screen === "waitlist") return <Waitlist add={add} nav={nav} staffName={staffName} />;
   if (screen === "rate-management") return <RateManagement add={add} />;
   if (screen === "cancellation") return <CancellationRefund add={add} staffName={staffName} initialId={navParam} />;
   if (screen === "room-types") return <RoomTypeManagement add={add} />;
@@ -174,7 +174,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "finance-folio") return <FinanceFolios add={add} staffName={staffName} role={role} />;
   if (screen === "arrivals") return <ArrivalsScreen add={add} nav={nav} staffName={staffName} />;
   if (screen === "departures") return <DeparturesScreen add={add} nav={nav} staffName={staffName} />;
-  if (screen === "room-assignment") return <RoomAssignmentBoard add={add} nav={nav} />;
+  if (screen === "room-assignment") return <RoomAssignmentBoard key={navParam} add={add} nav={nav} initialId={navParam} staffName={staffName} />;
   if (screen === "walk-in") return <WalkInReg add={add} nav={nav} staffName={staffName} />;
   if (screen === "key-card") return <GuestKeys add={add} staffName={staffName} />;
   if (screen === "staff-keys") return <StaffKeys add={add} role={role} staffName={staffName} />;

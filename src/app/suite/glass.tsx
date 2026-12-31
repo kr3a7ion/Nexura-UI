@@ -30,17 +30,6 @@ export function Initials({ text, size = 28, on = "light" }: { text: string; size
     style={{ width: size, height: size, fontSize: size * 0.38, ...(on === "bar" ? { backgroundColor: ON_DARK.badge, color: "inherit", boxShadow: `inset 0 0 0 1px ${ON_DARK.ring}` } : { backgroundColor: STATUS.group.pill, color: STATUS.group.ink, boxShadow: `0 0 0 2px ${SURFACE.card}` }) }}>{text}</span>;
 }
 
-/** A 36 px room tile in its status gradient with the room number on it. `flag` adds an amber corner dot for a room that needs a
- *  look beyond its status, such as a long Do not disturb (H6). */
-export function RoomTile({ room, status, title, onClick, flag }: { room: string; status: Status; title: string; onClick?: () => void; flag?: string }) {
-  const s = STATUS[status];
-  const style: React.CSSProperties = { backgroundImage: s.bar, color: s.label, fontFamily: display, boxShadow: `inset 0 0 0 1px ${ON_DARK.ring}`, outlineColor: BRAND_COLOR.solid, ...NUM };
-  const cls = "flex h-9 w-full min-w-9 items-center justify-center rounded-lg text-[12px] font-bold";
-  const dot = flag ? <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: AMBER, boxShadow: `0 0 0 2px ${SURFACE.card}` }} /> : null;
-  if (!onClick) return <span role="img" title={title} aria-label={title} className={`relative ${cls}`} style={style}>{room}{dot}</span>;
-  return <button type="button" onClick={onClick} title={title} aria-label={title} className={`relative ${cls} transition-transform duration-150 hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none`} style={style}>{room}{dot}</button>;
-}
-
 export type TapeBar = { id: string; room: string; guest: string; initials: string; sub: string; start: Date; end: Date; status: Status; word: string; onOpen?: () => void };
 /** A row of the tape chart. `label` replaces the plain "Room 101 / Deluxe" heading when a screen needs more, such as the room's state. */
 export type TapeRow = { room: string; type: string; label?: React.ReactNode };
@@ -132,12 +121,3 @@ export function TapeChart({ rows, bars, from, days, today, now, isFree, onFree, 
   );
 }
 
-/** The occupancy ring: rooms sold of rooms to sell, drawn in the brand gradient. */
-export function Ring({ value, total, size = 76 }: { value: number; total: number; size?: number }) {
-  const r = 30, c = 2 * Math.PI * r, part = total ? Math.min(1, value / total) : 0;
-  return <svg viewBox="0 0 76 76" width={size} height={size} role="img" aria-label={`${value} of ${total} rooms sold`}>
-    <defs><linearGradient id="nx-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={LOGO_STOPS.from} /><stop offset="1" stopColor={BRAND_COLOR.violet} /></linearGradient></defs>
-    <circle cx="38" cy="38" r={r} fill="none" stroke={SURFACE.line} strokeWidth="9" />
-    <circle cx="38" cy="38" r={r} fill="none" stroke="url(#nx-ring)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${c * part} ${c}`} transform="rotate(-90 38 38)" />
-  </svg>;
-}
