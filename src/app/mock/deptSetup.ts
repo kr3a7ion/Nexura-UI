@@ -31,6 +31,8 @@ export type Setting = {
   lines?: number;
   /** For a list: why a line can't be kept, or null. */
   lineProblem?: (line: string) => string | null;
+  /** For a list of prices: a name and a price a row, each charged once or, where `nightly`, by the night. */
+  prices?: { name: string; price: string; nightly?: boolean };
   /** For a list: it may be empty. */
   optional?: boolean;
   /** For a link: the screen where this is set already. */
@@ -149,7 +151,8 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
           label: "Extras and prices",
           kind: "list",
           optional: true,
-          hint: "One per line, ending with its price in naira: Fruit basket 3500. Add \"a night\" for a nightly price: Breakfast 4500 a night. 0 means free.",
+          prices: { name: "Extra", price: "Price (₦)", nightly: true },
+          hint: "A price of 0 means free.",
           lineProblem: extraLineProblem,
           get: extraLines,
           set: (v) => setExtraLines(v as string[]),
@@ -165,7 +168,7 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
           label: "Airports and fares",
           kind: "list",
           optional: true,
-          hint: "One per line, ending with the fare in naira, before VAT.",
+          prices: { name: "Airport", price: "Fare (₦)" },
           lineProblem: airportLineProblem,
           get: airportLines,
           set: (v) => setAirportLines(v as string[]),
@@ -247,7 +250,7 @@ const SECTIONS: Record<TeamDept, () => Section[]> = {
           label: "Price list",
           kind: "list",
           optional: true,
-          hint: "One piece per line, ending with its price in naira: Shirt 1500.",
+          prices: { name: "Piece", price: "Price (₦)" },
           lineProblem: laundryLineProblem,
           get: laundryLines,
           set: (v) => setLaundryLines(v as string[]),

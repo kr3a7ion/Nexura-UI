@@ -143,7 +143,7 @@ function stayPass(id: string): Paper | undefined {
 }
 
 /** A charge in plain words, with what it is made of on a line of its own. */
-const plainLine = (l: Invoice["lines"][number]) => {
+export const plainLine = (l: Pick<Invoice["lines"][number], "desc" | "qty" | "unit" | "amount"> & { guest?: string }) => {
   const night = /^(\w+) Room (\w+) × (\d+) nights?$/.exec(l.desc), meal = /^(ORD-\d+), (room service|table \w+): (.+)$/.exec(l.desc), tray = /^Room Service #(.+)$/.exec(l.desc), [name, ...rest] = l.desc.split(" — "), who = l.guest ? `${l.guest}: ` : "";
   if (night) return { desc: `${who}${night[1]} room ${night[2]}`, detail: `${nightsWord(Number(night[3]))} × ${naira(l.unit ?? l.amount / Number(night[3]))}` };
   if (meal) return { desc: `${who}${meal[2] === "room service" ? "Room service" : "Restaurant"}`, detail: `${meal[3]}, ${meal[2] === "room service" ? "" : `${meal[2]}, `}order ${meal[1]}` };

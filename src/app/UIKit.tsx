@@ -14,8 +14,10 @@ import { refundsToPay, CHARGES, endedStays, checkoutGuests, inHouseGuests, STAYS
 import { UI, Dialog, downloadCsv, controlClass, controlStyle, Field, Card, SectionTitle, Stepper, Choice, Segmented, Row, useIsPhone } from "./ui";
 import { ROOM_TYPES, planRate, plansFor, roomPrice, roomTypeNames } from "./mock/property";
 import { roomState, ROOM_STATE_COLOR } from "./mock/rooms";
+import { plainLine } from "./mock/papers";
+import { MoreMenu } from "./suite/MoreMenu";
 import { activeKeysFor, keysFor, stopAllKeys } from "./mock/access";
-import { addBooking, checkOut, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, voidItemOrAsk, itemsOnCharge, deskMayDiscount, discountChange, earlyLeaving, leaveEarly, mealToBill, openMeals } from "./mock/hotel";
+import { addBooking, checkOut, nightOf, typeAvailable, assignRoom, roomsForBooking, extendStay, moveStay, roomsToMoveTo, voidOrAsk, voidItemOrAsk, itemsOnCharge, deskMayDiscount, discountChange, earlyLeaving, leaveEarly, mealToBill, openMeals } from "./mock/hotel";
 import { requestApproval } from "./mock/approvals";
 import { addDiscount, discountParts, nightlyRate as rateOfStay, postCharge, moveCharges, takePayment, paymentsFor, DESK_LIMIT } from "./mock/frontOffice";
 import { ID_TYPES, findGuest, guestOfBooking, guests } from "./mock/guests";
@@ -36,7 +38,7 @@ import { MainButton, PlainButton } from "./suite/kit";
 import { AgendaHead, CalendarToolbar, DataTable, DetailCard, DetailLayout, Drawer, Facts, FormCard, FormFooter, Legend, freeTone, isoDay, shortDate } from "./suite/layouts";
 import { Initials, NUM, OUT_OF_ORDER_HATCH, StatusPill, TapeChart } from "./suite/glass";
 import { clockAt, closedOn, setDnd } from "./mock/roomSignals";
-import { fmtWhen } from "./mock/maintenance";
+import { fmtWhen, now } from "./mock/maintenance";
 import { DIET_MAX, MEAL_PLANS, setGuestPlan, type MealPlan } from "./mock/guestServices";
 import { HeldItemsStrip, OutOfOrderConflicts } from "./suite/roomSignals";
 import { initialsOf, tapeStays } from "./mock/front-officeHome";
@@ -260,7 +262,8 @@ export function ReservationGrid({ add, nav, staffName = "Front desk" }: { add: (
     (!q || r.id.includes(q) || bookings.some(b => b.room === r.id && b.guest.toLowerCase().includes(q))));
   const stayOn = (room: string, d: Date) => bookings.find(b => b.room === room && b.checkin <= d && b.checkout > d);
   const booked = (d: Date) => rooms.filter(r => stayOn(r.id, d)).length;
-  const tonight = booked(BUSINESS_DATE);
+  // The hotel's own count for tonight and for each night, unless a search or a floor narrows the rooms shown.
+  const wide = floor === "All" && !q, nightAt = (d: Date) => nightOf(d, type === "All" ? undefined : type), tonight = nightAt(BUSINESS_DATE);
   const arriving = bookings.filter(b => b.status !== "Checked in" && b.checkin.toDateString() === BUSINESS_DATE.toDateString()).length + waiting.filter(w => w.from.toDateString() === BUSINESS_DATE.toDateString()).length;
   const leaving = bookings.filter(b => b.checkout.toDateString() === BUSINESS_DATE.toDateString()).length;
   const nightsOf = (b: GridBooking) => Math.round((b.checkout.getTime() - b.checkin.getTime()) / 86400000);
@@ -330,7 +333,7 @@ export function ReservationGrid({ add, nav, staffName = "Front desk" }: { add: (
 
   return (
     <div>
-      <PageHeader title="Reservation Grid" sub="Who is in which room, night by night. Pick a free night to book that room."
+      <PageHeader title="Reservation grid" sub="Who is in which room, night by night. Pick a free night to book that room."
         actions={<MainButton onClick={() => nav?.("new-reservation", "New Reservation")}><Plus size={16} />New reservation</MainButton>} />
 
       <div className="mb-4"><OutOfOrderConflicts add={add} staffName={staffName} onChange={() => refresh(n => n + 1)} /></div>
@@ -340,7 +343,7 @@ export function ReservationGrid({ add, nav, staffName = "Front desk" }: { add: (
             <AgendaHead day={phoneDay} today={BUSINESS_DATE} onPrev={() => setDayOffset(o => o - 1)} onNext={() => setDayOffset(o => o + 1)} onToday={() => setDayOffset(0)} prevDisabled={dayOffset <= -7} />
             <div className="flex flex-wrap gap-2 overflow-x-auto px-4 py-3" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>{filters}</div>
             <p className="m-0 px-4 py-2.5 text-[13px]" style={{ color: INK.secondary, borderBottom: `1px solid ${SURFACE.line}` }}>
-              <b style={{ color: INK.primary, ...NUM }}>{booked(phoneDay)}</b> of {rooms.length} rooms booked
+              <b style={{ color: INK.primary, ...NUM }}>{wide ? nightAt(phoneDay).taken : booked(phoneDay)}</b> of {wide ? nightAt(phoneDay).toSell : rooms.length} rooms booked
             </p>
             {noRoomYet}
             <ul className="m-0 list-none p-0">
@@ -371,19 +374,19 @@ export function ReservationGrid({ add, nav, staffName = "Front desk" }: { add: (
 
             {/* Tonight at a glance */}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3 text-[13px]" style={{ borderBottom: `1px solid ${SURFACE.line}`, backgroundColor: SURFACE.subtle }}>
-              <span style={{ color: INK.primary }}><b style={NUM}>{tonight}</b> of {rooms.length} rooms booked tonight</span>
+              <span style={{ color: INK.primary }}><b style={NUM}>{tonight.taken}</b> of {tonight.toSell} {type === "All" ? "" : `${type} `}rooms booked tonight</span>
               <span style={{ color: INK.secondary }}><b style={NUM}>{arriving}</b> arriving · <b style={NUM}>{leaving}</b> leaving today</span>
             </div>
             {noRoomYet}
 
             {rooms.length === 0 ? <EmptyState icon={Search} message="No rooms match. Clear the search or pick another room type or floor." /> : (
-              <TapeChart rows={rooms.map(r => ({ room: r.id, type: r.type, label: roomLabel(r) }))} labelWidth={168}
+              <TapeChart rows={rooms.map(r => ({ room: r.id, type: r.type, label: roomLabel(r) }))} labelWidth={196}
                 bars={tapeStays().filter(s => rooms.some(r => r.id === s.room)).map(s => ({ ...s, onOpen: () => setSelected(bookings.find(b => b.id === s.id) ?? null) }))}
-                from={start} days={DAYS} today={BUSINESS_DATE} now={new Date()} selectedId={selected?.id}
+                from={start} days={DAYS} today={BUSINESS_DATE} now={now()} selectedId={selected?.id}
                 isFree={free} onFree={book} blocked={blockedLabel} maxHeight="calc(100vh - 340px)"
                 footer={{ label: "Rooms booked", cell: d => {
-                  const n = booked(d), t = freeTone(rooms.length - n, rooms.length);
-                  return <span className="text-[12px] font-semibold" style={{ color: n / Math.max(rooms.length, 1) >= 0.8 ? t.ink : INK.primary, ...NUM }}>{n}/{rooms.length}</span>;
+                  const night = nightAt(d), n = wide ? night.taken : booked(d), of = wide ? night.toSell : rooms.length, t = freeTone(of - n, of);
+                  return <span className="text-[12px] font-semibold" style={{ color: n / Math.max(of, 1) >= 0.8 ? t.ink : INK.primary, ...NUM }}>{n}/{of}</span>;
                 } }} />
             )}
             <Legend items={[...TAPE_LEGEND.map(([label, st]) => ({ label, swatch: { backgroundImage: STATUS[st].bar, borderRadius: 999 } as React.CSSProperties })),
@@ -966,7 +969,7 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
     onNext={id => { const guests = checkoutGuests(); setGuests(guests); setFinishedId(""); pick(id ?? guests[0]?.id ?? ""); }} />;
   if (ALL_GUESTS.length === 0) return (
     <div>
-      <PageHeader title="Check-Out" sub="Settle the bill, take the keys back and close the stay." />
+      <PageHeader title="Check-out" sub="Settle the bill, take the keys back and close the stay." />
       <EmptyState icon={LogOut} message="Nobody is checked in, so there is no one to check out. Guests appear here once they check in." />
     </div>
   );
@@ -983,7 +986,7 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
 
   return (
     <div>
-      <PageHeader title="Check-Out" sub="Settle the bill, take the keys back and close the stay. The room then goes to Housekeeping to be cleaned." />
+      <PageHeader title="Check-out" sub="Settle the bill, take the keys back and close the stay. The room then goes to Housekeeping to be cleaned." />
       <DetailLayout label="Guests in house" items={shown.map(d => ({ key: d.id, title: d.guest, initials: initialsOf(d.guest), vip: d.vip,
           sub: `Rm ${d.room} · leaves ${datesNow(d).checkout}` }))}
         selected={selectedId} onSelect={pick} total={ALL_GUESTS.length}
@@ -999,15 +1002,6 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
               </div>
             </div>
             <HeldItemsStrip guest={{ id: g.id, guest: g.guest }} />
-            <div className="mt-4 flex flex-wrap gap-2">
-              <PlainButton onClick={() => setShowLateCharge(true)}><Plus size={15} />Late charge</PlainButton>
-              <PlainButton onClick={() => setShowDiscount(true)}>Discount</PlainButton>
-              <PlainButton onClick={() => { setSplitLines([]); setSplitTarget("Guest Folio B"); setSplitReference(""); setShowSplitFolio(true); }}>Split the bill</PlainButton>
-              <PlainButton onClick={() => { setTransferLine(null); setTransferTarget("Guest Folio"); setTransferReference(""); setTransferReason(""); setShowTransferCharge(true); }}>Move a charge</PlainButton>
-              <PlainButton disabled={keysEnded} title={keysEnded ? "Every key was stopped, so the stay can't be extended" : undefined} onClick={() => { setExtensionNights("1"); setExtensionReason(""); setShowExtendStay(true); }}>Extend the stay</PlainButton>
-              <PlainButton onClick={() => setBillTo(true)}>Bill to a company</PlainButton>
-              <PlainButton onClick={() => openPaper("bill", selectedId)}><FileText size={15} />Print or email the bill</PlainButton>
-            </div>
           </DetailCard>
           {openRequestsFor(selectedId).length > 0 && <p role="status" className="m-0 mb-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: STATUS.dirty.pill, color: STATUS.dirty.ink }}>
             Not finished yet: {openRequestsFor(selectedId).map(r => r.kind.toLowerCase()).join(", ")}. Ask the guest before they leave. Laundry is charged when it is marked done in Guest Requests.</p>}
@@ -1026,19 +1020,30 @@ export function CheckOut({ add, initialReservationId = "", staffName, role }: { 
           <BillApprovals stayId={selectedId} />
 
           <FormCard title="1. Check the bill" sub="A posted charge is never edited: a wrong one is voided and stays on the bill.">
+            <div className="flex flex-wrap gap-2">
+              <PlainButton onClick={() => setShowLateCharge(true)}><Plus size={15} />Late charge</PlainButton>
+              <PlainButton onClick={() => openPaper("bill", selectedId)}><FileText size={15} />Print or email</PlainButton>
+              <MoreMenu label="More for this bill" text="More" items={[
+                { label: "Give a discount", onSelect: () => setShowDiscount(true) },
+                { label: "Split the bill", onSelect: () => { setSplitLines([]); setSplitTarget("Guest Folio B"); setSplitReference(""); setShowSplitFolio(true); } },
+                { label: "Move a charge", onSelect: () => { setTransferLine(null); setTransferTarget("Guest Folio"); setTransferReference(""); setTransferReason(""); setShowTransferCharge(true); } },
+                { label: "Bill to a company", onSelect: () => setBillTo(true) },
+                { label: "Extend the stay", disabled: keysEnded, note: keysEnded ? "Every key was stopped, so it can't be extended" : undefined, onSelect: () => { setExtensionNights("1"); setExtensionReason(""); setShowExtendStay(true); } },
+              ]} />
+            </div>
             <DataTable rows={charges.map((c, i) => ({ ...c, i }))} rowKey={c => String(c.i)} rowLabel={c => `${c.desc}, ${money(c.amount + c.tax)}`}
               empty={{ title: "No charges", body: "This bill has no charges yet." }}
               columns={[
                 { label: "Charge", cell: c => <span className="block min-w-0">
-                  <span className="flex flex-wrap items-center gap-1.5"><span className={c.reversed ? "line-through" : ""} style={{ color: c.reversed || c.movedTo ? INK.caption : INK.primary }}>{c.desc}</span>
+                  <span className="flex flex-wrap items-center gap-1.5"><span className={c.reversed ? "line-through" : ""} style={{ color: c.reversed || c.movedTo ? INK.caption : INK.primary }}>{plainLine(c).desc}</span>
                     {c.reversed && <StatusPill status="vip" label="Voided" />}{c.movedTo && <StatusPill status="group" label={`Moved to ${c.movedTo}`} />}</span>
-                  <span className="block text-[12px]" style={{ color: INK.caption }}>{c.cat} · {c.date} · {c.by}{c.qty > 1 ? ` · ${c.qty} × ${money(c.unit)}` : ""}</span>
+                  <span className="block text-[12px]" style={{ color: INK.caption }}>{[c.date, plainLine(c).detail ?? c.cat, c.by].join(" · ")}</span>
                   {!c.reversed && !c.movedTo && originOfCharge(c) && <span className="mt-1 block"><HandshakeChip origin={originOfCharge(c)!} /></span>}
                   {approvalFor("Void", `${selectedId}/${c.i}`) && <span className="mt-1 block"><ApprovalPill approval={approvalFor("Void", `${selectedId}/${c.i}`)!} compact /></span>}
                 </span> },
                 { label: "Amount", align: "right", cell: c => <span style={{ color: c.reversed || c.movedTo ? INK.caption : INK.primary }}>{money(c.amount)}</span> },
-                { label: "VAT", align: "right", cell: c => <span style={{ color: INK.caption }}>{money(c.tax)}</span> },
-                { label: "", width: "88px", cell: c => !c.reversed && !c.movedTo ? <PlainButton danger onClick={() => { setVoidLine(c.i); setVoidReason(""); }}>Void</PlainButton> : null },
+                { label: vatLabel(), align: "right", cell: c => <span style={{ color: INK.caption }}>{money(c.tax)}</span> },
+                { label: "", width: "64px", cell: c => !c.reversed && !c.movedTo ? <MoreMenu label={`More for ${plainLine(c).desc}`} items={[{ label: "Void this charge", danger: true, onSelect: () => { setVoidLine(c.i); setVoidReason(""); } }]} /> : null },
               ]} />
             <dl className="m-0 ml-auto max-w-[300px] space-y-1.5 text-[13px]">
               {([["Charges", money(subtotal)], ...(off.net > 0 ? [["Discount", `−${money(off.net)}`]] : []), [vatLabel(), money(taxTotal)], ["Total", money(grand)], ["Paid so far", `−${money(paid)}`]] as [string, string][]).map(([k, v]) => (
@@ -1315,7 +1320,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
           <section aria-label="Guests" className="rounded-2xl border bg-white p-3 lg:sticky lg:top-0" style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
             <div className="relative mb-2"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: INK.caption }} /><input value={ihSearch} onChange={e => setIhSearch(e.target.value)} placeholder="Guest name or room" aria-label="Search guests by name or room" className="h-10 w-full rounded-[10px] border pl-9 pr-3 text-[13px] outline-none focus:border-[var(--ring)]" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle }} /></div>
             <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Show">
-              {["All", "VIP", "Outstanding", "Departing", "Attention", "DND"].map(f => <button key={f} onClick={() => setIhFilter(f)} aria-pressed={ihFilter === f} className="h-7 rounded-full px-3 text-[12px] font-semibold" style={ihFilter === f ? { backgroundImage: BRAND_COLOR.gradient, color: "white" } : { backgroundColor: SURFACE.subtle, color: INK.secondary }}>{f}</button>)}
+              {["All", "VIP", "Outstanding", "Leaving today", "Attention", "DND"].map(f => <button key={f} onClick={() => setIhFilter(f)} aria-pressed={ihFilter === f} className="h-7 rounded-full px-3 text-[12px] font-semibold" style={ihFilter === f ? { backgroundImage: BRAND_COLOR.gradient, color: "white" } : { backgroundColor: SURFACE.subtle, color: INK.secondary }}>{f}</button>)}
             </div>
             <p className="m-0 mb-1.5 px-1 text-[12px]" style={{ color: INK.caption }}>{filtered.length} of {guests.length}</p>
             {filtered.length === 0 && <p className="m-0 px-1 py-6 text-center text-[13px]" style={{ color: INK.secondary }}>No guests match.</p>}
@@ -1327,7 +1332,7 @@ export function InHouseGuests({ add, nav, staffName }: { add: (t: Omit<Toast, "i
                   <span aria-hidden="true" className="flex h-9 w-9 flex-none items-center justify-center rounded-full text-[12px] font-bold" style={on ? { backgroundColor: ON_DARK.badge } : { backgroundColor: STATUS.group.pill, color: STATUS.group.ink }}>{g.av}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5"><span className="truncate text-[13px] font-semibold">{g.guest}</span>{g.vip && <span className="rounded-full px-1.5 text-[10px] font-bold" style={on ? { backgroundColor: ON_DARK.badge } : { backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>VIP</span>}</span>
-                    <span className="block truncate text-[12px]" style={{ color: on ? ON_DARK.soft : INK.caption, fontVariantNumeric: "tabular-nums" }}>Rm {g.room} · {g.nightsLeft === 0 ? "Departs today" : `${g.nightsLeft} night${g.nightsLeft === 1 ? "" : "s"} left`}{g.dnd ? " · DND" : ""}</span>
+                    <span className="block truncate text-[12px]" style={{ color: on ? ON_DARK.soft : INK.caption, fontVariantNumeric: "tabular-nums" }}>Rm {g.room} · {g.nightsLeft === 0 ? "Leaves today" : `${g.nightsLeft} night${g.nightsLeft === 1 ? "" : "s"} left`}{g.dnd ? " · DND" : ""}</span>
                   </span>
                   {g.balance > 0 && <span className="flex-none text-[12px] font-semibold" style={{ color: on ? "white" : STATUS.vip.ink, fontVariantNumeric: "tabular-nums" }}>₦{g.balance.toLocaleString("en-NG")}</span>}
                 </button>); })}
@@ -1507,7 +1512,6 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
   const closeVoid = () => { setVoidId(null); setVoidReason(""); setVoidItem(null); };
   const lines = (CHARGES[id] ?? []).map((c, i) => ({ ...c, id: i })).filter(l => !l.movedTo);
   const PAYMENTS = paymentsFor(id).map((p, i) => ({ date: p.at, desc: p.ref ?? "Payment", method: p.method, amount: p.amount, by: p.by, id: `P${i}` }));
-  const roomLine = lines.find(l => l.cat === "Room" && !l.reversed);
   const cats = ["All", ...Array.from(new Set(lines.map(l => l.cat)))];
   const visibleLines = catFilter === "All" ? lines : lines.filter(l => l.cat === catFilter);
   const chargesTotal = lines.filter(l => !l.reversed).reduce((s, l) => s + l.amount, 0);
@@ -1542,13 +1546,13 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
 
   if (STAYS.length === 0) return (
     <div>
-      <PageHeader title="Folio Management" sub="Every in-house guest's bill." />
+      <PageHeader title="Folio management" sub="Every in-house guest's bill." />
       <EmptyState icon={Receipt} message="No open bills. A bill opens when a guest checks in." cta="Go to Check-In" onCta={() => nav?.("check-in", "Check-In")} />
     </div>
   );
   return (
     <div>
-      <PageHeader title="Folio Management" sub={`Every in-house guest's bill. A posted charge is never edited: a wrong one is reversed and stays on the bill.`} />
+      <PageHeader title="Folio management" sub={`Every in-house guest's bill. A posted charge is never edited: a wrong one is voided and stays on the bill.`} />
       <DetailLayout label="Bills" items={shown.map(s => ({ key: s.id, title: s.guest, initials: s.av, vip: s.vip, sub: `Rm ${s.room} · ${s.folio}${leaving(s) ? " · Leaves today" : ""}`,
           right: balanceOf(s) > 0 ? <span style={{ color: s.id === id ? undefined : STATUS.vip.ink }}>{money(balanceOf(s))}</span> : undefined }))}
         selected={stay?.id} onSelect={k => { setId(k); setCatFilter("All"); }} total={STAYS.length}
@@ -1569,7 +1573,7 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
               </div>
             </div>
             <dl className="m-0 mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {([["Charges with VAT", money(grand), INK.primary], ["Paid", money(paidTotal), STATUS.ready.ink], [balance < 0 ? "Refund due" : "Balance to pay", money(Math.abs(balance)), balance ? TONE.danger.ink : STATUS.ready.ink], ["Nightly rate", money(roomLine?.unit ?? 0), INK.primary]] as const).map(([k, v, c]) => (
+              {([["Charges", money(chargesTotal), INK.primary], [vatLabel(), money(taxTotal), INK.primary], ["Paid", money(paidTotal), STATUS.ready.ink], [balance < 0 ? "Refund due" : "Balance to pay", money(Math.abs(balance)), balance ? TONE.danger.ink : STATUS.ready.ink]] as const).map(([k, v, c]) => (
                 <div key={k} className="rounded-xl px-4 py-3" style={{ backgroundColor: SURFACE.subtle }}>
                   <dt className="text-[12px] font-semibold" style={{ color: INK.secondary }}>{k}</dt>
                   <dd className="m-0 mt-0.5 text-[18px] font-bold" style={{ color: c, fontFamily: display, ...NUM }}>{v}</dd>
@@ -1585,16 +1589,15 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
               empty={{ title: "No charges of this type", body: "Charges posted from the desk, the restaurant, the bar or laundry appear here." }}
               columns={[
                 { label: "Charge", cell: l => <span className="block min-w-0">
-                  <span className="flex flex-wrap items-center gap-1.5"><span className={l.reversed ? "line-through" : ""} style={{ color: l.reversed ? INK.caption : INK.primary }}>{l.desc}</span>{l.reversed && <StatusPill status="vip" label="Reversed" />}</span>
-                  <span className="block text-[12px]" style={{ color: INK.caption }}>{l.cat} · {l.date} · {l.by}</span>
+                  <span className="flex flex-wrap items-center gap-1.5"><span className={l.reversed ? "line-through" : ""} style={{ color: l.reversed ? INK.caption : INK.primary }}>{plainLine(l).desc}</span>{l.reversed && <StatusPill status="vip" label="Voided" />}</span>
+                  <span className="block text-[12px]" style={{ color: INK.caption }}>{[l.date, plainLine(l).detail ?? l.cat, l.by].join(" · ")}</span>
                   {!l.reversed && originOfCharge(l) && <span className="mt-1 block"><HandshakeChip origin={originOfCharge(l)!} /></span>}
                   {approvalFor("Void", `${id}/${l.id}`) && <span className="mt-1 block"><ApprovalPill approval={approvalFor("Void", `${id}/${l.id}`)!} compact /></span>}
                 </span> },
-                { label: "Qty", align: "right", cell: l => l.qty },
                 { label: "Amount", align: "right", cell: l => <span style={{ color: l.reversed ? INK.caption : INK.primary }}>{money(l.amount)}</span> },
-                { label: "VAT", align: "right", cell: l => <span style={{ color: INK.caption }}>{money(l.tax)}</span> },
+                { label: vatLabel(), align: "right", cell: l => <span style={{ color: INK.caption }}>{money(l.tax)}</span> },
                 { label: "Owing after", align: "right", phoneHide: true, cell: l => { const r = after.get(l.id); return r == null ? "–" : r < 0 ? <span style={{ color: TONE.danger.ink }}>{money(-r)}</span> : <span style={{ color: STATUS.ready.ink }}>{r ? `${money(r)} in credit` : "Nothing"}</span>; } },
-                { label: "", width: "104px", cell: l => !l.reversed ? <PlainButton danger onClick={() => setVoidId(l.id)}>Reverse</PlainButton> : null },
+                { label: "", width: "64px", cell: l => !l.reversed ? <MoreMenu label={`More for ${plainLine(l).desc}`} items={[{ label: "Void this charge", danger: true, onSelect: () => setVoidId(l.id) }]} /> : null },
               ]} />
           </DetailCard>
           <DetailCard title="Payments" icon={<Banknote size={16} />}>
@@ -1604,12 +1607,6 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
                   <span className="min-w-0 flex-1" style={{ color: INK.primary }}>{p.desc} · {p.method}<span className="block text-[12px]" style={{ color: INK.caption }}>{p.date} · {p.by}</span></span>
                   <b style={{ color: STATUS.ready.ink, ...NUM }}>−{money(p.amount)}</b>
                 </li>))}</ul>}
-            <dl className="m-0 mt-4 ml-auto max-w-[300px] space-y-1.5 border-t pt-4 text-[13px]" style={{ borderColor: SURFACE.line }}>
-              {[["Charges", money(chargesTotal)], [vatLabel(), money(taxTotal)], ["Total", money(grand)], ["Paid", `−${money(paidTotal)}`]].map(([k, v]) => (
-                <div key={k} className="flex justify-between"><dt style={{ color: INK.secondary }}>{k}</dt><dd className="m-0" style={{ color: INK.primary, ...NUM }}>{v}</dd></div>))}
-              <div className="flex justify-between border-t pt-2 text-[15px] font-bold" style={{ borderColor: SURFACE.line, color: balance ? TONE.danger.ink : STATUS.ready.ink }}>
-                <dt>{balance < 0 ? "Refund due" : "Balance to pay"}</dt><dd className="m-0" style={NUM}>{money(Math.abs(balance))}</dd></div>
-            </dl>
           </DetailCard>
         </>}
       </DetailLayout>
@@ -1640,7 +1637,7 @@ export function FolioScreen({ add, nav, stayId, staffName }: { add: (t: Omit<Toa
         </Drawer>
       )}
       {voiding && (
-        <Dialog danger title="Reverse this charge?" sub={`${voiding.desc}, ${money(voiding.amount + voiding.tax)}. The line stays on the bill, marked reversed. Above ${money(DESK_LIMIT)} a manager approves it first.`}
+        <Dialog danger title="Void this charge?" sub={`${voiding.desc}, ${money(voiding.amount + voiding.tax)}. The line stays on the bill, marked voided. Above ${money(DESK_LIMIT)} a manager approves it first.`}
           onClose={closeVoid}
           footer={<><PlainButton onClick={closeVoid}>Cancel</PlainButton>
             <PlainButton danger disabled={!voidReason} onClick={() => { const c = CHARGES[id]?.[voidId!], r = voidItem === null ? voidOrAsk(id, voidId!, staffName, voidReason) : voidItemOrAsk(id, voidId!, voidItem.n, staffName, voidReason, voidItem.qty); add(r === "Voided" ? { type: "success", title: "Charge reversed", body: `${c?.desc}. ${voidReason}` } : r === "Asked" ? { type: "info", title: "Reversal sent for approval", body: `${c?.desc}. Above ₦${DESK_LIMIT.toLocaleString()}, a manager approves it from their dashboard.` } : { type: "error", title: r }); redraw(n => n + 1); setVoidId(null); setVoidReason(""); }}>Reverse charge</PlainButton></>}>

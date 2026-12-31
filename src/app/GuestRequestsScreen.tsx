@@ -4,14 +4,14 @@ import { useState } from "react";
 import { Link2, Minus, Plus } from "lucide-react";
 import { GuestLinkDialog } from "./suite/GuestLinkDialog";
 import type { Role, Toast } from "./constants";
-import { INK, type Status } from "./tokens";
+import { INK, STATUS, type Status } from "./tokens";
 import { Dialog, Field, controlClass, controlStyle } from "./ui";
 import { DataTable, Drawer, Facts, FilterBar, MainButton, PlainButton } from "./suite/layouts";
 import { PageHead } from "./suite/kit";
 import { NUM, StatusPill } from "./suite/glass";
 import { useTicker } from "./suite/board";
 import { STAYS } from "./mock/frontOffice";
-import { fmtWhen } from "./mock/maintenance";
+import { fmtWhen, now } from "./mock/maintenance";
 import { withVat, vatLabel } from "./mock/tax";
 import {
   REQUEST_KINDS, addGuestRequest, dropRequest, finishRequest, guestRequests, isLateRequest, isOpenRequest, laundryPrices, nextTime, requestDue, requestRoom,
@@ -23,6 +23,9 @@ const naira = (n: number) => `₦${n.toLocaleString("en-NG")}`;
 const TONE: Record<GuestRequest["status"], Status> = { Open: "dirty", Started: "checkedIn", Done: "ready", "Not done": "outOfOrder" };
 const pill = (r: GuestRequest) => isLateRequest(r) ? <StatusPill status="vip" label={r.status === "Started" ? "Started, late" : "Late"} /> : <StatusPill status={TONE[r.status]} label={r.status} />;
 const wanted = (r: GuestRequest) => r.due ? fmtWhen(r.due) : "As soon as possible";
+
+/** How long the guest has waited since they asked. */
+const waited = (r: GuestRequest) => { const m = Math.max(0, Math.round((now().getTime() - r.at.getTime()) / 60_000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 
 type Chip = "open" | "late" | "closed" | "all";
 export function GuestRequests({ add, staffName, role }: { add: Add; staffName: string; role: Role }) {
@@ -55,8 +58,9 @@ export function GuestRequests({ add, staffName, role }: { add: Add; staffName: s
       columns={[
         { label: "Request", cell: r => <span className="block"><b style={{ color: INK.primary }}>{r.kind}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{r.note || r.laundry.map(l => `${l.qty} × ${l.item}`).join(", ") || "No note"}</span></span> },
         { label: "Guest", cell: r => <span className="block">Room {requestRoom(r)}<span className="block text-[12px]" style={{ color: INK.caption }}>{r.guest}</span></span> },
-        { label: "For", cell: r => r.dept, phoneHide: true },
+        { label: "Who has it", cell: r => <span className="block">{r.handledBy ?? "Nobody yet"}<span className="block text-[12px]" style={{ color: INK.caption }}>{r.dept}</span></span> },
         { label: "Wanted", cell: r => <span style={NUM}>{wanted(r)}</span> },
+        { label: "Waiting", cell: r => isOpenRequest(r) ? <span style={{ color: isLateRequest(r) ? STATUS.vip.ink : INK.primary, fontWeight: 600, ...NUM }}>{waited(r)}</span> : <span style={{ color: INK.caption }}>Closed</span> },
         { label: "Status", cell: pill },
       ]} />
     {linking && <GuestLinkDialog add={add} staffName={staffName} role={role} onClose={() => setLinking(false)} />}

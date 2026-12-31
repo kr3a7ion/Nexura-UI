@@ -6,3 +6,12 @@ export const parsePriceLine = (line: string, free = false): PriceLine | null => 
   const price = Number(m[2].replace(/,/g, ""));
   return price > 0 || (free && price === 0) ? { item: m[1], price } : null;
 };
+
+/** A line taken apart for its name, price and "a night" fields, and put back. A half-filled line survives the round trip. */
+export type PriceFields = { name: string; price: string; nightly: boolean };
+const NIGHTLY = " a night";
+export const priceFields = (line: string): PriceFields => {
+  const nightly = line.endsWith(NIGHTLY), m = (nightly ? line.slice(0, -NIGHTLY.length) : line).match(/^(.*) ([\d,]*)$/);
+  return { name: m ? m[1] : line, price: m ? m[2] : "", nightly };
+};
+export const priceLine = (f: PriceFields) => `${f.name} ${f.price}${f.nightly ? NIGHTLY : ""}`;

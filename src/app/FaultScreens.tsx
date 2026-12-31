@@ -63,7 +63,7 @@ export function ReportFaultDialog({ onClose, onReported, reportedBy, dept, room 
   );
 }
 
-export function FaultReports({ add, nav, role, staffName, dept }: { add: Add; nav?: Nav; role: Role; staffName: string; dept: string }) {
+export function FaultReports({ add, nav, role, staffName, dept, inMaintenance }: { add: Add; nav?: Nav; role: Role; staffName: string; dept: string; /** Opened from Maintenance's own menu. */ inMaintenance: boolean }) {
   const [, refresh] = useState(0);
   const [showNew, setShowNew] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -71,8 +71,9 @@ export function FaultReports({ add, nav, role, staffName, dept }: { add: Add; na
   const [j, setJ] = useState({ priority: "P3" as WOPriority, cat: "General", outOfOrder: false });
   const [reason, setReason] = useState("");
   const [query, setQuery] = useState("");
-  const triager = TRIAGERS.includes(role);
-  const list = triager ? faultReports() : reportsBy(staffName);
+  // Turning a report into a job is Maintenance's work, so it is offered only on Maintenance's own screen.
+  const decides = TRIAGERS.includes(role), triager = decides && inMaintenance;
+  const list = decides ? faultReports() : reportsBy(staffName);
   const firstChip = triager ? "To decide" : "Waiting";
   const [chip, setChip] = useState<string>(firstChip);
   const CHIPS: [string, (r: FaultReport) => boolean][] = [
@@ -88,7 +89,7 @@ export function FaultReports({ add, nav, role, staffName, dept }: { add: Add; na
 
   return (
     <div>
-      <PageHeader title="Fault Reports" sub={triager ? "Faults other departments reported. Make each one a job, or turn it down with a reason." : "Faults you reported, and what Maintenance decided."}
+      <PageHeader title="Fault reports" sub={triager ? "Faults other departments reported. Make each one a job, or turn it down with a reason." : decides ? "Every fault reported, and what Maintenance decided. To decide one, open Fault Reports under Maintenance." : "Faults you reported, and what Maintenance decided."}
         actions={<MainButton onClick={() => setShowNew(true)}><Plus size={15} />Report a fault</MainButton>} />
       <FilterBar query={query} onQuery={setQuery} placeholder="Search fault, place or person"
         chips={CHIPS.map(([c, f]) => ({ id: c, label: c, count: list.filter(f).length }))} chip={chip} onChip={setChip} />

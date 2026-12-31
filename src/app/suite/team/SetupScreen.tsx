@@ -11,6 +11,7 @@ import { CARD_SHADOW, INK, STATUS, SURFACE, TONE, SHADOW } from "../../tokens";
 import { NUM } from "../glass";
 import { MainButton, PlainButton } from "../layouts";
 import { useNav } from "../opens";
+import { priceFields, priceLine, type PriceFields } from "../../mock/priceLines";
 import { teamOf, type TeamDept } from "../../mock/teams";
 import {
   canSetUpTeam,
@@ -71,6 +72,31 @@ function Control({
         />
       </button>
     );
+  if (s.kind === "list" && s.prices) {
+    const rows = (v as string[]).map(priceFields), p = s.prices;
+    const put = (i: number, f: Partial<PriceFields>) => onChange(rows.map((r, j) => priceLine(j === i ? { ...r, ...f } : r)));
+    const box = { height: 38, ...(locked ? LOCKED : {}) };
+    return (
+      <div className="w-full">
+        <ul className="m-0 list-none space-y-3 p-0 sm:space-y-1.5">
+          {rows.map((r, i) => (
+            <li key={i} className="flex flex-wrap items-center gap-2">
+              <input aria-label={`${p.name} ${i + 1}`} value={r.name} disabled={locked} placeholder={p.name} onChange={e => put(i, { name: e.target.value })}
+                className={`${controlClass} !w-full sm:!w-auto sm:flex-1`} style={{ ...controlStyle(!r.name.trim()), ...box }} />
+              <input aria-label={`${p.price}, ${r.name || `row ${i + 1}`}`} value={r.price && Number(r.price).toLocaleString("en-NG")} disabled={locked} inputMode="numeric" placeholder={p.price}
+                onChange={e => put(i, { price: e.target.value.replace(/\D/g, "") })} className={`${controlClass} !w-28`} style={{ ...controlStyle(!r.price), ...box, textAlign: "right", ...NUM }} />
+              {p.nightly && <select aria-label={`How ${r.name || `row ${i + 1}`} is charged`} value={r.nightly ? "night" : "once"} disabled={locked} onChange={e => put(i, { nightly: e.target.value === "night" })}
+                className={`${controlClass} !w-40`} style={{ ...controlStyle(), ...box }}><option value="once">Once a stay</option><option value="night">Every night</option></select>}
+              {!locked && <button type="button" aria-label={`Remove ${r.name || `row ${i + 1}`}`} onClick={() => onChange((v as string[]).filter((_, j) => j !== i))}
+                className="min-h-9 flex-none px-1 text-[12px] font-semibold" style={{ color: STATUS.vip.ink }}>Remove</button>}
+            </li>
+          ))}
+        </ul>
+        {!locked && <button type="button" onClick={() => onChange([...(v as string[]), priceLine({ name: "", price: "", nightly: false })])}
+          className="mt-2 min-h-9 text-[13px] font-semibold" style={{ color: STATUS.checkedIn.ink }}>Add {p.name === "Airport" || p.name === "Extra" ? "an" : "a"} {p.name.toLowerCase()}</button>}
+      </div>
+    );
+  }
   if (s.kind === "list") {
     const lines = v as string[];
     return (

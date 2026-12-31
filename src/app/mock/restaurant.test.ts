@@ -53,19 +53,19 @@ describe("restaurant", () => {
     const o = open("T11");
     addLine(o.id, idOf("Fruit Salad"), 1, BIODUN); sendToKitchen(o.id, BIODUN);
     expect(compBill(o.id, BIODUN, "Long wait for food")).toBe("Asked");
-    expect(chargeToRoom(o.id, "101", "Adaeze Okonkwo", BIODUN)).toBe("A comp on this bill is waiting for approval");
+    expect(chargeToRoom(o.id, "101", "Amarachi Okonkwo", BIODUN)).toBe("A comp on this bill is waiting for approval");
   });
 
   it("charging to a room posts one folio line and tells the front desk, once", () => {
     const o = open("T02");
     addLine(o.id, idOf("Egusi Soup + Pounded Yam"), 2, BIODUN); sendToKitchen(o.id, BIODUN);
     const stay = stayIn("101"), before = (CHARGES[stay.id] ?? []).length;
-    expect(chargeToRoom(o.id, "101", " adaeze okonkwo ", BIODUN)).toBeNull();
+    expect(chargeToRoom(o.id, "101", " amarachi okonkwo ", BIODUN)).toBeNull();
     const lines = CHARGES[stay.id]!;
     expect(lines.length).toBe(before + 1);
     expect(lines.at(-1)).toMatchObject({ cat: "Restaurant", amount: 10400 });
     expect(noticesFor("Chioma Nwosu", "FD").some(n => n.event === "restaurant.roomCharge")).toBe(true);
-    expect(chargeToRoom(o.id, "101", "Adaeze Okonkwo", BIODUN)).toBe("This bill is already closed");
+    expect(chargeToRoom(o.id, "101", "Amarachi Okonkwo", BIODUN)).toBe("This bill is already closed");
     expect(payOrder(o.id, "Cash", BIODUN)).toBe("This bill is already closed");
     expect(CHARGES[stay.id]!.length).toBe(before + 1);
   });

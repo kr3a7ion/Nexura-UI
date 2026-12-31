@@ -34,7 +34,7 @@ export const RATE_PLANS: RatePlan[] = [
   { id: "RP-002", name: "Corporate Rate", rooms: ["Standard", "Deluxe"], base: 28000, active: true, dates: "Year-round" },
   { id: "RP-003", name: "Weekend Special", rooms: ["Standard", "Deluxe", "Executive", "Suite"], base: 42000, active: true, dates: "Fri–Sun" },
   { id: "RP-004", name: "Group Rate (10+)", rooms: ["Standard", "Deluxe"], base: 25000, active: true, dates: "Year-round" },
-  { id: "RP-005", name: "Christmas Promo", rooms: ["Suite"], base: 110000, active: false, dates: "Dec 20 – Jan 5" },
+  { id: "RP-005", name: "Christmas Promo", rooms: ["Suite"], base: 45294.12, active: false, dates: "Dec 20 – Jan 5" },
 ];
 /** What a plan charges for a night in a room type, to the naira. Every screen that shows a plan's price asks here. */
 export const planRate = (plan: Pick<RatePlan, "base">, type: string) => {

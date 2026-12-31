@@ -52,8 +52,8 @@ export default function FrontOfficeHome({ nav, role, staffName, add }: { nav: Na
     <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
       {figure(PlaneLanding, "ready", "Arriving today", String(arriving.length), noRoom ? `${noRoom} ${noRoom === 1 ? "has" : "have"} no room yet` : arriving.length ? "All have a room" : "Everyone is in", "arrivals", "Arrivals List")}
       {figure(PlaneTakeoff, "checkedIn", "Leaving today", String(leaving.length), owing ? `${owing} still ${owing === 1 ? "owes" : "owe"} money` : leaving.length ? "All have paid" : "Nobody left to go", "departures", "Departures List")}
-      {figure(BedDouble, "inspect", "Occupied tonight", `${occ.sold} of ${occ.toSell}`, `${occ.percent}%`, "in-house-guests", "In-House Guests")}
-      {figure(Brush, "dirty", "Not ready", plural(wait.total, "room"), [wait.dirty && `${wait.dirty} dirty`, wait.cleaning && `${wait.cleaning} being cleaned`, wait.toInspect && `${wait.toInspect} to inspect`].filter(Boolean).join(", ") || "Every empty room is ready", "availability-board", "Availability Board")}
+      {figure(BedDouble, "inspect", "Booked tonight", `${occ.sold} of ${occ.toSell}`, `${occ.percent}%`, "in-house-guests", "In-House Guests")}
+      {figure(Brush, "dirty", "Not ready", plural(wait.total, "room"), [wait.dirty && `${wait.dirty} dirty`, wait.cleaning && `${wait.cleaning} being cleaned`, wait.toInspect && `${wait.toInspect} awaiting inspection`].filter(Boolean).join(", ") || "Every empty room is ready", "availability-board", "Availability Board")}
     </div>
 
     <OutOfOrderConflicts add={add} staffName={staffName} onChange={redraw} />

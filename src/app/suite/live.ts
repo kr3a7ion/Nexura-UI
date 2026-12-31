@@ -2,7 +2,8 @@
 // signed-in role's main action.
 import type { Role } from "../constants";
 import { ARRIVALS, departures } from "../mock/frontOffice";
-import { roomsTonight } from "../mock/rooms";
+import { businessDay } from "../mock/day";
+import { takenPct } from "../mock/hotel";
 import { STATUS, type NetState } from "../tokens";
 import { activity } from "../mock/activity";
 import { locks, openAlarms } from "../mock/doors";
@@ -10,11 +11,10 @@ import { route } from "../mock/notify";
 
 /** Occupancy tonight, arrivals still due today, and departures today, as the top bar's glass pills. */
 export const liveCounts = () => {
-  // Same figure as the Front Office occupancy card: rooms sold tonight of the rooms that can be sold.
-  const { sold, toSell } = roomsTonight();
-  const occupancy = toSell ? Math.round((sold / toSell) * 100) : 0;
+  // The same figure as the Reservation Grid and the Availability Board, so arrivals still to come are counted.
+  const booked = takenPct(businessDay(), 1);
   return [
-    { label: "occupancy", value: `${occupancy}%`, bg: STATUS.checkedIn.pill, ink: STATUS.checkedIn.ink },
+    { label: "booked tonight", value: `${booked}%`, bg: STATUS.checkedIn.pill, ink: STATUS.checkedIn.ink },
     { label: ARRIVALS.length === 1 ? "arrival" : "arrivals", value: ARRIVALS.length, bg: STATUS.ready.pill, ink: STATUS.ready.ink },
     { label: departures().length === 1 ? "departure" : "departures", value: departures().length, bg: STATUS.group.pill, ink: STATUS.group.ink },
   ];

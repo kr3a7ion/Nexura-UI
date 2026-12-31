@@ -27,7 +27,7 @@ describe("Front Office home reads the record", () => {
   });
   test("a clean room nobody has checked is not called ready", () => {
     const a = ARRIVALS.find(x => x.room && hkStatus(x.room) === "Clean")!;
-    expect(arrivingToday().find(r => r.id === a.id)!.room.word).toBe("To inspect");
+    expect(arrivingToday().find(r => r.id === a.id)!.room.word).toBe("Awaiting inspection");
     expect(notReady().toInspect).toBeGreaterThan(0);
   });
   test("guests who still owe money are listed before those who have paid", () => {

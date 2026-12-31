@@ -30,7 +30,7 @@ import { TeamHandoverScreen } from "./suite/team/HandoverScreen";
 import { TeamSetup } from "./suite/team/SetupScreen";
 import { Component, type ReactNode, useContext, useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { lazy, Suspense } from "react";
-import { BedDouble, Bell, BriefcaseMedical, Car, ChevronDown, CircleX, Clock, LayoutGrid, Lock, LogOut, Package, Plus, Search, Shield, TriangleAlert, User, Users } from "lucide-react";
+import { BedDouble, Bell, BriefcaseMedical, Car, ChevronDown, CircleX, Clock, LayoutGrid, Lock, LogOut, Menu, Package, Plus, Search, Shield, TriangleAlert, User, Users } from "lucide-react";
 
 // ─── Shared data & types ─────────────────────────────────────────────────────
 import {
@@ -134,7 +134,7 @@ function PlaceholderScreen({ title, desc, icon: Icon }: { title: string; desc: s
 // Screens pass plain strings; the shell narrows them when it navigates.
 
 // ─── Router ───────────────────────────────────────────────────────────────────
-function Router({ screen, add, role, nav, staffName, navParam }: { screen: Screen; add: (t: Omit<Toast, "id">) => void; role: Role; nav: NavFn; staffName: string; navParam: string }) {
+function Router({ screen, add, role, nav, staffName, navParam, department }: { screen: Screen; add: (t: Omit<Toast, "id">) => void; role: Role; nav: NavFn; staffName: string; navParam: string; department?: DepartmentId }) {
   if (screen === "internal-chat") screen = "inbox"; // the old chat route opens the inbox, under the same checks
   // A department's manager or HR can close screens for a person (Department Team).
   if (!canOpen(staffName, role, screen)) return <NoAccess what="This screen" who="people your department's manager has given it to" />;
@@ -193,7 +193,7 @@ function Router({ screen, add, role, nav, staffName, navParam }: { screen: Scree
   if (screen === "lost-found") return <LostFound add={add} staffName={staffName} />;
   if (screen === "dnd-log") return <DNDLog add={add} staffName={staffName} />;
   // Maintenance
-  if (screen === "fault-reports") return <FaultReports add={add} nav={nav} role={role} staffName={staffName} dept={DEPT_OF[role] ?? "Management"} />;
+  if (screen === "fault-reports") return <FaultReports add={add} nav={nav} role={role} staffName={staffName} dept={DEPT_OF[role] ?? "Management"} inMaintenance={department === "maintenance"} />;
   if (screen === "work-orders") return <WorkOrders add={add} nav={nav} staffName={staffName} />;
   if (screen === "mx-setup") return canSetUp(staffName, role) ? <MaintenanceSetup add={add} staffName={staffName} role={role} /> : <NoAccess what="Maintenance Setup" who="managers, Maintenance's head of department and its supervisors" />;
   if (screen === "store-requests") return <StoreRequests add={add} staffName={staffName} role={role} />;
@@ -623,10 +623,9 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
 
   return (
     <div className="flex h-screen overflow-hidden" style={{ fontFamily: sans, backgroundColor: BG, WebkitFontSmoothing: "antialiased" }}>
-      {/* Narrow screens: the open sidebar floats over the page (with a scrim) and closes once a screen is picked. */}
-      {narrow && !collapsed && <div className="w-[72px] flex-shrink-0" aria-hidden="true" />}
+      {/* Narrow screens: the menu is hidden until the button in the top bar opens it. The open sidebar floats over the page (with a scrim) and closes once a screen is picked. */}
       {narrow && !collapsed && <div className="fixed inset-0 z-30 bg-[var(--scrim)]" aria-hidden="true" onClick={() => setCollapsed(true)} />}
-      <div className={narrow && !collapsed ? "fixed inset-y-0 left-0 z-40" : "contents"}>
+      <div className={!narrow ? "contents" : collapsed ? "hidden" : "fixed inset-y-0 left-0 z-40"}>
       <Sidebar collapsed={collapsed} onCollapse={setCollapsed} screen={screen} departments={allowedDepartments} current={currentDepartment} opens={opens}
         onHome={() => { nav("suite-home", "Suite Home"); if (narrow) setCollapsed(true); }} onOpenDepartment={openDepartment}
         onOpenScreen={(nextScreen, label) => { nav(nextScreen as SuiteScreen, label); if (narrow) setCollapsed(true); }}
@@ -636,6 +635,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="relative z-30 flex-shrink-0 bg-white" style={{ borderBottom: `1px solid ${SURFACE.line}` }}>
           <div className="flex h-[68px] items-center gap-3 px-4 lg:px-6">
+            {narrow && <button type="button" aria-label="Expand the sidebar" onClick={() => setCollapsed(false)} className="-ml-1.5 flex h-10 w-10 flex-none items-center justify-center rounded-full" style={{ color: INK.primary }}><Menu size={20} /></button>}
             <button onClick={() => setCommandOpen(true)} title="Search (Ctrl K or /)" className="flex h-10 w-full max-w-[380px] min-w-0 items-center gap-2.5 rounded-full border px-4 text-left text-[13px]" style={{ borderColor: SURFACE.line, backgroundColor: SURFACE.subtle, color: INK.caption }}><Search size={16} className="flex-none" /><span className="truncate">Search rooms, guests, screens</span><span className="ml-auto hidden rounded-md border bg-white px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap md:inline" style={{ borderColor: SURFACE.line, color: INK.caption }}>Ctrl K</span></button>
             <div className="ml-auto hidden items-center gap-2 lg:flex" aria-label="Today at the hotel">
               {liveCounts().map(c => <span key={c.label} className="whitespace-nowrap rounded-full border px-3 py-1.5 text-[13px] font-semibold" style={{ backgroundColor: c.bg, color: c.ink, borderColor: ON_DARK.glass, boxShadow: SHADOW.edge, fontVariantNumeric: "tabular-nums" }}>{c.value} {c.label}</span>)}
@@ -662,7 +662,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
             ) : (screen as string).startsWith("dept-") && !["dept-front-office", "dept-access-security", "dept-housekeeping", "dept-maintenance", "dept-restaurant-pos", "dept-finance", "dept-inventory", "dept-hr", "dept-communications", "dept-fleet", "dept-reports", "dept-it-system", "dept-properties-settings"].includes(screen as string) && currentDepartment ? (
               <DepartmentHome department={currentDepartment} nav={(nextScreen, label) => nav(nextScreen, label)} />
             ) : (
-              <NavContext.Provider value={screenNav}><Router screen={screen as Screen} add={add} role={role} nav={screenNav} staffName={staffName} navParam={navParam} /></NavContext.Provider>
+              <NavContext.Provider value={screenNav}><Router screen={screen as Screen} add={add} role={role} nav={screenNav} staffName={staffName} navParam={navParam} department={currentDepartment?.id} /></NavContext.Provider>
             )}
             </ScreenErrorBoundary>
             </OpensContext.Provider>

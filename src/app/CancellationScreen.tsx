@@ -42,7 +42,7 @@ export function CancellationRefund({ add, staffName, initialId = "" }: { add: (t
   const why = reason === "Other" ? note.trim() : [reason, note.trim()].filter(Boolean).join(": ");
   const cancel = () => {
     setTried(true);
-    if (!b || !why || (waive && waiveWhy.trim().length < 3)) return;
+    if (!b || !reason || !why || (waive && waiveWhy.trim().length < 3)) return;
     const r = endBooking(b.id, "Cancelled", why, staffName, waive && quote!.kept > 0 ? { waive: waiveWhy } : {});
     if (typeof r === "string") { add({ type: "error", title: r }); return; }
     setDone(r); setPicked("");
@@ -51,7 +51,7 @@ export function CancellationRefund({ add, staffName, initialId = "" }: { add: (t
 
   return (
     <div>
-      <PageHeader title="Cancellation & Refund" sub={`Free until ${terms.freeHours} hours before check-in, then ${terms.feePct}% of the first night. These terms are set in Front Office Setup.`} />
+      <PageHeader title="Cancellation and refund" sub={`Free until ${terms.freeHours} hours before check-in, then ${terms.feePct}% of the first night. These terms are set in Front Office Setup.`} />
       {all.length === 0 && !done ? <EmptyState icon={CalendarX} message="No bookings are waiting to arrive, so there is nothing to cancel." /> : (
         <DetailLayout label="Bookings to arrive" selected={done?.id ?? b?.id} onSelect={pick} total={all.length} query={query} onQuery={setQuery} placeholder="Guest or booking number"
           items={shown.map(x => ({ key: x.id, title: x.guest, initials: initials(x.guest), vip: x.vip, sub: `${x.id} · ${shortDate(x.checkin)}, ${plural(x.nights, "night")}` }))}
@@ -70,7 +70,7 @@ export function CancellationRefund({ add, staffName, initialId = "" }: { add: (t
               <Facts rows={[
                 ["Stay", `${fmtDate(b.checkin)}, ${plural(b.nights, "night")}`],
                 ["Room", `${b.type}${b.room ? `, room ${b.room}` : ", room at check-in"}`],
-                ["Rate a night", money(b.rate)],
+                ["Rate a night before VAT", money(b.rate)],
                 ["Paid so far", money(quote.paid)],
                 [quote.fee > 0 ? `Cancellation fee, ${terms.feePct}% of the first night` : "Cancellation fee", quote.fee > 0 ? money(quote.fee) : "Free"],
                 ["Refund to the guest", <b key="r" style={NUM}>{money(quote.refund)}</b>],
@@ -81,8 +81,9 @@ export function CancellationRefund({ add, staffName, initialId = "" }: { add: (t
               <div role="radiogroup" aria-label="Reason" className="flex flex-wrap gap-2">
                 {REASONS.map(r => <button key={r} type="button" role="radio" aria-checked={reason === r} onClick={() => setReason(r)} className="h-10 rounded-[10px] border px-3.5 text-[13px] font-semibold" style={reason === r ? CHIP.on : CHIP.off}>{r}</button>)}
               </div>
-              <Field label={reason === "Other" ? "What happened" : "Note"} htmlFor="cx-note" required={reason === "Other"} error={tried && !why ? (reason === "Other" ? "Say what happened." : "Choose a reason above.") : undefined}>
-                <input id="cx-note" value={note} onChange={e => setNote(e.target.value)} className={controlClass} style={controlStyle(tried && !why)} />
+              {tried && !reason && <p role="alert" className="m-0 text-[13px] font-medium" style={{ color: TONE.danger.ink }}>Choose a reason.</p>}
+              <Field label={reason === "Other" ? "What happened" : "Note"} htmlFor="cx-note" required={reason === "Other"} error={tried && reason === "Other" && !why ? "Say what happened." : undefined}>
+                <input id="cx-note" value={note} onChange={e => setNote(e.target.value)} className={controlClass} style={controlStyle(tried && reason === "Other" && !why)} />
               </Field>
               {quote.kept > 0 && <div className="border-t pt-4" style={{ borderColor: SURFACE.line }}>
                 <label className="flex cursor-pointer items-start gap-3">

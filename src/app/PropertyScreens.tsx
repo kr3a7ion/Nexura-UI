@@ -15,7 +15,8 @@ import { Field, controlClass, controlStyle } from "./ui";
 import { StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 import { DateInput, TextOrDate } from "./DateInput";
 import { planRate, roomPrice, roomTypeNames } from "./mock/property";
-import { GROUPS, type Group, type RoomingGuest } from "./mock/groups";
+import { whyNotHold } from "./mock/hotel";
+import { GROUPS, nextGroupId, type Group, type RoomingGuest } from "./mock/groups";
 
 import { useKept } from "./suite/useKept";
 
@@ -150,7 +151,9 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
     const totalRms  = blockTotal(form.rooms);
     const estNights = Math.max(1, Math.round((new Date(form.checkout).getTime() - new Date(form.checkin).getTime()) / 86400000));
     const estVal    = blockValue(form.rooms, estNights);
-    const newId     = `GRP-${String(groups.length + 1).padStart(3, "0")}`;
+    const newId     = nextGroupId();
+    const why       = whyNotHold(form.rooms, new Date(`${form.checkin}T12:00:00`), new Date(`${form.checkout}T12:00:00`));
+    if (why) { add({ type: "error", title: "Those rooms can't be held", body: why }); return; }
     setGroups(prev => [...prev, {
       id: newId, name: form.name.trim(), type: form.type,
       organizer: form.organizer.trim(), phone: form.phone, email: form.email,
@@ -160,7 +163,7 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
       depositPct: 30, depositPaid: 0, estValue: estVal,
       status: "Tentative", contractSent: false, contractSigned: false,
       rooming: [],
-      folio: [{ id: 1, description: `Room charges — ${totalRms} rooms × ${estNights} nights`, amount: estVal, date: form.checkout, category: "room" as const }],
+      folio: [{ id: 1, description: `Room charges, ${totalRms} rooms × ${estNights} nights`, amount: estVal, date: form.checkout, category: "room" as const }],
     }]);
     add({ type: "success", title: "Group created", body: `${form.name} · ${totalRms} rooms · Tentative` });
     setShowCreate(false);
@@ -194,6 +197,9 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
   };
 
   const doSaveGroupEdit = (groupId: string) => {
+    const now = groups.find(g => g.id === groupId);
+    const why = now && whyNotHold(editForm.rooms ?? now.rooms, new Date(`${editForm.checkin ?? now.checkin}T12:00:00`), new Date(`${editForm.checkout ?? now.checkout}T12:00:00`), groupId);
+    if (why) { add({ type: "error", title: "Those rooms can't be held", body: why }); return; }
     setGroups(prev => prev.map(g => {
       if (g.id !== groupId) return g;
       const cin  = editForm.checkin  ?? g.checkin;
@@ -365,10 +371,10 @@ export function GroupBookings({ add }: { add: (t: Omit<Toast, "id">) => void }) 
           {!selectedId && (
             <div className="grid grid-cols-2 gap-4 mb-5 lg:grid-cols-4">
               {([
-                ["Active Groups",  String(groups.length),                        "Confirmed & Tentative", Users,        BLUE   ],
-                ["Rooms Blocked",  String(totalBlock),                           "Across all groups",      BedDouble,    BRAND_COLOR.solid],
-                ["Guests Assigned",String(totalPickedUp),                        "Rooming list total",     UserCheck,    SUCCESS],
-                ["Est. Revenue",   fmtN(totalRevenue),    "Combined value",         DollarSign,   ORANGE ],
+                ["Active groups",  String(groups.length),                        "Confirmed and tentative", Users,        BLUE   ],
+                ["Rooms held",  String(totalBlock),                           "Across all groups",      BedDouble,    BRAND_COLOR.solid],
+                ["Guests named",String(totalPickedUp),                        "Rooming list total",     UserCheck,    SUCCESS],
+                ["Estimated value",   fmtN(totalRevenue),    "Combined value",         DollarSign,   ORANGE ],
               ] as [string,string,string,React.ElementType,string][]).map(([label, value, sub, Icon, accent]) => (
                 <StatCard key={label} label={label} value={value} sub={sub} icon={Icon} accent={accent} />
               ))}
@@ -1026,12 +1032,12 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
 
   const openEdit = (r: typeof RATE_PLANS[0]) => {
     setEditPlan(r);
-    setEditValues({ name: r.name, base: r.base.toString(), dates: r.dates, rooms: [...(r.rooms as string[])] });
+    setEditValues({ name: r.name, base: String(typeRate(r.base, cheapest(r.rooms as string[]))), dates: r.dates, rooms: [...(r.rooms as string[])] });
   };
   const saveEdit = () => {
     if (!editPlan) return;
     const rooms = editValues.rooms.length > 0 ? editValues.rooms : (editPlan.rooms as string[]);
-    const base  = Number(editValues.base) || editPlan.base;
+    const base  = baseOf(editValues.base, editValues.rooms) || editPlan.base;
     setPlans(p => p.map(r => r.id === editPlan.id ? { ...r, name: editValues.name, base, dates: editValues.dates, rooms } : r));
     if (selectedPlan?.id === editPlan.id) setSelectedPlan(p => p ? { ...p, name: editValues.name, base, dates: editValues.dates, rooms } : null);
     setEditPlan(null);
@@ -1043,7 +1049,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
     }
     const newId = `RP-${String(plans.length + 1).padStart(3, "0")}`;
     const rooms = createValues.rooms.length > 0 ? createValues.rooms : [ROOM_CATEGORIES[0]];
-    setPlans(prev => [...prev, { id: newId, name: createValues.name.trim(), base: Number(createValues.base), dates: createValues.dates || "Year-round", active: true, rooms } as typeof RATE_PLANS[0]]);
+    setPlans(prev => [...prev, { id: newId, name: createValues.name.trim(), base: baseOf(createValues.base, createValues.rooms), dates: createValues.dates || "Year-round", active: true, rooms } as typeof RATE_PLANS[0]]);
     add({ type: "success", title: "Rate plan created", body: `${createValues.name} · ${rooms.join(", ")}` });
     setShowCreate(false);
     setCreateValues({ name: "", base: "", dates: "Year-round", rooms: [...ROOM_CATEGORIES] });
@@ -1066,6 +1072,14 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
   const shown = plans.filter(r => (filter === "All" || (filter === "On") === r.active) && (!q || r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)));
   const naira = (n: number) => `₦${n.toLocaleString()}`;
   const typeRate = (base: number, rt: string) => planRate({ base }, rt);
+  /** The room type a plan's price is quoted for: the cheapest one it covers. */
+  const cheapest = (rooms: string[]) => [...(rooms.length ? rooms : ROOM_CATEGORIES)].sort((a, b) => roomPrice(a) - roomPrice(b))[0] ?? ROOM_CATEGORIES[0];
+  // The form asks for that type's price. A plan keeps its base for the first room type, so the price is turned into it.
+  const scale = (n: number, from: string, to: string) => n * roomPrice(to) / (roomPrice(from) || 1);
+  const baseOf = (price: string, rooms: string[]) => Math.round(scale(Number(price) || 0, cheapest(rooms), ROOM_CATEGORIES[0]) * 100) / 100;
+  /** Adding or removing a room type keeps the plan's prices, whichever type the price is now asked for. */
+  const withRoom = <V extends { base: string; rooms: string[] }>(v: V, rt: string): V => { const rooms = v.rooms.includes(rt) ? v.rooms.filter(r => r !== rt) : [...v.rooms, rt];
+    return { ...v, rooms, base: Number(v.base) ? String(Math.round(scale(Number(v.base), cheapest(v.rooms), cheapest(rooms)))) : v.base }; };
   const closePlan = () => { setSelectedPlan(null); setShowDeleteConfirm(false); };
 
   // The on/off switch, shared by the table and the plan drawer.
@@ -1083,7 +1097,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
       <Field label="Plan name" htmlFor={`${idp}-name`} required>
         <input id={`${idp}-name`} value={v.name} onChange={e => set("name", e.target.value)} placeholder="Early Bird Discount" className={controlClass} style={controlStyle()} />
       </Field>
-      <Field label={`Price for a ${ROOM_CATEGORIES[0]} room (₦ per night)`} htmlFor={`${idp}-base`} required hint="Other room types keep the same ratio to this price as their own prices.">
+      <Field label={`Price for a ${cheapest(v.rooms)} room a night, before VAT (₦)`} htmlFor={`${idp}-base`} required hint="Other room types keep the same ratio to this price as their own prices.">
         <input id={`${idp}-base`} type="number" value={v.base} onChange={e => set("base", e.target.value)} placeholder="42000" className={controlClass} style={{ ...controlStyle(), ...NUM }} />
       </Field>
       <Field label="When it applies" htmlFor={`${idp}-dates`}>
@@ -1103,7 +1117,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
         <div className="rounded-xl p-4" style={{ backgroundColor: SURFACE.subtle }}>
           <p className="m-0 mb-2 text-[13px] font-semibold" style={{ color: INK.primary }}>Price per night</p>
           {ROOM_CATEGORIES.filter(rt => v.rooms.includes(rt)).map(rt => (
-            <div key={rt} className="flex justify-between py-0.5 text-[13px]"><span style={{ color: INK.secondary }}>{rt}</span><span style={{ color: INK.primary, ...NUM }}>{naira(typeRate(Number(v.base), rt))} · {naira(withVat(typeRate(Number(v.base), rt)))} with VAT</span></div>
+            <div key={rt} className="flex justify-between py-0.5 text-[13px]"><span style={{ color: INK.secondary }}>{rt}</span><span style={{ color: INK.primary, ...NUM }}>{naira(typeRate(baseOf(v.base, v.rooms), rt))} · {naira(withVat(typeRate(baseOf(v.base, v.rooms), rt)))} with VAT</span></div>
           ))}
         </div>
       )}
@@ -1112,7 +1126,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
 
   return (
     <div>
-      <PageHeader title="Rate Management" sub="The prices guests are offered, plan by plan. Changes apply to new bookings only."
+      <PageHeader title="Rate management" sub="The prices guests are offered, plan by plan. Changes apply to new bookings only."
         actions={<MainButton onClick={() => setShowCreate(true)}><Plus size={16} />New rate plan</MainButton>} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <StatCard label="Offered now" value={String(plans.filter(r => r.active).length)} sub="Plans guests can book" icon={DollarSign} accent={SUCCESS} />
@@ -1135,7 +1149,7 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
           { label: "Plan", cell: r => <div className="min-w-0"><p className="m-0 truncate text-[14px] font-semibold" style={{ color: INK.primary }}>{r.name}</p><p className="m-0 text-[12px]" style={{ color: INK.caption, ...NUM }}>{r.id} · {r.active ? "Offered" : "Switched off"}</p></div> },
           { label: "Room types", phoneHide: true, cell: r => <div className="flex flex-wrap gap-1">{(r.rooms as string[]).map(rt => <span key={rt} className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: TONE.info.bg, color: BRAND_COLOR.solid }}>{rt}</span>)}</div> },
           { label: "When", cell: r => <span className="text-[13px]" style={{ color: INK.secondary }}>{r.dates}</span> },
-          { label: `${ROOM_CATEGORIES[0]} price`, align: "right", cell: r => <span className="font-semibold" style={{ color: INK.primary, ...NUM }}>{naira(r.base)}</span> },
+          { label: "Price from, before VAT", align: "right", cell: r => <span><span className="font-semibold" style={{ color: INK.primary, ...NUM }}>{naira(typeRate(r.base, cheapest(r.rooms)))}</span><span className="block text-[12px]" style={{ color: INK.caption }}>{cheapest(r.rooms)}</span></span> },
           // On a phone each row is one tappable card, so the switch lives in the plan panel there.
           { label: "Offered", align: "right", phoneHide: true, cell: r => <OnOff plan={r} /> },
         ]} />
@@ -1175,14 +1189,14 @@ export function RateManagement({ add }: { add: (t: Omit<Toast, "id">) => void })
       {editPlan && (
         <Drawer eyebrow="Change rate plan · new bookings only" title={editPlan.name} onClose={() => setEditPlan(null)}
           footer={<><MainButton onClick={saveEdit}>Save changes</MainButton><PlainButton onClick={() => setEditPlan(null)}>Cancel</PlainButton></>}>
-          {planForm(editValues, (k, val) => setEditValues(p => ({ ...p, [k]: val })), rt => setEditValues(p => ({ ...p, rooms: p.rooms.includes(rt) ? p.rooms.filter(r => r !== rt) : [...p.rooms, rt] })), "rp-edit")}
+          {planForm(editValues, (k, val) => setEditValues(p => ({ ...p, [k]: val })), rt => setEditValues(p => withRoom(p, rt)), "rp-edit")}
         </Drawer>
       )}
 
       {showCreate && (
         <Drawer eyebrow="Rate plans" title="New rate plan" onClose={() => setShowCreate(false)}
           footer={<><MainButton onClick={doCreate}><Plus size={16} />Create plan</MainButton><PlainButton onClick={() => setShowCreate(false)}>Cancel</PlainButton></>}>
-          {planForm(createValues, updC, rt => setCreateValues(p => ({ ...p, rooms: p.rooms.includes(rt) ? p.rooms.filter(r => r !== rt) : [...p.rooms, rt] })), "rp-new")}
+          {planForm(createValues, updC, rt => setCreateValues(p => withRoom(p, rt)), "rp-new")}
         </Drawer>
       )}
     </div>
