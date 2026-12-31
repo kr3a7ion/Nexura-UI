@@ -1,6 +1,8 @@
 // The suite's sidebar (design guide, PRD B2): a dark rail that anchors the light canvas. Every department the role
-// may open is listed; the open one shows its screens. The active item is a gradient pill.
-import { ChevronLeft, ChevronRight, LayoutGrid, LogOut } from "lucide-react";
+// may open is listed; the open one shows its sections, and only the section in use shows its screens (picked by Gideon,
+// Figma page 11). The screen you are on is a gradient pill.
+import { useEffect, useState } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, LogOut } from "lucide-react";
 import { EMPTY_HOTEL, PROPERTY_PROFILE, display, type Role, type Screen } from "../constants";
 import { Logo, Mark } from "../brand/Brand";
 import { BRAND_COLOR, INK, SURFACE, ON_DARK } from "../tokens";
@@ -9,9 +11,6 @@ import type { Department } from "./departments";
 
 const LINE = ON_DARK.line;
 const SOFT = INK.onDarkSoft;
-// Sidebar section headings use the brand's light accent so they read as labels for the links below, never as links.
-const HEADING = ON_DARK.heading;
-const HEADING_RULE = SURFACE.sidebarHover;
 
 type Props = {
   collapsed: boolean;
@@ -35,6 +34,8 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
   const row = (active: boolean) => active
     ? { backgroundImage: BRAND_COLOR.gradient, boxShadow: BRAND_COLOR.shadow, color: "white", fontWeight: 600 }
     : { color: SOFT, fontWeight: 500 };
+  const [folded, setFolded] = useState(false);
+  useEffect(() => setFolded(false), [screen]);
   const day = businessDay().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   return (
     <aside className="relative z-20 flex h-full flex-shrink-0 flex-col overflow-hidden transition-[width] duration-200 motion-reduce:transition-none" style={{ width: collapsed ? 72 : 240, backgroundColor: SURFACE.sidebar, fontFamily: display }}>
@@ -59,36 +60,8 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
               <div key={department.id}>
                 {/* Shared tools (Communications) sit below the departments, after a rule: every department uses them. */}
                 {department.shared && !list[i - 1]?.shared && <div aria-hidden="true" className="mx-3 my-2 h-px" style={{ backgroundColor: LINE }} />}
-                <button onClick={() => onOpenDepartment(department)} title={collapsed ? department.name : undefined} aria-current={open && screen === department.home ? "page" : undefined}
-                  className="flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm hover:bg-[var(--bg-sidebar-hover)]" style={row(open && screen === department.home)}>
-                  <department.icon size={18} className="flex-none" style={{ color: open ? "white" : SOFT }} />
-                  {!collapsed && <span className="truncate" style={{ fontWeight: open ? 600 : 500, color: open ? "white" : SOFT }}>{department.name}</span>}
-                </button>
-                {open && !collapsed && (
-                  <div role="group" aria-label={`${department.name} screens`} className="mb-2 ml-[22px] mt-0.5 border-l-2" style={{ borderColor: LINE }}>
-                    {department.screens.map(group => {
-                      const items = group.items.filter(item => opens(item.screen));
-                      if (!items.length) return null;
-                      return (
-                        <div key={group.label} className="pt-1.5 first:pt-0.5">
-                          {department.screens.length > 1 && (
-                            // A section heading, not a link: accent caps with a rule after it, no hover, no pointer.
-                            <div className="flex cursor-default select-none items-center gap-2 pb-1 pl-3.5 pr-2 pt-2 text-[10px] font-bold" style={{ color: HEADING, fontFamily: "Inter, sans-serif", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                              <span className="flex-none">{group.label}</span>
-                              <span aria-hidden="true" className="h-px flex-1" style={{ backgroundColor: HEADING_RULE }} />
-                            </div>
-                          )}
-                          {items.map(item => {
-                            const active = screen === item.screen || (item.screen === "setup" && !!department.inside?.includes(screen as Screen));
-                            return <button key={`${group.label}-${item.screen}`} onClick={() => onOpenScreen(item.screen, item.label)} aria-current={active ? "page" : undefined}
-                              className="-ml-0.5 block w-full truncate rounded-r-lg border-l-2 px-3.5 py-[7px] text-left text-[13px] hover:bg-[var(--bg-sidebar-hover)]"
-                              style={{ borderColor: active ? ON_DARK.mark : "transparent", backgroundColor: active ? SURFACE.sidebarHover : "transparent", color: active ? "white" : SOFT, fontWeight: active ? 600 : 400, fontFamily: "Inter, sans-serif" }}>{item.label}</button>;
-                          })}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                <DepartmentRow department={department} open={open} home={open && screen === department.home} collapsed={collapsed} unfolded={open && !folded} onOpen={() => { setFolded(false); onOpenDepartment(department); }} onFold={() => setFolded(f => !f)} />
+                {open && !collapsed && !folded && <DepartmentMenu key={department.id} department={department} screen={screen} opens={opens} onOpenScreen={onOpenScreen} />}
               </div>
             );
           })}
@@ -112,4 +85,44 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
 
     </aside>
   );
+}
+
+/** A department's row. The open one is a raised panel, and its arrow folds the menu under it. */
+function DepartmentRow({ department, open, home, collapsed, unfolded, onOpen, onFold }: { department: Department; open: boolean; home: boolean; collapsed: boolean; unfolded: boolean; onOpen: () => void; onFold: () => void }) {
+  const Icon = department.icon;
+  if (!open || collapsed) return <button onClick={onOpen} title={collapsed ? department.name : undefined} aria-current={home ? "page" : undefined} className="flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm hover:bg-[var(--bg-sidebar-hover)]"
+    style={home ? { backgroundImage: BRAND_COLOR.gradient, color: "white" } : { color: open ? "white" : SOFT, backgroundColor: open ? SURFACE.sidebarOpen : undefined }}>
+    <Icon size={18} className="flex-none" />{!collapsed && <span className="truncate font-medium">{department.name}</span>}</button>;
+  return <div className="mb-1.5 mt-1 flex h-[46px] items-center rounded-xl text-white" style={home ? { backgroundImage: BRAND_COLOR.gradient, boxShadow: BRAND_COLOR.shadow } : { backgroundColor: SURFACE.sidebarOpen }}>
+    <button onClick={onOpen} aria-current={home ? "page" : undefined} className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-xl pl-2 text-left text-[16px] font-extrabold">
+      <span className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-[9px]" style={home ? { backgroundColor: ON_DARK.border } : { backgroundImage: BRAND_COLOR.gradient }}><Icon size={16} /></span>
+      <span className="truncate">{department.name}</span></button>
+    <button onClick={onFold} aria-expanded={unfolded} aria-label={`${department.name} menu`} className="flex h-full w-10 flex-none items-center justify-center rounded-xl"><Arrow open={unfolded} /></button>
+  </div>;
+}
+const Arrow = ({ open }: { open: boolean }) => <ChevronDown size={16} aria-hidden="true" className="flex-none transition-transform duration-150 motion-reduce:transition-none" style={{ transform: open ? undefined : "rotate(-90deg)" }} />;
+
+/** The open department's sections. One is open at a time: the one in use, until another header is tapped. */
+function DepartmentMenu({ department, screen, opens, onOpenScreen }: { department: Department; screen: string; opens: (screen: string) => boolean; onOpenScreen: (screen: string, label: string) => void }) {
+  const isOn = (s: string) => screen === s || (s === "setup" && !!department.inside?.includes(screen as Screen));
+  const groups = department.screens.map(g => ({ label: g.label, items: g.items.filter(i => opens(i.screen)) })).filter(g => g.items.length);
+  const inUse = (groups.find(g => g.items.some(i => isOn(i.screen))) ?? groups[0])?.label;
+  const [shown, setShown] = useState<string | undefined>(inUse);
+  useEffect(() => setShown(inUse), [inUse, screen]);
+  const links = (items: (typeof groups)[number]["items"]) => <div className="mb-2 ml-3.5 mt-1 border-l-2 pl-2" style={{ borderColor: ON_DARK.border }}>{items.map(item => {
+    const on = isOn(item.screen);
+    return <button key={item.screen} onClick={() => onOpenScreen(item.screen, item.label)} aria-current={on ? "page" : undefined} className={`block w-full truncate rounded-lg px-3 py-[7px] text-left text-[13px] ${on ? "font-semibold" : "hover:bg-[var(--bg-sidebar-hover)]"}`}
+      style={{ backgroundImage: on ? BRAND_COLOR.gradient : undefined, color: on ? "white" : SOFT, fontFamily: "Inter, sans-serif" }}>{item.label}</button>;
+  })}</div>;
+  return <div role="group" aria-label={`${department.name} screens`} className="mb-2">
+    {department.screens.length < 2 ? groups.map(g => <div key={g.label}>{links(g.items)}</div>) : groups.map(g => {
+      const open = shown === g.label;
+      return <div key={g.label}>
+        <button data-section={g.label} aria-expanded={open} onClick={() => setShown(open ? undefined : g.label)} className="mb-1 flex h-9 w-full items-center gap-2 rounded-[10px] px-3 text-left text-[14px] font-bold text-white hover:bg-[var(--bg-sidebar-hover)]" style={{ backgroundColor: open ? SURFACE.sidebarHover : SURFACE.sidebarSection }}>
+          <span className="min-w-0 flex-1 truncate">{g.label}</span>
+          {!open && <span aria-hidden="true" className="text-[12px] font-medium" style={{ color: SOFT, fontFamily: "Inter, sans-serif" }}>{g.items.length}</span>}
+          <span style={{ color: SOFT }}><Arrow open={open} /></span></button>
+        {open && links(g.items)}</div>;
+    })}
+  </div>;
 }
