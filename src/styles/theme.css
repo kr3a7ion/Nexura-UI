@@ -43,7 +43,7 @@
   --font-body: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  /* Canvas — Nexura light palette */
+  /* Canvas — HadaDesk light palette */
   --background: #F4F6FC;
   --foreground: #0F172A;
   --card: #FFFFFF;
@@ -68,7 +68,7 @@
   --font-weight-normal: 400;
   --ring: #2D5BFF;
 
-  /* Chart series — Nexura order */
+  /* Chart series — HadaDesk order */
   --chart-1: #2D5BFF;
   --chart-2: #7C3AED;
   --chart-3: #B93A0A;
@@ -103,19 +103,6 @@
   --sidebar-accent-foreground: #FFFFFF;
   --sidebar-border: rgba(255,255,255,0.08);
   --sidebar-ring: #2D5BFF;
-
-  /* Nexura semantic tokens */
-  --nexura-navy: #111328;
-  --nexura-primary: #2D5BFF;
-  --nexura-teal: #2D5BFF;
-  --nexura-orange: #F57C00;
-  --nexura-success: #2E7D32;
-  --nexura-warning: #FFA000;
-  --nexura-error: #D32F2F;
-  --nexura-text: #0F172A;
-  --nexura-muted: #5B6B81;
-  --nexura-subtle: #94A3B8;
-  --nexura-border: #E2E8F0;
 }
 
 .dark {

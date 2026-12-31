@@ -1,4 +1,4 @@
-// Nexura's colours, from the Electric Acid-Glass design guide (docs/design/electric-acid-glass-guide.md, PRD B1).
+// HadaDesk's colours, from the Electric Acid-Glass design guide (docs/design/electric-acid-glass-guide.md, PRD B1).
 // Screens use these names, never a raw colour code. The same values are CSS variables in src/styles/theme.css.
 
 /** Surfaces: the dark sidebar anchors a light canvas of white cards. */
@@ -26,7 +26,7 @@ export const INK = {
 /** The brand. `brand` is the main action's gradient; `brandSolid` is its start, for text, rings and focus. */
 export const BRAND_COLOR = {
   gradient: "linear-gradient(135deg, #2D5BFF 0%, #7C3AED 100%)",
-  logo: "linear-gradient(135deg, #00D2FF 0%, #7C3AED 100%)",
+  logo: "linear-gradient(135deg, #00D2FF 0%, #2D5BFF 50%, #7C3AED 100%)",
   solid: "#2D5BFF",
   violet: "#7C3AED",
   shadow: "0 6px 16px -4px rgba(45, 91, 255, 0.45)",
@@ -149,6 +149,6 @@ export const GRADIENT = {
   wordmark: "linear-gradient(90deg, #00D2FF 0%, #2D5BFF 45%, #7C3AED 100%)",
   hatch: "rgba(100, 116, 139, 0.22)",
 } as const;
-/** The two ends of the logo gradient, for SVG strokes, and the "now" line on the tape chart. */
-export const LOGO_STOPS = { from: "#00D2FF", to: "#7C3AED" } as const;
+/** The logo gradient's three colours, for the mark, and the "now" line on the tape chart. */
+export const LOGO_STOPS = { from: "#00D2FF", mid: "#2D5BFF", to: "#7C3AED" } as const;
 export const NOW_LINE = "#06B6D4";

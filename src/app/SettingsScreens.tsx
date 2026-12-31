@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 import type { Role, Screen, Toast } from "./constants";
 import { PROPERTY_PROFILE, TEXT, display } from "./constants";
 import { ROOMS } from "./mock/property";
-import { NEXURA_DEEP, NEXURA_INK } from "./AuthFrame";
+import { BRAND_DEEP, BRAND_INK } from "./AuthFrame";
 import { LINE, MainButton, PageHead, Panel, PlainButton } from "./suite/kit";
 import { DragArea, DragCard, DropZone, Segmented } from "./ui";
 import { BRAND_COLOR, INK, STATUS, SURFACE, TONE } from "./tokens";
@@ -115,7 +115,7 @@ const Switch = ({
 const LEVEL_PILL: Record<Level, React.CSSProperties> = {
   Urgent: { backgroundColor: TONE.danger.ink, color: "white" },
   High: { backgroundColor: TONE.warning.bg, color: TONE.warning.ink },
-  Normal: { backgroundColor: TONE.info.bg, color: NEXURA_DEEP },
+  Normal: { backgroundColor: TONE.info.bg, color: BRAND_DEEP },
   Low: { backgroundColor: SURFACE.subtle, color: INK.secondary },
 };
 const LevelPill = ({ level }: { level: Level }) => (
@@ -244,7 +244,7 @@ export function SettingsHome({ role, nav }: Props) {
             >
               <h2
                 className="m-0 px-5 pb-2 pt-3 text-[13px] font-bold"
-                style={{ fontFamily: display, color: NEXURA_INK }}
+                style={{ fontFamily: display, color: BRAND_INK }}
               >
                 {g.name}
               </h2>
@@ -721,7 +721,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                   className="animate-in fade-in fill-mode-both rounded-[14px] bg-white px-4 py-3 text-left duration-300"
                   style={{
                     border: on
-                      ? `2px solid ${NEXURA_DEEP}`
+                      ? `2px solid ${BRAND_DEEP}`
                       : `1px solid ${LINE}`,
                     padding: on ? "11px 15px" : undefined,
                     animationDelay: `${Math.min(i, 10) * 25}ms`,
@@ -748,7 +748,7 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                         className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
                         style={{
                           backgroundColor: TONE.info.bg,
-                          color: NEXURA_DEEP,
+                          color: BRAND_DEEP,
                         }}
                       >
                         {ROLE_NAMES[rr]}
@@ -826,8 +826,8 @@ export function WhoIsTold({ add, staffName, role }: Props) {
                     className="rounded-full px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-default"
                     style={
                       on
-                        ? { backgroundColor: NEXURA_DEEP, color: "white" }
-                        : { border: `1px dashed ${SURFACE.lineStrong}`, color: NEXURA_INK }
+                        ? { backgroundColor: BRAND_DEEP, color: "white" }
+                        : { border: `1px dashed ${SURFACE.lineStrong}`, color: BRAND_INK }
                     }
                   >
                     {on ? <Check size={13} className="mr-1 inline" aria-hidden="true" /> : <Plus size={13} className="mr-1 inline" aria-hidden="true" />}
@@ -1054,7 +1054,7 @@ export function Deadlines({ add, staffName, role, nav }: Props) {
             {" "}
             <button
               className="font-semibold"
-              style={{ color: NEXURA_DEEP }}
+              style={{ color: BRAND_DEEP }}
               onClick={() => nav("mx-setup", "Maintenance Setup")}
             >
               Open Maintenance setup
@@ -1114,7 +1114,7 @@ export function Approvers({ add, staffName, role }: Props) {
                 <div className="flex flex-wrap gap-1.5">
                   <span
                     className="rounded-full px-2.5 py-1 text-xs font-semibold"
-                    style={{ backgroundColor: TONE.info.bg, color: NEXURA_DEEP }}
+                    style={{ backgroundColor: TONE.info.bg, color: BRAND_DEEP }}
                   >
                     Managers
                   </span>
@@ -1122,7 +1122,7 @@ export function Approvers({ add, staffName, role }: Props) {
                     <span
                       key={x}
                       className="flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold"
-                      style={{ backgroundColor: NEXURA_DEEP, color: "white" }}
+                      style={{ backgroundColor: BRAND_DEEP, color: "white" }}
                     >
                       {ROLE_NAMES[x]}
                       {can && (
@@ -1156,7 +1156,7 @@ export function Approvers({ add, staffName, role }: Props) {
                         )
                       }
                       className="h-7 rounded-full border bg-white px-2 text-xs"
-                      style={{ borderColor: SURFACE.lineStrong, color: NEXURA_INK }}
+                      style={{ borderColor: SURFACE.lineStrong, color: BRAND_INK }}
                     >
                       <option value="">+ Role</option>
                       {EDITABLE_ROLES.filter((x) => !roles.includes(x)).map(
@@ -1223,7 +1223,7 @@ export function Approvers({ add, staffName, role }: Props) {
                           setPick({ ...pick, [d.name]: e.target.value })
                         }
                         className="h-7 rounded-full border bg-white px-2 text-xs"
-                        style={{ borderColor: SURFACE.lineStrong, color: NEXURA_INK }}
+                        style={{ borderColor: SURFACE.lineStrong, color: BRAND_INK }}
                       >
                         <option value="">+ Person</option>
                         {people

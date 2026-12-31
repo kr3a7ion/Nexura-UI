@@ -54,6 +54,6 @@ export const SUPPORT_ERRORS = [
 
 export const SUPPORT_SESSIONS = [
   { user: "Adaeze Okonkwo", role: "MGT", device: "Chrome · Windows", ip: "102.89.42.18", age: "2h 18m", mfa: true },
-  { user: "Chioma Nwosu", role: "FD", device: "Nexura Desk 02", ip: "10.0.0.24", age: "54m", mfa: true },
+  { user: "Chioma Nwosu", role: "FD", device: "HadaDesk Desk 02", ip: "10.0.0.24", age: "54m", mfa: true },
   { user: "Fatima Musa", role: "HK", device: "HK-LAG-014", ip: "Offline token", age: "31m", mfa: false },
 ];

@@ -11,7 +11,7 @@ import { HandshakeChip } from "./suite/handshake";
 import { fmtWhen } from "./mock/maintenance";
 import { useMemo, useState } from "react";
 import type { Role, Toast } from "./constants";
-import { NEXURA_DEEP } from "./AuthFrame";
+import { BRAND_DEEP } from "./AuthFrame";
 import { Dialog, Field, controlClass, controlStyle, useShortcuts } from "./ui";
 import { accountOf, roleOptions, setAccountRole } from "./mock/accounts";
 import { attendanceToday, clockIn, clockOut, markAbsent, shiftTimes, stateOf } from "./mock/attendance";
@@ -55,7 +55,7 @@ export function AttendanceTimeline({ add, staffName, role }: Props) {
     <div>
       <Head title="Today's shifts" sub={`${inCount} of ${expected} in. Each bar is a shift; the filled part is time worked so far. Select a person to clock them in or out.`} actions={
         <div className="flex flex-wrap gap-4 text-xs" style={{ color: INK.caption }}>
-          {[["Worked", NEXURA_DEEP], ["Late start", STATUS.dirty.ink], ["Still to come", TONE.neutral.line]].map(([l, c]) => <span key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-[18px] rounded-[3px]" style={{ backgroundColor: c }} />{l}</span>)}
+          {[["Worked", BRAND_DEEP], ["Late start", STATUS.dirty.ink], ["Still to come", TONE.neutral.line]].map(([l, c]) => <span key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-[18px] rounded-[3px]" style={{ backgroundColor: c }} />{l}</span>)}
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-[18px] rounded-[3px] bg-white" style={{ boxShadow: `inset 0 0 0 1.5px ${STATUS.vip.ink}` }} />Absent</span>
         </div>} />
       <div className="flex overflow-hidden rounded-2xl border bg-white" style={{ borderColor: LINE }}>
@@ -71,11 +71,11 @@ export function AttendanceTimeline({ add, staffName, role }: Props) {
               const on = picked === r.name;
               return (
                 <button key={r.name} onClick={() => setPicked(on ? undefined : r.name)} aria-pressed={on} aria-label={`${r.name}, ${r.dept}, ${r.state}`}
-                  className="flex h-10 w-full items-center text-left" style={{ borderTop: i ? `1px solid ${SURFACE.line}` : undefined, backgroundColor: on ? SURFACE.subtle : undefined, boxShadow: on ? `inset 3px 0 0 ${NEXURA_DEEP}` : undefined }}>
+                  className="flex h-10 w-full items-center text-left" style={{ borderTop: i ? `1px solid ${SURFACE.line}` : undefined, backgroundColor: on ? SURFACE.subtle : undefined, boxShadow: on ? `inset 3px 0 0 ${BRAND_DEEP}` : undefined }}>
                   <span className="flex w-[210px] shrink-0 flex-col pl-2 leading-tight"><span className="truncate text-[13px] font-semibold" style={{ color: INK.primary }}>{r.name}</span><span className="text-[11px]" style={{ color: INK.caption }}>{r.dept}</span></span>
                   <span className="relative h-3.5 flex-1">
                     {s && r.state !== "On leave" && <span className="absolute top-0 h-3.5 rounded" style={{ left: pct(s.start), width: `calc(${pct(end)} - ${pct(s.start)})`, ...(r.state === "Absent" ? { backgroundColor: "white", boxShadow: `inset 0 0 0 1.5px ${STATUS.vip.ink}` } : { backgroundColor: TONE.neutral.line }) }} />}
-                    {r.inAt && <span className="absolute top-0 h-3.5 rounded" style={{ left: pct(start), width: `calc(${pct(Math.max(stop, start))} - ${pct(start)})`, backgroundColor: r.state === "Late" ? STATUS.dirty.ink : NEXURA_DEEP }} />}
+                    {r.inAt && <span className="absolute top-0 h-3.5 rounded" style={{ left: pct(start), width: `calc(${pct(Math.max(stop, start))} - ${pct(start)})`, backgroundColor: r.state === "Late" ? STATUS.dirty.ink : BRAND_DEEP }} />}
                     {(r.state === "On leave" || (!s && !r.inAt)) && <span className="absolute -top-0.5 text-xs" style={{ left: 0, color: INK.caption }}>{r.state === "On leave" ? "On leave" : "No shift today"}</span>}
                   </span>
                 </button>

@@ -1533,7 +1533,7 @@ export function DoorLockSettings({
           <Section
             id="lock-system"
             title="Lock system"
-            sub="The make of lock fitted on the doors. Nexura is built for TTLock; the others are for properties that already own those locks."
+            sub="The make of lock fitted on the doors. HadaDesk is built for TTLock; the others are for properties that already own those locks."
           >
             <div
               role="radiogroup"
@@ -1672,7 +1672,7 @@ export function DoorLockSettings({
           <Section
             id="lock-offline"
             title="When locks are offline"
-            sub="A lock or the lock system can drop off the network. These decide what Nexura does meanwhile."
+            sub="A lock or the lock system can drop off the network. These decide what HadaDesk does meanwhile."
             footer={systemSave}
           >
             <Switch

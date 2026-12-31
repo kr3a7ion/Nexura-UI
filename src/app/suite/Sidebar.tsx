@@ -2,9 +2,8 @@
 // may open is listed; the open one shows its screens. The active item is a gradient pill.
 import { ChevronLeft, ChevronRight, LayoutGrid, LogOut } from "lucide-react";
 import { EMPTY_HOTEL, PROPERTY_PROFILE, display, type Role } from "../constants";
-import { Mark } from "../AuthFrame";
+import { Logo, Mark } from "../brand/Brand";
 import { BRAND_COLOR, INK, SURFACE, ON_DARK } from "../tokens";
-import { BRAND } from "../brand/Brand";
 import { businessDay } from "../mock/day";
 import type { Department } from "./departments";
 
@@ -40,8 +39,7 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
   return (
     <aside className="relative z-20 flex h-full flex-shrink-0 flex-col overflow-hidden transition-[width] duration-200 motion-reduce:transition-none" style={{ width: collapsed ? 72 : 240, backgroundColor: SURFACE.sidebar, fontFamily: display }}>
       <div className="flex h-[68px] flex-shrink-0 items-center gap-2.5 px-[18px]">
-        <Mark size={26} />
-        {!collapsed && <span className="flex-1 text-[20px] font-bold" style={{ color: INK.onDark, letterSpacing: "-0.01em" }}>{BRAND.name}</span>}
+        {collapsed ? <Mark size={32} /> : <span className="flex-1"><Logo size={28} onDark /></span>}
         {!collapsed && <button aria-label="Collapse the sidebar" onClick={() => onCollapse(true)} className="flex h-8 w-8 flex-none items-center justify-center rounded-lg hover:bg-[var(--bg-sidebar-hover)]" style={{ color: SOFT }}><ChevronLeft size={14} /></button>}
       </div>
       {!collapsed && <div className="mx-3 mb-1 rounded-[10px] px-3 py-2 leading-tight" style={{ backgroundColor: SURFACE.sidebarHover }}>

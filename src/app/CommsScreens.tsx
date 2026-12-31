@@ -6,7 +6,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Role, Toast } from "./constants";
 import { display } from "./constants";
-import { NEXURA_DEEP } from "./AuthFrame";
+import { BRAND_DEEP } from "./AuthFrame";
 import { Dialog, Field, controlClass, controlStyle, useShortcuts } from "./ui";
 import { announcementsFor, markSeen, notSeenBy, postAnnouncement, seenBy } from "./mock/announcements";
 import { accountsAll } from "./mock/accounts";
@@ -55,14 +55,14 @@ export function InboxScreen({ add, staffName, role, nav, param }: Props) {
           <div className="flex items-baseline justify-between"><h1 className="m-0 text-2xl font-extrabold" style={{ fontFamily: display, letterSpacing: "-0.03em", color: INK.primary }}>Inbox</h1>
             <span className="text-[13px]" style={{ color: INK.caption }}>{unread ? `${unread} unread` : "All read"}</span></div>
           <div className="mt-3 flex gap-1.5">{(["All", "Messages", "Alerts"] as const).map(x => <button key={x} onClick={() => setShow(x)} aria-pressed={show === x} className="h-8 rounded-lg border px-3 text-[13px] font-semibold"
-            style={show === x ? { backgroundColor: NEXURA_DEEP, borderColor: NEXURA_DEEP, color: "white" } : { borderColor: SURFACE.lineStrong, color: INK.caption }}>{x}</button>)}
+            style={show === x ? { backgroundColor: BRAND_DEEP, borderColor: BRAND_DEEP, color: "white" } : { borderColor: SURFACE.lineStrong, color: INK.caption }}>{x}</button>)}
             <Main className="ml-auto !h-8 !px-3 text-[13px]" onClick={() => setComposing(true)} title="New message (N)">New message</Main></div>
           <input ref={search} aria-label="Search the inbox" value={q} onChange={e => setQ(e.target.value)} placeholder="Search  ( / )" className={`${controlClass} mt-3 h-9`} style={controlStyle()} />
         </div>
         <div className="flex-1 overflow-y-auto">
           {!rows.length && <p className="px-5 py-8 text-sm" style={{ color: INK.caption }}>{q ? "Nothing matches. Clear the search." : "Nothing here yet. Messages and alerts for you appear as they arrive."}</p>}
           {rows.map(r => { const on = r.key === sel?.key; return (
-            <button key={r.key} onClick={() => open(r)} aria-current={on ? "true" : undefined} className="flex w-full gap-2.5 px-4 py-3 text-left" style={{ borderTop: `1px solid ${SURFACE.line}`, backgroundColor: on ? TONE.info.bg : undefined, boxShadow: on ? `inset 3px 0 0 ${NEXURA_DEEP}` : undefined }}>
+            <button key={r.key} onClick={() => open(r)} aria-current={on ? "true" : undefined} className="flex w-full gap-2.5 px-4 py-3 text-left" style={{ borderTop: `1px solid ${SURFACE.line}`, backgroundColor: on ? TONE.info.bg : undefined, boxShadow: on ? `inset 3px 0 0 ${BRAND_DEEP}` : undefined }}>
               <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" aria-label={r.unread ? "Unread" : undefined} style={{ backgroundColor: r.unread ? (r.kind === "alert" ? STATUS.dirty.ink : BRAND_COLOR.solid) : "transparent" }} />
               <span className="min-w-0 flex-1"><span className="flex justify-between gap-2 text-[13px]"><b className="truncate" style={{ color: INK.primary, fontWeight: r.unread ? 700 : 500 }}>{r.title}</b><span className="shrink-0" style={{ color: INK.caption }}>{clock(r.at)}</span></span>
                 <span className="mt-0.5 block truncate text-[13px]" style={{ color: INK.caption }}>{r.kind === "alert" ? `Alert. ${r.line}` : r.line}{r.unread > 1 ? ` (${r.unread} new)` : ""}</span></span>
@@ -70,7 +70,7 @@ export function InboxScreen({ add, staffName, role, nav, param }: Props) {
         </div>
       </section>
       <section aria-label="Conversation" className={`${sel ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>
-        {sel && <button onClick={() => setPicked(undefined)} className="border-b bg-white px-5 py-3 text-left text-sm font-semibold md:hidden" style={{ borderColor: LINE, color: NEXURA_DEEP }}>Back to the inbox</button>}
+        {sel && <button onClick={() => setPicked(undefined)} className="border-b bg-white px-5 py-3 text-left text-sm font-semibold md:hidden" style={{ borderColor: LINE, color: BRAND_DEEP }}>Back to the inbox</button>}
         {!sel && <div className="m-auto max-w-sm text-center text-sm" style={{ color: INK.caption }}>Choose a conversation or an alert. To start one, press <b>New message</b>.</div>}
         {sel?.kind === "alert" && sel.notice && <AlertView n={sel.notice} nav={nav} />}
         {sel?.kind === "thread" && <Conversation key={sel.key} threadId={sel.key} title={sel.title} staffName={staffName} role={role} add={add} />}
@@ -115,7 +115,7 @@ function Conversation({ threadId, title, staffName, role, add }: { threadId: str
         {msgs.map(m => { const mine = m.by === staffName; return (
           <div key={m.id} className={`flex max-w-[70%] flex-col gap-1 ${mine ? "items-end self-end" : "self-start"}`}>
             <span className="text-xs" style={{ color: INK.caption }}>{mine ? "You" : m.by}, {clock(m.at)}</span>
-            <span className="whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed" style={mine ? { backgroundColor: NEXURA_DEEP, color: "white" } : { backgroundColor: "white", border: `1px solid ${LINE}`, color: INK.primary }}>{m.text}</span>
+            <span className="whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed" style={mine ? { backgroundColor: BRAND_DEEP, color: "white" } : { backgroundColor: "white", border: `1px solid ${LINE}`, color: INK.primary }}>{m.text}</span>
           </div>); })}
         <div ref={end} />
       </div>

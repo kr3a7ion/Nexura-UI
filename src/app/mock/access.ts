@@ -29,7 +29,7 @@ export const setLockSettings = (by: string, role: string, next: LockSettings): s
   Object.assign(SETTINGS, next); return null;
 };
 /** The lock system the property connects to, and how keys behave while it is unreachable. TTLock (cloud API, with a
- *  gateway for remote unlock and instant revoke) is the one Nexura is built for; the others are listed for properties
+ *  gateway for remote unlock and instant revoke) is the one HadaDesk is built for; the others are listed for properties
  *  that already own those locks. Nothing is sent to a lock system yet: that comes with the local server. */
 export type LockProviderId = "ttlock" | "dormakaba" | "salto" | "onity" | "assa";
 export type LockProvider = { id: LockProviderId; name: string; cards: boolean; pin: boolean; mobileKey: boolean; offline: boolean;
