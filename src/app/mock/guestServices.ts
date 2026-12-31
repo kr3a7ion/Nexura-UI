@@ -134,6 +134,8 @@ export type PickupInput = {
   priority?: TripPriority;
   notes?: string;
 };
+/** The most people one airport trip carries. */
+export const PICKUP_MAX = 14;
 export const whyNotPickup = (p: PickupInput): string | null => {
   const g =
     ARRIVALS.find((a) => a.id === p.booking) ??
@@ -149,8 +151,8 @@ export const whyNotPickup = (p: PickupInput): string | null => {
     return "Enter the pickup time as HH:MM.";
   if (!/^[A-Z0-9]{2}\s?\d{1,4}$/i.test(p.flight.trim()))
     return "Enter the flight number, for example ET902.";
-  if (!(Number.isInteger(p.pax) && p.pax >= 1 && p.pax <= 14))
-    return "Enter how many are travelling (1 to 14).";
+  if (!(Number.isInteger(p.pax) && p.pax >= 1 && p.pax <= PICKUP_MAX))
+    return `Enter how many are travelling (1 to ${PICKUP_MAX}).`;
   return null;
 };
 /** The desk books the trip. It goes straight to Fleet (a guest trip needs no department sign-off), charged to the folio. */

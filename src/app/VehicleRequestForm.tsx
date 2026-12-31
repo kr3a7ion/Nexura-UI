@@ -6,7 +6,7 @@ import { DateInput } from "./DateInput";
 import { airports } from "./mock/extras";
 import { requestTrip, type ChargeType, type Trip, type TripPriority } from "./mock/fleet";
 import { ARRIVALS, STAYS } from "./mock/frontOffice";
-import { bookPickup, pickupFare, whyNotPickup } from "./mock/guestServices";
+import { PICKUP_MAX, bookPickup, pickupFare, whyNotPickup } from "./mock/guestServices";
 import { levelOf, staffRecord } from "./mock/staff";
 import { MainButton, PageHead, PlainButton } from "./suite/kit";
 import { FormCard, FormFooter, isoDay } from "./suite/layouts";
@@ -54,13 +54,14 @@ export function VehicleRequestForm({ add, nav, role, staffName }: {
   // Only someone with a booking has a bill to put it on.
   const pays = !booked && f.pays === "folio" ? "cash" : f.pays;
   const fare = pays === "complimentary" ? 0 : airport ? pickupFare(f.airport) : Number(f.fare.replace(/,/g, ""));
-  const pax = Number(f.pax);
+  // An airport trip for a booking has bookPickup's own limit, one van.
+  const pax = Number(f.pax), mostPax = airport && booked ? PICKUP_MAX : 60;
 
   const errors: Partial<Record<Key, string>> = {
     ...(!f.time && { time: "Enter the time." }),
     ...(!airport && !f.date && { date: "Choose the day." }),
     ...(!airport && !f.to.trim() && { to: "Enter where it is going." }),
-    ...(!(Number.isInteger(pax) && pax >= 1 && pax <= 60) && { pax: "Enter how many are travelling." }),
+    ...(!(Number.isInteger(pax) && pax >= 1 && pax <= mostPax) && { pax: `Enter how many are travelling, 1 to ${mostPax}.` }),
     ...(!forGuest && !f.from.trim() && { from: "Enter where it leaves from." }),
     ...(forGuest && !f.booking && { booking: "Choose the guest." }),
     ...(forGuest && f.booking === NO_BOOKING && !guest && { name: "Enter the guest's or client's name." }),
