@@ -8,6 +8,7 @@ import { notify } from "./notify";
 import { PLACES, canStandAt, placeNeed, placeWords, postOf, securityPeople, usualPlace, type Place } from "./posts";
 import { addDays, dayKey, parseDay, weekStart } from "./roster";
 import { leadsOf } from "./staff";
+import { plansGuard, plansGuards } from "./guardCompany";
 import { SHIFTS, shiftRunningAt, type ShiftName } from "./teams";
 import { canPlan, cell, recordShift, setShift, teamPeople, today, tooTired } from "./teamRoster";
 
@@ -19,6 +20,9 @@ export type Slot = { date: string; shift: ShiftName; place: Place };
 const STANDS = new Map<string, Place>();
 const key = (person: string, date: string) => `${person}|${date}`;
 export const placeOn = (person: string, date: string): Place => STANDS.get(key(person, date)) ?? usualPlace(person);
+
+/** Low level: write where someone stands on a day, without checks (the demo). */
+export const standAt = (person: string, date: string, place: Place) => { if (place === usualPlace(person)) STANDS.delete(key(person, date)); else STANDS.set(key(person, date), place); };
 
 /** The people at a place on a shift: rostered there and not away. */
 export const at = (s: Slot) => teamPeople(DEPT).filter(p => { const c = cell(DEPT, p.name, s.date); return c.state === "On" && c.shift === s.shift && placeOn(p.name, s.date) === s.place; }).map(p => p.name);
@@ -46,13 +50,18 @@ export const gaps = (from: string, to: string, t = now()): Gap[] => {
   return out;
 };
 
+/** Hotel supervisors and managers move anyone; the outside company's supervisor moves only its own guards. */
+export const mayMove = (by: By, person: string) => canPlan(by, DEPT) || plansGuard(by.name, person);
+/** Does this person plan any of Security's roster? */
+export const plansSecurity = (by: By) => canPlan(by, DEPT) || plansGuards(by.name);
+
 export type Offer = { person: string; note: string; why?: string };
 /** Everyone in Security for a place on a shift: those who can take it first, then those who can't and why. */
 export const offers = (by: By, s: Slot): Offer[] => securityPeople().map((p): Offer => {
   const c = cell(DEPT, p.name, s.date), here = c.shift === s.shift && placeOn(p.name, s.date) === s.place;
   const note = c.state === "Off" || !c.shift ? "Off that day" : here ? "On it now" : `Now on the ${c.shift.toLowerCase()} shift, ${placeOn(p.name, s.date).toLowerCase()}`;
-  const why = c.state === "On leave" ? "On leave" : c.state === "Absent" ? "Absent today" : p.name === by.name ? "Nobody plans their own shifts"
-    : !canStandAt(p.name, s.place) ? `${postOf(p.name)}: that post can't work ${placeWords[s.place]}` : tooTired(DEPT, p.name, s.date, s.shift) ? "Would not have slept" : undefined;
+  const why = !mayMove(by, p.name) ? "The hotel's own staff. Ask the hotel's supervisor" : c.state === "On leave" ? "On leave" : c.state === "Absent" ? "Absent today" : p.name === by.name ? "Nobody plans their own shifts"
+    : !canStandAt(p.name, s.place) ? p.agency ? "Not open to an outside company's guards" : `${postOf(p.name)}: that post can't work ${placeWords[s.place]}` : tooTired(DEPT, p.name, s.date, s.shift) ? "Would not have slept" : undefined;
   return { person: p.name, note, why };
 }).sort((a, b) => Number(!!a.why) - Number(!!b.why) || Number(a.note !== "Off that day") - Number(b.note !== "Off that day"));
 
@@ -61,14 +70,17 @@ export const assign = (by: By, s: Slot, person: string): string | null => {
   if (!canStandAt(person, s.place)) return `${person} can't work ${placeWords[s.place]}. IT sets what each post opens.`;
   const before = cell(DEPT, person, s.date), was = placeOn(person, s.date), no = setShift(by, DEPT, person, s.date, s.shift, placeWords[s.place]);
   if (no) return no;
-  if (s.place === usualPlace(person)) STANDS.delete(key(person, s.date)); else STANDS.set(key(person, s.date), s.place);
+  standAt(person, s.date, s.place);
   // Same shift, another place: the shared roster has nothing to tell, so tell them here.
   if (before.shift === s.shift && was !== s.place) notify("roster.changed", { title: `You are ${placeWords[s.place]} on ${dayName(s.date)}`, body: `Same shift, changed by ${by.name}.`, people: [person], by: by.name, link: ROSTER });
+  if (before.shift === s.shift && was !== s.place && !canPlan(by, DEPT)) notify("roster.changed", { title: `${by.name} moved ${person}`, body: `${dayName(s.date)}: ${placeWords[s.place]}, same shift.`, people: leadsOf("Security"), by: by.name, link: ROSTER });
   return null;
 };
 /** Put someone in place of the one person there. With two or more there, or the planner's own shift, they join instead. */
 export const swapIn = (by: By, s: Slot, person: string): string | null => {
-  const there = at(s), leaves = whoLeaves(by, s), no = assign(by, s, person); if (no) return no;
+  const there = at(s), leaves = whoLeaves(by, s);
+  if (leaves && !there.includes(person) && !mayMove(by, leaves)) return `${leaves} works for the hotel. Ask the hotel's supervisor to move them.`;
+  const no = assign(by, s, person); if (no) return no;
   return leaves && !there.includes(person) ? takeOff(by, s, leaves) : null;
 };
 export const whoLeaves = (by: By, s: Slot) => { const there = at(s); return there.length === 1 && there.length >= placeNeed(s.place, s.shift) && there[0] !== by.name ? there[0] : undefined; };

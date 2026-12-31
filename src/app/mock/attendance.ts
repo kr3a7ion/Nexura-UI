@@ -6,7 +6,7 @@ import { keep } from "../saved";
 import { EMPTY_HOTEL } from "../constants";
 import { businessDay, dayNo } from "./day";
 import { leaves } from "./leave";
-import { dayKey } from "./roster";
+import { dayKey, parseDay } from "./roster";
 import { staffAll, staffRecord, type StaffRecord } from "./staff";
 
 export type AttendanceState = "Not in yet" | "In" | "Late" | "Absent" | "On leave" | "Off";
@@ -48,6 +48,12 @@ export const stateOf = (name: string): AttendanceState => {
 };
 /** In the building now: clocked in today and not yet out. */
 export const isInToday = (name: string) => { const m = markOf(name); return staffRecord(name)?.status === "Active" && !!m?.inAt && !m.outAt && !onLeave(name); };
+
+/** Did they clock in on this date? The date is a business day, "YYYY-MM-DD". undefined when nobody marked them. */
+export const cameInOn = (name: string, date: string): boolean | undefined => {
+  const m = MARKS.get(key(name, dayNo() - Math.round((businessDay().getTime() - parseDay(date).getTime()) / 86400000)));
+  return m?.inAt ? true : m?.absent ? false : undefined;
+};
 
 export const attendanceToday = () => staffAll().filter(onStaff).map(r => {
   const m = markOf(r.name);

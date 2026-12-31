@@ -2,6 +2,7 @@
 // knows (the open items, read from live records), the outgoing person counts the cash, float or keys and writes only
 // what the system cannot know, and the incoming person acknowledges it. Nobody acknowledges their own handover.
 // Maintenance keeps its own handover (mock/handover.ts), which also carries plant and permits.
+import { stateOf } from "./attendance";
 import { keep } from "../saved";
 import { guestRequests, isOpenRequest, requestDue, requestRoom, type RequestDept } from "./guestRequests";
 import type { Screen } from "../constants";
@@ -350,12 +351,14 @@ export const shiftAt = shiftRunningAt;
 /** The gate goes to people who work the gate; Security's whole handover, which names keys and rooms, to people who may see them. */
 const mayTake = (dept: TeamDept, name: string, place?: HandoverPlace) =>
   place ? canStandAt(name, place) : dept !== "access-security" || postOpens(name, "SEC", "sec-handover");
+/** On the staff list and not marked absent today. */
+const canCome = (name: string) => atWork(name) && stateOf(name) !== "Absent";
 /** Who can take over: someone else in the department who is at work, those rostered on the next shift first. */
 export const takersFor = (dept: TeamDept, from: string, place?: HandoverPlace) => {
   const next = SHIFT_ORDER[(SHIFT_ORDER.indexOf(shiftAt(now())) + 1) % 3],
     on = onShift(dept, today(), next);
   return teamPeople(dept)
-    .filter((p) => p.name !== from && atWork(p.name) && mayTake(dept, p.name, place))
+    .filter((p) => p.name !== from && canCome(p.name) && mayTake(dept, p.name, place))
     .map((p) => p.name)
     .sort((a, b) => Number(on.includes(b)) - Number(on.includes(a)));
 };
@@ -378,7 +381,7 @@ export const submitTeamHandover = (
     return "Only people who work the gate hand it over.";
   if (!mayTake(dept, f.to, f.place))
     return `${f.to}'s post does not open this handover.`;
-  if (!atWork(f.to))
+  if (!canCome(f.to))
     return `${f.to} is not at work today. Choose someone who is.`;
   if (
     list().some(

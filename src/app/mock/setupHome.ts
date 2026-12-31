@@ -7,6 +7,7 @@ import { lockSystem, LOCK_PROVIDERS } from "./access";
 import { readsTeamSetup, sectionsFor } from "./deptSetup";
 import { locks } from "./doors";
 import { gateRules } from "./gate";
+import { guardCompany, provider, shortCompany } from "./guardCompany";
 import { printers, syncSetup } from "./hotelPrefs";
 import { ALL_ROLES } from "./roleAccess";
 import { canSetAuthority } from "./roster";
@@ -50,6 +51,8 @@ export const setupGroups = (): SetupGroup[] => {
   teams.sort((a, b) => Number(a.id === "access-security") - Number(b.id === "access-security"));
   if (on.has("access-security")) teams.push({ id: "posts", name: "Security posts", note: "What each guard can open", screen: "security-posts",
     finds: words("Security posts", "People each post needs", "Gate card numbers", "Lost card fee", "Minutes the gate has to answer", "When visitors' cars leave", "Keep plate numbers for") });
+  if (on.has("access-security")) teams.push({ id: "guards", name: "Who provides security", note: provider() === "own" ? "The hotel's own staff" : provider() === "both" ? `Hotel staff and ${shortCompany()}` : guardCompany().name, screen: "security-company",
+    finds: words("Outside security company", "NSCDC licence", "Security contract", "What outside guards may do", "Company supervisor plans the roster") });
   return [
     { name: "The hotel", sub: "How the whole hotel runs", cards: [
       { id: "hotel", name: "Hotel details", note: `${PROPERTY_PROFILE.name}, ${PROPERTY_PROFILE.city}`, screen: "hotel-config", finds: words("Hotel name", "Legal name", "Address and city", "Phone and email", "Bank account", "Check-in and check-out times", "Quiet hours", "Rooms and floors") },
@@ -76,7 +79,7 @@ export const findSettings = (text: string) => {
   return all.filter(x => x.label.toLowerCase().includes(q)).sort((a, b) => Number(b.label.toLowerCase().startsWith(q)) - Number(a.label.toLowerCase().startsWith(q))).slice(0, 8);
 };
 
-const READ_BY: Partial<Record<Screen, TeamDept>> = { "tax-config": "finance", "door-lock-settings": "access-security", "security-posts": "access-security" };
+const READ_BY: Partial<Record<Screen, TeamDept>> = { "tax-config": "finance", "door-lock-settings": "access-security", "security-posts": "access-security", "security-company": "access-security" };
 const HOTEL_ONLY = new Set<string>(["setup", "hotel-config", "print-templates", "print-settings", "settings-sync", "settings-roles", "settings-told", "settings-approvers", "settings-deadlines"]);
 /** May this person open a setup page at all? Any other screen: yes, this rule has nothing to say about it. */
 export const setupOpens = (name: string, role: string, screen: string): boolean => {

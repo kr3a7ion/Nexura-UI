@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { attendanceToday, markAbsent } from "./attendance";
 import { noticesFor } from "./notify";
 import { signBackKey, signOutKey, staffKeys } from "./staffKeys";
 import {
@@ -24,6 +25,14 @@ describe("department shift handover (guide v2.1, 5.2)", () => {
     expect(openItems("access-security").some((i) => i.id === "MK-01")).toBe(
       false,
     );
+  });
+
+  test("someone marked absent today cannot be chosen to take over", () => {
+    const to = takersFor("access-security", SEC.name).find((n) => !attendanceToday().find((a) => a.name === n)?.inAt)!;
+    expect(to).toBeTruthy();
+    expect(markAbsent(to, SEC, "Called in sick")).toBeNull();
+    expect(takersFor("access-security", SEC.name)).not.toContain(to);
+    expect(submitTeamHandover(SEC, "access-security", { to, notes: "All quiet" })).toMatch(/not at work today/);
   });
 
   test("the keys count expects every key not signed out, and a count that is off needs a reason", () => {

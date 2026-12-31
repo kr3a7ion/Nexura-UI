@@ -1,6 +1,7 @@
 // Accounts payable (PRD E2): what the hotel owes its suppliers. A bill appears when the store house receives a purchase
 // order, so Finance never types it in: the supplier, the lines and the total come from the order, and the due date from
 // the supplier's terms ("Net 30" is due 30 days after receiving, "COD" on the day). Finance pays it in one or more parts.
+// The one bill Finance does enter is the guard company's, against the count of shifts Security confirmed.
 import { keep } from "../saved";
 import { isFinance } from "./finance";
 import {
@@ -11,6 +12,7 @@ import {
   type POLine,
 } from "./purchasing";
 import { now } from "./maintenance";
+import { monthName, sentCount, sentCounts, type MonthCount } from "./guards";
 
 export type BillStatus = "Due" | "Overdue" | "Part paid" | "Paid";
 export type BillPayment = {
@@ -26,6 +28,8 @@ export type Bill = {
   supplier: string;
   terms: string;
   lines: POLine[];
+  /** The guard company's bill: the month's count of shifts it is for. */
+  guards?: MonthCount;
   total: number;
   receivedAt: Date;
   due: Date;
@@ -50,40 +54,56 @@ const startOfDay = (d: Date) => {
   return x;
 };
 
+type Owing = Pick<Bill, "id" | "po" | "supplier" | "terms" | "lines" | "guards" | "total" | "receivedAt">;
+const withPayments = (b: Owing): Bill => {
+  const due = startOfDay(b.receivedAt);
+  due.setDate(due.getDate() + termsDays(b.terms));
+  const payments = PAID[b.po] ?? [],
+    paid = payments.reduce((n, x) => n + x.amount, 0),
+    owed = b.total - paid;
+  const status: BillStatus =
+    owed <= 0
+      ? "Paid"
+      : startOfDay(now()) > due
+        ? "Overdue"
+        : paid > 0
+          ? "Part paid"
+          : "Due";
+  return { ...b, due, paid, owed, payments, status };
+};
+
+// The guard company's bills, as entered from its paper.
+const GUARD_BILLS: { month: string; company: string; total: number; terms: string; at: Date; by: string }[] = [];
+const guardBill = (month: string, company: string) => GUARD_BILLS.find((b) => b.month === month && b.company === company);
+/** Months of guard shifts Security has confirmed, still waiting for the company's bill. */
+export const guardMonthsToBill = () => sentCounts().filter((s) => !guardBill(s.month, s.company));
+export function enterGuardBill(by: string, role: string, month: string, company: string, total: number, terms = "Net 30"): string | null {
+  if (!isFinance(by, role)) return "Only Finance enters the guard company's bill";
+  if (!sentCount(month, company)) return "Security has not confirmed that month's shifts yet";
+  if (guardBill(month, company)) return "That month's bill is already entered";
+  if (!(Number.isInteger(total) && total > 0)) return "Enter the total on the company's bill";
+  GUARD_BILLS.push({ month, company, total, terms, at: now(), by });
+  return null;
+}
+
 export function bills(): Bill[] {
-  return purchaseOrders()
+  const forGuards = GUARD_BILLS.map((b) => withPayments({
+    id: `BILL-G${GUARD_BILLS.indexOf(b) + 1}`, po: `Guards, ${monthName(b.month)}, ${b.company}`, supplier: b.company, terms: b.terms, lines: [],
+    guards: sentCount(b.month, b.company), total: b.total, receivedAt: b.at,
+  }));
+  return [...forGuards, ...purchaseOrders()
     .filter((p) => p.status === "Received" && p.receivedAt)
-    .map((p) => {
-      const terms =
-        suppliers().find((s) => s.name === p.supplier)?.terms ?? "Net 30";
-      const due = startOfDay(p.receivedAt!);
-      due.setDate(due.getDate() + termsDays(terms));
-      const payments = PAID[p.id] ?? [],
-        paid = payments.reduce((n, x) => n + x.amount, 0),
-        owed = p.total - paid;
-      const status: BillStatus =
-        owed <= 0
-          ? "Paid"
-          : startOfDay(now()) > due
-            ? "Overdue"
-            : paid > 0
-              ? "Part paid"
-              : "Due";
-      return {
+    .map((p) =>
+      withPayments({
         id: `BILL-${p.id.slice(3)}`,
         po: p.id,
         supplier: p.supplier,
-        terms,
+        terms: suppliers().find((x) => x.name === p.supplier)?.terms ?? "Net 30",
         lines: p.lines,
         total: p.total,
         receivedAt: p.receivedAt!,
-        due,
-        paid,
-        owed,
-        payments,
-        status,
-      };
-    });
+      }),
+    )];
 }
 export const bill = (id: string) => bills().find((b) => b.id === id);
 
@@ -156,4 +176,4 @@ export const seedDemoPayables = () => {
     ];
 };
 
-keep("payables", { PAID });
+keep("payables", { PAID, GUARD_BILLS });

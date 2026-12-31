@@ -19,7 +19,7 @@ import { businessDay } from "./mock/day";
 import { markLeft } from "./mock/hr";
 import { now } from "./mock/maintenance";
 import { dayKey } from "./mock/roster";
-import { addStaff, staffAll, staffRecord, updateStaff, type StaffRecord } from "./mock/staff";
+import { addStaff, hotelStaff, staffAll, staffRecord, updateStaff, type StaffRecord } from "./mock/staff";
 import { StatePill } from "./suite/home/hrHome";
 
 type Add = (t: Omit<Toast, "id">) => void;
@@ -44,8 +44,9 @@ export function AttendanceTimeline({ add, staffName, role }: Props) {
   const [reason, setReason] = useState("");
   const by = { name: staffName, role };
   const rows = attendanceToday().sort((a, b) => a.dept.localeCompare(b.dept) || a.name.localeCompare(b.name));
-  const inCount = rows.filter(r => r.state === "In" || r.state === "Late").length;
-  const expected = rows.filter(r => r.state !== "Off" && r.state !== "On leave").length;
+  const own = rows.filter(r => !staffRecord(r.name)?.agency), outside = rows.filter(r => staffRecord(r.name)?.agency && r.inAt && !r.outAt).length;
+  const inCount = own.filter(r => r.state === "In" || r.state === "Late").length;
+  const expected = own.filter(r => r.state !== "Off" && r.state !== "On leave").length;
   const nowMin = minsOf(now());
   useShortcuts({ Escape: () => setPicked(undefined) });
   const run = (why: string | null, done: string) => { if (why) add({ type: "error", title: why }); else { add({ type: "success", title: done }); setReason(""); redraw(n => n + 1); } };
@@ -53,7 +54,7 @@ export function AttendanceTimeline({ add, staffName, role }: Props) {
 
   return (
     <div>
-      <Head title="Today's shifts" sub={`${inCount} of ${expected} in. Each bar is a shift; the filled part is time worked so far. Select a person to clock them in or out.`} actions={
+      <Head title="Today's shifts" sub={`${inCount} of ${expected} hotel staff in${outside ? `, and ${outside} outside ${outside === 1 ? "guard" : "guards"}` : ""}. Each bar is a shift; the filled part is time worked so far. Select a person to clock them in or out.`} actions={
         <div className="flex flex-wrap gap-4 text-xs" style={{ color: INK.caption }}>
           {[["Worked", BRAND_DEEP], ["Late start", STATUS.dirty.ink], ["Still to come", TONE.neutral.line]].map(([l, c]) => <span key={l} className="flex items-center gap-1.5"><span className="h-2.5 w-[18px] rounded-[3px]" style={{ backgroundColor: c }} />{l}</span>)}
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-[18px] rounded-[3px] bg-white" style={{ boxShadow: `inset 0 0 0 1.5px ${STATUS.vip.ink}` }} />Absent</span>
@@ -72,7 +73,7 @@ export function AttendanceTimeline({ add, staffName, role }: Props) {
               return (
                 <button key={r.name} onClick={() => setPicked(on ? undefined : r.name)} aria-pressed={on} aria-label={`${r.name}, ${r.dept}, ${r.state}`}
                   className="flex h-10 w-full items-center text-left" style={{ borderTop: i ? `1px solid ${SURFACE.line}` : undefined, backgroundColor: on ? SURFACE.subtle : undefined, boxShadow: on ? `inset 3px 0 0 ${BRAND_DEEP}` : undefined }}>
-                  <span className="flex w-[210px] shrink-0 flex-col pl-2 leading-tight"><span className="truncate text-[13px] font-semibold" style={{ color: INK.primary }}>{r.name}</span><span className="text-[11px]" style={{ color: INK.caption }}>{r.dept}</span></span>
+                  <span className="flex w-[210px] shrink-0 flex-col pl-2 leading-tight"><span className="truncate text-[13px] font-semibold" style={{ color: INK.primary }}>{r.name}</span><span className="text-[11px]" style={{ color: INK.caption }}>{staffRecord(r.name)?.agency ?? r.dept}</span></span>
                   <span className="relative h-3.5 flex-1">
                     {s && r.state !== "On leave" && <span className="absolute top-0 h-3.5 rounded" style={{ left: pct(s.start), width: `calc(${pct(end)} - ${pct(s.start)})`, ...(r.state === "Absent" ? { backgroundColor: "white", boxShadow: `inset 0 0 0 1.5px ${STATUS.vip.ink}` } : { backgroundColor: TONE.neutral.line }) }} />}
                     {r.inAt && <span className="absolute top-0 h-3.5 rounded" style={{ left: pct(start), width: `calc(${pct(Math.max(stop, start))} - ${pct(start)})`, backgroundColor: r.state === "Late" ? STATUS.dirty.ink : BRAND_DEEP }} />}
@@ -113,8 +114,10 @@ export function StaffScreen({ add, staffName, role }: Props) {
   const [dialog, setDialog] = useState<"add" | "edit" | "left">();
   const by = { name: staffName, role };
   const all = staffAll();
-  const depts = useMemo(() => [...new Set(all.map(s => s.dept))].sort(), [all.length]);
-  const rows = all.filter(s => (showLeft ? s.status === "Left" : s.status !== "Left") && (dept === "All" || s.dept === dept)
+  const own = hotelStaff(), depts = useMemo(() => [...new Set(own.map(s => s.dept))].sort(), [own.length]);
+  // An outside company's guards have their own chip and are in no count of the hotel's staff.
+  const companies = [...new Set(all.filter(s => s.agency && s.status !== "Left").map(s => s.agency!))];
+  const rows = all.filter(s => (showLeft ? s.status === "Left" : s.status !== "Left") && (companies.includes(dept) ? s.agency === dept : (showLeft || !s.agency) && (dept === "All" || s.dept === dept))
     && (!q || `${s.name} ${s.role} ${s.id}`.toLowerCase().includes(q.toLowerCase())));
   const sel = all.find(s => s.id === picked);
   useShortcuts({ n: () => setDialog("add"), Escape: () => dialog ? setDialog(undefined) : setPicked(undefined) });
@@ -122,17 +125,17 @@ export function StaffScreen({ add, staffName, role }: Props) {
 
   return (
     <div>
-      <Head title="Staff" sub={`${all.filter(s => s.status !== "Left").length} people on staff. Select a person to see their record, change their sign-in role or mark them as left.`}
+      <Head title="Staff" sub={`${own.filter(s => s.status !== "Left").length} people on staff. Select a person to see their record, change their sign-in role or mark them as left.`}
         actions={<Main onClick={() => setDialog("add")} title="Add a person (N)">Add a person</Main>} />
       <FilterBar query={q} onQuery={setQ} placeholder="Search by name, job or staff ID"
-        chips={[...["All", ...depts].map(d => ({ id: d, label: d === "All" ? "All departments" : d, count: all.filter(s => s.status !== "Left" && (d === "All" || s.dept === d)).length })), { id: LEFT, label: "Left", count: all.filter(s => s.status === "Left").length }]}
+        chips={[...["All", ...depts].map(d => ({ id: d, label: d === "All" ? "All departments" : d, count: own.filter(s => s.status !== "Left" && (d === "All" || s.dept === d)).length })), ...companies.map(c => ({ id: c, label: c, count: all.filter(s => s.status !== "Left" && s.agency === c).length })), { id: LEFT, label: "Left", count: all.filter(s => s.status === "Left").length }]}
         chip={showLeft ? LEFT : dept} onChip={c => { setPicked(undefined); if (c === LEFT) { setShowLeft(true); setDept("All"); } else { setShowLeft(false); setDept(c); } }} />
       <DataTable rows={rows} rowKey={s => s.id} rowLabel={s => `${s.name}, ${s.role}`} onRow={s => setPicked(s.id)}
         empty={{ title: showLeft ? "Nobody has left yet" : "No one matches", body: showLeft ? "People marked as left appear here." : "Clear the search or choose all departments." }}
         columns={[
-          { label: "Name", cell: s => <span className="min-w-0"><b style={{ color: INK.primary }}>{s.name}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{s.id}</span></span> },
+          { label: "Name", cell: s => <span className="min-w-0"><b style={{ color: INK.primary }}>{s.name}</b><span className="block text-[12px]" style={{ color: INK.caption }}>{s.agency ? `Badge ${s.badge}` : s.id}</span></span> },
           { label: "Job", cell: s => s.role, phoneHide: true },
-          { label: "Department", cell: s => s.dept },
+          { label: "Department", cell: s => s.agency ? `${s.dept}, ${s.agency}` : s.dept },
           { label: "Today", cell: s => s.status === "Left" ? <StatusPill status="outOfOrder" label={`Left ${s.leftOn ?? ""}`.trim()} /> : <span className="flex flex-wrap gap-1.5"><StatePill state={stateOf(s.name)} />{keysHeldBy(s.name).some(k => k.flagged || k.status === "Stopped") && <StatusPill status="vip" label="Key not back" />}</span> },
           { label: "Sign-in", cell: s => { const a = accountOf(s.name); return a ? (a.closed ? "Closed" : a.roleName) : <span style={{ color: INK.caption }}>None</span>; }, phoneHide: true },
         ]} />
@@ -165,11 +168,12 @@ function StaffRecordPanel({ s, by, onEdit, onLeft, done }: { s: StaffRecord; by:
         </div>
       ))}
       <div className="mt-3">
-        <Pair k="Staff ID" v={s.id} /><Pair k="Phone" v={s.phone} /><Pair k="Email" v={s.email} /><Pair k="Employment" v={s.empType} />
+        <Pair k={s.agency ? "Badge" : "Staff ID"} v={s.agency ? s.badge : s.id} /><Pair k="Phone" v={s.phone} /><Pair k="Email" v={s.email} /><Pair k="Employment" v={s.empType} />
         <Pair k="Started" v={s.hireDate} /><Pair k="Shift" v={s.shift} /><Pair k="Level" v={s.level} />
         {left && <><Pair k="Last day" v={s.leftOn} /><Pair k="Reason" v={s.leftReason} /></>}
       </div>
-      {!left && <>
+      {!left && s.agency && <p className="mt-4 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.violet.bg, color: TONE.violet.ink }}>{s.agency} employs and pays them, and plans their leave. Security adds and stops its guards.</p>}
+      {!left && !s.agency && <>
         <h3 className="mb-2 mt-5 text-sm font-semibold" style={{ color: INK.primary }}>Sign-in</h3>
         {account ? (account.closed ? <p className="text-sm" style={{ color: INK.caption }}>Closed.</p> :
           <div className="flex gap-2">

@@ -48,7 +48,7 @@ const group = (label: string, items: Array<[string, Screen]>): DepartmentGroup =
 });
 
 /** Every setup page. They all belong to IT & System; a department's manager also finds their own one in their menu. */
-const SETUP_SCREENS: Screen[] = ["hotel-config", "print-templates", "print-settings", "tax-config", "settings-sync", "door-lock-settings", "security-posts",
+const SETUP_SCREENS: Screen[] = ["hotel-config", "print-templates", "print-settings", "tax-config", "settings-sync", "door-lock-settings", "security-posts", "security-company",
   "settings-roles", "settings-told", "settings-approvers", "settings-deadlines",
   "fo-setup", "hk-setup", "mx-setup", "rt-setup", "fin-setup", "sth-setup", "fleet-setup", "sec-setup"];
 
@@ -73,7 +73,7 @@ export const DEPARTMENTS: Department[] = [
       { label: "Monitor", screen: "key-card-log" },
       { label: "Doors", screen: "room-access" },
     ],
-    screens: [group("Today", [["Security Log", "security-log"]]), group("Gate", [["Gate", "gate"], ["Vehicle Log", "vehicle-log"]]), group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Team", [["Roster", "sec-roster"], ["Shift Handover", "sec-handover"], ["Store requests", "my-store-requests"]]), group("Configuration", [["Security Setup", "sec-setup"], ["Security Posts", "security-posts"], ["Door Lock Settings", "door-lock-settings"]])],
+    screens: [group("Today", [["Security Log", "security-log"]]), group("Gate", [["Gate", "gate"], ["Vehicle Log", "vehicle-log"]]), group("Guest Access", [["Guest Keys", "key-card"], ["Door Passcodes", "pin-management"], ["Key Log", "key-card-log"]]), group("Doors", [["Locks & Doors", "room-access"], ["Staff Keys", "staff-keys"], ["Door History", "door-history"]]), group("Team", [["Roster", "sec-roster"], ["Guards", "sec-guards"], ["Shift Handover", "sec-handover"], ["Store requests", "my-store-requests"]]), group("Configuration", [["Security Setup", "sec-setup"], ["Security Posts", "security-posts"], ["Who Provides Security", "security-company"], ["Door Lock Settings", "door-lock-settings"]])],
   },
   {
     id: "housekeeping", name: "Housekeeping", icon: Bed, accent: DEPARTMENT_ACCENT.housekeeping,

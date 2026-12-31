@@ -1,4 +1,5 @@
 import { securityNeeds } from "./access-securityHome";
+import { postOpens } from "./posts";
 import { ROOMS, type Role, type Screen } from "../constants";
 import type { DepartmentId } from "../suite/departments";
 import { STAYS, ARRIVALS, departures, depositDue, openBookings, type Arrival } from "./frontOffice";
@@ -160,14 +161,14 @@ const HOME: Record<Role, (name: string) => { stats: HomeStat[]; alerts: HomeAler
     ],
     alerts: lowStock().slice(0, 5).map(l => alert(`${l.item.name}: ${l.left} ${l.item.unit} left in ${l.store}`, "Store House", "Now", "warning", "inv-stores", "Stores")),
   }),
-  SEC: () => ({
+  SEC: (name) => ({
     stats: [
       stat("Door alarms open", String(openAlarms().length), openAlarms().length ? "Go and clear them" : "All clear", "room-access", "Locks & Doors"),
       stat("Locks offline", String(locks().filter(l => !l.online).length), `${locks().length} locks`, "room-access", "Locks & Doors"),
       stat("Low batteries", String(locks().filter(l => l.battery < lowBattery()).length), "Maintenance changes them", "room-access", "Locks & Doors"),
       stat("Active guest keys", String(keys().filter(k => keyState(k) === "Active").length), "Cards and passcodes", "key-card", "Guest Keys"),
     ],
-    alerts: securityNeeds("").filter(n => n.urgent).map(n => alert(n.title, "Security", n.detail, "error", n.screen as Screen, n.label)),
+    alerts: securityNeeds("").filter(n => n.urgent && postOpens(name, "SEC", n.screen)).map(n => alert(n.title, "Security", n.detail, "error", n.screen as Screen, n.label)),
   }),
   HR: () => {
     const h = hrToday();

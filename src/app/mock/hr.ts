@@ -15,6 +15,7 @@ export function markLeft(by: By, target: string, input: { date: string; reason: 
   if (!isHrOrManager(by) || accountOf(by.name)?.closed) return "Only HR or a manager can mark someone as left.";
   if (by.name === target) return "Nobody records themselves as leaving.";
   if (!isEmployed(target)) return "That person is not on the staff list.";
+  if (staffRecord(target)!.agency) return "Security stops an outside company's guard, on the Guards page.";
   if (!input.reason.trim()) return "Give a reason for leaving.";
   const [y, m, d] = input.date.split("-").map(Number), day = new Date(y, m - 1, d);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || day.getMonth() !== m - 1 || day.getDate() !== d) return "Enter the last day as YYYY-MM-DD.";

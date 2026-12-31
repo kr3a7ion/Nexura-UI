@@ -10,7 +10,8 @@ import { leaves, reasonFor } from "./leave";
 import { addDays, dayKey, parseDay, weekStart } from "./roster";
 import { stateOf } from "./attendance";
 import { notify } from "./notify";
-import { staffAll, staffRecord, type StaffRecord } from "./staff";
+import { leadsOf, staffAll, staffRecord, type StaffRecord } from "./staff";
+import { plansGuard } from "./guardCompany";
 import { securityNeed } from "./posts";
 import { SHIFTS, teamOf, type ShiftName, type TeamDept } from "./teams";
 
@@ -186,7 +187,9 @@ export const setShift = (
   shift: ShiftName | null,
   where?: string,
 ): string | null => {
-  if (!canPlan(by, dept))
+  // An outside company's supervisor plans its own guards and nobody else.
+  const outside = !canPlan(by, dept) && plansGuard(by.name, person);
+  if (!canPlan(by, dept) && !outside)
     return `Only ${teamOf(dept).name}'s supervisors and managers change the roster.`;
   if (!teamPeople(dept).some((p) => p.name === person))
     return `${person} is not in ${teamOf(dept).name}.`;
@@ -214,6 +217,16 @@ export const setShift = (
     by: by.name,
     link: { screen: teamOf(dept).roster, label: "Roster" },
   });
+  if (outside)
+    notify("roster.changed", {
+      title: `${by.name} moved ${person}`,
+      body: shift
+        ? `${day}: ${shift.toLowerCase()} shift${where ? `, ${where}` : ""}.`
+        : `Off on ${day}.`,
+      people: leadsOf(teamOf(dept).hrDept),
+      by: by.name,
+      link: { screen: teamOf(dept).roster, label: "Roster" },
+    });
   return null;
 };
 

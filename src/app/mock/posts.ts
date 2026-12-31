@@ -3,6 +3,7 @@
 // set the posts (Security Posts). Everyone outside Security is untouched by this file.
 // shortcut: only the web app checks this; the hotel server must refuse the same data the same way.
 import { keep } from "../saved";
+import { agencyOf, guardRules, plansGuards, usesCompany } from "./guardCompany";
 import { canChangeSetup, logSetting, logSettings } from "./settingsLog";
 import { staffAll, staffRecord } from "./staff";
 import type { ShiftName } from "./teams";
@@ -35,17 +36,17 @@ export const postAllows = (name: string, role: string, right: PostRight) => role
 export const postRights = (post: Post): readonly PostRight[] => RULES[post];
 
 /** Does this person see the gate and nothing else? They get the gate's own page, with no menu around it. */
-export const gateOnly = (name: string, role: string) => role === "SEC" && RULES[postOf(name)].every(r => r === "gate" || r === "questions");
+export const gateOnly = (name: string, role: string) => role === "SEC" && !plansGuards(name) && RULES[postOf(name)].every(r => r === "gate" || r === "questions");
 
 // What each of Security's screens needs. A screen not listed follows the usual role access.
 const SCREEN_NEEDS: Record<string, PostRight[]> = {
   "gate": ["gate", "questions"], "vehicle-log": ["log", "release"], "dept-access-security": ["keys", "alarms"], "security-log": ["keys", "alarms"], "key-card": ["keys"], "pin-management": ["keys"],
-  "key-card-log": ["keys"], "staff-keys": ["keys"], "door-history": ["keys"], "room-access": ["alarms", "keys"], "sec-handover": ["alarms", "keys"],
+  "key-card-log": ["keys"], "staff-keys": ["keys"], "door-history": ["keys"], "room-access": ["alarms", "keys"], "sec-handover": ["alarms", "keys"], "sec-guards": ["release"],
 };
 // The front desk and IT share this department's menu for keys and locks, but the cars are Security's.
-const ONLY_SECURITY = ["gate", "vehicle-log", "security-log"];
+const ONLY_SECURITY = ["gate", "vehicle-log", "security-log", "sec-guards"];
 export const postOpens = (name: string, role: string, screen: string) =>
-  role === "MGT" || (role !== "SEC" ? !ONLY_SECURITY.includes(screen) : !SCREEN_NEEDS[screen] || SCREEN_NEEDS[screen].some(r => postAllows(name, role, r)));
+  screen === "sec-guards" && !usesCompany() ? false : role === "MGT" || (role !== "SEC" ? !ONLY_SECURITY.includes(screen) : !SCREEN_NEEDS[screen] || SCREEN_NEEDS[screen].some(r => postAllows(name, role, r)));
 
 // Which alerts reach which post. An alert not listed reaches everyone in Security.
 const ALERT_NEEDS: Record<string, PostRight> = {
@@ -54,6 +55,9 @@ const ALERT_NEEDS: Record<string, PostRight> = {
 };
 export const postHears = (name: string, role: string, event: string) => role !== "SEC" || !ALERT_NEEDS[event] || postAllows(name, role, ALERT_NEEDS[event]);
 
+/** The posts an outside company's guard may hold. The control room holds the keys, so IT allows it in Setup. */
+export const outsidePosts = (): Post[] => guardRules().control ? ["Gate officer", "Patrol officer", "Control room"] : ["Gate officer", "Patrol officer"];
+
 type Setter = { name?: string; role: string };
 export const canSetPosts = canChangeSetup;
 const REFUSED = "Only IT and hotel managers set security posts.";
@@ -61,6 +65,7 @@ export const securityPeople = () => staffAll().filter(s => s.dept === "Security"
 export const setPost = (by: Setter, name: string, post: Post): string | null => {
   if (!canSetPosts(by.role)) return REFUSED;
   const s = staffRecord(name); if (!s || s.dept !== "Security") return "That person does not work in Security.";
+  if (s.agency && !outsidePosts().includes(post)) return `${s.name} comes from ${s.agency}, whose guards work ${guardRules().control ? "the gate, the patrol and the control room" : "the gate and the patrol"} only.`;
   logSettings(by.name ?? "IT", "Security posts", [[s.name, postOf(s.name), post]]);
   s.post = post; return null;
 };
@@ -82,7 +87,7 @@ const USUAL: Record<Post, Place> = { "Gate officer": "Main gate", "Patrol office
 export const usualPlace = (name: string): Place => USUAL[postOf(name)];
 // What a post must open before its holder can cover a place: a guard who can't open the gate's page can't run the gate.
 const PLACE_NEEDS: Partial<Record<Place, PostRight>> = { "Main gate": "gate", "Control room": "keys", Supervisor: "release" };
-export const canStandAt = (name: string, place: Place) => { const right = PLACE_NEEDS[place]; return !right || RULES[postOf(name)].includes(right); };
+export const canStandAt = (name: string, place: Place) => { if (agencyOf(name) && (place === "Supervisor" || (place === "Control room" && !guardRules().control))) return false; const right = PLACE_NEEDS[place]; return !right || RULES[postOf(name)].includes(right); };
 
 /** The fewest people each place needs on each shift. 0 means nobody is needed then. Set in Setup, Security posts. */
 type Needs = Record<ShiftName, number>;
