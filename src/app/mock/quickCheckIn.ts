@@ -1,6 +1,6 @@
 // The slide-in check-in (design guide Screen 4): the three steps the desk needs to put a guest in a room without
 // leaving the page it is on: Guest, Room and key, Payment. It uses the same rules and the same checkIn() as the
-// full seven-step Check-In screen, so both always agree on rooms, prices and keys.
+// full six-step Check-In screen, so both always agree on rooms, prices and keys.
 import { BUSINESS_DATE } from "../constants";
 import { ARRIVALS, bookingBalance, bookingTotal, depositDue, type Arrival } from "./frontOffice";
 import { hkRooms, type HKRoom } from "./housekeeping";
@@ -32,12 +32,16 @@ export const suggestedRoom = (a: Arrival) => {
   return rooms.find(r => r.booked)?.id ?? rooms.find(r => r.type === a.type)?.id ?? null;
 };
 
-/** What the stay costs in the chosen room. A dearer room needs no approval: the guest pays its rate. */
+/** Is this a lower room type than the one booked? */
+export const lowerThanBooked = (a: Pick<Arrival, "type">, roomType?: string) => !!roomType && roomPrice(roomType) < roomPrice(a.type);
+/** What the stay costs in the chosen room. A dearer room needs no approval: the guest pays its rate. In a lower room the
+ *  price drops to that room's, unless the guest already booked for less. */
 export const quote = (a: Arrival, roomType?: string) => {
-  const nightly = roomType && roomPrice(roomType) > a.rate ? roomPrice(roomType) : a.rate;
+  const own = roomType ? roomPrice(roomType) : a.rate, booked = roomPrice(a.type), lower = lowerThanBooked(a, roomType);
+  const nightly = lower ? Math.min(own, a.rate) : own > booked ? Math.max(own, a.rate) : a.rate;
   const rooms = nightly * a.nights, extras = (a.extras ?? []).reduce((n, e) => n + e.price, 0), b = { ...a, rate: nightly };
   const total = bookingTotal(b);
-  return { nightly, upgrade: nightly > a.rate, rooms, extras, vat: total - rooms - extras, total, paid: a.paid, balance: bookingBalance(b),
+  return { nightly, upgrade: nightly > a.rate, lower, rooms, extras, vat: total - rooms - extras, total, paid: a.paid, balance: bookingBalance(b),
     /** What the desk takes now: the deposit less what was already paid. */ deposit: depositDue(b) };
 };
 

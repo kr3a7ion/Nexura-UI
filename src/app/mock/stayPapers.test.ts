@@ -41,6 +41,10 @@ describe("the stay pass and the papers around it", () => {
     expect(card.fields!.find(f => f.label === "Full name, as on the ID")!.value).toBe(s.guest);
     expect(card.fields!.some(f => f.value === "undefined")).toBe(false);
     expect(Object.fromEntries(card.agreed!)["Left to pay"]).toBe(`₦${balanceOf(s).toLocaleString("en-NG")}`);
+    // Signed on paper there is a line; signed on screen the drawing prints there.
+    expect(card.sign![0].drawing).toBeUndefined();
+    s.details = { ...s.details, signature: { drawing: "M1 1L2 2", at: BUSINESS_DATE } };
+    expect(paper("registration", s.id)!.sign![0]).toMatchObject({ drawing: "M1 1L2 2", label: expect.stringContaining("signed on screen") });
   });
 
   it("the line from arrival to departure closes when the guest checks out", () => {
