@@ -262,4 +262,5 @@ LIST = [
 ];
 if (EMPTY_HOTEL) LIST = [];
 
-keep("notify", { get TABLE() { return TABLE; }, set TABLE(v) { TABLE = v; }, get LIST() { return LIST; }, set LIST(v) { LIST = v; }, get nextId() { return nextId; }, set nextId(v) { nextId = v; } });
+// A save from before an event existed has no row for it, so the starting row fills in.
+keep("notify", { get TABLE() { return TABLE; }, set TABLE(v) { TABLE = { ...copy(), ...v }; }, get LIST() { return LIST; }, set LIST(v) { LIST = v; }, get nextId() { return nextId; }, set nextId(v) { nextId = v; } });
