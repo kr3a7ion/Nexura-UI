@@ -233,6 +233,9 @@ export const notify = (event: NoticeEvent, n: { title: string; body?: string; pe
 /** Every notice, newest first: the activity log reads it. */
 export const notices = () => LIST;
 
+/** Removes notices for good, when what they say may no longer be kept (old plate numbers). */
+export const forgetNotices = (which: (x: Notice) => boolean) => { const left = LIST.filter(x => !which(x)); if (left.length < LIST.length) { LIST = left; changed(); } };
+
 // A manager sees everything; everyone else what is sent to their role or to them by name. Never your own action.
 export const isFor = (x: Notice, name: string, role: Role) =>
   x.by !== name && (role === "MGT" || (x.roles.includes(role) && postHears(name, role, x.event)) || x.people.includes(name));
