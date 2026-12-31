@@ -8,6 +8,7 @@ import { ARRIVALS, CHARGES, STAYS, balanceOf, checkoutGuests, discountParts, end
 import { activeKeysFor, checkOutRecord, keysFor } from "../mock/access";
 import { guestLinkUrl, linkOf } from "../mock/guestLinks";
 import { planOf } from "../mock/guestServices";
+import { accounts } from "../mock/finance";
 import { FOUND_ITEMS, hkRooms } from "../mock/housekeeping";
 import { invoices, receiptsFor } from "../mock/invoices";
 import { byMethod, checkInRecord, clock, guestsWord, lastReceipt, legOf, type PaperKind } from "../mock/papers";
@@ -112,9 +113,11 @@ export function FinishedCheckOut({ stayId, visits, onNext, onBillTo }: { stayId:
   const stay = endedStays().find(s => s.id === stayId), leg = legOf(stayId), invoice = invoices().find(i => i.booking === stayId); if (!stay || !leg) return null;
   const gone = checkOutRecord(stayId), receipts = receiptsFor(stayId), last = receipts.at(-1), room = hkRooms().find(r => r.id === stay.room);
   const cards = keysFor(stayId).filter(k => k.kind === "Card"), items = FOUND_ITEMS.filter(i => i.guestRes === stayId && (i.status === "Held" || i.status === "Claimed"));
-  const lines = (CHARGES[stayId] ?? []).filter(c => !c.reversed && !c.movedTo && c.cat !== "Discount"), off = discountParts(stayId), known = KINDS.flatMap(([, cats]) => cats);
+  // Lines a company pays have left the guest's bill for the company's account, but they are still what this stay came to.
+  const company = accounts().find(a => (CHARGES[stayId] ?? []).some(c => c.movedTo === a.id && !c.reversed));
+  const lines = (CHARGES[stayId] ?? []).filter(c => !c.reversed && (!c.movedTo || c.movedTo === company?.id) && c.cat !== "Discount"), off = discountParts(stayId), known = KINDS.flatMap(([, cats]) => cats);
   const sum = (f: (cat: string) => boolean) => lines.filter(c => f(c.cat)).reduce((n, c) => n + c.amount, 0);
-  const total = owedInAll(stayId), vat = total - sum(() => true) + off.net, received = receipts.reduce((n, r) => n + r.amount, 0), account = invoice && invoice.balance > 0;
+  const total = owedInAll(stayId) + lines.filter(c => c.movedTo).reduce((n, c) => n + c.amount + c.tax, 0), vat = total - sum(() => true) + off.net, received = receipts.reduce((n, r) => n + r.amount, 0), left = company ? Math.max(0, total - received) : invoice?.balance ?? 0;
   const toLeave = checkoutGuests().filter(g => g.dueToday), next = toLeave[0], nextDue = next && STAYS.find(s => s.id === next.id), arriving = ARRIVALS.find(a => a.room === stay.room);
   return <div>
     <PageHead title={<Heading>{stay.guest} has checked out</Heading>} sub={`${stayId}${gone ? ` · checked out ${clock(gone.at)} by ${gone.by}` : ""}`} actions={<>
@@ -122,9 +125,9 @@ export function FinishedCheckOut({ stayId, visits, onNext, onBillTo }: { stayId:
       <MainButton onClick={() => openPapers([...(last ? [{ kind: "receipt" as const, id: last.id }] : []), { kind: "bill", id: stayId }])}><Printer size={15} />{last ? "Print receipt and invoice" : "Print the invoice"}</MainButton></>} />
     <BillApprovals stayId={stayId} />
     <StayPass hotel={PROPERTY_PROFILE.name} strip={`Stay closed · ${stayId}`} leg={leg} facts={[["Guest", stay.guest], ["Stays with us", String(visits)], ["Invoice", invoice?.id ?? "None"], ["Keys", "All stopped"]]}
-      stub={<><div className="flex items-center justify-between gap-2"><span className="text-[12px]" style={{ color: INK.caption }}>{account ? "Left on the bill" : "Paid in full"}</span><StatusPill status={account ? "dirty" : "ready"} label={`${naira(account ? invoice.balance : 0)} left`} /></div>
-        <p className="m-0 text-[32px] font-extrabold leading-10" style={{ fontFamily: display, ...NUM }}>{naira(account ? invoice.balance : total)}</p>
-        <dl className="m-0 mt-2 border-t pt-2" style={{ borderColor: SURFACE.line }}>{receipts.map(r => <Line key={r.id} k={`${r.at}, ${byMethod(r.method)}`} v={naira(r.amount)} />)}{last?.ref && <Line k="Reference" v={last.ref} />}{!account && received < total && <Line k="On a company account" v={naira(total - received)} />}</dl></>} />
+      stub={<><div className="flex items-center justify-between gap-2"><span className="text-[12px]" style={{ color: INK.caption }}>{left <= 0 ? "Paid in full" : company ? `${company.name} pays` : "Left on the bill"}</span><StatusPill status={left > 0 ? "dirty" : "ready"} label={left > 0 && company ? "On account" : `${naira(Math.max(0, left))} left`} /></div>
+        <p className="m-0 text-[32px] font-extrabold leading-10" style={{ fontFamily: display, ...NUM }}>{naira(left > 0 ? left : total)}</p>
+        <dl className="m-0 mt-2 border-t pt-2" style={{ borderColor: SURFACE.line }}>{receipts.map(r => <Line key={r.id} k={`${r.at}, ${byMethod(r.method)}`} v={naira(r.amount)} />)}{last?.ref && <Line k="Reference" v={last.ref} />}</dl></>} />
     <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
       <Panel title="What happened next">
         <ul className="m-0 list-none p-0">
