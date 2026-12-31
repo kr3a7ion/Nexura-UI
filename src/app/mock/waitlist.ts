@@ -35,7 +35,8 @@ export const datesPassed = (e: WLEntry) => daysFrom(businessDay(), e.from) < 0;
 /** The list as it stands today: entries whose nights ended more than a week ago have dropped off. */
 export const waiting = () => WAITLIST.value.filter(e => daysFrom(e.to, businessDay()) <= KEEP_DAYS);
 
-const closed = (room: string, from: Date, nights: number) => Array.from({ length: nights }, (_, i) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + i)).some(d => closedOn(room, d));
+const nightsFrom = (from: Date, nights: number) => Array.from({ length: nights }, (_, i) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + i));
+const closed = (room: string, from: Date, nights: number) => nightsFrom(from, nights).some(d => closedOn(room, d));
 /** The room each waiting guest can be offered now, in the order of the list. A room, or the last one of its type, offered
  *  to one guest is not offered to the next guest who wants the same nights. */
 export const roomsToOffer = (list = waiting()): Map<string, string> => {
@@ -43,7 +44,8 @@ export const roomsToOffer = (list = waiting()): Map<string, string> => {
   for (const e of list) {
     const nights = nightsOf(e); if (datesPassed(e) || nights < 1) continue;
     const clash = given.filter(g => g.e.type === e.type && g.e.from < e.to && g.e.to > e.from);
-    if (typeAvailable(e.type, e.from, nights) - clash.length < 1) continue;
+    // Counted night by night: two offers for stays that follow each other take one room, not two.
+    if (nightsFrom(e.from, nights).some(d => typeAvailable(e.type, d, 1) - clash.filter(g => g.e.from <= d && g.e.to > d).length < 1)) continue;
     const room = ROOMS.find(r => r.type === e.type && !isOutOfOrder(r.id) && !clash.some(g => g.room === r.id) && !closed(r.id, e.from, nights) && roomFree(r.id, e.from, nights));
     if (room) { offers.set(e.id, room.id); given.push({ e, room: room.id }); }
   }
