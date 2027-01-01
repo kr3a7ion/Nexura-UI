@@ -3,7 +3,7 @@
 import { withVat, vatLabel } from "./mock/tax";
 import { useState } from "react";
 import { AlertCircle, AlertTriangle, Archive, Car, CheckCircle2, CircleCheck, Clock, FileText, Info, Key, LogOut, NotebookPen, Package, Plus, Search, Send, X } from "lucide-react";
-import { type Toast, BUSINESS_DATE, fmtDate, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, PROPERTY_PROFILE, BLUE_INK, stampNow } from "./constants";
+import { type Role, type Toast, BUSINESS_DATE, fmtDate, BLUE, ORANGE, SUCCESS, WARNING, ERROR, BORDER, TEXT, MUTED, SUBTLE, PROPERTY_PROFILE, BLUE_INK, stampNow } from "./constants";
 import { BRAND_COLOR, CHIP, INK, STATUS, SURFACE, TONE, SCRIM, CARD_SHADOW } from "./tokens";
 import { DataTable, Drawer, Facts, FilterBar, MainButton, PlainButton } from "./suite/layouts";
 import { NUM, StatusPill } from "./suite/glass";
@@ -15,13 +15,13 @@ import { GuestCell, bookingTone } from "./suite/guest";
 import { Badge, StatCard, PageHeader, BtnP, BtnO } from "./UIKit";
 
 import { ARRIVALS as FO_ARRIVALS, departedToday, departures, STAYS, setLateCheckout, checkedInToday, noShowsToday, addArrivalNote, balanceOf, bookingBalance, nightlyRate as rateOfStay, openBooking, postCharge, type ArrivalNote } from "./mock/frontOffice";
-import { isManagerLogin } from "./mock/accounts";
+import { entryState, latestEntry, roomEntries } from "./mock/roomEntry";
+import { EntryDialog, EntryList, EntryPill, useRoomEntries } from "./suite/RoomEntry";
 import { FOUND_ITEMS, logFoundItem, hkRooms } from "./mock/housekeeping";
 import { UI, controlClass, controlStyle, Dialog, Field } from "./ui";
 
 import { papersFor, printWith } from "./suite/Paper";
 
-import { notify } from "./mock/notify";
 
 
 
@@ -550,21 +550,19 @@ export function LostFound({ add, staffName }: { add: (t: Omit<Toast, "id">) => v
   );
 }
 
-export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void; staffName: string }) {
+export function DNDLog({ add, staffName, role }: { add: (t: Omit<Toast, "id">) => void; staffName: string; role: Role }) {
   const THRESHOLD_WARN = 8;
   const THRESHOLD_CRITICAL = 12;
   // Every in-house guest with Do not disturb on, read from the shared record (mock/roomSignals.ts), so this log,
-  // the Front Office matrix and Security's welfare checks always agree. Overrides are only kept on this screen.
-  const [overridden, setOverridden] = useState<Set<string>>(new Set());
+  // the Front Office matrix and Security's welfare checks always agree. Going into a room is kept in mock/roomEntry.ts.
+  useRoomEntries();
   const [, redraw] = useState(0);
   const rows = STAYS.filter(s => s.dnd).map(s => ({ room: s.room, guest: s.guest, res: s.id, checkout: s.checkout,
-    dndStart: fmtWhen(dndSince(s)!), hours: dndHours(s), overridden: overridden.has(s.room),
+    dndStart: fmtWhen(dndSince(s)!), hours: dndHours(s), entry: latestEntry(s.id),
+    seenWell: roomEntries().some(e => e.stay === s.id && e.found === "The guest is well" && e.enteredAt! >= dndSince(s)!),
     wellness: welfareChecks(s.id).slice().reverse().map(c => ({ time: fmtWhen(c.at), by: c.by, outcome: c.outcome })) }));
   type Row = typeof rows[0];
-  const [showOverride, setShowOverride] = useState<string | null>(null);
-  const [overrideReason, setOverrideReason] = useState("");
-  const [mgrUser, setMgrUser] = useState("");
-  const [mgrPass, setMgrPass] = useState("");
+  const [entering, setEntering] = useState<string | null>(null);
 
   const [checkRoom, setCheckRoom] = useState<string | null>(null);
   const OUTCOMES = WELFARE_OUTCOMES;
@@ -576,34 +574,25 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
     add({ type: "info", title: `Room ${room}: wellness check recorded`, body: `${stampNow()}. This record cannot be edited.` });
   };
 
-  const confirmOverride = () => {
-    if (!overrideReason.trim()) { add({ type: "error", title: "Write down why the room must be entered" }); return; }
-    if (!isManagerLogin(mgrUser, mgrPass)) { add({ type: "error", title: "That is not a manager's username and password" }); return; }
-    setOverridden(p => new Set(p).add(showOverride!));
-    add({ type: "warning", title: `Room ${showOverride}: do not disturb overridden by ${mgrUser.trim()}`, body: overrideReason });
-    notify("dnd.overridden", { title: `Do not disturb overridden: room ${showOverride}`, body: `By ${mgrUser.trim()}. ${overrideReason}`, link: { screen: "dnd-log", label: "DND Log" } });
-    setShowOverride(null); setOverrideReason(""); setMgrUser(""); setMgrPass("");
-  };
-
-  const escalated = rows.filter(r => r.hours >= THRESHOLD_CRITICAL && !r.overridden);
-  const warned = rows.filter(r => r.hours >= THRESHOLD_WARN && r.hours < THRESHOLD_CRITICAL && !r.overridden);
+  const escalated = rows.filter(r => r.hours >= THRESHOLD_CRITICAL && !r.seenWell);
+  const warned = rows.filter(r => r.hours >= THRESHOLD_WARN && r.hours < THRESHOLD_CRITICAL && !r.seenWell);
 
   const rowBg = (r: Row) => {
-    if (r.hours >= THRESHOLD_CRITICAL && !r.overridden) return TONE.danger.bg;
-    if (r.hours >= THRESHOLD_WARN && !r.overridden) return TONE.warning.bg;
+    if (r.hours >= THRESHOLD_CRITICAL && !r.seenWell) return TONE.danger.bg;
+    if (r.hours >= THRESHOLD_WARN && !r.seenWell) return TONE.warning.bg;
     return "white";
   };
-  const durationColor = (r: Row) => r.hours >= THRESHOLD_CRITICAL && !r.overridden ? TONE.danger.ink : r.hours >= THRESHOLD_WARN && !r.overridden ? ORANGE : TEXT;
+  const durationColor = (r: Row) => r.hours >= THRESHOLD_CRITICAL && !r.seenWell ? TONE.danger.ink : r.hours >= THRESHOLD_WARN && !r.seenWell ? ORANGE : TEXT;
 
   return (
     <div>
       <PageHeader title="Do Not Disturb Log" sub="Rooms asking not to be disturbed. Long requests need a wellness check; entering the room needs a manager." />
       <div className="mb-5"><WelfareChecks add={add} staffName={staffName} /></div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <StatCard label="Do not disturb now" value={String(rows.filter(r=>!r.overridden).length)} sub="Rooms" icon={AlertCircle} accent={ERROR} />
+        <StatCard label="Do not disturb now" value={String(rows.filter(r=>!r.seenWell).length)} sub="Rooms" icon={AlertCircle} accent={ERROR} />
         <StatCard label="Over 12 hours" value={String(escalated.length)} sub="Wellness check needed" icon={AlertTriangle} accent={ERROR} />
         <StatCard label="8 to 12 hours" value={String(warned.length)} sub="Keep an eye on" icon={Clock} accent={ORANGE} />
-        <StatCard label="Overridden" value={String(rows.filter(r=>r.overridden).length)} sub="Entry approved by a manager" icon={CheckCircle2} accent={SUCCESS} />
+        <StatCard label="Rooms entered" value={String(roomEntries().filter(e => e.enteredAt).length)} sub="Approved, or someone in danger" icon={CheckCircle2} accent={SUCCESS} />
       </div>
       {escalated.length > 0 && (
         <div className="mb-4 flex items-start gap-3 px-4 py-3 rounded-xl" style={{ backgroundColor: TONE.danger.bg, border: `1px solid ${TONE.danger.line}` }}>
@@ -620,8 +609,8 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2">
                     <span className="text-base font-semibold" style={{ color: TEXT }}>{r.room}</span>
-                    {r.hours >= THRESHOLD_CRITICAL && !r.overridden && <AlertTriangle size={14} style={{ color: TONE.danger.ink }} />}
-                    {r.overridden && <span className="text-xs px-1.5 py-0.5 rounded-md" style={{ backgroundColor: TONE.neutral.bg, color: TEXT }}>Overridden</span>}
+                    {r.hours >= THRESHOLD_CRITICAL && !r.seenWell && <AlertTriangle size={14} style={{ color: TONE.danger.ink }} />}
+                    {r.entry && entryState(r.entry) !== "Closed" && <EntryPill entry={r.entry} />}
                   </div>
                 </td>
                 <td className="px-4 py-3"><div className="text-sm font-medium" style={{ color: TEXT }}>{r.guest}</div><div className="text-xs" style={{ color: MUTED }}>{r.res}</div></td>
@@ -642,7 +631,7 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
                 <td className="px-4 py-3">
                   <div className="flex gap-1.5 flex-col">
                     <button onClick={() => setCheckRoom(r.room)} className="text-sm h-9 px-3 rounded-lg border font-medium whitespace-nowrap" style={{ color: TEXT, borderColor: BORDER }}>Log check</button>
-                    {!r.overridden && <button onClick={() => { setShowOverride(r.room); setOverrideReason(""); setMgrUser(""); setMgrPass(""); }} className="text-sm h-9 px-3 rounded-lg border whitespace-nowrap" style={{ color: TONE.danger.ink, borderColor: TONE.danger.line }}>Enter room</button>}
+                    <button onClick={() => setEntering(r.res)} className="text-sm h-9 px-3 rounded-lg border whitespace-nowrap" style={{ color: TONE.danger.ink, borderColor: TONE.danger.line }}>{!r.entry ? "Enter room" : ({ Waiting: "See request", Approved: "Go in", Inside: "Record entry", Declined: "See answer", Closed: "Enter room", Recorded: "Enter room" } as const)[entryState(r.entry)]}</button>
                   </div>
                 </td>
               </tr>
@@ -651,10 +640,11 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
         </table>
         <div className="px-5 py-3 border-t flex items-center gap-2" style={{ borderColor: BORDER, backgroundColor: SURFACE.subtle }}>
           <Info size={13} style={{ color: SUBTLE, flexShrink: 0 }} />
-          <span className="text-sm" style={{ color: MUTED }}>Every check is saved with the time and who did it, and cannot be edited. Entering a room needs a written reason and a manager's sign-in.</span>
+          <span className="text-sm" style={{ color: MUTED }}>Every check is saved with the time and who did it, and cannot be edited. A manager approves going in on their own screen.</span>
         </div>
       </div>
-      {/* Override modal */}
+      <EntryList staffName={staffName} role={role} add={add} />
+      {entering && <EntryDialog stay={entering} staffName={staffName} add={add} onClose={() => setEntering(null)} />}
       {checkRoom && (
         <>
           <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setCheckRoom(null)} />
@@ -663,23 +653,6 @@ export function DNDLog({ add, staffName }: { add: (t: Omit<Toast, "id">) => void
             <p className="text-sm mt-1 mb-4" style={{ color: MUTED }}>Knock and call through the door. What happened?</p>
             <div className="space-y-2">{OUTCOMES.map(o => <button key={o} onClick={() => logCheck(checkRoom, o)} className="w-full h-11 px-4 rounded-xl border text-sm text-left" style={{ color: TEXT, borderColor: BORDER }}>{o}</button>)}</div>
             <button onClick={() => setCheckRoom(null)} className="mt-3 w-full h-10 text-sm" style={{ color: MUTED }}>Cancel</button>
-          </div>
-        </>
-      )}
-      {showOverride && (
-        <>
-          <div className="fixed inset-0 z-40" style={{ backgroundColor: SCRIM.dialog }} onClick={() => setShowOverride(null)} />
-          <div className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 bg-white rounded-2xl p-6 w-full max-w-md" style={{ border: `1px solid ${BORDER}` }}>
-            <div className="flex items-center justify-between mb-1"><h3 className="text-base font-semibold" style={{ color: TEXT }}>Enter room {showOverride}</h3><button aria-label="Close" onClick={() => setShowOverride(null)} style={{ color: SUBTLE }}><X size={18} /></button></div>
-            <p className="text-sm mb-4" style={{ color: MUTED }}>The guest asked not to be disturbed. Write down why staff must go in; a manager then signs in to approve. This is recorded.</p>
-            <div className="space-y-3">
-              <div><label htmlFor="dnd-reason" className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Reason</label><textarea id="dnd-reason" value={overrideReason} onChange={e => setOverrideReason(e.target.value)} placeholder="For example: no answer after two wellness checks" rows={3} className="w-full px-3 py-2.5 rounded-xl border text-sm outline-none resize-none" style={{ borderColor: BORDER }} /></div>
-              <div className="grid grid-cols-2 gap-3">
-                <div><label htmlFor="dnd-mgr-user" className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Manager username</label><input id="dnd-mgr-user" autoComplete="off" value={mgrUser} onChange={e => setMgrUser(e.target.value)} className="w-full h-11 px-3 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }} /></div>
-                <div><label htmlFor="dnd-mgr-pass" className="text-sm font-medium block mb-1.5" style={{ color: TEXT }}>Password</label><input id="dnd-mgr-pass" type="password" autoComplete="off" value={mgrPass} onChange={e => setMgrPass(e.target.value)} className="w-full h-11 px-3 rounded-xl border text-sm outline-none" style={{ borderColor: BORDER }} /></div>
-              </div>
-            </div>
-            <div className="flex gap-3 mt-4"><BtnO label="Cancel" onClick={() => setShowOverride(null)} /><button disabled={!overrideReason.trim() || !mgrUser || !mgrPass} onClick={confirmOverride} className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-40" style={{ backgroundColor: SURFACE.sidebar }}>Approve entry</button></div>
           </div>
         </>
       )}

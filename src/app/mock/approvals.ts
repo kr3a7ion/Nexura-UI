@@ -8,8 +8,9 @@ import { atWork } from "./staff";
 
 // Only decisions that give money away need a second person; check-in and check-out never wait.
 // Purchase: something bought outside the store for a maintenance job, above the supervisor's limit.
-// Remote unlock: the one exception that is not money: a door opened for the wrong person is a safety matter.
-export type ApprovalKind = "Rate override" | "Discount" | "Purchase" | "Void" | "Comp" | "Refund" | "Write-off" | "Remote unlock";
+// Remote unlock and Room entry are not money: opening a door for the wrong person, or going in to a guest who asked not
+// to be disturbed, is a safety matter.
+export type ApprovalKind = "Rate override" | "Discount" | "Purchase" | "Void" | "Comp" | "Refund" | "Write-off" | "Remote unlock" | "Room entry";
 export type Approval = {
   id: string; kind: ApprovalKind; dept: string; ref: string; title: string; detail: string; reason: string;
   requestedBy: string; at: string; status: "Waiting" | "Approved" | "Declined"; decidedBy?: string; note?: string;
@@ -47,6 +48,7 @@ export const approverPeople = (dept: string) => [...new Set([...(BY_POST[dept]?.
 // A named approver who is on leave or gone does not approve; managers still can.
 export const canApprove = (role: Role, dept: string, name?: string) => approverRoles(dept).includes(role) || (!!name && approverPeople(dept).includes(name) && atWork(name));
 
+const NOT_MONEY: ApprovalKind[] = ["Remote unlock", "Room entry"];
 const LIST: Approval[] = [];
 let next = 1;
 // Screens that show a request's status listen here, so the requester sees "Approved" or "Declined" the moment it happens.
@@ -85,11 +87,15 @@ export const decide = (id: string, approve: boolean, by: string, role: Role, not
   if (a.requestedBy === by) return "Someone else must approve your own request.";
   // Approving something that can no longer be done (the guest left, the bill closed, the balance was paid) declines it instead.
   const tooLate = approve && !CHANGES[a.change.name]?.(by, ...a.change.args);
-  if (tooLate) { approve = false; note = "This could no longer be done when it was approved, so it was declined. Settle it at Finance."; }
+  if (tooLate) { approve = false; note = `This could no longer be done when it was approved, so it was declined.${NOT_MONEY.includes(a.kind) ? "" : " Settle it at Finance."}`; }
   Object.assign(a, { status: approve ? "Approved" : "Declined", decidedBy: by, note }); changed();
-  notify("approval.decided", { title: `${a.kind} ${approve ? "approved" : "declined"}: ${a.title}`, body: approve ? `${by} approved ${a.detail}.` : `${by}: ${note}`, people: [a.requestedBy] });
+  notify("approval.decided", { title: `${a.kind} ${approve ? "approved" : "declined"}: ${a.title}`, body: approve ? `${by} approved: ${a.detail}.${note ? ` ${note}` : ""}` : `${by}: ${note}`, people: [a.requestedBy] });
   return tooLate ? note : null;
 };
+
+/** Takes back a request nobody has answered, when it is no longer needed. */
+export const withdrawApproval = (id: string) => { const i = LIST.findIndex(a => a.id === id && a.status === "Waiting"); if (i >= 0) { LIST.splice(i, 1); changed(); } };
+export const approvalById = (id: string) => LIST.find(a => a.id === id);
 
 /** Every request of the given kinds, newest first, decided or not. */
 export const approvalsOf = (kinds: ApprovalKind[]) => LIST.filter(a => kinds.includes(a.kind));

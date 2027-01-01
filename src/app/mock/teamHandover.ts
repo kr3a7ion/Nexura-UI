@@ -82,6 +82,7 @@ const ALL_KINDS: ApprovalKind[] = [
   "Refund",
   "Write-off",
   "Remote unlock",
+  "Room entry",
 ];
 const waitingApprovals = (dept: string) =>
   approvalsOf(ALL_KINDS).filter(

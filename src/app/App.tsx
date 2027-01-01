@@ -79,6 +79,7 @@ import { escalate, resumeClock } from "./mock/maintenance";
 import { backToSample, openSaved, startSaving } from "./saved";
 import { startSigning } from "./mock/signing";
 import { liftDueDnd } from "./mock/roomSignals";
+import { settleEntries } from "./mock/roomEntry";
 import { generateDue } from "./mock/ppm";
 import { PowerStrip, seesPowerStrip } from "./PlantScreens";
 import { setupOpens } from "./mock/setupHome";
@@ -217,7 +218,7 @@ function Router({ screen, add, role, nav, staffName, navParam, department }: { s
   if (screen === "linen-supplies") return <LinenSupplies add={add} />;
   if (screen === "hk-schedule") return <HousekeepingSchedule add={add} />;
   if (screen === "lost-found") return <LostFound add={add} staffName={staffName} />;
-  if (screen === "dnd-log") return <DNDLog add={add} staffName={staffName} />;
+  if (screen === "dnd-log") return <DNDLog add={add} staffName={staffName} role={role} />;
   // Maintenance
   if (screen === "fault-reports") return <FaultReports add={add} nav={nav} role={role} staffName={staffName} dept={DEPT_OF[role] ?? "Management"} inMaintenance={department === "maintenance"} />;
   if (screen === "work-orders") return <WorkOrders add={add} nav={nav} staffName={staffName} />;
@@ -627,7 +628,7 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
   // Late jobs chase themselves: check every minute on the demo clock.
   // Planned jobs coming due are raised on the same check, as FacilityFlow's host sweep does.
   // Marked as left while signed in: the session ends at the next minute's check.
-  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); checkGate(); checkPlaces(); recordGuardShifts(); checkGuardPapers(); liftDueDnd(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
+  useEffect(() => { const tick = () => { generateDue(); escalate(); checkStaffKeys(); checkGate(); checkPlaces(); recordGuardShifts(); checkGuardPapers(); liftDueDnd(); settleEntries(); if (accountOf(staffName)?.closed) onLogout(); }; tick(); const t = setInterval(tick, 60000); return () => clearInterval(t); }, []);
   const notices = noticesFor(staffName, role);
   // The bell counts the whole inbox: notices and chat messages (PRD E4).
   const unread = inboxUnread(staffName, role);
