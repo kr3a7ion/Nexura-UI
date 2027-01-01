@@ -1,5 +1,5 @@
 // The new-look page pieces shared by the redone departments (Fleet, Reports): page heading, the main and plain
-// buttons, and a white panel. Colours and type come from the HadaDesk frame (AuthFrame, constants).
+// buttons, and a white panel. Colours and type come from the Q-Hive frame (AuthFrame, constants).
 import type React from "react";
 import { TEXT, display } from "../constants";
 import { BRAND_DEEP, BRAND_INK } from "../AuthFrame";

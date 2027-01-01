@@ -1,4 +1,4 @@
-// HadaDesk's colours, from the Electric Acid-Glass design guide (docs/design/electric-acid-glass-guide.md, PRD B1).
+// Q-Hive's colours, from the Electric Acid-Glass design guide (docs/design/electric-acid-glass-guide.md, PRD B1).
 // Screens use these names, never a raw colour code. The same values are CSS variables in src/styles/theme.css.
 
 /** Surfaces: the dark sidebar anchors a light canvas of white cards. */

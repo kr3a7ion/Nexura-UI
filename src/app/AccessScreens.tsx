@@ -2,6 +2,7 @@
 // Guest keys (cards and door passcodes) follow the stay, and every change lands in the key log (mock/access.ts).
 // Locks, door alarms, remote unlock and door history live in mock/doors.ts; staff keys in mock/staffKeys.ts.
 // The rules stay in those files: this one only shows them and calls them.
+import { APP_NAME } from "./brand/name";
 import { canChangeSetup } from "./mock/settingsLog";
 import React, { useState } from "react";
 import {
@@ -1535,7 +1536,7 @@ export function DoorLockSettings({
           <Section
             id="lock-system"
             title="Lock system"
-            sub="The make of lock fitted on the doors. HadaDesk is built for TTLock; the others are for properties that already own those locks."
+            sub={`The make of lock fitted on the doors. ${APP_NAME} is built for TTLock; the others are for properties that already own those locks.`}
           >
             <div
               role="radiogroup"
@@ -1674,7 +1675,7 @@ export function DoorLockSettings({
           <Section
             id="lock-offline"
             title="When locks are offline"
-            sub="A lock or the lock system can drop off the network. These decide what HadaDesk does meanwhile."
+            sub={`A lock or the lock system can drop off the network. These decide what ${APP_NAME} does meanwhile.`}
             footer={systemSave}
           >
             <Switch

@@ -1,3 +1,5 @@
+import { APP_NAME } from "../brand/name";
+
 export const ORG_BRANCH_DIRECTORY = [
   { id: "BR-ABJ-01", name: "Grand Palms Maitama", location: "Maitama, Abuja", rooms: 100, status: "Active", connection: "Online", lastSync: "2 min ago", schema: "2026.08.4", app: "v2.6.1", occupancy: 88, revenue: 1250000 },
   { id: "BR-LAG-01", name: "Grand Palms Ikoyi", location: "Ikoyi, Lagos", rooms: 75, status: "Active", connection: "Online", lastSync: "6 min ago", schema: "2026.08.4", app: "v2.6.1", occupancy: 76, revenue: 1085000 },
@@ -54,6 +56,6 @@ export const SUPPORT_ERRORS = [
 
 export const SUPPORT_SESSIONS = [
   { user: "Adaeze Okonkwo", role: "MGT", device: "Chrome · Windows", ip: "102.89.42.18", age: "2h 18m", mfa: true },
-  { user: "Chioma Nwosu", role: "FD", device: "HadaDesk Desk 02", ip: "10.0.0.24", age: "54m", mfa: true },
+  { user: "Chioma Nwosu", role: "FD", device: `${APP_NAME} Desk 02`, ip: "10.0.0.24", age: "54m", mfa: true },
   { user: "Fatima Musa", role: "HK", device: "HK-LAG-014", ip: "Offline token", age: "31m", mfa: false },
 ];

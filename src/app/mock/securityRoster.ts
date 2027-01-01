@@ -1,6 +1,7 @@
 // Security's roster by place: who covers the main gate, the patrol and the control room on each shift. The shift itself
 // lives on the shared roster (teamRoster.ts); this file adds where the person stands, finds places with nobody, and lets a
 // guard say early that they can't come. People needed at each place come from Setup (posts.ts).
+import { APP_NAME } from "../brand/name";
 import { keep } from "../saved";
 import { EMPTY_HOTEL } from "../constants";
 import { now } from "./maintenance";
@@ -121,7 +122,7 @@ export const checkPlaces = (t = now()) => {
     const id = `${s.date}|${s.shift}|${place}`; if (TOLD.includes(id)) continue;
     const g = gapAt({ ...s, place }); if (!g || g.have > 0) continue;
     TOLD.push(id);
-    notify("post.empty", { title: s === live ? `Nobody is ${placeWords[place]} now` : `Nobody is ${placeWords[place]} next shift`, body: `${dayName(s.date)}, ${s.shift.toLowerCase()} shift. Choose someone on the roster.`, by: "HadaDesk", link: ROSTER });
+    notify("post.empty", { title: s === live ? `Nobody is ${placeWords[place]} now` : `Nobody is ${placeWords[place]} next shift`, body: `${dayName(s.date)}, ${s.shift.toLowerCase()} shift. Choose someone on the roster.`, by: APP_NAME, link: ROSTER });
   }
 };
 

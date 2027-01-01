@@ -5,6 +5,7 @@
 //   H6 Long DND        Do not disturb on for 24 hours or more asks Security for a welfare check.
 //   H8 Out of order    a room Maintenance has closed is blocked on the tape chart, and a booking in it is a conflict.
 // shortcut: kept in memory like the rest of the demo; the hotel server stores rushes, DND times and checks.
+import { APP_NAME } from "../brand/name";
 import { keep } from "../saved";
 import { BUSINESS_DATE, EMPTY_HOTEL } from "../constants";
 import {
@@ -199,7 +200,7 @@ export const announceWelfareChecks = () => {
     notify("dnd.welfare", {
       title: `Welfare check: room ${s.room}`,
       body: `${s.guest} has had Do not disturb on for ${Math.floor(dndHours(s))} hours. Knock first. If nobody answers, tell the duty manager and enter with a second person.`,
-      by: "HadaDesk",
+      by: APP_NAME,
       link: { screen: "dnd-log", label: "DND Log" },
     });
   }

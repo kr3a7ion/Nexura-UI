@@ -27,7 +27,7 @@ const SYNC: SyncSetup = {
   interval: "Every 15 minutes",
   retry: SYNC_RETRIES[0],
   timeoutSec: 30,
-  url: "https://api.hadadesk.com/sync/v2",
+  url: "https://sync.example.com/v2",
 };
 export const syncSetup = (): SyncSetup => ({ ...SYNC });
 export const saveSync = (by: By, v: SyncSetup): string | null => {

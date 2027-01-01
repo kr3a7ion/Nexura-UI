@@ -4,7 +4,8 @@
 import { SURFACE, BRAND_COLOR, INK, GRADIENT } from "./tokens";
 import { type ReactNode, useEffect, useState } from "react";
 import { TEXT, MUTED, BLUE, WARNING, sans, display } from "./constants";
-import { BRAND, Logo } from "./brand/Brand";
+import { Logo, Wordmark } from "./brand/Brand";
+import { APP_NAME, BRAND } from "./brand/name";
 import type { LoginKind } from "./mock/staffLogin";
 
 const VERSION = "0.0.1";
@@ -32,8 +33,8 @@ export function AuthChrome({ kind, label, children, status }: { kind: LoginKind;
       {/* The name, with two faint echoes rising behind it. Decorative: screen readers get the name from the mark. */}
       {/* Each echo steps up and to the right of the one in front of it. */}
       {[{ step: 2, opacity: 0.05 }, { step: 1, opacity: 0.1 }, { step: 0, opacity: 1 }].map(({ step, opacity }) => (
-        <p key={step} aria-hidden="true" className="pointer-events-none absolute -left-3 m-0 select-none whitespace-nowrap font-extrabold leading-none"
-          style={{ fontFamily: display, fontSize: "clamp(76px, 20.5vw, 286px)", letterSpacing: "-0.06em", ...(step === 0 ? { backgroundImage: GRADIENT.wordmark, WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent" } : { color: BRAND_COLOR.solid }), opacity, bottom: `${step * 0.3 - 0.24}em`, transform: `translateX(${step * 0.14}em)` }}>{BRAND.name}</p>
+        <Wordmark key={step} color={step === 0 ? undefined : BRAND_COLOR.solid} className="pointer-events-none absolute left-4 max-w-none sm:left-10"
+          style={{ height: "1em", width: "auto", fontSize: "clamp(72px, 19vw, 264px)", opacity, bottom: `${step * 0.3 - 0.2}em`, transform: `translateX(${step * 0.14}em)` }} />
       ))}
       <header className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 px-6 py-6 sm:px-14 sm:py-8">
         <span className="flex items-center gap-2.5 text-sm" style={{ color: BRAND_INK }}><Logo />{label ?? (kind === "staff" ? BRAND.product : "Owner sign-in")}</span>
@@ -41,7 +42,7 @@ export function AuthChrome({ kind, label, children, status }: { kind: LoginKind;
           {status}
           <span className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: online ? BLUE : WARNING }} />
             {online ? "Hotel server online" : "No internet. The hotel keeps working."}</span>
-          <span className="hidden sm:inline" style={{ color: MUTED }}>{BRAND.name} {VERSION}</span>
+          <span className="hidden sm:inline" style={{ color: MUTED }}>{APP_NAME} {VERSION}</span>
         </span>
       </header>
       <main className="relative z-10 min-h-0 flex-1 overflow-auto">{children}</main>

@@ -1,10 +1,10 @@
-# Product requirements: HadaDesk web suite
+# Product requirements: Q-Hive web suite
 
 Version 2.1, 18 December 2026 (section G added from the Master guide v2.1; section B rewritten around the Electric Acid-Glass design guide). Version 1, 10 December 2026. It brings together the project plans (`nexura-build-plan.md`, `nexura-phase-3-plan.md`, the phase 1–2 and maintenance plans) and the kickoff interview of 10 December.
 
 ## Problem and context
 
-Hotels, lodges, serviced apartments and guesthouses in Nigeria run on paper, spreadsheets and cloud tools. Those tools stop working when the internet drops. HadaDesk is a hotel management system that runs on the hotel's own server, over the hotel's network. The cloud only keeps a copy.
+Hotels, lodges, serviced apartments and guesthouses in Nigeria run on paper, spreadsheets and cloud tools. Those tools stop working when the internet drops. Q-Hive is a hotel management system that runs on the hotel's own server, over the hotel's network. The cloud only keeps a copy.
 
 This repository is the web suite used at desks and by managers. Floor staff, supervisors and guests will use an Android app later, on the same backend.
 
@@ -87,10 +87,10 @@ The UI is still redone **one department at a time**, but two shared steps come f
   - Six statuses, each with a soft pill, a text colour and a bar gradient, exactly as the guide's table: Ready (vacant), Checked in, Dirty, VIP, Group, Inspected. An out-of-order room uses a seventh, grey status ("OOS"), which the guide shows in Housekeeping Live but does not colour.
   - Acceptance: `grep -rE "#[0-9A-Fa-f]{6}" src/app --include=*.tsx` finds no colour codes in a redone screen's file. Changing `--bg-sidebar` in `theme.css` changes the sidebar on every screen.
 - **B2. The app shell.**
-  - Sidebar 240 px (72 px collapsed), dark `#111328`. The active item is a gradient pill. The open department is a raised panel, and its sections are headers that fold: only the section in use shows its screens, one at a time (picked by Gideon, 31 Dec 2026; Figma page 11). A department with one section shows its screens without a header. The sidebar keeps HadaDesk's department list and each department's screens, because HadaDesk has 13 departments and a role sees only its own. The guide's short list (Dashboard, Front Desk, Calendar...) is how the manager's view looks.
+  - Sidebar 240 px (72 px collapsed), dark `#111328`. The active item is a gradient pill. The open department is a raised panel, and its sections are headers that fold: only the section in use shows its screens, one at a time (picked by Gideon, 31 Dec 2026; Figma page 11). A department with one section shows its screens without a header. The sidebar keeps Q-Hive's department list and each department's screens, because Q-Hive has 13 departments and a role sees only its own. The guide's short list (Dashboard, Front Desk, Calendar...) is how the manager's view looks.
   - Top bar 68 px, white: search with the `⌘K` / `Ctrl K` badge on the left. On the right: live counters as glass pills (occupancy, arrivals, departures from the records), the bell with a red dot when unread, and the role's main action as the gradient button (`+ New booking` at the front desk, `+ Create task` in Housekeeping, and so on).
   - Content: 24 px outer padding, 20 px between cards. Cards: 16 px radius, the guide's soft shadow. Square cards were tried on the boards (Housekeeping, Work orders, kitchen) on 18 Dec 2026, and Gideon then dropped them everywhere: **cards are ordinary full-width cards sized to their content**, with 20 px padding inside (see F2). Buttons and inputs 10 px radius. Pills and chart bars fully round.
-  - Name and logo: the software is **HadaDesk** and its mark is the Doorway H (both chosen by Gideon, 31 Dec 2026; Figma page "7 Logo"). `brand/Brand.tsx` holds the name, the mark and the two together. The browser tab uses the filled app icon. Each hotel keeps its own name on its screens and papers. A receipt ends with a small "Made with HadaDesk" line; no other paper has it. The payment receipt is a boarding pass too (`suite/ReceiptPass.tsx`, approved 31 Dec 2026). On a till roll or a card terminal it is black and white with a solid black header (Gideon's choice), and the page is cut to the length of the receipt. On A4 it has the dark blue band. Print settings chooses between the 80 mm roll, the 58 mm roll and A4. The saved-data key keeps the old name, so nobody loses records.
+  - Name and logo: the software is **Q-Hive** and its logo is the name itself, with honeycomb cells in the Q and on the i (chosen by Gideon, 31 Dec 2026 and 1 Jan 2027; Figma page "7 Logo"). It replaced HadaDesk. `brand/name.ts` holds the name and `brand/Brand.tsx` the logo. The Q alone is only for places with no room for the name. The browser tab uses the filled app icon. Each hotel keeps its own name on its screens and papers. A receipt ends with a small "Made with Q-Hive" line; no other paper has it. The payment receipt is a boarding pass too (`suite/ReceiptPass.tsx`, approved 31 Dec 2026). On a till roll or a card terminal it is black and white with a solid black header (Gideon's choice), and the page is cut to the length of the receipt. On A4 it has the dark blue band. Print settings chooses between the 80 mm roll, the 58 mm roll and A4. The saved-data key keeps the old name, so nobody loses records.
   - Acceptance: at 1440×900 and 1280×800 every staff screen shows the dark sidebar, the 68 px top bar and the live counters, and the counters change when a guest checks in.
   - Keyboard: the search badge is real. `Ctrl K` (`⌘K` on a Mac) and `/` put the cursor in search from any screen, `N` starts the screen's main action, and `Esc` closes an open drawer or dialog. Each shortcut shows in its button's tooltip. Today `useShortcuts` in `ui.tsx` handles `/`, `N` and `Esc`; `Ctrl K` / `⌘K` is added there.
   - Acceptance: on any screen, pressing `Ctrl K` puts the cursor in the top-bar search, and pressing `Esc` with the check-in drawer open closes it.
@@ -99,7 +99,7 @@ The UI is still redone **one department at a time**, but two shared steps come f
   - Every price, room count, percentage and hour uses `tabular-nums`. Money is in naira (₦) and stays whole numbers; the guide's `$` examples are read as ₦.
   - Icons are Lucide (already installed) at 1.75 stroke, never emoji.
   - Acceptance: on a redone screen, a column of amounts lines up digit under digit.
-- **B4. The guide's five screens, mapped to HadaDesk.**
+- **B4. The guide's five screens, mapped to Q-Hive.**
   1. **Front Office home** = the guide's Screen 1 (the image). Three cards on top: Live occupancy (ring, rooms sold of total), Front desk queue (pending check-ins with faces), Housekeeping live (dirty, in progress, inspected, out of order). Under them the **tape chart**, then **VIP arrivals and alerts** beside the **room status matrix**.
      - The tape chart shows **nights**, one column per day for 14 days, with today highlighted and the dashed cyan "now" line inside today. The image mixes days and hours on one axis, which a hotel can't read; a booking lasts nights, not hours. Each bar is a real booking from the records, coloured by its status, with the guest's initials and name.
      - The room matrix shows the hotel's real rooms (36 px tiles, by floor), each tile in its status gradient. Clicking a tile opens that room.
@@ -330,7 +330,7 @@ Added 18 December 2026 from `docs/design/master-guide-v2.1.md`. The full compari
 - Money is in naira (₦), stored as whole numbers. VAT is 7.5%.
 - Screens must fit at 1024 and 1440 px wide.
 - Commits and PRs carry no mention of AI. They are committed as kr3a7ion.
-- "Registration" means first-run setup of a new hotel (C3) and staff accounts created by HR (C4). There is no public sign-up, because HadaDesk runs offline on the hotel's own server.
+- "Registration" means first-run setup of a new hotel (C3) and staff accounts created by HR (C4). There is no public sign-up, because Q-Hive runs offline on the hotel's own server.
 
 ## Open questions
 
@@ -341,7 +341,7 @@ Added 18 December 2026 from `docs/design/master-guide-v2.1.md`. The full compari
 5. E1 says each sale takes stock off the restaurant, bar or kitchen store. Today only items sold as they are (bottled water, beer) do; cooked dishes take nothing, because recipes are not modelled. The kitchen's ingredients move through store requests and counts. Recipes are a later decision.
 6. Stock lost on a count or an adjustment goes on the books without approval. It should probably follow the write-off rule (A2). This is to be decided with Finance.
 7. The guide uses orange for Dirty and gradients throughout, which the December direction ruled out ("no orange, no gradients"). Section B follows the newer guide. Gideon to confirm.
-8. Settled on 31 December: the logo is the Doorway H, for the new name HadaDesk (B2).
+8. Settled on 1 January 2027: the software is Q-Hive and its logo is the name, drawn (B2).
 9. The tape chart runs by nights (one column per day), not the image's mixed hours and days. Gideon to confirm, or ask for an hourly "today" view beside it.
 10. Settled on 18 December: the three boards went back to ordinary full-width cards, keeping the 20 px padding inside.
 11. Settled on 19 December: sign-in keeps the split frame (form on the right, as tuned on 18 December), not v2.1's centred card. Only the live `15:00` lockout countdown is added.

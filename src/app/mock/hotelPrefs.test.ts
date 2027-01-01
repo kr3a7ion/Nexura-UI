@@ -8,7 +8,7 @@ describe("hotel settings that save", () => {
   it("only IT or a manager changes sync, and the address must be https", () => {
     const now = syncSetup();
     expect(saveSync(desk, { ...now, timeoutSec: 45 })).toMatch(/Only IT and hotel managers/);
-    expect(saveSync(it_, { ...now, url: "http://api.hadadesk.com/sync" })).toMatch(/https/);
+    expect(saveSync(it_, { ...now, url: "http://sync.example.com/v2" })).toMatch(/https/);
     expect(saveSync(it_, { ...now, timeoutSec: 2 })).toMatch(/5 to 120/);
     expect(saveSync(it_, { ...now, interval: "Every 30 minutes", timeoutSec: 45 })).toBeNull();
     expect(syncSetup()).toMatchObject({ interval: "Every 30 minutes", timeoutSec: 45 });
