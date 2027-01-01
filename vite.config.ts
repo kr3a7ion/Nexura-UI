@@ -31,9 +31,10 @@ export default defineConfig({
           if (moduleId.includes('commonjsHelpers.js')) return 'vendor-react'
 
           if (moduleId.includes('/node_modules/')) {
+            // The full folder: @floating-ui/react-dom must not land here, or this piece needs the whole app and the tablet loads it.
             if (moduleId.includes('/@phosphor-icons/') || moduleId.includes('/lucide-react/')) return 'vendor-icons'
-            if (moduleId.includes('/react-dom/') || moduleId.includes('/scheduler/')) return 'vendor-react-dom'
-            if (moduleId.includes('/react/')) return 'vendor-react'
+            if (moduleId.includes('/node_modules/react-dom/') || moduleId.includes('/node_modules/scheduler/')) return 'vendor-react-dom'
+            if (moduleId.includes('/node_modules/react/')) return 'vendor-react'
           }
         },
       },

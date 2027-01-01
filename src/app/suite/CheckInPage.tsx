@@ -11,13 +11,15 @@ import { hkRooms } from "../mock/housekeeping";
 import { ID_TYPES, NATIONALITIES, NO_EXPIRY } from "../mock/guests";
 import { planOf } from "../mock/guestServices";
 import { checkIn, roomFree } from "../mock/hotel";
-import { isOutOfOrder, now } from "../mock/maintenance";
-import { byMethod, clock, guestsWord } from "../mock/papers";
+import { isOutOfOrder } from "../mock/maintenance";
+import { byMethod, clock, guestsWord, signedWhere, stayTerms } from "../mock/papers";
 import { roomPrice } from "../mock/property";
 import { lowerThanBooked, paymentAtCheckIn, quote } from "../mock/quickCheckIn";
 import { requestRush, rushOf } from "../mock/roomSignals";
 import { vatLabel } from "../mock/tax";
 import { settleCar } from "../mock/gate";
+import type { SignCard } from "../mock/signLink";
+import { cancelSigning } from "../mock/signing";
 import { GuestCar, newCarDraft, plateOf, type CarDraft } from "./gate/GuestCar";
 import { FinishedCheckIn } from "./finished";
 import { NUM } from "./glass";
@@ -29,7 +31,7 @@ import { arrivalPapers, papersFor } from "./Paper";
 import { PayNow, newPayDraft, payProblem } from "./PayNow";
 import { ReadyPill, RoomTiles } from "./RoomTiles";
 import { RoomTop } from "./RoomCard";
-import { SignaturePad } from "./Signature";
+import { GuestSigns, newSignDraft, signProblem } from "./signing/GuestSigns";
 import { StayCard, SumRow, SumTotal, dayShort } from "./stayPass";
 
 const STEPS = ["Reservation", "Identity", "Room", "Registration", "Payment", "Key and finish"];
@@ -38,7 +40,6 @@ const nightsWord = (n: number) => `${n} night${n === 1 ? "" : "s"}`;
 const FEW = 4;
 
 const blankGuest = () => ({ nationality: "Nigerian", idType: ID_TYPES[0], idNumber: "", idExpiry: "", seen: false, phone: "", email: "", address: "", adults: 1, children: 0 });
-const SIGN = ["Sign on screen", "Sign on paper"] as const;
 
 /** A guest's price group: its heading, a quiet line, and the rooms. */
 const Group = ({ title, note, children }: { title: string; note: string; children: ReactNode }) =>
@@ -48,7 +49,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
   const [step, setStep] = useState(1), [bookingId, setBookingId] = useState(""), [doneId, setDoneId] = useState(""), [search, setSearch] = useState("");
   const [guest, setGuest] = useState(blankGuest), [roomId, setRoomId] = useState(""), [lowerWhy, setLowerWhy] = useState("");
   const [allUp, setAllUp] = useState(false), [showLower, setShowLower] = useState(false);
-  const [signOn, setSignOn] = useState<(typeof SIGN)[number]>(SIGN[0]), [drawing, setDrawing] = useState(""), [signedAt, setSignedAt] = useState<Date>();
+  const [sign, setSign] = useState(newSignDraft);
   const [pay, setPay] = useState(newPayDraft), [key, setKey] = useState(newKeyDraft), [car, setCar] = useState<CarDraft>(newCarDraft);
   const patch = (p: Partial<ReturnType<typeof blankGuest>>) => setGuest(g => ({ ...g, ...p }));
 
@@ -65,9 +66,11 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
     setGuest({ ...blankGuest(), nationality: NATIONALITIES.find(n => n === d?.nationality) ?? (d?.nationality ? "Other" : "Nigerian"), idType: ID_TYPES.find(t => t === d?.idType) ?? ID_TYPES[0], idNumber: d?.idNumber ?? "", idExpiry: d?.idExpiry ?? "",
       phone: d?.phone ?? "", email: d?.email ?? "", address: d?.address ?? "", adults: d?.adults || 1, children: d?.children ?? 0 });
     setRoomId(kept && !isOutOfOrder(kept.id) && ["Clean", "Inspected"].includes(kept.hkSt) && roomFree(kept.id, BUSINESS_DATE, x.nights, x.id) ? kept.id : "");
-    setLowerWhy(""); setAllUp(false); setShowLower(false); setDrawing(""); setSignedAt(undefined); setSignOn(SIGN[0]); setPay(newPayDraft()); setKey(newKeyDraft()); setCar(newCarDraft(d?.vehicle));
+    setLowerWhy(""); setAllUp(false); setShowLower(false); cancelSigning(); setSign(newSignDraft()); setPay(newPayDraft()); setKey(newKeyDraft()); setCar(newCarDraft(d?.vehicle));
   };
   useEffect(() => { if (initialReservationId) choose(initialReservationId); }, [initialReservationId]);
+  // Leaving check-in takes the guest's card off the tablet.
+  useEffect(() => cancelSigning, []);
   // Each step starts at its top, not where the last one was left.
   useEffect(() => { document.querySelector("[data-suite-content]")?.scrollTo(0, 0); }, [step]);
 
@@ -79,16 +82,19 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
   // A key belongs to one lock, so another room means a new one.
   const pickRoom = (id: string) => { if (id !== roomId) { setRoomId(id); setKey(newKeyDraft()); setLowerWhy(""); } };
   const expires = !NO_EXPIRY.includes(guest.idType), today = `${BUSINESS_DATE.getFullYear()}-${String(BUSINESS_DATE.getMonth() + 1).padStart(2, "0")}-${String(BUSINESS_DATE.getDate()).padStart(2, "0")}`, expired = expires && !!guest.idExpiry && guest.idExpiry < today;
+  // What the guest reads and signs. If any of it changes afterwards, they sign again.
+  const card: SignCard | undefined = a && room && q ? { guest: a.guest, idType: guest.idType, idNumber: guest.idNumber.trim(), phone: guest.phone.trim(), adults: guest.adults, children: guest.children,
+    room: room.id, type: room.type, floor: room.floor, from: BUSINESS_DATE, to: leaves, nights: a.nights, nightly: q.nightly, total: q.total, terms: stayTerms(leaves) } : undefined;
   const missing = [
     !a ? "Choose the guest's reservation." : "",
     !guest.idNumber.trim() ? "Enter the ID number." : expires && !guest.idExpiry ? "Add the date the ID expires." : expired ? "This ID has expired. Ask the guest for another one." : !guest.seen ? "Tick that you have seen the ID." : "",
     !room ? "Choose a room." : lower && !lowerWhy.trim() ? "Say why the guest is moving to a lower room." : "",
-    signOn === SIGN[0] && !drawing ? "Ask the guest to sign, or choose Sign on paper." : "",
+    signProblem(sign, card),
     payProblem(pay, due), keyProblem(key)];
   const problem = missing[step - 1];
   // Going back can undo a later step, so finishing looks at all of them again.
   const stopped = missing.findIndex(Boolean) + 1;
-  const helpful = step === 3 && room?.hkSt === "Clean" ? `Housekeeping has not checked room ${room.id} yet. Ask them before you hand over the key.` : step === 4 ? (signOn === SIGN[0] ? "The signature prints on the registration card." : "The card comes up to print when you finish. The guest signs it then.") : step === 6 ? "Finishing opens the bill and starts the key." : "";
+  const helpful = step === 3 && room?.hkSt === "Clean" ? `Housekeeping has not checked room ${room.id} yet. Ask them before you hand over the key.` : step === 4 ? (sign.way !== "paper" ? "The signature prints on the registration card." : "The card comes up to print when you finish. The guest signs it then.") : step === 6 ? "Finishing opens the bill and starts the key." : "";
 
   const finish = () => {
     if (!a || !room) return;
@@ -96,7 +102,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
     // The room is asked for again first: another desk may have given it out since it was chosen.
     if (!roomFree(room.id, BUSINESS_DATE, a.nights, a.id)) { add({ type: "error", title: `Room ${room.id} was just taken`, body: "Choose another room." }); setRoomId(""); setStep(3); return; }
     setBookingDetails(a.id, { nationality: guest.nationality, idType: guest.idType, idNumber: guest.idNumber.trim(), idExpiry: expires ? guest.idExpiry : "", phone: guest.phone.trim(), email: guest.email.trim(), address: guest.address.trim(), vehicle: plateOf(car),
-      adults: guest.adults, children: guest.children, signature: signOn === SIGN[0] ? { drawing, at: signedAt ?? now() } : undefined });
+      adults: guest.adults, children: guest.children, signature: sign.way === "paper" ? undefined : sign.signed });
     const note = (kind: string, text: string) => addArrivalNote(a.id, { kind, text, by: staffName, at: stampNow() });
     if (lower) note("Lower room", `${a.type} booked, given ${room.type} ${room.id} at ${naira(q!.nightly)} a night. ${lowerWhy.trim()}`);
     if (due > 0 && pay.method === "Corporate Account") note("Company pays", `${pay.account}, purchase order ${pay.order.trim()}`);
@@ -145,7 +151,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
   const review: [number, string, string][] = a && room ? [
     [2, a.guest, `${guest.idType} ${guest.idNumber}${expires && guest.idExpiry ? `, expires ${fmtDate(guest.idExpiry)}` : ""}`],
     [3, `Room ${room.id}, ${room.type}`, `${room.hkSt === "Inspected" ? "ready" : "still to be inspected"}, ${nightsWord(a.nights)}`],
-    [4, "Registration card", signOn === SIGN[0] ? `signed on screen${signedAt ? ` at ${clock(signedAt)}` : ""}` : "to be signed on paper after you finish"],
+    [4, "Registration card", sign.way !== "paper" ? sign.signed ? `signed ${signedWhere(sign.signed.method)} at ${clock(sign.signed.at)}` : "not signed yet" : "to be signed on paper after you finish"],
     [5, due > 0 ? `Deposit ${naira(due)}` : "Nothing to pay now", due <= 0 ? "the deposit is already covered" : pay.method === "Corporate Account" ? `${pay.account} pays, order ${pay.order}` : `paid by ${byMethod(pay.method)}`]] : [];
 
   return <div>
@@ -183,10 +189,7 @@ export function CheckInWizard({ add, initialReservationId = "", staffName }: { a
               <div><p className="m-0 mb-1.5 text-sm font-medium" style={{ color: INK.primary }}>Adults</p><CountField label="Adults" value={guest.adults} min={1} max={6} onChange={adults => patch({ adults })} /></div>
               <div><p className="m-0 mb-1.5 text-sm font-medium" style={{ color: INK.primary }}>Children</p><CountField label="Children" value={guest.children} min={0} max={6} onChange={children => patch({ children })} /></div></div></Panel>
           <GuestCar value={car} onChange={setCar} by={staffName} bookingId={bookingId} />
-          <Panel title="The guest agrees and signs" actions={<Segmented label="How the guest signs" options={SIGN} value={signOn} onChange={setSignOn} />}>
-            <ul className="m-0 mb-4 mt-2 grid list-none gap-x-6 gap-y-2 p-0 text-[13px] sm:grid-cols-2" style={{ color: INK.secondary }}>{["Pay all charges for this stay", `Leave by ${PROPERTY_PROFILE.checkOutTime} on ${dayShort(leaves)}`, `Keep quiet hours, ${PROPERTY_PROFILE.quietHours.replace(/\s*[–-]\s*/, " to ")}`, "Pay for damage to hotel property"].map(t => <li key={t} className="flex gap-2"><Check size={16} className="mt-px flex-none" style={{ color: STATUS.ready.ink }} />{t}</li>)}</ul>
-            {signOn === SIGN[0] ? <SignaturePad value={drawing} onChange={d => { setDrawing(d); setSignedAt(d ? now() : undefined); }} caption={`${a?.guest}${signedAt ? `, ${fmtDate(signedAt)}, ${clock(signedAt)}` : ""}`} />
-              : <p className="m-0 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: SURFACE.subtle, color: INK.secondary }}>The registration card is ready to print on the last page, with a line for the guest to sign.</p>}</Panel>
+          {card && <GuestSigns card={card} value={sign} onChange={setSign} />}
         </>}
 
         {step === 5 && q && <Panel title={due > 0 ? `Take the deposit of ${naira(due)}` : "Nothing to pay now"}>

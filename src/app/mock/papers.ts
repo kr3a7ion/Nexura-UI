@@ -1,6 +1,7 @@
 // The papers a hotel hands a guest: booking confirmation, registration card, bill, receipt and the stay pass slip. Each is built here from
 // the same records the screens show, once, so the printed page, the preview and the emailed text always agree.
 // A detail the hotel or the guest has not given is left off, never filled with a sample.
+import type { SignDevice } from "./signLink";
 import { BUSINESS_DATE, PROPERTY_PROFILE, fmtDate } from "../constants";
 import { bookingPolicy } from "./bookingPolicy";
 import { CHARGES, STAYS, bookingTotal, endedStays, owedInAll, openBooking, paymentsFor, stayDates, type BookingDetails } from "./frontOffice";
@@ -114,20 +115,32 @@ const agreedTotal = (p: Party) => {
   return (CHARGES[p.id] ?? []).filter(c => !c.reversed && (c.cat === "Room" || c.by === "Booking")).reduce((n, c) => n + c.amount + c.tax, 0);
 };
 
+/** What the guest agrees to on the registration card. */
+export const stayTerms = (leaves?: Date) => ["Pay all charges for this stay.", `Leave by ${PROPERTY_PROFILE.checkOutTime} on ${leaves ? fmtDate(leaves) : "the day of departure"}.`,
+  `Keep quiet hours, ${PROPERTY_PROFILE.quietHours.replace(/\s*[–-]\s*/, " to ")}.`, "Pay for any damage I cause to hotel property."];
+/** Where a card was signed: "on the tablet". */
+export const signedWhere = (method: SignDevice = "screen") => ({ tablet: "on the tablet", pad: "on the signature pad", screen: "on screen" })[method];
+
 function registration(id: string): Paper | undefined {
-  const p = party(id); if (!p) return; const d = p.details, total = agreedTotal(p), left = Math.max(0, total - p.paid);
+  const live = party(id); if (!live) return;
+  // A signed card prints as the guest read it, whatever has changed since: the room, the dates, the price and the terms.
+  const card = live.details.signature?.card, leg = legOf(id);
+  const p = card ? { ...live, guest: card.guest, room: card.room, type: card.type, checkin: card.from, checkout: card.to, nights: card.nights, rate: card.nightly,
+    details: { ...live.details, phone: card.phone, idType: card.idType, idNumber: card.idNumber, adults: card.adults, children: card.children } as BookingDetails } : live;
+  const stay = card && leg ? { ...leg, room: card.room, type: card.type, floor: card.floor, nights: card.nights, from: { ...leg.from, day: card.from }, to: { word: "Leaves", day: card.to, note: `By ${PROPERTY_PROFILE.checkOutTime}` } } : leg;
+  const d = p.details, total = card?.total ?? agreedTotal(p), later = card ? ", added after signing" : "", left = Math.max(0, total - p.paid);
   const expiry = d.idExpiry ? fmtDate(d.idExpiry) : d.idNumber && NO_EXPIRY.includes(d.idType ?? "") ? "Does not expire" : "";
-  const terms = ["Pay all charges for this stay.", `Leave by ${PROPERTY_PROFILE.checkOutTime} on the day of departure.`, `Keep quiet hours, ${PROPERTY_PROFILE.quietHours.replace(/\s*[–-]\s*/, " to ")}.`, "Pay for any damage I cause to hotel property."];
-  const agreed: [string, string][] = [["A night, before VAT", p.rate ? naira(p.rate) : ""], [`Stay with ${vatLabel()}`, naira(total)], ["Paid so far", naira(p.paid)], ["Left to pay", naira(left)]];
+  const terms = card?.terms ?? stayTerms();
+  const agreed: [string, string][] = [["A night, before VAT", p.rate ? naira(p.rate) : ""], [`Stay with ${vatLabel()}`, naira(total)], [`Paid so far${later}`, naira(p.paid)], [`Left to pay${later}`, naira(left)]];
   return {
-    kind: "registration", title: "Registration card", number: id, date: fmtDate(BUSINESS_DATE), to: [p.guest], email: d.email, stay: legOf(id), code: id,
+    kind: "registration", title: "Registration card", number: id, date: fmtDate(BUSINESS_DATE), to: [p.guest], email: d.email, stay, code: id,
     facts: known([["Phone", d.phone], ["Email", d.email], ["Nationality", d.nationality], ["Address", d.address], ["ID", d.idNumber ? `${d.idType ?? "ID"}, ${d.idNumber}` : ""], ["Guests", guestsWord(d)], ["Company", d.company], ["Vehicle plate", d.vehicle],
       ["Room", roomWord(p)], ["Stay", stayWord(p)], ...agreed, ["Requests", d.requests]]),
     fields: ([["Full name, as on the ID", p.guest, 2], ["Nationality", d.nationality, 1], ["Phone", d.phone, 1], ["Email", d.email, 2], ["Home address", d.address, 3],
       ["ID", d.idNumber ? d.idType : "", 1], ["ID number", d.idNumber, 1], ["Expires", expiry, 1], ["Adults and children", guestsWord(d), 1], ["Company", d.company, 1], ["Vehicle plate", d.vehicle, 1]] as [string, string | undefined, 1 | 2 | 3][])
       .map(([label, value, span]) => ({ label, value: value ?? "", span })),
     agreed, terms, notes: [],
-    sign: [d.signature?.drawing ? { label: `Guest's signature, signed on screen ${fmtDate(d.signature.at)}, ${clock(d.signature.at)}`, drawing: d.signature.drawing } : { label: "Guest's signature and date" }, { label: "Checked in by", name: checkInRecord(id)?.by }],
+    sign: [d.signature?.drawing ? { label: `Guest's signature, signed ${signedWhere(d.signature.method)} ${fmtDate(d.signature.at)}, ${clock(d.signature.at)}`, drawing: d.signature.drawing } : { label: "Guest's signature and date" }, { label: "Checked in by", name: checkInRecord(id)?.by }],
   };
 }
 

@@ -12,10 +12,10 @@ const LINKS: Link[] = [];
 /** The desk and managers hand out links: they are the ones the guest meets at check-in. */
 const mayIssue = (role: string) => role === "FD" || role === "MGT";
 
-/** 12 letters and numbers, without the ones people misread (0/O, 1/l/I). */
+/** Letters and numbers, without the ones people misread (0/O, 1/l/I). */
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
-const newToken = () => {
-  const bytes = new Uint8Array(12);
+export const randomCode = (length: number) => {
+  const bytes = new Uint8Array(length);
   globalThis.crypto.getRandomValues(bytes);
   return [...bytes].map(b => ALPHABET[b % ALPHABET.length]).join("");
 };
@@ -29,7 +29,7 @@ export function issueGuestLink(by: { name: string; role: string }, stayId: strin
   if (!mayIssue(by.role)) return "Only the front desk or a manager gives out guest links";
   if (!STAYS.some(s => s.id === stayId)) return "Choose a guest who is in the hotel";
   for (let i = LINKS.length - 1; i >= 0; i--) if (LINKS[i].stayId === stayId) LINKS.splice(i, 1);
-  const link = { token: newToken(), stayId, made: now(), by: by.name };
+  const link = { token: randomCode(12), stayId, made: now(), by: by.name };
   LINKS.push(link);
   return link;
 }

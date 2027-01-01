@@ -82,10 +82,15 @@ async def sweep_part(url, out, user, password, chrome, depts, home):
             await pg.set_viewport_size({"width": 1440, "height": 900})
             # Phone width folds the sidebar to icons; open it again so the next screen can be found by name.
             expand = pg.get_by_role("button", name="Expand the sidebar")
-            if await expand.count(): await expand.click(); await pg.wait_for_timeout(250)
+            # A setup card can open a panel over the menu: take its picture first, then close it.
+            panel = await pg.locator('[role="dialog"]').count() > 0
+            async def open_menu():
+                if await expand.count(): await expand.click(timeout=3000); await pg.wait_for_timeout(250)
+            if not panel: await open_menu()
             name = re.sub(r"[^a-z0-9]+", "-", f"{dept}-{label}".lower()).strip("-")
             try: await pg.screenshot(path=str(out / f"{name}.png"))
             except Exception: pass
+            if panel: await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400); await open_menu()
             rows.append({"dept": dept, "screen": label, "file": name, "errors": e, **m, "hscroll": m.get("hscroll") or n.get("hscroll") or ph.get("hscroll"), "over1024": n.get("over"), "hscroll390": ph.get("hscroll")})
 
         await sign_in()

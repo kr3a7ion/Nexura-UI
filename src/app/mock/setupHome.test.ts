@@ -24,7 +24,8 @@ describe("all setup is in one place, under IT", () => {
     expect(DEPARTMENTS.find(d => d.id === "it-system")!.inside!.filter(s => !cards().some(c => c.screen === s))).toEqual([]);
   });
   it("the departments' own menus no longer list it for them", () => {
-    expect(menu("MGT").filter(s => cards().some(c => c.screen === s))).toEqual([]);
+    // Devices is IT's own list, in IT's menu. Its setup card only opens it at the front desk.
+    expect(menu("MGT").filter(s => cards().some(c => c.screen === s))).toEqual(["device-management"]);
     expect(menu("MGT")).toContain("setup");
   });
   it("a department's manager opens only their own page; staff and supervisors open none", () => {

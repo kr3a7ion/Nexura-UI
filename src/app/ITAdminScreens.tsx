@@ -7,6 +7,8 @@ import type { Role, Screen, Toast } from "./constants";
 import { display } from "./constants";
 import { BRAND_COLOR, INK, STATUS, SURFACE, type Status } from "./tokens";
 import { DataTable, DetailCard, Drawer, Facts, FilterBar } from "./suite/layouts";
+import { GuestsSignOn } from "./suite/signing/GuestsSignOn";
+import { signingDesks } from "./mock/signing";
 import { NUM, StatusPill } from "./suite/glass";
 import { LINE, MainButton, PageHead, Panel, PlainButton } from "./suite/kit";
 import {
@@ -858,7 +860,7 @@ function DeviceDialog({
               id="dv-name"
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              placeholder="FD-Terminal-03"
+              placeholder="Front desk 3"
               className={`${controlClass} h-10`}
               style={controlStyle()}
             />
@@ -1025,6 +1027,7 @@ export function DeviceManagement({ add, staffName, role, param }: Props) {
               <div className="mb-2"><DevicePill d={d} /></div>
               <Facts rows={[["Kept at", d.place], ["Given to", d.givenTo ?? "Nobody"], ["App version", `v${d.version}`], ["Last seen", fmtWhen(d.lastSeen)]]} />
             </DetailCard>
+            {signingDesks().some((x) => x.id === d.id) && <GuestsSignOn key={d.id} desk={d} by={by} add={add} can={can} />}
             {d.note && (
               <p className="m-0 rounded-[10px] px-3 py-2 text-[13px]" style={{ backgroundColor: STATUS.vip.pill, color: STATUS.vip.ink }}>Last seen: {d.note}</p>
             )}

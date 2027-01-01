@@ -47,6 +47,13 @@ describe("the stay pass and the papers around it", () => {
     expect(paper("registration", s.id)!.sign![0]).toMatchObject({ drawing: "M1 1L2 2", label: expect.stringContaining("signed on screen") });
   });
 
+  it("a signed card prints what the guest read, whatever changes afterwards", () => {
+    const s = arrive(), card = { guest: "Aisha As Signed", idType: "Passport", idNumber: "A1", phone: "0803", adults: 2, children: 0, room: "999", type: "Deluxe", from: BUSINESS_DATE, to: BUSINESS_DATE, nights: 2, nightly: 1234, total: 5678, terms: ["Only this"] };
+    s.details = { ...s.details, signature: { drawing: "M1 1L2 2", at: BUSINESS_DATE, method: "tablet", card } };
+    const said = JSON.stringify(paper("registration", s.id)!);
+    for (const word of ["Aisha As Signed", "999", "1,234", "5,678", "Only this", "signed on the tablet"]) expect(said).toContain(word);
+  });
+
   it("the line from arrival to departure closes when the guest checks out", () => {
     const s = STAYS.find(x => balanceOf(x) > 0)!;
     expect(legOf(s.id)!.to.word).toBe("Leaves");

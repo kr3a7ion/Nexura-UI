@@ -1,6 +1,7 @@
 // Front Office made-up data. Every Front Office screen reads guests, charges and
 // arrivals from here, so one guest shows the same booking, room, stay and balance
 // everywhere. When the hotel server is wired, this file is the one that changes.
+import type { SignCard, SignDevice } from "./signLink";
 import { keep } from "../saved";
 import { bookingPolicy } from "./bookingPolicy";
 import { vatOf, vatRate, withVat } from "./tax";
@@ -161,7 +162,7 @@ export type BookingDetails = {
   phone?: string; email?: string; nationality?: string; idType?: string; idNumber?: string; idExpiry?: string; address?: string;
   company?: string; companyAddress?: string; companyTin?: string; // who the bill is made out to, when not the guest
   adults?: number; children?: number; requests?: string; eta?: string; vehicle?: string;
-  /** The registration card: signed on screen when it has a drawing, otherwise the guest signs the printed card. */ signature?: { drawing?: string; at: Date };
+  /** The registration card: signed on screen when it has a drawing, otherwise the guest signs the printed card. */ signature?: { drawing?: string; at: Date; /** Left out on older cards, which were signed on the desk's screen. */ request?: string; method?: SignDevice; /** The card as the guest read it. Later prints use it. */ card?: SignCard };
 };
 /** Something ordered with the booking, priced before VAT for the whole stay. It goes on the bill at check-in. */
 export type BookingExtra = { name: string; price: number };
