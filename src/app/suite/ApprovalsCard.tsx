@@ -1,10 +1,11 @@
 // Requests waiting for this person to approve, on the manager's home and the department's home.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Role } from "../constants";
 import { BORDER, MUTED, TEXT, display } from "../constants";
 import { Badge, BtnO, BtnP } from "../UIKit";
 import { Dialog, Field, controlClass, controlStyle } from "../ui";
-import { waitingFor, decide } from "../mock/approvals";
+import { waitingFor, decide, onApprovalsChange } from "../mock/approvals";
+import { EntryRequest } from "./RoomEntry";
 import { STATUS } from "../tokens";
 
 export function ApprovalsCard({ role, staffName, dept }: { role: Role; staffName: string; dept?: string }) {
@@ -12,8 +13,9 @@ export function ApprovalsCard({ role, staffName, dept }: { role: Role; staffName
   const [declining, setDeclining] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [message, setMessage] = useState("");
-  const list = waitingFor(role, staffName).filter(a => !dept || a.dept === dept);
-  if (!list.length && !message) return null;
+  useEffect(() => onApprovalsChange(() => refresh(n => n + 1)), []);
+  const waiting = waitingFor(role, staffName).filter(a => !dept || a.dept === dept), entries = waiting.filter(a => a.kind === "Room entry"), list = waiting.filter(a => a.kind !== "Room entry");
+  if (!waiting.length && !message) return null;
 
   const act = (id: string, approve: boolean, why = "") => {
     const refused = decide(id, approve, staffName, role, why);
@@ -25,6 +27,7 @@ export function ApprovalsCard({ role, staffName, dept }: { role: Role; staffName
     <section className="mt-6" aria-label="Waiting for your approval">
       <h2 className="mb-3 text-sm font-bold" style={{ color: TEXT, fontFamily: display }}>Waiting for your approval</h2>
       {message && <p role="status" className="mb-2 text-sm" style={{ color: MUTED }}>{message}</p>}
+      {entries.length > 0 && <div className="mb-3 flex flex-wrap gap-3">{entries.map(a => <EntryRequest key={a.id} request={a} mine={a.requestedBy === staffName} onDecide={(approve, why) => act(a.id, approve, why)} />)}</div>}
       {list.length > 0 && (
         <div className="overflow-hidden rounded-2xl border bg-white" style={{ borderColor: BORDER }}>
           {list.map((a, i) => (

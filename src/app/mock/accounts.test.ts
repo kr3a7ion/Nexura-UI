@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountStatus, changePassword, createAccount, isManagerLogin, reserveUsername, signIn } from "./accounts";
+import { accountStatus, changePassword, createAccount, managersAtWork, reserveUsername, signIn } from "./accounts";
 import { atWork, staffRecord } from "./staff";
 
 const MANAGER = { name: "Adaeze Okonkwo", role: "MGT" };
@@ -85,11 +85,10 @@ describe("review fixes", () => {
     expect(createAccount(MANAGER, { name: "Kemi Two", username: " KEMI ", role: "HK" })).toEqual({ reason: "That username is taken" });
   });
 
-  it("manager check reads the live accounts", () => {
+  it("a new manager hears requests at once", () => {
     const made = createAccount(MANAGER, { name: "Second Manager", username: "second.mgr", role: "MGT" });
     if ("reason" in made) throw new Error(made.reason);
     expect(changePassword("second.mgr", made.temporaryPassword, "manager123")).toBeNull();
-    expect(isManagerLogin("second.mgr", "manager123")).toBe(true);
-    expect(isManagerLogin("second.mgr", made.temporaryPassword)).toBe(false);
+    expect(managersAtWork()).toContain("Second Manager");
   });
 });

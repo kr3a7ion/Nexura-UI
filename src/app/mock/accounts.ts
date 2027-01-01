@@ -91,12 +91,6 @@ export const releaseUsername = (username: string) => { RESERVED.delete(norm(user
 export const accountExists = (username: string) => !!find(username);
 const taken = (username: string) => !!find(username) || RESERVED.has(norm(username));
 
-/** A manager approving at someone else's screen. Reads the live accounts, so new managers and changed passwords count. */
-export const isManagerLogin = (username: string, password: string) => {
-  const a = find(username);
-  return !!a && a.role === "MGT" && a.password === password && !a.mustChange && !a.closed;
-};
-
 const canManageAccounts = (by: { name: string; role: string }) =>
   staffRecord(by.name)?.status !== "Left" && (by.role === "MGT" || by.role === "IT" || staffRecord(by.name)?.dept === "HR");
 
@@ -172,6 +166,8 @@ export function recoverAccount(username: string, code: string, password: string,
 /** A person's staff sign-in, if they have one. */
 export const accountOf = (name: string) => ACCOUNTS.find(a => a.name === name && a.kind === "staff");
 const openManagers = () => ACCOUNTS.filter(a => a.kind === "staff" && a.role === "MGT" && !a.closed);
+/** Managers who can sign in and are not on leave, so a request reaches them. */
+export const managersAtWork = () => openManagers().map(a => a.name).filter(n => { const r = staffRecord(n); return !r || r.status === "Active"; });
 /** Would closing or moving this account leave the hotel with no manager? */
 export const isLastManager = (username: string) => { const m = openManagers(); return m.length === 1 && m[0].username === norm(username); };
 

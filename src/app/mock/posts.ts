@@ -50,7 +50,7 @@ export const postOpens = (name: string, role: string, screen: string) =>
 
 // Which alerts reach which post. An alert not listed reaches everyone in Security.
 const ALERT_NEEDS: Record<string, PostRight> = {
-  "door.alarm": "alarms", "lock.offline": "alarms", "dnd.welfare": "alarms", "device.lost": "keys", "staffkey.overdue": "keys", "staffkey.stopped": "keys",
+  "door.alarm": "alarms", "lock.offline": "alarms", "dnd.welfare": "alarms", "dnd.overridden": "alarms", "dnd.entry": "alarms", "device.lost": "keys", "staffkey.overdue": "keys", "staffkey.stopped": "keys",
   "gate.asked": "questions", "gate.held": "release", "gate.unanswered": "release", "gate.noCar": "release", "gate.stillInside": "release", "post.empty": "release", "gate.cardsWrong": "release",
 };
 export const postHears = (name: string, role: string, event: string) => role !== "SEC" || !ALERT_NEEDS[event] || postAllows(name, role, ALERT_NEEDS[event]);
