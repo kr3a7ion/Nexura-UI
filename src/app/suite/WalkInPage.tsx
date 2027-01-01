@@ -1,6 +1,7 @@
 // Walk-In Registration: a guest with no booking. One page asks for the stay, a room free for all of it, the guest, and
-// then the payment and key. The stay pass beside it fills in, and the finished page shows the same pass complete.
-import { useState, type ReactNode } from "react";
+// then the signed registration card, the payment and the key, in the same order as Check-In. The stay pass beside it
+// fills in, and the finished page shows the same pass complete.
+import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, CalendarDays, ChevronDown, Lock, Plus } from "lucide-react";
 import { BUSINESS_DATE, PROPERTY_PROFILE, fmtDate, type Toast } from "../constants";
 import { CHIP, INK, STATUS, SURFACE, TONE } from "../tokens";
@@ -13,11 +14,13 @@ import { ID_TYPES, NATIONALITIES, NO_EXPIRY } from "../mock/guests";
 import { rateChange, roomFree, typeAvailable, walkIn } from "../mock/hotel";
 import { hkRooms } from "../mock/housekeeping";
 import { isOutOfOrder } from "../mock/maintenance";
-import { guestsWord } from "../mock/papers";
+import { clock, guestsWord, signedWhere, stayTerms } from "../mock/papers";
 import { ROOM_TYPES, roomPrice } from "../mock/property";
 import { paymentAtCheckIn } from "../mock/quickCheckIn";
 import { vatLabel, vatOf, withVat } from "../mock/tax";
 import { settleCar } from "../mock/gate";
+import type { SignCard } from "../mock/signLink";
+import { cancelSigning } from "../mock/signing";
 import { GuestCar, newCarDraft, plateOf, type CarDraft } from "./gate/GuestCar";
 import { FinishedCheckIn } from "./finished";
 import { NUM, StatusPill } from "./glass";
@@ -27,6 +30,7 @@ import { FormFooter, isoDay } from "./layouts";
 import { arrivalPapers, papersFor } from "./Paper";
 import { PayNow, newPayDraft, payProblem } from "./PayNow";
 import { RoomTiles } from "./RoomTiles";
+import { GuestSigns, newSignDraft, signProblem } from "./signing/GuestSigns";
 import { StayCard, SumRow, SumTotal, dayShort } from "./stayPass";
 
 const DAY = 86400000, MOST_NIGHTS = 60;
@@ -40,11 +44,10 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
   const [nights, setNights] = useState(1), [adults, setAdults] = useState(1), [children, setChildren] = useState(0);
   const [typeName, setTypeName] = useState(""), [roomId, setRoomId] = useState("");
   const [guest, setGuest] = useState(blankGuest), [more, setMore] = useState(false);
-  const [payOpen, setPayOpen] = useState(false), [ownDeposit, setOwnDeposit] = useState(""), [pay, setPay] = useState(newPayDraft), [key, setKey] = useState(newKeyDraft);
+  const [nextOpen, setNextOpen] = useState(false), [sign, setSign] = useState(newSignDraft), [ownDeposit, setOwnDeposit] = useState(""), [pay, setPay] = useState(newPayDraft), [key, setKey] = useState(newKeyDraft);
   const [askRate, setAskRate] = useState(false), [newRate, setNewRate] = useState(""), [why, setWhy] = useState("");
   const [doneId, setDoneId] = useState(""), [car, setCar] = useState<CarDraft>(newCarDraft);
-  const reset = () => { setNights(1); setAdults(1); setChildren(0); setTypeName(""); setRoomId(""); setGuest(blankGuest()); setMore(false); setPayOpen(false); setOwnDeposit(""); setPay(newPayDraft()); setKey(newKeyDraft()); setAskRate(false); setNewRate(""); setWhy(""); setDoneId(""); setCar(newCarDraft()); };
-  if (doneId) return <FinishedCheckIn key={doneId} stayId={doneId} nextLabel="Next walk-in" onNext={id => id ? nav?.("check-in", "Check-In", id) : reset()} />;
+  const reset = () => { setNights(1); setAdults(1); setChildren(0); setTypeName(""); setRoomId(""); setGuest(blankGuest()); setMore(false); setNextOpen(false); setSign(newSignDraft()); setOwnDeposit(""); setPay(newPayDraft()); setKey(newKeyDraft()); setAskRate(false); setNewRate(""); setWhy(""); setDoneId(""); setCar(newCarDraft()); };
 
   const leaves = new Date(BUSINESS_DATE.getFullYear(), BUSINESS_DATE.getMonth(), BUSINESS_DATE.getDate() + nights), people = adults + children;
   // Only rooms Housekeeping has cleaned, that nobody holds on any night of this stay and that take this many guests.
@@ -62,15 +65,22 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
 
   const needs = [!room && "a room", !guest.firstName.trim() && "first name", !guest.lastName.trim() && "last name", !guest.phone.trim() && !guest.email.trim() && "phone or email", !guest.idNumber.trim() && "ID number"].filter((x): x is string => !!x);
   const guestProblem = needs.length ? `Still needed: ${needs.join(", ")}.` : expired ? "This ID has expired. Ask the guest for another one." : "";
-  const open = payOpen && !guestProblem;
-  const problem = guestProblem || (open ? (deposit > total ? "The deposit can't be more than the stay costs." : "") || payProblem(pay, deposit) || (askRate && !wanted ? "Enter the new rate, or keep the standard one." : asks && !why.trim() ? "Say why the rate should change." : "") || keyProblem(key) : "");
+  const open = nextOpen && !guestProblem;
+  // What the guest reads and signs. If any of it changes afterwards, they sign again.
+  const card: SignCard | undefined = room && !guestProblem ? { guest: name, idType: guest.idType, idNumber: guest.idNumber.trim(), phone: guest.phone.trim(), adults, children,
+    room: room.id, type: room.type, floor: room.floor, from: BUSINESS_DATE, to: leaves, nights, nightly: rate, total, terms: stayTerms(leaves) } : undefined;
+  const unsigned = signProblem(sign, card), signedNow = sign.way !== "paper" && !unsigned ? sign.signed : undefined;
+  // Clearing a detail the card needs, or leaving the page, takes this guest's card off the tablet.
+  useEffect(() => { if (!open) cancelSigning(); return cancelSigning; }, [open]);
+  if (doneId) return <FinishedCheckIn key={doneId} stayId={doneId} nextLabel="Next walk-in" onNext={id => id ? nav?.("check-in", "Check-In", id) : reset()} />;
+  const problem = guestProblem || (open ? unsigned || (deposit > total ? "The deposit can't be more than the stay costs." : "") || payProblem(pay, deposit) || (askRate && !wanted ? "Enter the new rate, or keep the standard one." : asks && !why.trim() ? "Say why the rate should change." : "") || keyProblem(key) : "");
 
   const pickRoom = (id: string) => { if (id !== roomId) { setRoomId(id); setKey(newKeyDraft()); } };
   const patch = (p: Partial<Guest>) => setGuest(g => ({ ...g, ...p }));
   const finish = () => {
     if (problem || !room) return;
     const { firstName: _f, lastName: _l, idExpiry, ...rest } = guest;
-    const details: BookingDetails = { ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v.trim()])), idExpiry: expires ? idExpiry : "", vehicle: plateOf(car), adults, children };
+    const details: BookingDetails = { ...Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v.trim()])), idExpiry: expires ? idExpiry : "", vehicle: plateOf(car), adults, children, signature: signedNow };
     const stay = walkIn({ guest: name, room: room.id, type: room.type, nights, rate, source: "Walk-in", details }, paymentAtCheckIn(deposit, pay.method, pay.method === "Cash" ? undefined : pay.ref.trim()), staffName, keyChoice(key));
     if (!stay) { add({ type: "error", title: `Room ${room.id} was just taken`, body: "Choose another room." }); setRoomId(""); return; }
     if (asks) requestApproval({ kind: "Rate override", dept: "Front Office", ref: stay.id, title: `${name}, room ${room.id}`, detail: `${naira(rate)} to ${naira(wanted)} a night for ${nightsWord(nights)}`, reason: why.trim(), requestedBy: staffName, change: rateChange(stay.id, wanted) });
@@ -111,8 +121,9 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
 
         <GuestCar value={car} onChange={setCar} by={staffName} />
 
-        {open && room ? <>
-          <Panel title="4. Payment">
+        {open && room && card ? <>
+          <GuestSigns card={card} value={sign} onChange={setSign} title="4. The guest agrees and signs" waitNote="The signature shows here by itself. Take the payment while you wait." />
+          <Panel title="5. Payment">
             <div className="mb-4 mt-2 max-w-[320px]"><Field label="Deposit (₦)" htmlFor="wi-deposit" hint={policy.walkInFull ? "The hotel asks walk-ins for the whole stay, with VAT." : `The hotel asks for ${nightsWord(policy.depositNights)}, with VAT.`} error={deposit > total ? "More than the stay costs." : undefined}>
               <input id="wi-deposit" inputMode="numeric" value={ownDeposit} onChange={e => setOwnDeposit(e.target.value)} placeholder={standard.toLocaleString("en-NG")} className={controlClass} style={{ ...controlStyle(deposit > total), ...NUM }} /></Field></div>
             {deposit > 0 && <PayNow due={deposit} value={pay} onChange={setPay} company={false} />}
@@ -120,15 +131,15 @@ export function WalkInReg({ add, nav, staffName }: { add: (t: Omit<Toast, "id">)
               {askRate && <div className="mt-2 rounded-xl px-4 py-4" style={{ backgroundColor: TONE.warning.bg }}><p className="m-0 mb-3 text-[13px]" style={{ color: TONE.warning.ink }}>The guest checks in at {naira(rate)} a night now. The new rate goes on the bill once a manager approves it.</p>
                 <div className="grid gap-4 sm:grid-cols-2"><Field label="New rate (₦ a night)" htmlFor="wi-rate"><input id="wi-rate" inputMode="numeric" value={newRate} onChange={e => setNewRate(e.target.value)} placeholder={String(rate)} className={controlClass} style={controlStyle()} /></Field><Field label="Why the rate should change" htmlFor="wi-reason" required><input id="wi-reason" value={why} onChange={e => setWhy(e.target.value)} placeholder="For example, a company agreement" className={controlClass} style={controlStyle()} /></Field></div></div>}</div>
           </Panel>
-          <Panel title={`5. The key for room ${room.id}`}><div className="mt-2"><KeyMaker room={room.id} stops={`${dayShort(leaves)}, ${PROPERTY_PROFILE.checkOutTime}`} value={key} onChange={setKey} /></div></Panel>
-        </> : <section aria-label="Payment and key, not open yet" className="flex items-center justify-between gap-3 rounded-2xl border bg-white px-5 py-4" style={{ borderColor: SURFACE.line, color: INK.secondary }}><div><h2 className="m-0 text-[15px] font-semibold">4. Payment and key</h2><p className="m-0 mt-0.5 text-[12px]" style={{ color: INK.caption }}>Opens when the room, the guest's name, contact and ID number are in.</p></div><Lock size={17} className="flex-none" /></section>}
+          <Panel title={`6. The key for room ${room.id}`}><div className="mt-2"><KeyMaker room={room.id} stops={`${dayShort(leaves)}, ${PROPERTY_PROFILE.checkOutTime}`} value={key} onChange={setKey} /></div></Panel>
+        </> : <section aria-label="Card, payment and key, not open yet" className="flex items-center justify-between gap-3 rounded-2xl border bg-white px-5 py-4" style={{ borderColor: SURFACE.line, color: INK.secondary }}><div><h2 className="m-0 text-[15px] font-semibold">4. Card, payment and key</h2><p className="m-0 mt-0.5 text-[12px]" style={{ color: INK.caption }}>Opens when the room, the guest's name, contact and ID number are in.</p></div><Lock size={17} className="flex-none" /></section>}
 
-        <FormFooter summary={problem || (open ? (room?.hkSt === "Clean" ? `Housekeeping has not checked room ${room.id} yet. Ask them before you hand over the key.` : "Finishing opens the bill and starts the key.") : "Next, take the payment and make the key.")}>
-          {open ? <MainButton disabled={!!problem} onClick={finish}>Finish check-in</MainButton> : <MainButton disabled={!!problem} onClick={() => setPayOpen(true)}>Continue to payment</MainButton>}
+        <FormFooter summary={problem || (open ? (room?.hkSt === "Clean" ? `Housekeeping has not checked room ${room.id} yet. Ask them before you hand over the key.` : "Finishing opens the bill and starts the key.") : "Next, the guest signs the card. Then take the payment and make the key.")}>
+          {open ? <MainButton disabled={!!problem} onClick={finish}>Finish check-in</MainButton> : <MainButton disabled={!!problem} onClick={() => setNextOpen(true)}>Continue to the card</MainButton>}
         </FormFooter>
       </div>
       <div className="xl:sticky xl:top-0"><StayCard strip="Stay pass" id="New booking" leg={{ room: room?.id ?? "", type: room?.type ?? type, floor: room?.floor, nights, from: { word: "Arrives", day: BUSINESS_DATE, note: "Today" }, to: { word: "Leaves", day: leaves, note: `By ${PROPERTY_PROFILE.checkOutTime}` } }}
-        facts={[["Guest", name || "Not yet"], ["Guests", guestsWord({ adults, children })], ["Phone", guest.phone.trim() || "Not yet"], ["ID", guest.idNumber.trim() || "Not yet"]]}>
+        facts={[["Guest", name || "Not yet"], ["Guests", guestsWord({ adults, children })], ["Phone", guest.phone.trim() || "Not yet"], ["ID", guest.idNumber.trim() || "Not yet"], ...(open ? [["Registration card", sign.way === "paper" ? "To sign on paper" : signedNow ? `Signed ${signedWhere(signedNow.method)}, ${clock(signedNow.at)}` : "Not signed yet"] as [string, string]] : [])]}>
         <SumRow label={`Room, ${nightsWord(nights)}`}>{naira(net)}</SumRow><SumRow label={vatLabel()}>{naira(vatOf(net))}</SumRow><SumRow label="Total">{naira(total)}</SumRow><SumTotal label="Deposit now">{naira(deposit)}</SumTotal>
       </StayCard></div>
     </div>
