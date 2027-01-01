@@ -18,8 +18,8 @@ type By = { name: string; role: string };
 const it = (by: By) => by.role === "IT" || by.role === "MGT";
 const ago = (min: number) => new Date(now().getTime() - min * 60_000);
 const DEVICES: Device[] = EMPTY_HOTEL ? [] : ([
-  ["FD-Terminal-01", "Terminal", "Front Office", undefined, "2.14.1", 1],
-  ["FD-Terminal-02", "Terminal", "Front Office", undefined, "2.14.1", 2],
+  ["Front desk 1", "Terminal", "Front Office", undefined, "2.14.1", 1],
+  ["Front desk 2", "Terminal", "Front Office", undefined, "2.14.1", 2],
   ["Key encoder", "Key encoder", "Front Office", undefined, "2.14.1", 3],
   ["Receipt printer", "Printer", "Front Office", undefined, "2.14.1", 4],
   ["Bar terminal", "Terminal", "Restaurant", undefined, "2.12.0", 2],

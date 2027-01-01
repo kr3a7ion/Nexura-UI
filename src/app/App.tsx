@@ -77,6 +77,7 @@ import HrHome from "./suite/home/hrHome";
 import { SuiteHome, DepartmentHome } from "./suite/SuiteHome";
 import { escalate, resumeClock } from "./mock/maintenance";
 import { backToSample, openSaved, startSaving } from "./saved";
+import { startSigning } from "./mock/signing";
 import { liftDueDnd } from "./mock/roomSignals";
 import { generateDue } from "./mock/ppm";
 import { PowerStrip, seesPowerStrip } from "./PlantScreens";
@@ -510,6 +511,8 @@ function HMSApp({ initialRole, staffName, onLogout, onOpenPortal }: {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+  // The front desk talks to its tablet or signature pad for as long as someone is signed in.
+  useEffect(startSigning, []);
   const [screen, setScreen] = useState<SuiteScreen>("suite-home");
   const [activeLabel, setActiveLabel] = useState("Suite Home");
   const [navParam, setNavParam] = useState("");

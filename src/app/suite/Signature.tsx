@@ -2,6 +2,7 @@
 // the registration card at any size.
 import { useRef, useState, type PointerEvent } from "react";
 import { Eraser } from "lucide-react";
+import { isSignature } from "../mock/signLink";
 import { INK, SURFACE, TONE } from "../tokens";
 import { PlainButton } from "./kit";
 
@@ -15,7 +16,7 @@ export function SignaturePad({ value, onChange, caption }: { value: string; onCh
   const at = (e: PointerEvent) => { const b = box.current!.getBoundingClientRect(); return `${Math.round((e.clientX - b.left) / b.width * W)} ${Math.round((e.clientY - b.top) / b.height * H)}`; };
   const draw = (d: string) => { line.current = d; setLive(d); };
   // A dot or a stray touch is not a signature: a stroke counts once it has a few points.
-  const end = () => { const d = line.current; draw(""); if ((d.match(/L/g)?.length ?? 0) >= 3) onChange(value + d); };
+  const end = () => { const d = line.current; draw(""); if (isSignature(d)) onChange(value + d); };
   return <div className="relative overflow-hidden rounded-[14px] border" style={{ borderColor: SURFACE.lineStrong, backgroundColor: SURFACE.subtle }}>
     <svg ref={box} role="img" aria-label="Sign here with a finger, a stylus or the mouse" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[190px] w-full cursor-crosshair touch-none"
       onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); draw(`M${at(e)}`); }} onPointerMove={e => { if (line.current) draw(`${line.current}L${at(e)}`); }} onPointerUp={end} onPointerCancel={end}>

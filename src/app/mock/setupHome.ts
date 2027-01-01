@@ -14,6 +14,7 @@ import { canSetAuthority } from "./roster";
 import { RECEIPT_STYLES, receiptLook } from "./receiptLook";
 import { canChangeSetup } from "./settingsLog";
 import { gensets, tanks } from "./setup";
+import { DEVICE_WORD, signsOn, thisDesk } from "./signing";
 import { taxSettings } from "./tax";
 import { TEAMS, teamScreen, type TeamDept } from "./teams";
 
@@ -22,6 +23,8 @@ export type SetupCard = {
   name: string;
   /** What it is set to now, or what is inside. */
   note: string;
+  /** What to open on that page. */
+  param?: string;
   screen: Screen;
   /** The settings inside, for the search box. */
   finds: { label: string; param?: string }[];
@@ -59,6 +62,7 @@ export const setupGroups = (): SetupGroup[] => {
       { id: "papers", name: "Receipts and papers", note: `${RECEIPT_STYLES.find(s => s.id === receiptLook().style)!.name} receipts`, screen: "print-templates", finds: words("Receipt style", "Receipt header", "Hotel logo", "Header colour", "Message to the guest", "Invoice", "Registration card", "Kitchen ticket") },
       { id: "printers", name: "Printers", note: many(printers().length, "printer"), screen: "print-settings", finds: words("Printer address", "Paper size", "Copies", "What prints by itself") },
       { id: "tax", name: "Tax", note: `VAT ${taxSettings().vatPct}%`, screen: "tax-config", finds: words("VAT", "Tax number (TIN)", "Withholding tax", "Consumption tax", "Tourism levy") },
+      { id: "signing", name: "Guest signing", note: DEVICE_WORD[signsOn(thisDesk()?.id)] === DEVICE_WORD.screen ? "On the desk's screen" : `${DEVICE_WORD[signsOn(thisDesk()?.id)]} at ${thisDesk()!.name}`, screen: "device-management", param: thisDesk()?.id, finds: words("Guests sign on", "Pair a tablet", "Signature pad").map(f => ({ ...f, param: thisDesk()?.id })) },
       { id: "sync", name: "Head office sync", note: syncSetup().interval, screen: "settings-sync", finds: words("How often to sync", "When a sync fails", "Head office address", "What is sent") },
       { id: "locks", name: "Locks and doors", note: `${LOCK_PROVIDERS.find(p => p.id === lockSystem().provider)?.name ?? "No lock system"}, ${many(locks().length, "lock")}`, screen: "door-lock-settings", finds: words("Lock system", "Cards per stay", "Passcode length", "Held-open limit", "Low battery level") },
     ] },

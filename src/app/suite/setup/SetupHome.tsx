@@ -1,7 +1,7 @@
 // Setup (IT & System): one page for everything the hotel sets up, with a search, what changed last, and what
 // department managers have asked IT to change.
 import { useState } from "react";
-import { BedDouble, Banknote, Bell, Building2, Car, CircleCheck, Clock, IdCard, KeyRound, Lock, Package, Printer, ReceiptText, RefreshCw, Search, Shield, UserRoundCheck, Utensils, Wrench, type LucideIcon } from "lucide-react";
+import { BedDouble, Banknote, Bell, Building2, Car, CircleCheck, Clock, IdCard, KeyRound, Lock, Package, PenLine, Printer, ReceiptText, RefreshCw, Search, Shield, UserRoundCheck, Utensils, Wrench, type LucideIcon } from "lucide-react";
 import type { AddToast, Screen } from "../../constants";
 import { display } from "../../constants";
 import { CARD_SHADOW, INK, STATUS, SURFACE, TONE } from "../../tokens";
@@ -13,7 +13,7 @@ import { findSettings, setupGroups, type SetupCard } from "../../mock/setupHome"
 import { MainButton, PageHead, Panel, PlainButton } from "../kit";
 
 const ICONS: Record<string, LucideIcon> = {
-  hotel: Building2, papers: ReceiptText, printers: Printer, tax: Banknote, sync: RefreshCw, locks: KeyRound,
+  hotel: Building2, papers: ReceiptText, printers: Printer, tax: Banknote, signing: PenLine, sync: RefreshCw, locks: KeyRound,
   roles: Lock, told: Bell, approvers: CircleCheck, deadlines: Clock,
   "front-office": Building2, housekeeping: BedDouble, maintenance: Wrench, "restaurant-pos": Utensils, finance: Banknote, inventory: Package, fleet: Car, "access-security": Shield, posts: UserRoundCheck, guards: IdCard,
 };
@@ -22,7 +22,7 @@ type Go = (screen: Screen, label: string, param?: string) => void;
 function Card({ card, go }: { card: SetupCard; go: Go }) {
   const Icon = ICONS[card.id];
   return (
-    <button type="button" data-setup={card.name} onClick={() => go(card.screen, card.name)}
+    <button type="button" data-setup={card.name} onClick={() => go(card.screen, card.name, card.param)}
       className="flex min-w-0 items-center gap-3.5 rounded-2xl border bg-white px-4 py-4 text-left transition-transform duration-150 hover:-translate-y-px motion-reduce:transition-none"
       style={{ borderColor: SURFACE.line, boxShadow: CARD_SHADOW }}>
       <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl" style={{ backgroundColor: STATUS.checkedIn.pill, color: STATUS.checkedIn.ink }}><Icon size={18} aria-hidden="true" /></span>
