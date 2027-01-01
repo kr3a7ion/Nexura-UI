@@ -65,7 +65,11 @@ function pair(typed: string) {
   if (Date.now() > c.until) return no("That code has run out. Ask for a new one.");
   const d = signingDesks().find(x => x.id === c.desk); if (!d) return no("That desk is no longer in use.");
   // Pairing again keeps the tablet's line on the Devices list and changes its token, so the last tablet stops at once.
-  const name = `${d.name} tablet`, t = tabletOf(c.desk) ?? devices().find(x => x.name === name && x.kind === "Tablet" && x.status === "In use") ?? addDevice(c.by, { name, kind: "Tablet", place: d.place });
+  // A lost tablet keeps its name on that list, so its replacement is numbered: "Front desk 1 tablet 2".
+  const called = (name: string) => devices().find(x => x.name === name && x.status !== "Retired");
+  let name = `${d.name} tablet`;
+  for (let n = 2; called(name) && called(name)!.status !== "In use"; n++) name = `${d.name} tablet ${n}`;
+  const t = tabletOf(c.desk) ?? devices().find(x => x.name === name && x.kind === "Tablet" && x.status === "In use") ?? addDevice(c.by, { name, kind: "Tablet", place: d.place });
   if (typeof t === "string") return no(t);
   const s = deskOf(c.desk), old = s.token; live.code = null;
   if (old) { if (live.open?.token === old) live.open = null; live.send({ kind: "unpaired", token: old }); }

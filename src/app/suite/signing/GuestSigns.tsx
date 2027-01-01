@@ -1,4 +1,4 @@
-// Check-in, step 4: the guest agrees and signs. The desk sends the card to its tablet, turns its screen to the guest beside a
+// Check-in step 4 and Walk-in part 4: the guest agrees and signs. The desk sends the card to its tablet, turns its screen to the guest beside a
 // signature pad, or lets the guest sign on this screen. Paper is always there, so no device can hold up a check-in.
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -57,7 +57,8 @@ function PadView({ card, onWay, onClose }: { card: SignCard; onWay: (w: SignWay)
   </div>, document.body);
 }
 
-export function GuestSigns({ card, value, onChange }: { card: SignCard; value: SignDraft; onChange: (v: SignDraft) => void }) {
+/** `waitNote` says what the desk can do while the guest reads. */
+export function GuestSigns({ card, value, onChange, title = "The guest agrees and signs", waitNote = "The signature shows here by itself." }: { card: SignCard; value: SignDraft; onChange: (v: SignDraft) => void; title?: string; waitNote?: string }) {
   useSigning();
   const [turned, setTurned] = useState(false), [changed, setChanged] = useState(false);
   const desk = thisDesk(), set = signsOn(desk?.id), r = signRequest(), good = value.signed && sameCard(value.signed.card, card) ? value.signed : undefined;
@@ -86,10 +87,10 @@ export function GuestSigns({ card, value, onChange }: { card: SignCard; value: S
     if (isSilent(r.token)) return <><Warn title="The tablet is not answering">Check that it is on and on the hotel Wi-Fi. Check-in does not have to wait.</Warn>
       <div className="flex flex-wrap gap-2"><MainButton onClick={() => pick("screen")}>Sign on this screen</MainButton><PlainButton onClick={() => pick("paper")}>Sign on paper</PlainButton><PlainButton onClick={askAgain}>Try the tablet again</PlainButton></div></>;
     const reading = r.state !== "sent";
-    return <><ol role="status" className="m-0 list-none p-0"><Step state={reading ? "done" : "now"} title="Sent to the tablet" note={`${desk.name}, ${clock(r.askedAt)}`} /><Step state={reading ? "now" : "next"} title={`${card.guest} is reading the card`} note={reading ? "The signature shows here by itself." : undefined} /><Step state="next" title="Signed" /></ol>
+    return <><ol role="status" className="m-0 list-none p-0"><Step state={reading ? "done" : "now"} title="Sent to the tablet" note={`${desk.name}, ${clock(r.askedAt)}`} /><Step state={reading ? "now" : "next"} title={`${card.guest} is reading the card`} note={reading ? waitNote : undefined} /><Step state="next" title="Signed" /></ol>
       <PlainButton className="mt-2.5" onClick={cancelSigning}>Cancel the request</PlainButton></>;
   };
-  return <Panel title="The guest agrees and signs" actions={<Segmented label="How the guest signs" options={ways.map(word)} value={word(value.way)} onChange={w => pick(ways.find(x => word(x) === w)!)} />}>
+  return <Panel title={title} actions={<Segmented label="How the guest signs" options={ways.map(word)} value={word(value.way)} onChange={w => pick(ways.find(x => word(x) === w)!)} />}>
     <div className="mt-2">{body()}</div>
     {turned && <PadView card={card} onWay={pick} onClose={() => { if (signRequest()?.token === PAD_TOKEN) cancelSigning(); setTurned(false); }} />}
   </Panel>;

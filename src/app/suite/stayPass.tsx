@@ -74,7 +74,7 @@ export function StayCard({ strip, id, leg, facts, children }: { strip: string; i
       <div className="mt-2 flex items-end justify-between gap-3"><div className={`font-extrabold leading-[54px] ${leg.room ? "text-[52px]" : "text-[22px]"}`} style={{ fontFamily: display, ...NUM }}>{leg.room || "No room yet"}</div>
         <div className="pb-1.5 text-right text-[13px] font-semibold">{leg.type}{leg.floor !== undefined && <span className="block text-[12px] font-normal" style={{ color: INK.onDarkSoft }}>Floor {leg.floor}</span>}</div></div>
     </div>
-    <div className="px-5 py-5"><StayLine leg={leg} small /><div className="mt-4 grid grid-cols-2 gap-3.5">{facts.map(([k, v]) => <Fact key={k} label={k}>{v}</Fact>)}</div></div>
+    <div className="px-5 py-5"><StayLine leg={leg} small /><div className="mt-4 grid grid-cols-2 gap-3.5">{facts.map(([k, v], i) => <div key={k} className={i === facts.length - 1 && i % 2 === 0 ? "col-span-2" : "min-w-0"}><Fact label={k}>{v}</Fact></div>)}</div></div>
     <div className="relative border-t-2 border-dashed px-5 py-4" style={{ borderColor: SURFACE.lineStrong }}>
       <i aria-hidden="true" className="absolute -left-[11px] -top-[11px] h-5 w-5 rounded-full" style={{ backgroundColor: SURFACE.canvas }} /><i aria-hidden="true" className="absolute -right-[11px] -top-[11px] h-5 w-5 rounded-full" style={{ backgroundColor: SURFACE.canvas }} />
       {children}

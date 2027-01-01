@@ -3,7 +3,9 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BUSINESS_DATE } from "../constants";
 import { devices, markLost } from "./devices";
+import type { BookingDetails } from "./frontOffice";
 import { DEVICE_WORD, PAIR_MINUTES, SILENT_SECONDS, askAgain, cancelSigning, clearPad, acceptPadDrawing, hearDevice, isSilent, newPairCode, openPad, padTested, sameCard, saveSignsOn, sendSigningTo, sendToTablet, signRequest, signsOn, tabletOf, takeSigned, thisDesk, tickSigning } from "./signing";
+import { walkIn } from "./hotel";
 import { PAD_TOKEN, REQUEST_MINUTES, type SignCard, type ToDevice } from "./signLink";
 
 const IT = { name: "Tunde Afolabi", role: "IT" } as const, DESK = thisDesk()!.id;
@@ -70,6 +72,8 @@ describe("a card on the tablet", () => {
     markLost(tabletOf(DESK)!.id, IT, "Left in a taxi");
     expect(signsOn(DESK)).toBe("screen"); expect(sendToTablet(DESK, card())).toBeTruthy();
     said.length = 0; hearDevice({ kind: "here", token }); expect(last("unpaired")).toBeTruthy();
+    said.length = 0; const next = pairOne();
+    expect(next).not.toBe(token); expect(tabletOf(DESK)!.name).toBe("Front desk 1 tablet 2"); expect(sendToTablet(DESK, card())).toBeNull();
   });
   it("two cards match only when the guest would read the same", () => { expect(sameCard(card(), card())).toBe(true); expect(sameCard(card(), card("205"))).toBe(false); });
 });
@@ -95,4 +99,17 @@ it("the tablet's page opens without the app: it leans on no booking, guest or de
   walk("src/app/suite/signing/TabletPage.tsx");
   expect([...seen].filter(f => f.includes("/mock/")).map(f => f.split("/").pop()).sort()).toEqual(["csv.ts", "property.ts", "signLink.ts"]);
   expect([...seen].some(f => f.endsWith("App.tsx"))).toBe(false);
+});
+
+describe("a walk-in's card", () => {
+  it("keeps the signature taken before the booking existed, exactly as it was read", () => {
+    const token = pairOne(), c = { ...card("105"), type: "Standard", nights: 1 };
+    expect(sendToTablet(DESK, c)).toBeNull();
+    hearDevice({ kind: "signed", token, id: signRequest()!.id, drawing: INK });
+    const signed = takeSigned()!;
+    const stay = walkIn({ guest: c.guest, room: "105", type: c.type, nights: 1, rate: c.nightly, source: "Walk-in",
+      details: { signature: signed } as BookingDetails }, null, "Chioma Nwosu")!;
+    expect(stay.details?.signature).toMatchObject({ method: "tablet", drawing: INK, request: signed.request, card: { room: "105", guest: c.guest } });
+    expect(signRequest()).toBeNull();
+  });
 });
