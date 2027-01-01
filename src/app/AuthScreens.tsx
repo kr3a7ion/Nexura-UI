@@ -1,3 +1,4 @@
+import { APP_NAME } from "./brand/name";
 import { BRAND_COLOR, TONE } from "./tokens";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { BLUE, ERROR, SUCCESS, BORDER, TEXT, MUTED, SUBTLE } from "./constants";
@@ -43,7 +44,7 @@ export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (acco
   const locked = until > 0;
   // While locked, redraw every second: the countdown runs live and the button comes back by itself when the lock ends.
   useEffect(() => { if (!until) return; const t = window.setInterval(() => redraw(n => n + 1), 1000); return () => window.clearInterval(t); }, [until]);
-  const helper = kind === "staff" ? "ask your manager to reset your password" : "contact HadaDesk support";
+  const helper = kind === "staff" ? "ask your manager to reset your password" : `contact ${APP_NAME} support`;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -63,7 +64,7 @@ export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (acco
 
   if (recovering) return <RecoverScreen onBack={() => setRecovering(false)} />;
   return (
-    <AuthLayout kind={kind} align="right" title={kind === "staff" ? `${greeting()}. Sign in.` : "Owner sign-in"} sub={kind === "staff" ? "Use the username and password your manager gave you." : "For hotel owners and HadaDesk platform admins."}>
+    <AuthLayout kind={kind} align="right" title={kind === "staff" ? `${greeting()}. Sign in.` : "Owner sign-in"} sub={kind === "staff" ? "Use the username and password your manager gave you." : `For hotel owners and ${APP_NAME} platform admins.`}>
       <form onSubmit={submit} noValidate className="space-y-[18px]">
         <div className="grid gap-3 sm:grid-cols-2">
         <div>
@@ -76,7 +77,7 @@ export function LoginScreen({ kind, onLogin }: { kind: LoginKind; onLogin: (acco
           ? <ErrorText>Too many wrong tries, so this username is locked. Try again in <b role="timer" aria-live="off" style={{ fontVariantNumeric: "tabular-nums" }}>{countdown(until - Date.now())}</b> (at {clock(until)}), or {helper}.</ErrorText>
           : error && <ErrorText>{error}</ErrorText>}
         <SubmitButton disabled={locked || busy}>{busy ? "Signing in…" : "Sign in"}</SubmitButton>
-        <Note>Forgot your password? {kind === "staff" ? "Ask your manager, HR or IT to reset it." : "Contact HadaDesk support."}
+        <Note>Forgot your password? {kind === "staff" ? "Ask your manager, HR or IT to reset it." : `Contact ${APP_NAME} support.`}
           {kind === "staff" && hasRecoveryCode() && <> Own this hotel? <button type="button" onClick={() => setRecovering(true)} className="font-medium underline underline-offset-4" style={{ color: TONE.info.ink }}>Use your recovery code</button>.</>}</Note>
       </form>
     </AuthLayout>

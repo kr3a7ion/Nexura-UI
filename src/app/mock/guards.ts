@@ -1,6 +1,7 @@
 // An outside company's guards: adding and stopping them, the shifts they really worked, and the count Finance pays from.
 // The company, its licence and what its guards may do are set in Setup (guardCompany.ts). HR's hiring, leave and pay rules
 // never apply to these people. Asking the company for someone is a phone call; the app only keeps a note of it.
+import { APP_NAME } from "../brand/name";
 import { keep } from "../saved";
 import { EMPTY_HOTEL } from "../constants";
 import { accountOf, closeAccount, openGuardAccount } from "./accounts";
@@ -177,7 +178,7 @@ export const checkGuardPapers = () => {
   for (const p of papersEnding()) {
     const id = `${guardCompany().name}|${p.id}|${p.ends}|${p.days < 0 ? "ended" : "ending"}`; if (TOLD.includes(id)) continue;
     TOLD.push(id);
-    notify("guard.papers", { title: `${shortCompany()}'s ${p.name} ${endWords(p.days)}`, body: `${parseDay(p.ends).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Ask ${guardCompany().contact}, ${guardCompany().phone}, for the new one.`, by: "HadaDesk" });
+    notify("guard.papers", { title: `${shortCompany()}'s ${p.name} ${endWords(p.days)}`, body: `${parseDay(p.ends).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Ask ${guardCompany().contact}, ${guardCompany().phone}, for the new one.`, by: APP_NAME });
   }
 };
 

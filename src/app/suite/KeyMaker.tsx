@@ -1,4 +1,5 @@
 // Makes the guest's key at check-in: cards on the encoder, a door code, or both. Check-In and Walk-In share it.
+import { APP_NAME } from "../brand/name";
 import type { ReactNode } from "react";
 import { Check, CreditCard, KeyRound, Minus, Plus } from "lucide-react";
 import { display } from "../constants";
@@ -30,7 +31,7 @@ export function KeyMaker({ room, stops, value: k, onChange }: { room: string; st
     {on && <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">{body}</div>}
   </div>;
   return <>
-    {!locksConnected() && <p className="m-0 mb-3 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>The door locks are not connected to HadaDesk. Set the key on the lock's own encoder. It is recorded here.</p>}
+    {!locksConnected() && <p className="m-0 mb-3 rounded-xl px-4 py-3 text-[13px]" style={{ backgroundColor: TONE.warning.bg, color: TONE.warning.ink }}>The door locks are not connected to {APP_NAME}. Set the key on the lock's own encoder. It is recorded here.</p>}
     <div className="grid gap-4 md:grid-cols-2">
       {box(k.card, () => onChange({ ...k, card: !k.card, encoded: false }), <CreditCard size={18} />, "Key card", k.encoded ? "Encoded" : "", <>
         <div className="w-[150px]"><CountField label="Key cards" value={k.cards} min={1} max={lockSettings().cardsPerStay} onChange={cards => onChange({ ...k, cards, encoded: false })} word={n => `${n} card${n === 1 ? "" : "s"}`} /></div>

@@ -40,7 +40,7 @@ export function Sidebar({ collapsed, onCollapse, screen, departments, current, o
   return (
     <aside className="relative z-20 flex h-full flex-shrink-0 flex-col overflow-hidden transition-[width] duration-200 motion-reduce:transition-none" style={{ width: collapsed ? 72 : 240, backgroundColor: SURFACE.sidebar, fontFamily: display }}>
       <div className="flex h-[68px] flex-shrink-0 items-center gap-2.5 px-[18px]">
-        {collapsed ? <Mark size={32} /> : <span className="flex-1"><Logo size={28} onDark /></span>}
+        {collapsed ? <Mark size={32} /> : <span className="flex-1"><Logo size={26} onDark /></span>}
         {!collapsed && <button aria-label="Collapse the sidebar" onClick={() => onCollapse(true)} className="flex h-8 w-8 flex-none items-center justify-center rounded-lg hover:bg-[var(--bg-sidebar-hover)]" style={{ color: SOFT }}><ChevronLeft size={14} /></button>}
       </div>
       {!collapsed && <div className="mx-3 mb-1 rounded-[10px] px-3 py-2 leading-tight" style={{ backgroundColor: SURFACE.sidebarHover }}>

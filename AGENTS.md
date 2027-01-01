@@ -1,4 +1,4 @@
-# HadaDesk (formerly Nexura)
+# Q-Hive (formerly Nexura)
 
 React + Vite + Tailwind CSS project running inside Figma Make.
 

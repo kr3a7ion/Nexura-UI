@@ -43,7 +43,7 @@
   --font-body: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  /* Canvas — HadaDesk light palette */
+  /* Canvas — Q-Hive light palette */
   --background: #F4F6FC;
   --foreground: #0F172A;
   --card: #FFFFFF;
@@ -68,7 +68,7 @@
   --font-weight-normal: 400;
   --ring: #2D5BFF;
 
-  /* Chart series — HadaDesk order */
+  /* Chart series — Q-Hive order */
   --chart-1: #2D5BFF;
   --chart-2: #7C3AED;
   --chart-3: #B93A0A;

@@ -1,5 +1,6 @@
 // Schema & App Updates (decision 4 of the IT & System plan): kept as it was, with its migration lists, until updates
 // run through the hotel server. Moved here from ITAdminScreens.tsx when the rest of IT went on the data.
+import { APP_NAME } from "./brand/name";
 import { SURFACE, TONE, CARD_SHADOW } from "./tokens";
 import { useState } from "react";
 import { CheckCircle2, RotateCcw, Upload, ChevronUp, ChevronDown } from "lucide-react";
@@ -90,7 +91,7 @@ function SchemaHistory({ add }: { add: (t: Omit<Toast, "id">) => void }) {
             {[
               ["Current version",       "v2.14.1"],
               ["Image digest",          "sha256:a3f8c…d42e"],
-              ["Signature verified",    "Valid, HadaDesk Systems"],
+              ["Signature verified",    `Valid, ${APP_NAME} Systems`],
               ["Available update",      "v2.15.0"],
               ["Rollout ring",          "Stable"],
               ["Last health-check",     "10:09 — PASSED"],
